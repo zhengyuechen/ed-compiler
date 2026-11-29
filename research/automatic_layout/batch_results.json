@@ -1,0 +1,2763 @@
+{
+  "schema_version": 1,
+  "benchmark": "CPU fused layout multivector versus original column-copy loop",
+  "git_head": "18e054fea7d784183d3ea4b6be416b715d298d8f",
+  "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "numpy": "2.3.5",
+  "cpu_affinity": [
+    4
+  ],
+  "omp_num_threads": "1",
+  "openblas_num_threads": "1",
+  "compiler": [
+    "gcc",
+    "-O3",
+    "-march=native",
+    "-ffp-contract=fast",
+    "-fopenmp",
+    "-shared",
+    "-fPIC"
+  ],
+  "timing": {
+    "statistic": "median",
+    "repeats": 7,
+    "target_sample_seconds": 0.03,
+    "alternating_order": true,
+    "excludes_setup_and_first_allocation": true
+  },
+  "limitations": [
+    "CPU only; no CUDA kernel implemented or measured",
+    "Product timing is not eigensolver or DMRG speedup",
+    "Shared container; timing distributions are retained",
+    "Workspace is proportional to batch width; engine scalar buffers remain allocated"
+  ],
+  "cases": [
+    {
+      "name": "kagome18_real",
+      "kind": "kagome",
+      "a": [
+        3,
+        0
+      ],
+      "b": [
+        0,
+        2
+      ],
+      "nup": 9,
+      "kindex": 0,
+      "flip": 1,
+      "sites": 18,
+      "momentum": [
+        0.0,
+        0.0
+      ],
+      "irrep": "X0",
+      "point_ops": [
+        "E"
+      ],
+      "dtype": "float64",
+      "dimension": 4099,
+      "group_order": 12,
+      "parts": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        [
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ]
+      ],
+      "layouts": {
+        "(0, 1)": 5863,
+        "(0, 2)": 5863,
+        "(1, 2)": 5863
+      },
+      "engine_setup_seconds": 0.018497842000215314,
+      "conversion_table_bytes": 174024,
+      "scalar_layout_workspace_bytes": 93808,
+      "batches": [
+        {
+          "R": 1,
+          "loop_seconds": 0.001816118750014084,
+          "fused_seconds": 0.0018980818235564477,
+          "speedup": 0.9568179450826894,
+          "loop_min_seconds": 0.0017141524375006156,
+          "fused_min_seconds": 0.0017577574706271715,
+          "loop_samples_seconds": [
+            0.0018661019375372234,
+            0.001827175000016723,
+            0.001816118750014084,
+            0.0017141524375006156,
+            0.0017958124374786166,
+            0.0024350531249979213,
+            0.0017307663750329993
+          ],
+          "fused_samples_seconds": [
+            0.0018183617058799856,
+            0.0019059363529081834,
+            0.002097951176438073,
+            0.001860083941156678,
+            0.0027969415293816434,
+            0.0018980818235564477,
+            0.0017577574706271715
+          ],
+          "inner_repetitions": {
+            "loop": 16,
+            "fused": 17
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0022152519995870534,
+          "fused_workspace_bytes": 93808,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 65584,
+          "production_backend": "cpu_scalar_layout",
+          "forced_fused_for_control": true,
+          "python_to_c_calls": {
+            "original_loop": 18,
+            "fused": 18,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0018980818235564477,
+          "loop_seconds_per_vector": 0.001816118750014084,
+          "scalar_dispatch": {
+            "loop_seconds": 0.001775121294111373,
+            "fused_seconds": 0.0017480636666328388,
+            "speedup": 1.0154786281501138,
+            "loop_min_seconds": 0.0017442286470588228,
+            "fused_min_seconds": 0.001712505499957236,
+            "loop_samples_seconds": [
+              0.001775121294111373,
+              0.0017692202352597686,
+              0.0017442286470588228,
+              0.0017626476470361334,
+              0.0017774842352831482,
+              0.0018051834117881406,
+              0.0018658718235575874
+            ],
+            "fused_samples_seconds": [
+              0.0017480636666328388,
+              0.0017787311666729187,
+              0.0017173622222293892,
+              0.001712505499957236,
+              0.0017156234444478792,
+              0.0018265830000119524,
+              0.001815979055512192
+            ],
+            "inner_repetitions": {
+              "loop": 17,
+              "fused": 18
+            },
+            "workspace_bytes": 0
+          },
+          "native_serial_control": {
+            "loop_seconds": 0.001507597833299062,
+            "fused_seconds": 0.0019029770714301516,
+            "speedup": 0.7922312128364485,
+            "loop_min_seconds": 0.0014574966111366747,
+            "fused_min_seconds": 0.0017620589285667978,
+            "loop_samples_seconds": [
+              0.001507597833299062,
+              0.001606404388894589,
+              0.0015917738888775704,
+              0.0014574966111366747,
+              0.0014909071110701512,
+              0.0014604603888478272,
+              0.001624780444419432
+            ],
+            "fused_samples_seconds": [
+              0.0018165280000305626,
+              0.0018598792143425921,
+              0.0017620589285667978,
+              0.0019029770714301516,
+              0.0022797888571273817,
+              0.0019252249285922776,
+              0.0019616982142776707
+            ],
+            "inner_repetitions": {
+              "loop": 18,
+              "fused": 14
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 2,
+          "loop_seconds": 0.003528864999939937,
+          "fused_seconds": 0.002060882384634729,
+          "speedup": 1.7123078086600236,
+          "loop_min_seconds": 0.003426793428583811,
+          "fused_min_seconds": 0.0019154005384944656,
+          "loop_samples_seconds": [
+            0.0035741860000208753,
+            0.003480107571444283,
+            0.003426793428583811,
+            0.0035887561428223436,
+            0.003513333571390831,
+            0.003528864999939937,
+            0.00354137200000488
+          ],
+          "fused_samples_seconds": [
+            0.002006276615387693,
+            0.0020817708461366305,
+            0.002060882384634729,
+            0.002033822615395855,
+            0.0021185843077266607,
+            0.00207136169228761,
+            0.0019154005384944656
+          ],
+          "inner_repetitions": {
+            "loop": 7,
+            "fused": 13
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.002361375999498705,
+          "fused_workspace_bytes": 187616,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 131168,
+          "fused_seconds_per_vector": 0.0010304411923173645,
+          "loop_seconds_per_vector": 0.0017644324999699684
+        },
+        {
+          "R": 4,
+          "loop_seconds": 0.00694796874995518,
+          "fused_seconds": 0.002099357714281983,
+          "speedup": 3.309568780340756,
+          "loop_min_seconds": 0.006921692500100107,
+          "fused_min_seconds": 0.0020595891429106166,
+          "loop_samples_seconds": [
+            0.007048829500035936,
+            0.006924914499904844,
+            0.007220827749961245,
+            0.006921692500100107,
+            0.0070234419999906095,
+            0.00694796874995518,
+            0.0069265294998785976
+          ],
+          "fused_samples_seconds": [
+            0.0021342898571674596,
+            0.0020632810714492473,
+            0.002151868571412966,
+            0.0020595891429106166,
+            0.0020817861428830448,
+            0.0021268796428687764,
+            0.002099357714281983
+          ],
+          "inner_repetitions": {
+            "loop": 4,
+            "fused": 14
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0020895249999739463,
+          "fused_workspace_bytes": 375232,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 262336,
+          "fused_seconds_per_vector": 0.0005248394285704957,
+          "loop_seconds_per_vector": 0.001736992187488795
+        },
+        {
+          "R": 8,
+          "loop_seconds": 0.014172262499869248,
+          "fused_seconds": 0.00213279171423762,
+          "speedup": 6.64493508918906,
+          "loop_min_seconds": 0.013998571499996615,
+          "fused_min_seconds": 0.0020238456428549917,
+          "loop_samples_seconds": [
+            0.014100291500199091,
+            0.01414523299990833,
+            0.013998571499996615,
+            0.014250713999899745,
+            0.014484113500202511,
+            0.014388817500275763,
+            0.014172262499869248
+          ],
+          "fused_samples_seconds": [
+            0.0022458157856947636,
+            0.0024277502857330546,
+            0.0020238456428549917,
+            0.0020655580714706696,
+            0.002149825357134562,
+            0.00213279171423762,
+            0.0020967842142454174
+          ],
+          "inner_repetitions": {
+            "loop": 2,
+            "fused": 14
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.003878439999425609,
+          "fused_workspace_bytes": 750464,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 524672,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 144,
+            "fused": 18,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0002665989642797025,
+          "loop_seconds_per_vector": 0.001771532812483656,
+          "native_serial_control": {
+            "loop_seconds": 0.012050087500028894,
+            "fused_seconds": 0.0021837903000232473,
+            "speedup": 5.5179691474500165,
+            "loop_min_seconds": 0.011686850500154833,
+            "fused_min_seconds": 0.00201937439996982,
+            "loop_samples_seconds": [
+              0.011986924499979068,
+              0.011686850500154833,
+              0.012050087500028894,
+              0.016701541499969608,
+              0.01874849349997021,
+              0.018525343999954202,
+              0.01190141750021212
+            ],
+            "fused_samples_seconds": [
+              0.0021755111000857142,
+              0.002065348399992217,
+              0.0021837903000232473,
+              0.0023358129000371265,
+              0.0037491129000045476,
+              0.003903324699967925,
+              0.00201937439996982
+            ],
+            "inner_repetitions": {
+              "loop": 2,
+              "fused": 10
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 16,
+          "loop_seconds": 0.027988853999886487,
+          "fused_seconds": 0.0033205320000888605,
+          "speedup": 8.429027035167099,
+          "loop_min_seconds": 0.02700927200021397,
+          "fused_min_seconds": 0.0032474332500669334,
+          "loop_samples_seconds": [
+            0.02700927200021397,
+            0.02748819699991145,
+            0.02761465399998997,
+            0.027988853999886487,
+            0.028232222000042384,
+            0.028338718999293633,
+            0.04786778899961064
+          ],
+          "fused_samples_seconds": [
+            0.003333559999987301,
+            0.0032474332500669334,
+            0.0033478272499678496,
+            0.0033144356250431883,
+            0.0033205320000888605,
+            0.0032707451250644226,
+            0.0033385511250116906
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 8
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.004158140999606985,
+          "fused_workspace_bytes": 1500928,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 1049344,
+          "fused_seconds_per_vector": 0.00020753325000555378,
+          "loop_seconds_per_vector": 0.0017493033749929054
+        },
+        {
+          "R": 32,
+          "loop_seconds": 0.06383846599965182,
+          "fused_seconds": 0.005451688600078342,
+          "speedup": 11.709851879422175,
+          "loop_min_seconds": 0.06011905300056242,
+          "fused_min_seconds": 0.004986011800065171,
+          "loop_samples_seconds": [
+            0.060544138999830466,
+            0.06528593099938007,
+            0.0725366140004553,
+            0.060674719999951776,
+            0.06011905300056242,
+            0.07287769799950183,
+            0.06383846599965182
+          ],
+          "fused_samples_seconds": [
+            0.006665831999998773,
+            0.005136559200036572,
+            0.005451688600078342,
+            0.005633433799994236,
+            0.005228536399954464,
+            0.004986011800065171,
+            0.005498838199855527
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 5
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.01141782900049293,
+          "fused_workspace_bytes": 3001856,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 2098688,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 576,
+            "fused": 18,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.00017036526875244818,
+          "loop_seconds_per_vector": 0.0019949520624891193,
+          "native_serial_control": {
+            "loop_seconds": 0.04915956999957416,
+            "fused_seconds": 0.00522959220015764,
+            "speedup": 9.400268341782423,
+            "loop_min_seconds": 0.04527233399949182,
+            "fused_min_seconds": 0.005109203199936019,
+            "loop_samples_seconds": [
+              0.06020937899938872,
+              0.04915956999957416,
+              0.0500849609998113,
+              0.04527233399949182,
+              0.0483657429995219,
+              0.051622793000206,
+              0.04785529799937649
+            ],
+            "fused_samples_seconds": [
+              0.005900277399996412,
+              0.00522959220015764,
+              0.00558035199992446,
+              0.005109203199936019,
+              0.005200996199891961,
+              0.005121284999950149,
+              0.005495591399994737
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 5
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 64,
+          "loop_seconds": 0.10787259600056132,
+          "fused_seconds": 0.008088471000064601,
+          "speedup": 13.336586853028187,
+          "loop_min_seconds": 0.10712811800021882,
+          "fused_min_seconds": 0.007867826000165223,
+          "loop_samples_seconds": [
+            0.1437389089996941,
+            0.13496179899993876,
+            0.10787259600056132,
+            0.10744442699979118,
+            0.10712811800021882,
+            0.10830206899936456,
+            0.10729781400004867
+          ],
+          "fused_samples_seconds": [
+            0.012628696500087244,
+            0.01190801199982161,
+            0.00808539199988445,
+            0.00806547749971287,
+            0.008088471000064601,
+            0.007867826000165223,
+            0.008327907999955642
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 2
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.010993730999871332,
+          "fused_workspace_bytes": 6003712,
+          "original_loop_workspace_bytes": 65584,
+          "input_output_bytes": 4197376,
+          "fused_seconds_per_vector": 0.0001263823593760094,
+          "loop_seconds_per_vector": 0.0016855093125087706
+        }
+      ],
+      "peak_process_rss_bytes_so_far": 55730176,
+      "python_to_c_calls_per_scalar_product": 18
+    },
+    {
+      "name": "kagome18_complex",
+      "kind": "kagome",
+      "a": [
+        3,
+        0
+      ],
+      "b": [
+        0,
+        2
+      ],
+      "nup": 9,
+      "kindex": 2,
+      "flip": -1,
+      "sites": 18,
+      "momentum": [
+        2.0943951023931966,
+        0.0
+      ],
+      "irrep": "X0",
+      "point_ops": [
+        "E"
+      ],
+      "dtype": "complex128",
+      "dimension": 4008,
+      "group_order": 12,
+      "parts": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        [
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ]
+      ],
+      "layouts": {
+        "(0, 1)": 5863,
+        "(0, 2)": 5863,
+        "(1, 2)": 5863
+      },
+      "engine_setup_seconds": 0.009385096000187332,
+      "conversion_table_bytes": 172113,
+      "scalar_layout_workspace_bytes": 187616,
+      "batches": [
+        {
+          "R": 1,
+          "loop_seconds": 0.002047095692292854,
+          "fused_seconds": 0.00209995739999916,
+          "speedup": 0.9748272475878191,
+          "loop_min_seconds": 0.0020284867692820486,
+          "fused_min_seconds": 0.0020692862666692236,
+          "loop_samples_seconds": [
+            0.002047095692292854,
+            0.0020284867692820486,
+            0.0020519081538693104,
+            0.0020749473845941024,
+            0.0020427677691958915,
+            0.002031011230778509,
+            0.0022318998461252283
+          ],
+          "fused_samples_seconds": [
+            0.0020856236666683494,
+            0.0020870036666868447,
+            0.0021533932666595017,
+            0.00209995739999916,
+            0.002120998933363201,
+            0.0020692862666692236,
+            0.0021386095333582487
+          ],
+          "inner_repetitions": {
+            "loop": 13,
+            "fused": 15
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.002294925000569492,
+          "fused_workspace_bytes": 187616,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 128256,
+          "production_backend": "cpu_scalar_layout",
+          "forced_fused_for_control": true,
+          "python_to_c_calls": {
+            "original_loop": 18,
+            "fused": 18,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.00209995739999916,
+          "loop_seconds_per_vector": 0.002047095692292854,
+          "scalar_dispatch": {
+            "loop_seconds": 0.0022945401333345217,
+            "fused_seconds": 0.0022346547142920565,
+            "speedup": 1.0267985110448874,
+            "loop_min_seconds": 0.002168179666659853,
+            "fused_min_seconds": 0.0020617648571195396,
+            "loop_samples_seconds": [
+              0.0024362986666650005,
+              0.0022945401333345217,
+              0.0023664559333459088,
+              0.002168179666659853,
+              0.0023451138666738796,
+              0.0022603565333459605,
+              0.0022562137333200856
+            ],
+            "fused_samples_seconds": [
+              0.0022910232857092133,
+              0.0022346547142920565,
+              0.0022611908572279,
+              0.0021487871429469252,
+              0.0020965430000744944,
+              0.0020617648571195396,
+              0.0022643241428730626
+            ],
+            "inner_repetitions": {
+              "loop": 15,
+              "fused": 7
+            },
+            "workspace_bytes": 0
+          },
+          "native_serial_control": {
+            "loop_seconds": 0.0018672257692042666,
+            "fused_seconds": 0.0022496796923055975,
+            "speedup": 0.8299962770658383,
+            "loop_min_seconds": 0.0017910953846204882,
+            "fused_min_seconds": 0.0021711240768546793,
+            "loop_samples_seconds": [
+              0.0018672257692042666,
+              0.0018127973076983695,
+              0.0017910953846204882,
+              0.0018278763845955837,
+              0.0019288726154207745,
+              0.0019297169230692536,
+              0.0019197168461547475
+            ],
+            "fused_samples_seconds": [
+              0.0022006323076941324,
+              0.002172098769243838,
+              0.0022933378461927464,
+              0.0022496796923055975,
+              0.0023636657692455067,
+              0.0022847597692816635,
+              0.0021711240768546793
+            ],
+            "inner_repetitions": {
+              "loop": 13,
+              "fused": 13
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 2,
+          "loop_seconds": 0.004122699285809566,
+          "fused_seconds": 0.002190956923046682,
+          "speedup": 1.8816888832650611,
+          "loop_min_seconds": 0.004041874571417533,
+          "fused_min_seconds": 0.0021421851538784373,
+          "loop_samples_seconds": [
+            0.004093626428584685,
+            0.004041874571417533,
+            0.004327526571484798,
+            0.00416572842862349,
+            0.004101213285788877,
+            0.004149892285697986,
+            0.004122699285809566
+          ],
+          "fused_samples_seconds": [
+            0.0021735713076990438,
+            0.0021421851538784373,
+            0.0021542583076902353,
+            0.002224028692300915,
+            0.0022205906153920717,
+            0.0022075991538748406,
+            0.002190956923046682
+          ],
+          "inner_repetitions": {
+            "loop": 7,
+            "fused": 13
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0022603480001635035,
+          "fused_workspace_bytes": 375232,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 256512,
+          "fused_seconds_per_vector": 0.001095478461523341,
+          "loop_seconds_per_vector": 0.002061349642904783
+        },
+        {
+          "R": 4,
+          "loop_seconds": 0.00836540500040428,
+          "fused_seconds": 0.0022914166666699507,
+          "speedup": 3.6507568100050003,
+          "loop_min_seconds": 0.008124660999783373,
+          "fused_min_seconds": 0.0022761141666099625,
+          "loop_samples_seconds": [
+            0.00836540500040428,
+            0.008939549999922747,
+            0.009049422000316554,
+            0.008425623999755771,
+            0.008271996999610565,
+            0.008124660999783373,
+            0.008240791999924113
+          ],
+          "fused_samples_seconds": [
+            0.0022859385833271517,
+            0.0022761141666099625,
+            0.0023535331666456236,
+            0.0023794779166716276,
+            0.0022830134999670313,
+            0.0022914166666699507,
+            0.002364879000045524
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 12
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.002484538000317116,
+          "fused_workspace_bytes": 750464,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 513024,
+          "fused_seconds_per_vector": 0.0005728541666674877,
+          "loop_seconds_per_vector": 0.00209135125010107
+        },
+        {
+          "R": 8,
+          "loop_seconds": 0.017954767999981414,
+          "fused_seconds": 0.003119808499945975,
+          "speedup": 5.7550865703110725,
+          "loop_min_seconds": 0.016616629000054672,
+          "fused_min_seconds": 0.0030073274999722344,
+          "loop_samples_seconds": [
+            0.01850420399932773,
+            0.017897441999593866,
+            0.01832772199941246,
+            0.019267668999418675,
+            0.01744104400040669,
+            0.016616629000054672,
+            0.017954767999981414
+          ],
+          "fused_samples_seconds": [
+            0.0030722089999244417,
+            0.003119808499945975,
+            0.003249840500075152,
+            0.003083289249957488,
+            0.003288480500032165,
+            0.0031349535000799733,
+            0.0030073274999722344
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 8
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.003604217000429344,
+          "fused_workspace_bytes": 1500928,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 1026048,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 144,
+            "fused": 18,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0003899760624932469,
+          "loop_seconds_per_vector": 0.0022443459999976767,
+          "native_serial_control": {
+            "loop_seconds": 0.01487930650000635,
+            "fused_seconds": 0.0030810595555724124,
+            "speedup": 4.829282339932572,
+            "loop_min_seconds": 0.01425015099994198,
+            "fused_min_seconds": 0.002958089111113319,
+            "loop_samples_seconds": [
+              0.014719053499902657,
+              0.01517682399980913,
+              0.014920062000328471,
+              0.01425015099994198,
+              0.014362233000156266,
+              0.01572304549972614,
+              0.01487930650000635
+            ],
+            "fused_samples_seconds": [
+              0.0030810595555724124,
+              0.002958089111113319,
+              0.0031803061111632916,
+              0.0029779442222408964,
+              0.0032363315555509566,
+              0.0029950151110824663,
+              0.003361675555525936
+            ],
+            "inner_repetitions": {
+              "loop": 2,
+              "fused": 9
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 16,
+          "loop_seconds": 0.03624349599976995,
+          "fused_seconds": 0.005304170599993085,
+          "speedup": 6.833018530704347,
+          "loop_min_seconds": 0.034420181999848865,
+          "fused_min_seconds": 0.005105670400007511,
+          "loop_samples_seconds": [
+            0.034499518999837164,
+            0.04101303799961897,
+            0.036768029000086244,
+            0.03624349599976995,
+            0.034420181999848865,
+            0.03651531600007729,
+            0.03547739300029207
+          ],
+          "fused_samples_seconds": [
+            0.005105670400007511,
+            0.011708576799901494,
+            0.005304170599993085,
+            0.0054322952000802616,
+            0.005153881199839816,
+            0.005146256199986965,
+            0.00547478560001764
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 5
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.00683881700024358,
+          "fused_workspace_bytes": 3001856,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 2052096,
+          "fused_seconds_per_vector": 0.0003315106624995678,
+          "loop_seconds_per_vector": 0.0022652184999856217
+        },
+        {
+          "R": 32,
+          "loop_seconds": 0.06711905999964074,
+          "fused_seconds": 0.009380271999968196,
+          "speedup": 7.155342616916472,
+          "loop_min_seconds": 0.0659771720002027,
+          "fused_min_seconds": 0.008984103333204985,
+          "loop_samples_seconds": [
+            0.06711905999964074,
+            0.07207740000012564,
+            0.0688915150003595,
+            0.06687348000014026,
+            0.06679459800034238,
+            0.06992789700052526,
+            0.0659771720002027
+          ],
+          "fused_samples_seconds": [
+            0.010029824666768642,
+            0.009922644999884747,
+            0.00968032133308346,
+            0.008984103333204985,
+            0.009268856666494685,
+            0.009254521999840412,
+            0.009380271999968196
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 3
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.01564589499957947,
+          "fused_workspace_bytes": 6003712,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 4104192,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 576,
+            "fused": 18,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0002931334999990061,
+          "loop_seconds_per_vector": 0.002097470624988773,
+          "native_serial_control": {
+            "loop_seconds": 0.059960240000691556,
+            "fused_seconds": 0.009514358000160428,
+            "speedup": 6.302079446630086,
+            "loop_min_seconds": 0.05841126799987251,
+            "fused_min_seconds": 0.00906359133356697,
+            "loop_samples_seconds": [
+              0.059398286000032385,
+              0.06067373000041698,
+              0.059960240000691556,
+              0.06005184700006794,
+              0.05890948900014337,
+              0.06086231100016448,
+              0.05841126799987251
+            ],
+            "fused_samples_seconds": [
+              0.009635227666573579,
+              0.009514358000160428,
+              0.009720888333201097,
+              0.00906359133356697,
+              0.009102739333381274,
+              0.009750956666721322,
+              0.009417584333580939
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 3
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 64,
+          "loop_seconds": 0.1346781780002857,
+          "fused_seconds": 0.018441735000124027,
+          "speedup": 7.302901706340534,
+          "loop_min_seconds": 0.1308600030006346,
+          "fused_min_seconds": 0.01777422800023487,
+          "loop_samples_seconds": [
+            0.1308600030006346,
+            0.13124194700048974,
+            0.13519051000002946,
+            0.1322879119998106,
+            0.13489557299999433,
+            0.1363152710000577,
+            0.1346781780002857
+          ],
+          "fused_samples_seconds": [
+            0.018080722999911814,
+            0.01777422800023487,
+            0.018861575000300945,
+            0.019796831000348902,
+            0.018240475000311562,
+            0.018441735000124027,
+            0.019910775999960606
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.023165343999608012,
+          "fused_workspace_bytes": 12007424,
+          "original_loop_workspace_bytes": 128256,
+          "input_output_bytes": 8208384,
+          "fused_seconds_per_vector": 0.0002881521093769379,
+          "loop_seconds_per_vector": 0.002104346531254464
+        }
+      ],
+      "peak_process_rss_bytes_so_far": 75612160,
+      "python_to_c_calls_per_scalar_product": 18
+    },
+    {
+      "name": "triangular18_real",
+      "kind": "triangular",
+      "a": [
+        3,
+        0
+      ],
+      "b": [
+        0,
+        6
+      ],
+      "nup": 9,
+      "kindex": 0,
+      "flip": 1,
+      "sites": 18,
+      "momentum": [
+        0.0,
+        0.0
+      ],
+      "irrep": "X0",
+      "point_ops": [
+        "E"
+      ],
+      "dtype": "float64",
+      "dimension": 1371,
+      "group_order": 36,
+      "parts": [
+        [
+          0,
+          5,
+          7,
+          9,
+          14,
+          16
+        ],
+        [
+          1,
+          3,
+          8,
+          10,
+          12,
+          17
+        ],
+        [
+          2,
+          4,
+          6,
+          11,
+          13,
+          15
+        ]
+      ],
+      "layouts": {
+        "(0, 1)": 5863
+      },
+      "engine_setup_seconds": 0.010082312000122329,
+      "conversion_table_bytes": 58106,
+      "scalar_layout_workspace_bytes": 93808,
+      "batches": [
+        {
+          "R": 1,
+          "loop_seconds": 0.0005175411777802058,
+          "fused_seconds": 0.0005446287407351149,
+          "speedup": 0.9502641690955429,
+          "loop_min_seconds": 0.0005117381777785744,
+          "fused_min_seconds": 0.0005305749259268514,
+          "loop_samples_seconds": [
+            0.0005241895777645469,
+            0.0005134162222222787,
+            0.0005133296444506009,
+            0.0005207968666784129,
+            0.0005328497111097224,
+            0.0005175411777802058,
+            0.0005117381777785744
+          ],
+          "fused_samples_seconds": [
+            0.000545010240734377,
+            0.0005350869814888197,
+            0.0005305749259268514,
+            0.0005501269074051783,
+            0.000540251185173946,
+            0.0005527829814834857,
+            0.0005446287407351149
+          ],
+          "inner_repetitions": {
+            "loop": 45,
+            "fused": 54
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0008981849996416713,
+          "fused_workspace_bytes": 93808,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 21936,
+          "production_backend": "cpu_scalar_layout",
+          "forced_fused_for_control": true,
+          "python_to_c_calls": {
+            "original_loop": 8,
+            "fused": 8,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0005446287407351149,
+          "loop_seconds_per_vector": 0.0005175411777802058,
+          "scalar_dispatch": {
+            "loop_seconds": 0.0005145256724094436,
+            "fused_seconds": 0.0005268518666677361,
+            "speedup": 0.9766040607652129,
+            "loop_min_seconds": 0.0005116958448305578,
+            "fused_min_seconds": 0.0005175408499932624,
+            "loop_samples_seconds": [
+              0.0005331360000033375,
+              0.0005201676034442338,
+              0.0005175506206922301,
+              0.0005145256724094436,
+              0.0005138087758652922,
+              0.0005116958448305578,
+              0.0005126622413783856
+            ],
+            "fused_samples_seconds": [
+              0.0005268518666677361,
+              0.0005239007000000129,
+              0.0005304149499958537,
+              0.0005175408499932624,
+              0.0005275979666748753,
+              0.0005176870333343687,
+              0.0005353376999967925
+            ],
+            "inner_repetitions": {
+              "loop": 58,
+              "fused": 60
+            },
+            "workspace_bytes": 0
+          },
+          "native_serial_control": {
+            "loop_seconds": 0.0004111788305065494,
+            "fused_seconds": 0.000545654975007892,
+            "speedup": 0.7535509604775478,
+            "loop_min_seconds": 0.0003979658305085604,
+            "fused_min_seconds": 0.0005214668749886186,
+            "loop_samples_seconds": [
+              0.0004111788305065494,
+              0.00041109208473629887,
+              0.0003979658305085604,
+              0.0004143154745765121,
+              0.00042656691524733384,
+              0.0004129874067815362,
+              0.00040114662710871246
+            ],
+            "fused_samples_seconds": [
+              0.0005556341749979766,
+              0.0005274827250104863,
+              0.000545654975007892,
+              0.0005214668749886186,
+              0.0005471291500043663,
+              0.0005438400249886399,
+              0.0005485910249944936
+            ],
+            "inner_repetitions": {
+              "loop": 59,
+              "fused": 40
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 2,
+          "loop_seconds": 0.0011401122381011234,
+          "fused_seconds": 0.0006868121538504149,
+          "speedup": 1.6600059153138336,
+          "loop_min_seconds": 0.0011200856190390325,
+          "fused_min_seconds": 0.0006125799999818599,
+          "loop_samples_seconds": [
+            0.0011691721428654827,
+            0.001187767619047095,
+            0.001166770047651274,
+            0.0011200856190390325,
+            0.0011401122381011234,
+            0.0011310317619236663,
+            0.0011395003809541646
+          ],
+          "fused_samples_seconds": [
+            0.0006868121538504149,
+            0.0006125799999818599,
+            0.0007211791282129409,
+            0.000663866794872238,
+            0.000698081512825574,
+            0.0006645342051249314,
+            0.000695928641037496
+          ],
+          "inner_repetitions": {
+            "loop": 21,
+            "fused": 39
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0008840320006129332,
+          "fused_workspace_bytes": 187616,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 43872,
+          "fused_seconds_per_vector": 0.00034340607692520745,
+          "loop_seconds_per_vector": 0.0005700561190505617
+        },
+        {
+          "R": 4,
+          "loop_seconds": 0.0021878781818403777,
+          "fused_seconds": 0.0007545653500073968,
+          "speedup": 2.8995211373261847,
+          "loop_min_seconds": 0.0020644456363615145,
+          "fused_min_seconds": 0.0007083197499923699,
+          "loop_samples_seconds": [
+            0.00221287127268707,
+            0.0021822644545285252,
+            0.0020644456363615145,
+            0.0022743027272802215,
+            0.0021878781818403777,
+            0.0022971071817995503,
+            0.0021838540908654318
+          ],
+          "fused_samples_seconds": [
+            0.0007545653500073968,
+            0.0007083197499923699,
+            0.0007503220749867978,
+            0.0007297833500160778,
+            0.0007562432999975499,
+            0.0007582104499988418,
+            0.0008269093249964499
+          ],
+          "inner_repetitions": {
+            "loop": 11,
+            "fused": 40
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0007628829998793663,
+          "fused_workspace_bytes": 375232,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 87744,
+          "fused_seconds_per_vector": 0.0001886413375018492,
+          "loop_seconds_per_vector": 0.0005469695454600944
+        },
+        {
+          "R": 8,
+          "loop_seconds": 0.004276450714314706,
+          "fused_seconds": 0.0007819727297337031,
+          "speedup": 5.468797762002557,
+          "loop_min_seconds": 0.004144128857140978,
+          "fused_min_seconds": 0.000764058756750593,
+          "loop_samples_seconds": [
+            0.004175374714187845,
+            0.004315589857209748,
+            0.004194829428602783,
+            0.004449175142846278,
+            0.004144128857140978,
+            0.004502570714326534,
+            0.004276450714314706
+          ],
+          "fused_samples_seconds": [
+            0.0007819727297337031,
+            0.000764058756750593,
+            0.0007869397567373124,
+            0.000778458351354906,
+            0.0007860714324517569,
+            0.0007819137297308378,
+            0.0007866122432214734
+          ],
+          "inner_repetitions": {
+            "loop": 7,
+            "fused": 37
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.000887346000126854,
+          "fused_workspace_bytes": 750464,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 175488,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 64,
+            "fused": 8,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 9.774659121671288e-05,
+          "loop_seconds_per_vector": 0.0005345563392893382,
+          "native_serial_control": {
+            "loop_seconds": 0.0032742285000040283,
+            "fused_seconds": 0.0007929934999992838,
+            "speedup": 4.12894746300819,
+            "loop_min_seconds": 0.003226794999932281,
+            "fused_min_seconds": 0.0007635172058893231,
+            "loop_samples_seconds": [
+              0.0032742285000040283,
+              0.0033479844998964836,
+              0.003241238624923426,
+              0.003304811000020891,
+              0.0032526341250331825,
+              0.0032974777500385244,
+              0.003226794999932281
+            ],
+            "fused_samples_seconds": [
+              0.0007992358823685208,
+              0.0007635172058893231,
+              0.0007929934999992838,
+              0.0007684279411852698,
+              0.0007931752647089204,
+              0.0007789952353103966,
+              0.0008006925000057998
+            ],
+            "inner_repetitions": {
+              "loop": 8,
+              "fused": 34
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 16,
+          "loop_seconds": 0.00914089733335762,
+          "fused_seconds": 0.0010986348636585965,
+          "speedup": 8.320232349915829,
+          "loop_min_seconds": 0.008757370000239462,
+          "fused_min_seconds": 0.001072525772707939,
+          "loop_samples_seconds": [
+            0.009338885666693386,
+            0.009550628999932087,
+            0.00914089733335762,
+            0.009078549333329041,
+            0.008757370000239462,
+            0.009265432333146842,
+            0.008848850333379232
+          ],
+          "fused_samples_seconds": [
+            0.0011213670454708335,
+            0.0011142043182107127,
+            0.001072525772707939,
+            0.0010986348636585965,
+            0.0011332081363351872,
+            0.0010910774545581344,
+            0.0010811138181452407
+          ],
+          "inner_repetitions": {
+            "loop": 3,
+            "fused": 22
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0013219219999882625,
+          "fused_workspace_bytes": 1500928,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 350976,
+          "fused_seconds_per_vector": 6.866467897866228e-05,
+          "loop_seconds_per_vector": 0.0005713060833348512
+        },
+        {
+          "R": 32,
+          "loop_seconds": 0.017180802000439144,
+          "fused_seconds": 0.0014967803529490245,
+          "speedup": 11.478505825246001,
+          "loop_min_seconds": 0.016900087000067288,
+          "fused_min_seconds": 0.0014238735881971318,
+          "loop_samples_seconds": [
+            0.01701924200006033,
+            0.017034135999892897,
+            0.017754425000021,
+            0.017879818999972485,
+            0.017180802000439144,
+            0.02393206899978395,
+            0.016900087000067288
+          ],
+          "fused_samples_seconds": [
+            0.0014955603529575884,
+            0.0014238735881971318,
+            0.0014820021176145768,
+            0.0014967803529490245,
+            0.0022792945882268694,
+            0.0025639913529791076,
+            0.0015455415294341305
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 17
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.0028750519995810464,
+          "fused_workspace_bytes": 3001856,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 701952,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 256,
+            "fused": 8,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 4.6774386029657014e-05,
+          "loop_seconds_per_vector": 0.0005369000625137232,
+          "native_serial_control": {
+            "loop_seconds": 0.013264155000342726,
+            "fused_seconds": 0.001506050333288537,
+            "speedup": 8.807245486530169,
+            "loop_min_seconds": 0.012889798999822233,
+            "fused_min_seconds": 0.0014910681999632895,
+            "loop_samples_seconds": [
+              0.01324162199989587,
+              0.013779323500330065,
+              0.013311534999957075,
+              0.013244601499991404,
+              0.013264155000342726,
+              0.01337398649957322,
+              0.012889798999822233
+            ],
+            "fused_samples_seconds": [
+              0.0014910681999632895,
+              0.0015009141333697093,
+              0.001538593466708941,
+              0.0015126761333400889,
+              0.0014921084666639217,
+              0.0015241430000363229,
+              0.001506050333288537
+            ],
+            "inner_repetitions": {
+              "loop": 2,
+              "fused": 15
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 64,
+          "loop_seconds": 0.036841254999671946,
+          "fused_seconds": 0.0025051251665596888,
+          "speedup": 14.706352996431862,
+          "loop_min_seconds": 0.03473775099973864,
+          "fused_min_seconds": 0.002234005499910078,
+          "loop_samples_seconds": [
+            0.043474097000398615,
+            0.03559095799937495,
+            0.03473775099973864,
+            0.0370433870002671,
+            0.03493595500003721,
+            0.037221493999823,
+            0.036841254999671946
+          ],
+          "fused_samples_seconds": [
+            0.0025159240000599916,
+            0.002234005499910078,
+            0.0025051251665596888,
+            0.002455043166719406,
+            0.002659046499957185,
+            0.0023748396667239526,
+            0.0025482633333619256
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 6
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.003907454999534821,
+          "fused_workspace_bytes": 6003712,
+          "original_loop_workspace_bytes": 21936,
+          "input_output_bytes": 1403904,
+          "fused_seconds_per_vector": 3.914258072749514e-05,
+          "loop_seconds_per_vector": 0.0005756446093698742
+        }
+      ],
+      "peak_process_rss_bytes_so_far": 75612160,
+      "python_to_c_calls_per_scalar_product": 8
+    },
+    {
+      "name": "square24_real",
+      "kind": "square",
+      "a": [
+        6,
+        0
+      ],
+      "b": [
+        0,
+        4
+      ],
+      "nup": 12,
+      "kindex": 0,
+      "flip": 1,
+      "sites": 24,
+      "momentum": [
+        0.0,
+        0.0
+      ],
+      "irrep": "X0",
+      "point_ops": [
+        "E"
+      ],
+      "dtype": "float64",
+      "dimension": 56664,
+      "group_order": 48,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          12,
+          14,
+          16
+        ],
+        [
+          1,
+          3,
+          5,
+          13,
+          15,
+          17
+        ],
+        [
+          6,
+          8,
+          10,
+          18,
+          20,
+          22
+        ],
+        [
+          7,
+          9,
+          11,
+          19,
+          21,
+          23
+        ]
+      ],
+      "layouts": {
+        "(0, 1)": 126326,
+        "(0, 2)": 118802,
+        "(0, 3)": 118802
+      },
+      "engine_setup_seconds": 0.19158849399991595,
+      "conversion_table_bytes": 3859554,
+      "scalar_layout_workspace_bytes": 2021216,
+      "batches": [
+        {
+          "R": 1,
+          "loop_seconds": 0.0033400867499722153,
+          "fused_seconds": 0.0037649697500228285,
+          "speedup": 0.8871483628658539,
+          "loop_min_seconds": 0.0030365973750576813,
+          "fused_min_seconds": 0.0036033993750379523,
+          "loop_samples_seconds": [
+            0.003101045499988686,
+            0.004076054000051954,
+            0.0030365973750576813,
+            0.0030576933750126045,
+            0.0033400867499722153,
+            0.003596048500071447,
+            0.003404165999995712
+          ],
+          "fused_samples_seconds": [
+            0.006376656750035181,
+            0.0063618222499144395,
+            0.0036033993750379523,
+            0.003670185124974523,
+            0.0037649697500228285,
+            0.003708288750090105,
+            0.0038293320000093445
+          ],
+          "inner_repetitions": {
+            "loop": 8,
+            "fused": 8
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.003945127000406501,
+          "fused_workspace_bytes": 2021216,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 906624,
+          "production_backend": "cpu_scalar_layout",
+          "forced_fused_for_control": true,
+          "python_to_c_calls": {
+            "original_loop": 30,
+            "fused": 30,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0037649697500228285,
+          "loop_seconds_per_vector": 0.0033400867499722153,
+          "scalar_dispatch": {
+            "loop_seconds": 0.0034000160000384008,
+            "fused_seconds": 0.0034128909000173736,
+            "speedup": 0.9962275676673675,
+            "loop_min_seconds": 0.0030820289999206173,
+            "fused_min_seconds": 0.0031141130000833074,
+            "loop_samples_seconds": [
+              0.0030820289999206173,
+              0.0033940662222246626,
+              0.0034389957777926205,
+              0.004338078111080297,
+              0.003274682666718339,
+              0.0034000160000384008,
+              0.0035083534443805953
+            ],
+            "fused_samples_seconds": [
+              0.0035365400000046065,
+              0.0034128909000173736,
+              0.003320846399947186,
+              0.0031141130000833074,
+              0.003223116599929199,
+              0.003496553999957541,
+              0.0035426658000687894
+            ],
+            "inner_repetitions": {
+              "loop": 9,
+              "fused": 10
+            },
+            "workspace_bytes": 0
+          },
+          "native_serial_control": {
+            "loop_seconds": 0.0028619000909615847,
+            "fused_seconds": 0.00384413871428738,
+            "speedup": 0.7444840843866684,
+            "loop_min_seconds": 0.0025910395454709283,
+            "fused_min_seconds": 0.003517493571442693,
+            "loop_samples_seconds": [
+              0.0028619000909615847,
+              0.0029236500908651083,
+              0.002706612454527534,
+              0.002608656454537016,
+              0.0025910395454709283,
+              0.003021890999992717,
+              0.002875072181847248
+            ],
+            "fused_samples_seconds": [
+              0.004254206714254646,
+              0.0039059839999546447,
+              0.00384413871428738,
+              0.003517493571442693,
+              0.0037268345714827384,
+              0.0036796294286562314,
+              0.003931578999981866
+            ],
+            "inner_repetitions": {
+              "loop": 11,
+              "fused": 7
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 2,
+          "loop_seconds": 0.006163749333306138,
+          "fused_seconds": 0.0047135878332179955,
+          "speedup": 1.3076555590771943,
+          "loop_min_seconds": 0.005905504999949092,
+          "fused_min_seconds": 0.004601933000079346,
+          "loop_samples_seconds": [
+            0.009836423666759705,
+            0.005934517333116673,
+            0.006163749333306138,
+            0.006222571666512522,
+            0.005905504999949092,
+            0.006390510666581879,
+            0.005952730666649586
+          ],
+          "fused_samples_seconds": [
+            0.010435449333272118,
+            0.005380926500038186,
+            0.004641292166676673,
+            0.004601933000079346,
+            0.004753012000037415,
+            0.004607776500051841,
+            0.0047135878332179955
+          ],
+          "inner_repetitions": {
+            "loop": 3,
+            "fused": 6
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.004825383000024885,
+          "fused_workspace_bytes": 4042432,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 1813248,
+          "fused_seconds_per_vector": 0.0023567939166089977,
+          "loop_seconds_per_vector": 0.003081874666653069
+        },
+        {
+          "R": 4,
+          "loop_seconds": 0.012572862000070018,
+          "fused_seconds": 0.007720634500401502,
+          "speedup": 1.6284752243376086,
+          "loop_min_seconds": 0.01227673900029913,
+          "fused_min_seconds": 0.007202426999810996,
+          "loop_samples_seconds": [
+            0.01332874650006488,
+            0.01227673900029913,
+            0.012289717999919958,
+            0.012663243499901,
+            0.012385157500375499,
+            0.012572862000070018,
+            0.013472506499965675
+          ],
+          "fused_samples_seconds": [
+            0.007720634500401502,
+            0.007942834499772289,
+            0.007663310999760142,
+            0.0077022524997119035,
+            0.007723309000084555,
+            0.007202426999810996,
+            0.008535520999885193
+          ],
+          "inner_repetitions": {
+            "loop": 2,
+            "fused": 2
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.01049126499947306,
+          "fused_workspace_bytes": 8084864,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 3626496,
+          "fused_seconds_per_vector": 0.0019301586251003755,
+          "loop_seconds_per_vector": 0.0031432155000175044
+        },
+        {
+          "R": 8,
+          "loop_seconds": 0.028576466999766126,
+          "fused_seconds": 0.021935750000011467,
+          "speedup": 1.3027348962196956,
+          "loop_min_seconds": 0.027867891999449057,
+          "fused_min_seconds": 0.019828114999654645,
+          "loop_samples_seconds": [
+            0.028269933999581554,
+            0.029468429000189644,
+            0.02890154399938183,
+            0.028576466999766126,
+            0.029095378999954846,
+            0.027867891999449057,
+            0.027977996999652532
+          ],
+          "fused_samples_seconds": [
+            0.021935750000011467,
+            0.02648515700002463,
+            0.0218390879999788,
+            0.02095414500035986,
+            0.02248855400011962,
+            0.022791139999753796,
+            0.019828114999654645
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.026365871999587398,
+          "fused_workspace_bytes": 16169728,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 7252992,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 240,
+            "fused": 30,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.0027419687500014334,
+          "loop_seconds_per_vector": 0.0035720583749707657,
+          "native_serial_control": {
+            "loop_seconds": 0.024065908999546082,
+            "fused_seconds": 0.022108455000307004,
+            "speedup": 1.088538706083799,
+            "loop_min_seconds": 0.022793223000007856,
+            "fused_min_seconds": 0.020101338000131364,
+            "loop_samples_seconds": [
+              0.024929150999923877,
+              0.024529733000235865,
+              0.024065908999546082,
+              0.02465584800029319,
+              0.023558140999739408,
+              0.02347658100006811,
+              0.022793223000007856
+            ],
+            "fused_samples_seconds": [
+              0.026092965999851003,
+              0.02310774699981266,
+              0.02199747099984961,
+              0.022900681999999506,
+              0.022108455000307004,
+              0.020101338000131364,
+              0.020495728999776475
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 1
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 16,
+          "loop_seconds": 0.05517718600003718,
+          "fused_seconds": 0.0386242790000324,
+          "speedup": 1.4285622263652065,
+          "loop_min_seconds": 0.05290989900004206,
+          "fused_min_seconds": 0.035664050000377756,
+          "loop_samples_seconds": [
+            0.05872116399950755,
+            0.05456081899956189,
+            0.05620299600013823,
+            0.05518381700039754,
+            0.0549123070004498,
+            0.05517718600003718,
+            0.05290989900004206
+          ],
+          "fused_samples_seconds": [
+            0.0386242790000324,
+            0.04002581199983979,
+            0.035664050000377756,
+            0.03808566600037011,
+            0.040692653999940376,
+            0.03869352999936382,
+            0.03805066400036594
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.03855983700032084,
+          "fused_workspace_bytes": 32339456,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 14505984,
+          "fused_seconds_per_vector": 0.002414017437502025,
+          "loop_seconds_per_vector": 0.003448574125002324
+        },
+        {
+          "R": 32,
+          "loop_seconds": 0.14380136800082255,
+          "fused_seconds": 0.07447914800013677,
+          "speedup": 1.9307601102063958,
+          "loop_min_seconds": 0.12756755899954442,
+          "fused_min_seconds": 0.069074484000339,
+          "loop_samples_seconds": [
+            0.13504236299922923,
+            0.13253297600022051,
+            0.12756755899954442,
+            0.14380136800082255,
+            0.16762506000031863,
+            0.14598737899996195,
+            0.1628791060002186
+          ],
+          "fused_samples_seconds": [
+            0.07068301399976917,
+            0.07447914800013677,
+            0.069074484000339,
+            0.0723309729992252,
+            0.07746294400021725,
+            0.07459283600019262,
+            0.0797138409998297
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.08196073100043577,
+          "fused_workspace_bytes": 64678912,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 29011968,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 960,
+            "fused": 30,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.002327473375004274,
+          "loop_seconds_per_vector": 0.004493792750025705,
+          "native_serial_control": {
+            "loop_seconds": 0.11016664100043272,
+            "fused_seconds": 0.07104668100055278,
+            "speedup": 1.550623328900833,
+            "loop_min_seconds": 0.10482451999996556,
+            "fused_min_seconds": 0.06771937800021988,
+            "loop_samples_seconds": [
+              0.11016664100043272,
+              0.11503571400044166,
+              0.10580683700027294,
+              0.11643715999980486,
+              0.11144188500020391,
+              0.10979140700055723,
+              0.10482451999996556
+            ],
+            "fused_samples_seconds": [
+              0.06819721200008644,
+              0.07267535099981615,
+              0.06861744099933276,
+              0.0722165329998461,
+              0.08206066900038422,
+              0.07104668100055278,
+              0.06771937800021988
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 1
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 64,
+          "loop_seconds": 0.2615699330008283,
+          "fused_seconds": 0.15346257300006982,
+          "speedup": 1.7044542384983294,
+          "loop_min_seconds": 0.24865569500070706,
+          "fused_min_seconds": 0.14269770900045842,
+          "loop_samples_seconds": [
+            0.30272906400023203,
+            0.27086304600015865,
+            0.2721426070002053,
+            0.24865569500070706,
+            0.2524677370001882,
+            0.2568858619997627,
+            0.2615699330008283
+          ],
+          "fused_samples_seconds": [
+            0.16232504999970843,
+            0.15346257300006982,
+            0.1630310170003213,
+            0.15691630400033318,
+            0.14269770900045842,
+            0.14286270899992815,
+            0.1468393509994712
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.207112645000052,
+          "fused_workspace_bytes": 129357824,
+          "original_loop_workspace_bytes": 906624,
+          "input_output_bytes": 58023936,
+          "fused_seconds_per_vector": 0.002397852703126091,
+          "loop_seconds_per_vector": 0.004087030203137942
+        }
+      ],
+      "peak_process_rss_bytes_so_far": 389545984,
+      "python_to_c_calls_per_scalar_product": 30
+    },
+    {
+      "name": "kagome24_real",
+      "kind": "kagome",
+      "a": [
+        4,
+        0
+      ],
+      "b": [
+        0,
+        2
+      ],
+      "nup": 12,
+      "kindex": 0,
+      "flip": 1,
+      "sites": 24,
+      "momentum": [
+        0.0,
+        0.0
+      ],
+      "irrep": "X0",
+      "point_ops": [
+        "E"
+      ],
+      "dtype": "float64",
+      "dimension": 169972,
+      "group_order": 16,
+      "parts": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ]
+      ],
+      "layouts": {
+        "(0, 1)": 255008,
+        "(0, 2)": 255008,
+        "(1, 2)": 255008
+      },
+      "engine_setup_seconds": 0.22164930599956278,
+      "conversion_table_bytes": 7394532,
+      "scalar_layout_workspace_bytes": 4080128,
+      "batches": [
+        {
+          "R": 1,
+          "loop_seconds": 0.03860587100007251,
+          "fused_seconds": 0.03890945900002407,
+          "speedup": 0.9921975784872421,
+          "loop_min_seconds": 0.03737567999996827,
+          "fused_min_seconds": 0.03865948200018465,
+          "loop_samples_seconds": [
+            0.040015339000092354,
+            0.03817268399961904,
+            0.04914320799980487,
+            0.03860587100007251,
+            0.03876438600036636,
+            0.03737567999996827,
+            0.03794412599927455
+          ],
+          "fused_samples_seconds": [
+            0.03890945900002407,
+            0.038996467999822926,
+            0.06810833199961053,
+            0.05330941699958203,
+            0.03888895899945055,
+            0.03865948200018465,
+            0.03887211399978696
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.04063167799995426,
+          "fused_workspace_bytes": 4080128,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 2719552,
+          "production_backend": "cpu_scalar_layout",
+          "forced_fused_for_control": true,
+          "python_to_c_calls": {
+            "original_loop": 21,
+            "fused": 21,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.03890945900002407,
+          "loop_seconds_per_vector": 0.03860587100007251,
+          "scalar_dispatch": {
+            "loop_seconds": 0.038582568000492756,
+            "fused_seconds": 0.039358961999823805,
+            "speedup": 0.9802740224873175,
+            "loop_min_seconds": 0.03703491800024494,
+            "fused_min_seconds": 0.037213711000731564,
+            "loop_samples_seconds": [
+              0.03852712600019004,
+              0.03703491800024494,
+              0.037355399999796646,
+              0.03958446399974491,
+              0.038582568000492756,
+              0.0453377610001553,
+              0.051164857000003394
+            ],
+            "fused_samples_seconds": [
+              0.039358961999823805,
+              0.041371798000000126,
+              0.03772067699992476,
+              0.03909251899949595,
+              0.037213711000731564,
+              0.04872940299992479,
+              0.03980851500000426
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 1
+            },
+            "workspace_bytes": 0
+          },
+          "native_serial_control": {
+            "loop_seconds": 0.043067276000329,
+            "fused_seconds": 0.04109126399998786,
+            "speedup": 1.0480883722715788,
+            "loop_min_seconds": 0.039629079999940586,
+            "fused_min_seconds": 0.04031245700025465,
+            "loop_samples_seconds": [
+              0.04048776600029669,
+              0.040321810000023106,
+              0.04697555500024464,
+              0.043067276000329,
+              0.039629079999940586,
+              0.04798753500017483,
+              0.04379690000041592
+            ],
+            "fused_samples_seconds": [
+              0.04031245700025465,
+              0.04100791200016829,
+              0.04279973200027598,
+              0.04109126399998786,
+              0.04085169100017083,
+              0.0417278630002329,
+              0.04167659700033255
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 1
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 2,
+          "loop_seconds": 0.07930506499997136,
+          "fused_seconds": 0.04436305699982768,
+          "speedup": 1.7876375156085258,
+          "loop_min_seconds": 0.07689737100008642,
+          "fused_min_seconds": 0.04376006900020002,
+          "loop_samples_seconds": [
+            0.09360316400034208,
+            0.07689737100008642,
+            0.0799658179994367,
+            0.0800140690007538,
+            0.07930506499997136,
+            0.07787399900007586,
+            0.07806331800020416
+          ],
+          "fused_samples_seconds": [
+            0.04436305699982768,
+            0.04376006900020002,
+            0.04509328199947049,
+            0.04461109299973032,
+            0.045616442000209645,
+            0.04424154899970745,
+            0.04378069999984291
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.04609571800028789,
+          "fused_workspace_bytes": 8160256,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 5439104,
+          "fused_seconds_per_vector": 0.02218152849991384,
+          "loop_seconds_per_vector": 0.03965253249998568
+        },
+        {
+          "R": 4,
+          "loop_seconds": 0.15578322800047317,
+          "fused_seconds": 0.06113276100040821,
+          "speedup": 2.5482773140155235,
+          "loop_min_seconds": 0.1530351960000189,
+          "fused_min_seconds": 0.05833067999992636,
+          "loop_samples_seconds": [
+            0.1717387979997511,
+            0.17456513799970708,
+            0.1553061569993588,
+            0.15621782999915013,
+            0.15466020600069896,
+            0.15578322800047317,
+            0.1530351960000189
+          ],
+          "fused_samples_seconds": [
+            0.06382306300019991,
+            0.06233053699997981,
+            0.06023820700011129,
+            0.0594503780002924,
+            0.06154890299967519,
+            0.06113276100040821,
+            0.05833067999992636
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.062135119999766175,
+          "fused_workspace_bytes": 16320512,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 10878208,
+          "fused_seconds_per_vector": 0.015283190250102052,
+          "loop_seconds_per_vector": 0.03894580700011829
+        },
+        {
+          "R": 8,
+          "loop_seconds": 0.33216554499995254,
+          "fused_seconds": 0.08488130099976843,
+          "speedup": 3.9132946960940047,
+          "loop_min_seconds": 0.3148200640007417,
+          "fused_min_seconds": 0.08183827899938478,
+          "loop_samples_seconds": [
+            0.3148200640007417,
+            0.3375097170001027,
+            0.32135001299957366,
+            0.325659240999812,
+            0.34304402899942943,
+            0.33216554499995254,
+            0.3324068800002351
+          ],
+          "fused_samples_seconds": [
+            0.08488130099976843,
+            0.09393098600048688,
+            0.08383396899989748,
+            0.08183827899938478,
+            0.08752614700006234,
+            0.08472955800061754,
+            0.08489218799968512
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.1015689529995143,
+          "fused_workspace_bytes": 32641024,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 21756416,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 168,
+            "fused": 21,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.010610162624971053,
+          "loop_seconds_per_vector": 0.04152069312499407,
+          "native_serial_control": {
+            "loop_seconds": 0.3246501639996495,
+            "fused_seconds": 0.08392186799937917,
+            "speedup": 3.868481144891236,
+            "loop_min_seconds": 0.31123107799976424,
+            "fused_min_seconds": 0.08122764899962931,
+            "loop_samples_seconds": [
+              0.3412389289997009,
+              0.33287534000010055,
+              0.3246501639996495,
+              0.3173821480004335,
+              0.32793476300048496,
+              0.31123107799976424,
+              0.3125403269996241
+            ],
+            "fused_samples_seconds": [
+              0.08272714799932146,
+              0.08533251599965297,
+              0.09115556300002936,
+              0.08483352099938202,
+              0.08392186799937917,
+              0.08270663799976319,
+              0.08122764899962931
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 1
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 16,
+          "loop_seconds": 0.677035194000382,
+          "fused_seconds": 0.15982659600012994,
+          "speedup": 4.236060899400195,
+          "loop_min_seconds": 0.6551283469998452,
+          "fused_min_seconds": 0.14849657800004934,
+          "loop_samples_seconds": [
+            0.699109595999289,
+            0.677035194000382,
+            0.6825851880003029,
+            0.6566238779996638,
+            0.6956218449995504,
+            0.6558166400000118,
+            0.6551283469998452
+          ],
+          "fused_samples_seconds": [
+            0.16062731299916777,
+            0.15982659600012994,
+            0.16633162900052412,
+            0.15730489299949113,
+            0.14849657800004934,
+            0.19327945599980012,
+            0.14853994300028717
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.16169250900020415,
+          "fused_workspace_bytes": 65282048,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 43512832,
+          "fused_seconds_per_vector": 0.009989162250008121,
+          "loop_seconds_per_vector": 0.04231469962502388
+        },
+        {
+          "R": 32,
+          "loop_seconds": 1.4663228450008319,
+          "fused_seconds": 0.348404839000068,
+          "speedup": 4.208675313492261,
+          "loop_min_seconds": 1.3162576040003842,
+          "fused_min_seconds": 0.3193780580004386,
+          "loop_samples_seconds": [
+            1.4088819649996367,
+            1.3162576040003842,
+            1.408425105999413,
+            1.4663228450008319,
+            1.837890353000148,
+            1.8732506369997282,
+            1.7209081049995802
+          ],
+          "fused_samples_seconds": [
+            0.32919891700021253,
+            0.348404839000068,
+            0.3292363689997728,
+            0.3193780580004386,
+            0.35854753500007064,
+            0.44674594099979004,
+            0.36077276400010305
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.33558997199997975,
+          "fused_workspace_bytes": 130564096,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 87025664,
+          "production_backend": "cpu_fused_layout",
+          "forced_fused_for_control": false,
+          "python_to_c_calls": {
+            "original_loop": 672,
+            "fused": 21,
+            "native_serial_control": 1
+          },
+          "fused_seconds_per_vector": 0.010887651218752126,
+          "loop_seconds_per_vector": 0.045822588906275996,
+          "native_serial_control": {
+            "loop_seconds": 1.3373187460001645,
+            "fused_seconds": 0.2903172309997899,
+            "speedup": 4.6064050052927525,
+            "loop_min_seconds": 1.2646144769996681,
+            "fused_min_seconds": 0.27603115599958983,
+            "loop_samples_seconds": [
+              1.3827947509998921,
+              1.3092670960004398,
+              1.2646144769996681,
+              1.303506565999669,
+              1.387964481000381,
+              1.3628185410007063,
+              1.3373187460001645
+            ],
+            "fused_samples_seconds": [
+              0.3722651449998011,
+              0.3833323230001042,
+              0.27603115599958983,
+              0.27682520500002283,
+              0.2903172309997899,
+              0.28052417999970203,
+              0.36305679399993096
+            ],
+            "inner_repetitions": {
+              "loop": 1,
+              "fused": 1
+            },
+            "max_abs_error": 0.0
+          }
+        },
+        {
+          "R": 64,
+          "loop_seconds": 2.763438550000501,
+          "fused_seconds": 0.6409741260004012,
+          "speedup": 4.311310609749592,
+          "loop_min_seconds": 2.668951083000138,
+          "fused_min_seconds": 0.5617071010001382,
+          "loop_samples_seconds": [
+            2.7249084380000568,
+            2.952429650999875,
+            2.710261585999433,
+            2.805218302999492,
+            2.917855074999352,
+            2.763438550000501,
+            2.668951083000138
+          ],
+          "fused_samples_seconds": [
+            0.6405375809999896,
+            0.6319659989994761,
+            0.6409741260004012,
+            0.6484497189994727,
+            0.7347803969996676,
+            0.6954656850002721,
+            0.5617071010001382
+          ],
+          "inner_repetitions": {
+            "loop": 1,
+            "fused": 1
+          },
+          "max_abs_error": 0.0,
+          "first_fused_call_seconds": 0.6792582070002027,
+          "fused_workspace_bytes": 261128192,
+          "original_loop_workspace_bytes": 2719552,
+          "input_output_bytes": 174051328,
+          "fused_seconds_per_vector": 0.010015220718756268,
+          "loop_seconds_per_vector": 0.04317872734375783
+        }
+      ],
+      "peak_process_rss_bytes_so_far": 985997312,
+      "python_to_c_calls_per_scalar_product": 21
+    }
+  ],
+  "direct_tile_experiments": [
+    {
+      "case": "square24_real",
+      "R": 16,
+      "tile": 4,
+      "speedup_tiling": 0.5869878906944955,
+      "full_seconds": 0.03748374299993884,
+      "tile_seconds": 0.06385777900050016,
+      "tile_bytes": 8084864,
+      "full_bytes": 32339456,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.03748374299993884,
+        "fused_seconds": 0.06385777900050016,
+        "speedup": 0.5869878906944955,
+        "loop_min_seconds": 0.036490452000180085,
+        "fused_min_seconds": 0.0593357850002576,
+        "loop_samples_seconds": [
+          0.036490452000180085,
+          0.03754111699981877,
+          0.037531863000367593,
+          0.03748374299993884,
+          0.036666930000137654
+        ],
+        "fused_samples_seconds": [
+          0.06474627499937924,
+          0.06385777900050016,
+          0.0593357850002576,
+          0.06836571100029687,
+          0.060167969999383786
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "square24_real",
+      "R": 16,
+      "tile": 8,
+      "speedup_tiling": 0.746219005254822,
+      "full_seconds": 0.037160120000407915,
+      "tile_seconds": 0.049797874000432785,
+      "tile_bytes": 16169728,
+      "full_bytes": 32339456,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.037160120000407915,
+        "fused_seconds": 0.049797874000432785,
+        "speedup": 0.746219005254822,
+        "loop_min_seconds": 0.03563100900009886,
+        "fused_min_seconds": 0.045107265999831725,
+        "loop_samples_seconds": [
+          0.03563100900009886,
+          0.037117586999556806,
+          0.03788641699975415,
+          0.04076454599999124,
+          0.037160120000407915
+        ],
+        "fused_samples_seconds": [
+          0.045107265999831725,
+          0.04667682299987064,
+          0.049797874000432785,
+          0.0504815829999643,
+          0.05108832500081917
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "square24_real",
+      "R": 64,
+      "tile": 4,
+      "speedup_tiling": 0.5262147657108457,
+      "full_seconds": 0.15852883900060988,
+      "tile_seconds": 0.3012626199997612,
+      "tile_bytes": 8084864,
+      "full_bytes": 129357824,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.15852883900060988,
+        "fused_seconds": 0.3012626199997612,
+        "speedup": 0.5262147657108457,
+        "loop_min_seconds": 0.15153445200030546,
+        "fused_min_seconds": 0.2976327559999845,
+        "loop_samples_seconds": [
+          0.15153445200030546,
+          0.16408224899987545,
+          0.1578716029998759,
+          0.16961408099996333,
+          0.15852883900060988
+        ],
+        "fused_samples_seconds": [
+          0.3013794010003039,
+          0.3304343580002751,
+          0.2994114699995407,
+          0.2976327559999845,
+          0.3012626199997612
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "square24_real",
+      "R": 64,
+      "tile": 8,
+      "speedup_tiling": 0.6153493087024478,
+      "full_seconds": 0.15287779699974635,
+      "tile_seconds": 0.24844067400044878,
+      "tile_bytes": 16169728,
+      "full_bytes": 129357824,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.15287779699974635,
+        "fused_seconds": 0.24844067400044878,
+        "speedup": 0.6153493087024478,
+        "loop_min_seconds": 0.15269377599997824,
+        "fused_min_seconds": 0.2418330030004654,
+        "loop_samples_seconds": [
+          0.15287779699974635,
+          0.15602825099995243,
+          0.15269377599997824,
+          0.15279962200020236,
+          0.15290300299966475
+        ],
+        "fused_samples_seconds": [
+          0.2527411500004746,
+          0.24209069200060185,
+          0.26876766800069163,
+          0.24844067400044878,
+          0.2418330030004654
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "square24_real",
+      "R": 64,
+      "tile": 16,
+      "speedup_tiling": 0.8063621295844098,
+      "full_seconds": 0.15576401300040743,
+      "tile_seconds": 0.19316880999940622,
+      "tile_bytes": 32339456,
+      "full_bytes": 129357824,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.15576401300040743,
+        "fused_seconds": 0.19316880999940622,
+        "speedup": 0.8063621295844098,
+        "loop_min_seconds": 0.15373780200025067,
+        "fused_min_seconds": 0.18316725699969538,
+        "loop_samples_seconds": [
+          0.169149194000056,
+          0.154461486999935,
+          0.15576401300040743,
+          0.15873539300082484,
+          0.15373780200025067
+        ],
+        "fused_samples_seconds": [
+          0.19316880999940622,
+          0.24626972999976715,
+          0.18316725699969538,
+          0.18619580300037342,
+          0.20407759899990197
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "kagome24_real",
+      "R": 16,
+      "tile": 4,
+      "speedup_tiling": 0.5701756313610663,
+      "full_seconds": 0.16782181200051127,
+      "tile_seconds": 0.29433354000047984,
+      "tile_bytes": 16320512,
+      "full_bytes": 65282048,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.16782181200051127,
+        "fused_seconds": 0.29433354000047984,
+        "speedup": 0.5701756313610663,
+        "loop_min_seconds": 0.16481083199960267,
+        "fused_min_seconds": 0.287334252000619,
+        "loop_samples_seconds": [
+          0.16782181200051127,
+          0.16481083199960267,
+          0.17863870400015003,
+          0.16755446900060633,
+          0.17340585600049963
+        ],
+        "fused_samples_seconds": [
+          0.29433354000047984,
+          0.36278309900080785,
+          0.29263284799981193,
+          0.287334252000619,
+          0.30093689400018775
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "kagome24_real",
+      "R": 16,
+      "tile": 8,
+      "speedup_tiling": 0.7299819691455073,
+      "full_seconds": 0.16271109099943715,
+      "tile_seconds": 0.2228974110003037,
+      "tile_bytes": 32641024,
+      "full_bytes": 65282048,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.16271109099943715,
+        "fused_seconds": 0.2228974110003037,
+        "speedup": 0.7299819691455073,
+        "loop_min_seconds": 0.15507136300038837,
+        "fused_min_seconds": 0.19540551800037065,
+        "loop_samples_seconds": [
+          0.16487402499933523,
+          0.16271109099943715,
+          0.19133387100009713,
+          0.15617699899939907,
+          0.15507136300038837
+        ],
+        "fused_samples_seconds": [
+          0.2228974110003037,
+          0.24969579999924463,
+          0.22499611900002492,
+          0.20928269599971827,
+          0.19540551800037065
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "kagome24_real",
+      "R": 64,
+      "tile": 4,
+      "speedup_tiling": 0.5330587736261279,
+      "full_seconds": 0.6442510880006012,
+      "tile_seconds": 1.2085929730001226,
+      "tile_bytes": 16320512,
+      "full_bytes": 261128192,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.6442510880006012,
+        "fused_seconds": 1.2085929730001226,
+        "speedup": 0.5330587736261279,
+        "loop_min_seconds": 0.5636811280000984,
+        "fused_min_seconds": 1.1230739650000032,
+        "loop_samples_seconds": [
+          0.6442510880006012,
+          0.6180160369995065,
+          0.5636811280000984,
+          0.736154677999366,
+          0.6551080720000755
+        ],
+        "fused_samples_seconds": [
+          1.2085929730001226,
+          1.1230739650000032,
+          1.1823772959996859,
+          1.4045688790001805,
+          1.3488135150000744
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "kagome24_real",
+      "R": 64,
+      "tile": 8,
+      "speedup_tiling": 0.7336913973894897,
+      "full_seconds": 0.6234161570000651,
+      "tile_seconds": 0.8496980599993549,
+      "tile_bytes": 32641024,
+      "full_bytes": 261128192,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.6234161570000651,
+        "fused_seconds": 0.8496980599993549,
+        "speedup": 0.7336913973894897,
+        "loop_min_seconds": 0.6044019179998941,
+        "fused_min_seconds": 0.8098487039997053,
+        "loop_samples_seconds": [
+          0.6164632939999137,
+          0.6234161570000651,
+          0.6480454279999321,
+          0.714293746000294,
+          0.6044019179998941
+        ],
+        "fused_samples_seconds": [
+          0.8098487039997053,
+          0.8496980599993549,
+          0.9269829189997836,
+          1.0154398459999356,
+          0.8383240759994806
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    },
+    {
+      "case": "kagome24_real",
+      "R": 64,
+      "tile": 16,
+      "speedup_tiling": 0.7917318017943269,
+      "full_seconds": 0.6197505949994593,
+      "tile_seconds": 0.7827784529999917,
+      "tile_bytes": 65282048,
+      "full_bytes": 261128192,
+      "max_abs_error": 0.0,
+      "timing": {
+        "loop_seconds": 0.6197505949994593,
+        "fused_seconds": 0.7827784529999917,
+        "speedup": 0.7917318017943269,
+        "loop_min_seconds": 0.588488108999627,
+        "fused_min_seconds": 0.6711992829996234,
+        "loop_samples_seconds": [
+          0.6170465730001524,
+          0.588488108999627,
+          0.6197505949994593,
+          0.8759015689993248,
+          0.6263322810000318
+        ],
+        "fused_samples_seconds": [
+          0.7827784529999917,
+          0.6711992829996234,
+          0.7987762720003957,
+          0.8513105620004353,
+          0.7492878230004862
+        ],
+        "inner_repetitions": {
+          "loop": 1,
+          "fused": 1
+        }
+      }
+    }
+  ],
+  "implementation_sha256": "e5fe1f3d050dd04036af6c91998920ce1338aeca07a06cc7f7ba629d32943768",
+  "notes": [
+    "CPU R=1 uses scalar dispatch in production; forced fused R=1 measurements are retained as a negative control.",
+    "R=1,8,32 rows refreshed after final scalar dispatch; other widths measured the same fused kernels during development.",
+    "The single-C-call serial control repeats scalar expand/pair/fold and column copies without Python orchestration.",
+    "Direct strided tiling experiments were slower; they remain benchmark-only and no tile option was added to LayoutEngine."
+  ],
+  "validation": {
+    "command": "taskset -c 4 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 EDC_CACHE=/workspace/scratch/bc2766573c61/cache_batch python test_glayout_batch.py",
+    "tests_passed": 6,
+    "coverage": [
+      "real and complex sectors",
+      "R=0,1,2,3,4,8,16",
+      "accumulation",
+      "in-place and strided arrays",
+      "independent SubEngine spectra with different compact bases",
+      "Hermiticity",
+      "empty sectors",
+      "retune adding layouts",
+      "retune grows workspace with unchanged representatives",
+      "zero operator"
+    ],
+    "retune_growth_bytes": [
+      43584,
+      72256
+    ]
+  }
+}

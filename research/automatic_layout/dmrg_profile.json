@@ -1,0 +1,472 @@
+{
+  "description": "Captured exploratory cProfile summaries from the unmodified pinned DMRG engine, before implementing contraction planning. Timings are instrumented and are not used as speedup measurements.",
+  "base_revision": "18e054fea7d784183d3ea4b6be416b715d298d8f",
+  "environment": {
+    "affinity": [
+      2
+    ],
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "EDC_DMRG_THREADS": "1"
+  },
+  "capture_limit": "Top 30 functions for square24 and top 25 functions for kagome60 were printed by pstats. The full binary cProfile call graph was not saved. Values in the function tables are exactly the printed, rounded seconds.",
+  "runs": [
+    {
+      "case": "square24",
+      "lattice": "square 6x4",
+      "J2": 0.5,
+      "D": 160,
+      "seed": 0,
+      "main_sweeps": 5,
+      "warmup_sweeps": 2,
+      "energy": -12.43995726005818,
+      "info": {
+        "time": 0.2940762359994551,
+        "compile": 0.8574541300004057,
+        "products": 393,
+        "bonds": [
+          1,
+          72,
+          160,
+          160,
+          160,
+          16,
+          1
+        ],
+        "dense_multiply_adds": 321593923.0,
+        "slab_multiply_adds": 34377648.0,
+        "energies": [
+          -12.439937145706363,
+          -12.439942327675654,
+          -12.439953029575193,
+          -12.439955518504068,
+          -12.43995726005818
+        ],
+        "discarded": 4.6532666608811724e-11,
+        "t_products": 0.09306545300114522,
+        "t_svd": 0.17816941399632924,
+        "t_env": 0.01696908100075234
+      },
+      "profile_total_calls": 202417,
+      "profile_total_seconds_printed": 0.308,
+      "function_columns": [
+        "calls",
+        "self_seconds",
+        "cumulative_seconds",
+        "function"
+      ],
+      "top_functions": [
+        [
+          1,
+          0.0,
+          0.308,
+          "ground_state"
+        ],
+        [
+          7,
+          0.002,
+          0.294,
+          "sweep"
+        ],
+        [
+          35,
+          0.021,
+          0.1,
+          "move_left"
+        ],
+        [
+          35,
+          0.02,
+          0.097,
+          "move_right"
+        ],
+        [
+          77,
+          0.02,
+          0.094,
+          "solve"
+        ],
+        [
+          151,
+          0.02,
+          0.071,
+          "Plan.__init__"
+        ],
+        [
+          393,
+          0.049,
+          0.053,
+          "solve.mv"
+        ],
+        [
+          1789,
+          0.037,
+          0.048,
+          "numpy.linalg.svd"
+        ],
+        [
+          604,
+          0.009,
+          0.02,
+          "Bond.stack"
+        ],
+        [
+          1,
+          0.002,
+          0.014,
+          "DMRG.__init__"
+        ],
+        [
+          1952,
+          0.005,
+          0.012,
+          "_off"
+        ],
+        [
+          3283,
+          0.002,
+          0.01,
+          "numpy.sum"
+        ],
+        [
+          70,
+          0.004,
+          0.01,
+          "_keep"
+        ],
+        [
+          40,
+          0.008,
+          0.01,
+          "_grow_right"
+        ],
+        [
+          393,
+          0.006,
+          0.009,
+          "numpy.linalg.eigh"
+        ],
+        [
+          844,
+          0.009,
+          0.009,
+          "Bond.lookup"
+        ],
+        [
+          2798,
+          0.001,
+          0.009,
+          "numpy.cumsum"
+        ],
+        [
+          35,
+          0.007,
+          0.008,
+          "_grow_left"
+        ],
+        [
+          3283,
+          0.003,
+          0.008,
+          "numpy._wrapreduction"
+        ],
+        [
+          2873,
+          0.001,
+          0.007,
+          "numpy._wrapfunc"
+        ],
+        [
+          4075,
+          0.005,
+          0.007,
+          "_p"
+        ],
+        [
+          4274,
+          0.007,
+          0.007,
+          "numpy.ufunc.reduce"
+        ],
+        [
+          4681,
+          0.001,
+          0.007,
+          "numpy._internal.data_as"
+        ],
+        [
+          15484,
+          0.006,
+          0.006,
+          "numpy.ndarray.astype"
+        ],
+        [
+          2798,
+          0.005,
+          0.005,
+          "numpy.ndarray.cumsum"
+        ],
+        [
+          4681,
+          0.005,
+          0.005,
+          "ctypes.cast"
+        ],
+        [
+          1179,
+          0.002,
+          0.004,
+          "numpy.diag"
+        ],
+        [
+          134,
+          0.002,
+          0.004,
+          "numpy.linalg.qr"
+        ],
+        [
+          658,
+          0.002,
+          0.004,
+          "numpy.linalg.norm"
+        ],
+        [
+          2316,
+          0.002,
+          0.004,
+          "numpy.linalg._commonType"
+        ]
+      ]
+    },
+    {
+      "case": "kagome60",
+      "lattice": "YC6, 7 rings, 60 spins",
+      "J2": 0,
+      "D": 192,
+      "seed": 0,
+      "main_sweeps": 7,
+      "warmup_sweeps": 2,
+      "energy": -26.63761393614919,
+      "info": {
+        "time": 10.992543394000677,
+        "compile": 0.7164197539996167,
+        "products": 3066,
+        "bonds": [
+          1,
+          146,
+          192,
+          192,
+          192,
+          192,
+          192,
+          192,
+          192,
+          192,
+          192,
+          192,
+          64,
+          1
+        ],
+        "dense_multiply_adds": 53104590650.0,
+        "slab_multiply_adds": 7691224952.0,
+        "energies": [
+          -26.616047015357235,
+          -26.633299449484507,
+          -26.636649499365912,
+          -26.637232217227773,
+          -26.637440304480887,
+          -26.637549239275945,
+          -26.63761393614919
+        ],
+        "discarded": 6.772360450213455e-15,
+        "t_products": 9.135387742000603,
+        "t_svd": 1.2538939369942455,
+        "t_env": 0.4920748630029266
+      },
+      "profile_total_calls": 840713,
+      "profile_total_seconds_printed": 11.044,
+      "plan_calls": 457,
+      "unique_shape_keys": 233,
+      "reused_shape_calls": 224,
+      "maximum_final_local_vector_size": 160453,
+      "function_columns": [
+        "calls",
+        "self_seconds",
+        "cumulative_seconds",
+        "function"
+      ],
+      "top_functions": [
+        [
+          1,
+          0.0,
+          11.051,
+          "ground_state"
+        ],
+        [
+          9,
+          0.038,
+          10.992,
+          "sweep"
+        ],
+        [
+          225,
+          2.233,
+          9.143,
+          "solve"
+        ],
+        [
+          3066,
+          6.333,
+          6.445,
+          "solve.mv"
+        ],
+        [
+          108,
+          0.21,
+          0.935,
+          "move_left"
+        ],
+        [
+          108,
+          0.214,
+          0.876,
+          "move_right"
+        ],
+        [
+          6647,
+          0.462,
+          0.511,
+          "numpy.linalg.svd"
+        ],
+        [
+          457,
+          0.003,
+          0.281,
+          "TrackPlan.__init__"
+        ],
+        [
+          457,
+          0.083,
+          0.277,
+          "Plan.__init__"
+        ],
+        [
+          120,
+          0.244,
+          0.25,
+          "_grow_right"
+        ],
+        [
+          108,
+          0.239,
+          0.246,
+          "_grow_left"
+        ],
+        [
+          3066,
+          0.14,
+          0.184,
+          "numpy.linalg.eigh"
+        ],
+        [
+          225,
+          0.046,
+          0.147,
+          "builtins.sum"
+        ],
+        [
+          3291,
+          0.102,
+          0.102,
+          "solve.<genexpr>"
+        ],
+        [
+          14906,
+          0.096,
+          0.096,
+          "numpy.zeros"
+        ],
+        [
+          1828,
+          0.036,
+          0.076,
+          "Bond.stack"
+        ],
+        [
+          3829,
+          0.023,
+          0.066,
+          "numpy.linalg.norm"
+        ],
+        [
+          20016,
+          0.041,
+          0.059,
+          "_p"
+        ],
+        [
+          1,
+          0.008,
+          0.058,
+          "DMRG.__init__"
+        ],
+        [
+          9198,
+          0.03,
+          0.056,
+          "numpy.diag"
+        ],
+        [
+          216,
+          0.016,
+          0.043,
+          "_keep"
+        ],
+        [
+          5916,
+          0.018,
+          0.042,
+          "_off"
+        ],
+        [
+          2664,
+          0.037,
+          0.04,
+          "Bond.lookup"
+        ],
+        [
+          10462,
+          0.008,
+          0.037,
+          "numpy.sum"
+        ],
+        [
+          3829,
+          0.035,
+          0.035,
+          "numpy.ndarray.dot"
+        ]
+      ]
+    }
+  ],
+  "exploratory_paired_trial": {
+    "description": "First P/B/B/P full-solve trial; retained as a negative result. Uninstrumented, fresh engines; library compiled before timing. Same energy, sweeps, products in all runs. No 9-sweep certification implied.",
+    "case": "kagome60",
+    "D": 192,
+    "seed": 0,
+    "main_sweeps": 7,
+    "energy": -26.63761393614919,
+    "mode_order": [
+      "planned",
+      "baseline",
+      "baseline",
+      "planned"
+    ],
+    "wall_seconds": [
+      10.028943897999852,
+      9.670365308000328,
+      9.911010196000461,
+      9.761809601000095
+    ]
+  }
+}

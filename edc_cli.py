@@ -48,6 +48,11 @@
     sector Sz=1 k=0,0 irrep=X0
     solve engine=layout device=gpu       # time_product=1 adds the time of one product; fold=table|fly|scatter, expand=table|fly
                                          # (GPU: chosen by the free device memory if not given; reserve=N vectors kept free)
+                                         # CPU opt-in: layout_policy=estimated|measured searches compatible site partitions.
+                                         # expected_products=200 layout_memory_mib=512 layout_candidates=4 layout_tuning_seconds=30
+                                         # Selection/search costs are included in seconds and returned in layout_selection.
+                                         # layout_memory_mib guards construction + reserve=N vectors, not total job memory;
+                                         # later reduced-basis/Krylov vectors and observables are outside that budget.
 
     # kagome torus with inversion as its only point operation: one product through three layouts of the vector
     lattice kagome a1=3,0 a2=0,4
@@ -203,12 +208,40 @@ def _store_opts(spec):
     return dict(stored={'partial': 'partial', '1': True, '0': False}.get(sol.get('stored'), None), reserve_vectors=int(sol.get('reserve', 3)))
 
 
+def _layout_engine(spec, model, nup, cl, k, ir, flip, device, pops):
+    """Preserve the default layout path; automatic CPU selection is opt-in."""
+    sol = spec['solve']
+    policy = sol.get('layout_policy')
+    if policy is not None:
+        if device != 'cpu' or sol.get('devices'):
+            raise ValueError('layout_policy currently measures/selects CPU layouts only')
+        if sol.get('fold', 'table') != 'table' or sol.get('expand', 'table') != 'table':
+            raise ValueError('layout_policy currently supports table/table layouts only')
+        import edc_autolayout
+        engine, report = edc_autolayout.choose_layout(
+            model, nup, cl, k, ir, flip, point_ops=pops, policy=policy,
+            expected_matvecs=int(sol.get('expected_products', 200)),
+            memory_budget_bytes=int(float(sol.get('layout_memory_mib', 512))*2**20),
+            max_measured_candidates=int(sol.get('layout_candidates', 4)),
+            tuning_seconds=float(sol.get('layout_tuning_seconds', 30)),
+            reserve_vectors=int(sol.get('reserve', 4)))
+        report['reserved_vectors'] = int(sol.get('reserve', 4))
+        report['memory_budget_scope'] = ('CPU layout construction plus reserved vectors only; excludes additional '
+                                         'reduced-basis/Krylov vectors and observable allocations. Not a whole-job RSS limit.')
+        report['whole_job_memory_limit'] = False
+        engine.layout_selection_report = report
+        return engine
+    import edc_glayout
+    return edc_glayout.LayoutEngine(
+        model, nup, cl, k, ir, flip, device=device, point_ops=pops,
+        fold=sol.get('fold'), expand=sol.get('expand'),
+        reserve_vectors=int(sol.get('reserve', 4)))
+
+
 def _spin_engine(spec, mb, nup, cl, k, ir, flip, device, pops):
     """The engine of one block for scans: `solve engine=layout` (edc_glayout) or the sub engine."""
     if spec['solve'].get('engine', 'sub') == 'layout':
-        import edc_glayout
-        return edc_glayout.LayoutEngine(mb, nup, cl, k, ir, flip, device=device, point_ops=pops, fold=spec['solve'].get('fold'), expand=spec['solve'].get('expand'),
-                                        reserve_vectors=int(spec['solve'].get('reserve', 4)))
+        return _layout_engine(spec, mb, nup, cl, k, ir, flip, device, pops)
     import edc_sub
     return edc_sub.SubEngine(mb, nup, cl, k, ir, flip, device=device, point_ops=pops, **_store_opts(spec))
 
@@ -221,6 +254,8 @@ def scan_spin(spec, kind, cl, nup, k, ir, flip, device, pops=None):
     t0 = time.perf_counter()
     e = _spin_engine(spec, mb, nup, cl, k, ir, flip, device, pops)
     out = dict(dim=int(e.dim))
+    if hasattr(e, 'layout_selection_report'):
+        out['layout_selection'] = e.layout_selection_report
     if e.dim == 0:
         return dict(out, E=None)
     if sc['method'] == 'points' or e.dim <= 400:
@@ -280,10 +315,11 @@ def solve_spin(spec, kind, cl, m, nup, k, ir, flip, nev, tol, device, engine, de
         import edc_sub
         sol = spec['solve']
         if engine == 'layout':                                   # the product through layouts of the vector (edc_glayout)
-            import edc_glayout
             assert not devices, 'engine=layout: one device'
-            e = edc_glayout.LayoutEngine(m, nup, cl, k, ir, flip, device=device, point_ops=pops, fold=sol.get('fold'), expand=sol.get('expand'), reserve_vectors=int(sol.get('reserve', 4)))
+            e = _layout_engine(spec, m, nup, cl, k, ir, flip, device, pops)
             out.update(parts=e.p, layout_entries=int(sum(e.expanded.values())), table_bytes=e.stored_bytes, fold=e.fold, expand=e.expand)
+            if hasattr(e, 'layout_selection_report'):
+                out['layout_selection'] = e.layout_selection_report
         else:
             e = edc_sub.SubEngine(m, nup, cl, k, ir, flip, device=device, devices=devices, point_ops=pops, **_store_opts(spec))
         if sol.get('rule') == 'bound' and e.dim > 400 and not devices:       # several levels, stopped by an error bound
@@ -394,6 +430,11 @@ def run_layout3(spec):
 
 
 def run(spec):
+    sol = spec['solve']
+    if sol.get('layout_policy') is not None:
+        if (sol.get('engine', 'sub') != 'layout' or sol.get('method') == 'dmrg' or
+                spec['model'][0] != 'heisenberg'):
+            raise ValueError('layout_policy requires a spin Heisenberg solve with engine=layout; it cannot be ignored by another engine or method')
     if spec['solve'].get('method') == 'dmrg':
         import edc_dmrg
         return edc_dmrg.run_spec(spec)

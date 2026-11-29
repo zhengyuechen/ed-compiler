@@ -28,7 +28,9 @@ entry of a class are computed in the kernel (representative search, then a rank 
 and used for the expansion and the fold of that class.  On a GPU the engine takes the fastest combination that fits in
 the free device memory beside `reserve_vectors` vectors.  With the scatter fold a product is not bit-reproducible (the
 order of the atomic additions varies), so a replayed Lanczos run can differ from the run;
-edc_hubbard_sym.ground_state_vector checks the residual of the replayed vector and repairs it.  Limits: double precision; one device; fields are not written; one vector per pass; M-th roots of unity with
+edc_hubbard_sym.ground_state_vector checks the residual of the replayed vector and repairs it.  CPU batched products
+share the expansion/fold mappings across interleaved vectors and apply each pair transition to all columns together;
+GPU batched products currently use repeated scalar products.  Limits: double precision; one device; fields are not written; M-th roots of unity with
 M <= 256 as characters; layouts of fewer than 2^32 entries.
 
 Measured (one H100, kagome 36 sites (2,2),(-2,4)): 3 to 10 times the on-the-fly product of SubEngine, equal to
@@ -171,7 +173,41 @@ void fold(const T* Y, T* y, const uint32_t* F, const CODE_T* FC, const T* TF, in
     #pragma omp parallel for schedule(static)
     for (int64_t r = 0; r < n; r++) y[r] += TF[FC[r]] * Y[F[r]];
 }
+// Batch columns are adjacent: one mapping and phase lookup serves all R vectors.
+// pair() already streams adjacent columns; passing M*R applies it to the batch.
+void expand_batch(const T* restrict x, T* restrict X, const uint32_t* P,
+                  const CODE_T* PC, const T* TE, int64_t n, int64_t dim, int64_t R) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) {
+        int64_t j = P[i]; T* dst = X + i * R;
+        if (j < dim) {
+            const T phase = TE[PC[i]]; const T* src = x + j * R;
+            for (int64_t r = 0; r < R; r++) dst[r] = phase * src[r];
+        } else {
+            for (int64_t r = 0; r < R; r++) dst[r] = 0;
+        }
+    }
+}
+void fold_batch(const T* restrict Y, T* restrict y, const uint32_t* F,
+                const CODE_T* FC, const T* TF, int64_t n, int64_t R) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) {
+        const T phase = TF[FC[i]]; const T* src = Y + (int64_t)F[i] * R; T* dst = y + i * R;
+        for (int64_t r = 0; r < R; r++) dst[r] += phase * src[r];
+    }
+}
 '''
+
+
+def _cpu_library(real, code_dtype):
+    """Prepare the shared CPU kernels, independently of a layout's tables."""
+    code_dtype = np.dtype(code_dtype)
+    if code_dtype not in (np.dtype(np.uint8), np.dtype(np.uint16)):
+        raise ValueError('layout engine: phase codes must be uint8 or uint16')
+    src = CSRC.replace('TYPE', 'double' if real else 'double _Complex')
+    src = src.replace('CODE_T', 'uint8_t' if code_dtype == np.dtype(np.uint8) else 'uint16_t')
+    lib, _, _ = edc.compile_source(src, 'glay')
+    return lib
 
 
 def candidate_parts(cl, max_spectator_bits=24):
@@ -352,8 +388,7 @@ class LayoutEngine:
                            MCODE=xp.asarray(self._mcode.astype(np.int32)), WCAT=self.WCAT.astype(np.uint32), WOFF=self.WOFF.astype(np.int64),
                            OFFT=xp.asarray(self._OFFT_np.reshape(-1).astype(np.int32)), PH=self._kPH, SIDX=self._SIDX.astype(np.int32))
         else:
-            src = CSRC.replace('TYPE', 'double' if self.real else 'double _Complex').replace('CODE_T', 'uint8_t' if self._ctype is np.uint8 else 'uint16_t')
-            self._clib, _, _ = edc.compile_source(src, 'glay')
+            self._clib = _cpu_library(self.real, self._ctype)
         log(f'layout engine: {p} parts of {w} sites, group {nG}, dimension {dim:,d}; home layout {H.nexp:,d} entries; {time.perf_counter()-t0:.1f} s')
         for q in sorted(self._bs):
             self._layout(q)
@@ -643,7 +678,27 @@ class LayoutEngine:
         return lambda x, y, accumulate=False: self._product(bs, x, y, accumulate)
 
     def batched(self, R):
-        """Y (+)= H X for R vectors stored interleaved, shape (dim, R): one vector after the other."""
+        """Y (+)= H X, shape (dim, R), in this engine's compact basis.
+
+        CPU: expand/fold each mapping once for all R columns; the compiled pair
+        product streams the combined spectator/batch columns.  Two work buffers
+        of R times the largest layout are allocated on first use and reused.
+        R=1 dispatches to scalar matvec without additional layout work buffers.
+        The returned callable exposes workspace_bytes (required bytes) and
+        allocated_workspace_bytes; neither includes caller-owned X/Y or the
+        engine's scalar buffers.  A retune can increase that requirement.
+
+        Strided CPU arrays are copied through contiguous work arrays, and an
+        overlapping input is copied before writing the output.  These extra
+        transient copies are not included in workspace_bytes.  GPU keeps the
+        existing repeated-scalar implementation.
+        """
+        from operator import index
+        R = index(R)
+        if R < 0:
+            raise ValueError('layout engine: batch width must be nonnegative')
+        if self.device == 'cpu':
+            return self._batched_cpu(R)
         xp = self.xp; tx = xp.empty(self.dim, self.dtype); ty = xp.empty(self.dim, self.dtype)
 
         def apply(X, Y, accumulate=False):
@@ -655,6 +710,63 @@ class LayoutEngine:
                 else:
                     Y[:, r] = ty
             return Y
+        return apply
+
+    def _batched_cpu(self, R, scalar_one=True):
+        """Compiled multivector path; scalar matvec and its buffers are unchanged."""
+        lib = self._clib; ptr = lambda a: a.ctypes.data_as(ctypes.c_void_p); i64 = ctypes.c_int64
+        itemsize = np.dtype(self.dtype).itemsize; buffers = [None, None]
+        scalar = scalar_one and R == 1
+
+        def required_entries():
+            return R * max((self._tables(q).nexp for q in self._bs), default=0) if self.dim and not scalar else 0
+
+        def apply(X, Y, accumulate=False):
+            if X.shape != (self.dim, R) or Y.shape != (self.dim, R):
+                raise ValueError(f'layout engine: batch arrays must have shape {(self.dim, R)}')
+            if not Y.flags.writeable:
+                raise ValueError('layout engine: batch output is read-only')
+            # Match the old column copies' conversions without handing a
+            # strided or incorrectly typed buffer to the C kernels.
+            x = np.ascontiguousarray(X, dtype=self.dtype)
+            y = Y if Y.flags.c_contiguous and Y.dtype == self.dtype else np.array(Y, dtype=self.dtype, order='C', copy=True)
+            if np.may_share_memory(x, y):
+                x = x.copy()
+            if scalar:
+                self.matvec(x.reshape(self.dim), y.reshape(self.dim), accumulate)
+                if y is not Y:
+                    Y[...] = y
+                return Y
+            if not accumulate:
+                y[...] = 0
+            entries = required_entries()
+            apply.workspace_bytes = 2 * entries * itemsize
+            if self.dim and R:
+                if buffers[0] is None or buffers[0].size < entries:
+                    buffers[:] = [None, None]
+                    buffers[:] = [np.empty(entries, self.dtype), np.empty(entries, self.dtype)]
+                apply.allocated_workspace_bytes = sum(a.nbytes for a in buffers)
+                for q in sorted(self._bs):
+                    lay = self._layout(q); b = self._bs[q]; n = lay.nexp
+                    xb, yb = buffers[0][:n*R], buffers[1][:n*R]
+                    lib.expand_batch(ptr(x), ptr(xb), ptr(lay.P), ptr(lay.PC), ptr(self._TE), i64(n), i64(self.dim), i64(R))
+                    for n2 in range(self.P2):
+                        nrow, Mc = int(self._NROW[n2]), int(lay._Mc[n2])
+                        if nrow and Mc:
+                            b0 = int(lay._BASE[n2]) * R; cnt = nrow * Mc * R
+                            xc, yc = xb[b0:b0+cnt], yb[b0:b0+cnt]
+                            lib.pair(ptr(xc), ptr(yc), ptr(self._kW[n2]), ptr(self._kOFF[n2]), ptr(self._kIDX),
+                                     ptr(b['MASK']), ptr(b['JXY']), ptr(b['JZ']), ctypes.c_int(b['nb']),
+                                     i64(Mc*R), i64(nrow), ctypes.c_int(self.w), ctypes.c_double(b['dsum']))
+                    for F, FC in zip(lay.F, lay.FC):
+                        lib.fold_batch(ptr(yb), ptr(y), ptr(F), ptr(FC), ptr(self._TF), i64(self.dim), i64(R))
+            if y is not Y:
+                Y[...] = y
+            return Y
+
+        apply.backend = 'cpu_scalar_layout' if scalar else 'cpu_fused_layout'
+        apply.workspace_bytes = 2 * required_entries() * itemsize
+        apply.allocated_workspace_bytes = 0
         return apply
 
     def _relabel(self, model):

@@ -5,6 +5,7 @@
     couplings J1=1 J2=0.5                # J2 on the diagonals (square only); Delta=0.8: XXZ anisotropy
     sector Sz=0 k=0                      # k: momentum around the cylinder in units of pi (k = 2 K / Ly, K integer)
     solve method=dmrg D=512              # sweeps=9 (after two warm-up sweeps at D/4, D/2)  labels=sz,k (default) | sz   seed=0
+                                         # contraction=cached | planned: bounded shape reuse, with optional slab specialization; default baseline
                                          # tol=3e-5: relative residual of the eigensolver on one layer (a thirtieth
                                          # of it in the closing sweeps)
 
@@ -360,7 +361,7 @@ class Model:
 C_BODY = r'''
 typedef struct { int nL, nR, S, sk, bl, br, NTL, NTR, NTLq, NTRp, NNL, NNR, NTH; const int *DL, *DR, *cst, *rst, *cw, *rh, *ul, *mr, *C, *R;
                  const int64_t *Moff, *Uoff; const int *srcL, *wstL, *WL, *srcR, *wstR, *WR, *srcLq, *wstLq, *WLq, *srcRp, *wstRp, *WRp;
-                 const int64_t *LHoff, *GLoff, *RHoff, *GRoff, *Qoff, *Poff; const double *cfth; } plan_t;
+                 const int64_t *LHoff, *GLoff, *RHoff, *GRoff, *Qoff, *Poff; const double *cfth; void *contract; } plan_t;
 typedef void (*dgemm_t)(const char*, const char*, const int*, const int*, const int*, const double*, const double*, const int*,
                         const double*, const int*, const double*, double*, const int*);
 static dgemm_t dgemm_f; static double n_gemm = 0.0, n_slab = 0.0;
@@ -378,11 +379,79 @@ static void gemm(int ta, int tb, int m, int n, int k, double alpha, const double
   dgemm_f(tb ? "T" : "N", ta ? "T" : "N", &n, &m, &k, &alpha, B, &ldb, A, &lda, &beta, C, &ldc);
 }
 
+/* Shape-dependent sparse slab schedules.  Tensor values and environments are never cached.
+   Records retain the original term/element order, so floating-point additions are unchanged. */
+typedef struct { int64_t src, dst; int rows, width, src_stride, dst_stride; double value, scaled; } slab_t;
+typedef struct { int64_t *lp, *rp; slab_t *left, *right; double *lw, *rw; } contract_t;
+
+static int64_t slab_schedule(const plan_t *p, int right, int64_t *ptr, slab_t *out, double *work) {
+  int nq = right ? p->nR : p->nL, NT = right ? p->NTR : p->NTL, kind = right ? p->br : p->bl;
+  int64_t ne = 0; ptr[0] = 0;
+  if (!NT) { for (int q = 0; q < nq; q++) { ptr[q+1] = 0; work[q] = 0.0; } return 0; }
+  const int *OP = right ? XPb[kind] : YPb[kind], *OO = right ? XOb[kind] : YOb[kind], *OI = right ? XIb[kind] : YIb[kind];
+  const double *OV = right ? XVb[kind] : YVb[kind], *CF = right ? XFb[kind] : YFb[kind];
+  for (int q = 0; q < nq; q++) {
+    work[q] = 0.0;
+    for (int t = 0; t < NT; t++) {
+      int qs = (right ? p->srcR : p->srcL)[q*NT+t]; if (qs < 0) continue;
+      int D = (right ? p->DR : p->DL)[qs]; if (!D) continue;
+      int w0 = (right ? p->wstR : p->wstL)[q*NT+t];
+      for (int e = OP[t]; e < OP[t+1]; e++) {
+        int a = (right ? p->rst : p->cst)[qs*p->S+OI[e]], b = (right ? p->rst : p->cst)[q*p->S+OO[e]];
+        if (a < 0 || b < 0) continue;
+        int h = right ? p->rh[qs*p->S+OI[e]] : D, w = right ? D : p->cw[qs*p->S+OI[e]];
+        if (out) {
+          slab_t *z = out + ne;
+          z->src = right ? p->Uoff[qs]+(int64_t)a*D : p->Moff[qs]+a;
+          z->dst = right ? (int64_t)b*p->WR[q]+w0 : (int64_t)w0*p->C[q]+b;
+          z->rows = h; z->width = w; z->src_stride = right ? D : p->C[qs]; z->dst_stride = right ? p->WR[q] : p->C[q];
+          z->value = OV[e]; z->scaled = CF[t]*OV[e];
+        }
+        ne++; work[q] += (double)h*w;
+      }
+    }
+    ptr[q+1] = ne;
+  }
+  return ne;
+}
+void free_contract(void *vp) {
+  contract_t *c = (contract_t*)vp; if (!c) return;
+  free(c->lp); free(c->rp); free(c->left); free(c->right); free(c->lw); free(c->rw); free(c);
+}
+/* A caller-owned memory limit makes specialization optional even for unusually large layer bases. */
+int64_t prepare_contract(plan_t *p, int64_t limit) {
+  if (p->contract) return 0;
+  contract_t *c = (contract_t*)calloc(1, sizeof(contract_t)); if (!c) return 0;
+  c->lp = (int64_t*)malloc(sizeof(int64_t)*(p->nL+1)); c->rp = (int64_t*)malloc(sizeof(int64_t)*(p->nR+1));
+  c->lw = (double*)malloc(sizeof(double)*p->nL); c->rw = (double*)malloc(sizeof(double)*p->nR);
+  if (!c->lp || !c->rp || !c->lw || !c->rw) { free_contract(c); return 0; }
+  int64_t nl = slab_schedule(p, 0, c->lp, NULL, c->lw), nr = slab_schedule(p, 1, c->rp, NULL, c->rw);
+  int64_t bytes = sizeof(contract_t) + sizeof(int64_t)*(p->nL+p->nR+2) + sizeof(double)*(p->nL+p->nR) + sizeof(slab_t)*((nl ? nl : 1)+(nr ? nr : 1));
+  if (bytes > limit) { free_contract(c); return 0; }
+  c->left = (slab_t*)malloc(sizeof(slab_t)*(nl ? nl : 1)); c->right = (slab_t*)malloc(sizeof(slab_t)*(nr ? nr : 1));
+  if (!c->left || !c->right) { free_contract(c); return 0; }
+  slab_schedule(p, 0, c->lp, c->left, c->lw); slab_schedule(p, 1, c->rp, c->right, c->rw);
+  p->contract = c; return bytes;
+}
+static void scheduled_slabs(const slab_t *ops, int64_t begin, int64_t end, double work, const double *input, double *output, int scale) {
+  for (int64_t e = begin; e < end; e++) {
+    const slab_t *z = ops + e; double v = scale ? z->scaled : z->value;
+    for (int a = 0; a < z->rows; a++) {
+      const double *s = input + z->src + (int64_t)a*z->src_stride; double *d = output + z->dst + (int64_t)a*z->dst_stride;
+      for (int b = 0; b < z->width; b++) d[b] += v*s[b];
+    }
+  }
+  #pragma omp atomic
+  n_slab += work;
+}
+
 /* S^L of target left label it: (WL x C_it); block t = M_src K_t (the operator Y_t of the left bond moves column slabs) */
 static void sl_build(const plan_t *p, int it, const double *M, double *Sb, int scale) {
   int S = p->S, NT = p->NTL, Ct = p->C[it], W = p->WL[it];
   const int *YP = YPb[p->bl], *YO = YOb[p->bl], *YI = YIb[p->bl]; const double *YV = YVb[p->bl], *CF = YFb[p->bl];
   memset(Sb, 0, sizeof(double)*(size_t)W*Ct);
+  if (p->contract) { const contract_t *c = (const contract_t*)p->contract;
+    scheduled_slabs(c->left, c->lp[it], c->lp[it+1], c->lw[it], M, Sb, scale); return; }
   for (int t = 0; t < NT; t++) {
     int is = p->srcL[it*NT+t]; if (is < 0) continue;
     int Dis = p->DL[is]; if (!Dis) continue;
@@ -406,6 +475,8 @@ static void sr_build(const plan_t *p, int jt, const double *U, double *Sb, int s
   int S = p->S, NT = p->NTR, Rt = p->R[jt], W = p->WR[jt];
   const int *XP = XPb[p->br], *XO = XOb[p->br], *XI = XIb[p->br]; const double *XV = XVb[p->br], *CF = XFb[p->br];
   memset(Sb, 0, sizeof(double)*(size_t)Rt*W);
+  if (p->contract) { const contract_t *c = (const contract_t*)p->contract;
+    scheduled_slabs(c->right, c->rp[jt], c->rp[jt+1], c->rw[jt], U, Sb, scale); return; }
   for (int t = 0; t < NT; t++) {
     int js = p->srcR[jt*NT+t]; if (js < 0) continue;
     int Djs = p->DR[js]; if (!Djs) continue;
@@ -632,7 +703,8 @@ class PlanC(ctypes.Structure):
     _fields_ = [(n, ctypes.c_int) for n in ('nL', 'nR', 'S', 'sk', 'bl', 'br', 'NTL', 'NTR', 'NTLq', 'NTRp', 'NNL', 'NNR', 'NTH')] + \
                [(n, PI32) for n in ('DL', 'DR', 'cst', 'rst', 'cw', 'rh', 'ul', 'mr', 'C', 'R')] + [('Moff', PI64), ('Uoff', PI64)] + \
                [(n, PI32) for n in ('srcL', 'wstL', 'WL', 'srcR', 'wstR', 'WR', 'srcLq', 'wstLq', 'WLq', 'srcRp', 'wstRp', 'WRp')] + \
-               [(n, PI64) for n in ('LHoff', 'GLoff', 'RHoff', 'GRoff', 'Qoff', 'Poff')] + [('cfth', ctypes.POINTER(ctypes.c_double))]
+               [(n, PI64) for n in ('LHoff', 'GLoff', 'RHoff', 'GRoff', 'Qoff', 'Poff')] + \
+               [('cfth', ctypes.POINTER(ctypes.c_double)), ('contract', ctypes.c_void_p)]
 
 
 def _blas_pointer():
@@ -656,6 +728,8 @@ def library(model):
                            ('heff', [PP]+[V]*10), ('sl_apply', [PP]+[V]*6), ('sr_apply', [PP]+[V]*6),
                            ('grow_right', [PP]+[V]*9), ('grow_left', [PP]+[V]*9)):
             getattr(lib, name).argtypes = args; getattr(lib, name).restype = None
+        lib.prepare_contract.argtypes = [PP, ctypes.c_int64]; lib.prepare_contract.restype = ctypes.c_int64
+        lib.free_contract.argtypes = [V]; lib.free_contract.restype = None
         lib.set_blas(_blas_pointer()); lib.set_threads(int(os.environ.get('EDC_DMRG_THREADS', 1))); _LIBS[key] = (lib, dt)
     return _LIBS[key]
 
@@ -713,7 +787,7 @@ class Plan:
         c.NTL, c.NTR, c.NTLq, c.NTRp = (st.NT if st else 0 for st in (sL, sR, sLq, sRp))
         c.NNL = (sL.NN if sL else sLq.NN if sLq else 0); c.NNR = (sR.NN if sR else sRp.NN if sRp else 0); c.NTH = th.NT if th else 0
         assert (not th) or (sLq.NT == sLq.NN+th.NT and sRp.NT == sRp.NN+th.NT)
-        for name, typ in PlanC._fields_[13:]:
+        for name, typ in PlanC._fields_[13:-1]:
             setattr(c, name, getattr(self, name).ctypes.data_as(typ))
         self.c = c; self.ref = ctypes.byref(c)
 
@@ -723,8 +797,15 @@ def _p(a):
 
 
 class DMRG:
-    def __init__(self, model, nup, K=0, D0=2, seed=0):
+    def __init__(self, model, nup, K=0, D0=2, seed=0, contraction='baseline'):
         self.model = model; self.n = n = model.n; self.lib, self.compile_time = library(model); self.rng = rng = np.random.default_rng(seed)
+        if contraction not in ('baseline', 'cached', 'planned'):
+            raise ValueError("contraction must be 'baseline', 'cached', or 'planned'")
+        self.contraction = contraction; self._contract_planner = None
+        if contraction != 'baseline':
+            from edc_dmrg_contract import PlanFactory
+            self._contract_planner = PlanFactory(model, self.lib, specialize=contraction == 'planned')
+        self._plan = self._contract_planner if self._contract_planner else lambda r, bl, br: Plan(model, r, bl, br)
         self.sketch = 0.2                                              # sketch columns per kept state once the bond is full
         self.noise = 0.0                                               # random part added to the start of every layer solve
         self.random = 0.03                                             # random directions in the expansion, relative to the sketch:
@@ -744,12 +825,12 @@ class DMRG:
         self.LH = [None]*(n+1); self.GL = [None]*(n+1); self.RH = [None]*(n+1); self.GR = [None]*(n+1)
         self.Q = [np.zeros(1)]*(n+1); self.P = [np.zeros(1)]*(n+1)     # projected right stack of a bond (left side), left stack (right side)
         for r in range(n-1, 0, -1):                                    # random right-orthonormal start
-            C = Plan(model, r, self.bond[r], self.bond[r+1]).C
-            self.bond[r].dims[:] = np.minimum(D0, C); p = self.plan[r] = Plan(model, r, self.bond[r], self.bond[r+1])
+            C = self._plan(r, self.bond[r], self.bond[r+1]).C
+            self.bond[r].dims[:] = np.minimum(D0, C); p = self.plan[r] = self._plan(r, self.bond[r], self.bond[r+1])
             self.M[r] = np.zeros(p.size)
             for i in np.nonzero(p.DL)[0]:
                 self.M[r][p.Moff[i]:p.Moff[i+1]] = np.linalg.qr(rng.standard_normal((p.C[i], p.DL[i])))[0].T.reshape(-1)
-        p = self.plan[0] = Plan(model, 0, self.bond[0], self.bond[1]); v = rng.standard_normal(p.size); self.M[0] = v/np.linalg.norm(v)
+        p = self.plan[0] = self._plan(0, self.bond[0], self.bond[1]); v = rng.standard_normal(p.size); self.M[0] = v/np.linalg.norm(v)
         self.LH[0] = np.zeros(1); self.GL[0] = np.zeros(1); self.RH[n] = np.zeros(1); self.GR[n] = np.zeros(1)
         for r in range(n-1, 0, -1):
             self._grow_right(r)
@@ -829,7 +910,7 @@ class DMRG:
         pn = self.plan[r+1]; Mn = self.M[r+1]; old = p.DR.copy(); new = np.zeros_like(old)
         for j, k in keep.items():
             new[j] = k
-        self.bond[r+1].dims[:] = new; p2 = Plan(md, r, self.bond[r], self.bond[r+1]); pn2 = Plan(md, r+1, self.bond[r+1], self.bond[r+2])
+        self.bond[r+1].dims[:] = new; p2 = self._plan(r, self.bond[r], self.bond[r+1]); pn2 = self._plan(r+1, self.bond[r+1], self.bond[r+2])
         U2 = np.zeros(p2.size); Mn2 = np.zeros(pn2.size); kept = 0.0
         for j, (Us, s, Vh) in res.items():
             k = new[j]
@@ -862,7 +943,7 @@ class DMRG:
         pp = self.plan[r-1]; Up = np.empty(pp.size); lib.m2u(pp.ref, _p(self.M[r-1]), _p(Up)); old = p.DL.copy(); new = np.zeros_like(old)
         for i, k in keep.items():
             new[i] = k
-        self.bond[r].dims[:] = new; p2 = Plan(md, r, self.bond[r], self.bond[r+1]); pp2 = Plan(md, r-1, self.bond[r-1], self.bond[r])
+        self.bond[r].dims[:] = new; p2 = self._plan(r, self.bond[r], self.bond[r+1]); pp2 = self._plan(r-1, self.bond[r-1], self.bond[r])
         M2 = np.zeros(p2.size); Up2 = np.zeros(pp2.size); kept = 0.0
         for i, (Us, s, Vh) in res.items():
             k = new[i]
@@ -893,10 +974,12 @@ class DMRG:
 ALPHAS = [1e-2, 1e-2, 1e-3, 1e-3, 1e-4, 1e-5, 1e-6, 0.0, 0.0]
 
 
-def ground_state(model, D, nup=None, K=0, sweeps=None, alphas=None, tol=3e-5, seed=0, log=None):
-    """Lowest state with nup up spins (default: half) and momentum 2 pi K / c around the cylinder."""
+def ground_state(model, D, nup=None, K=0, sweeps=None, alphas=None, tol=3e-5, seed=0, log=None, contraction='baseline'):
+    """Lowest state with nup up spins and momentum 2 pi K / c.  ``contraction='cached'``
+    reuses bounded shape plans; ``'planned'`` also specializes sparse slab assembly.
+    Both are opt-in; the default ``'baseline'`` keeps the original numerical path."""
     nup = model.lat.N//2 if nup is None else nup
-    eng = DMRG(model, nup, K, seed=seed); c = (ctypes.c_double*2)(); eng.lib.counts(c, 1)
+    eng = DMRG(model, nup, K, seed=seed, contraction=contraction); c = (ctypes.c_double*2)(); eng.lib.counts(c, 1)
     alphas = list(alphas or ALPHAS); alphas = alphas[:sweeps] if sweeps and sweeps <= len(alphas) else alphas + [0.0]*((sweeps or 0)-len(alphas))
     t0 = time.perf_counter(); E = None
     for Dw in (max(min(D, 64), D//4), max(min(D, 64), D//2)):          # two warm-up sweeps at small bonds, with a random start
@@ -912,10 +995,12 @@ def ground_state(model, D, nup=None, K=0, sweeps=None, alphas=None, tol=3e-5, se
     info = dict(time=time.perf_counter()-t0, compile=eng.compile_time, products=eng.stats['products'], bonds=eng.bond_sizes(),
                 dense_multiply_adds=c[0], slab_multiply_adds=c[1], energies=eng.stats['energies'], discarded=eng.stats['truncation'],
                 t_products=eng.stats['t_products'], t_svd=eng.stats['t_svd'], t_env=eng.stats['t_env'])
+    if eng._contract_planner:
+        info['contraction_plan'] = eng._contract_planner.stats()
     return E, eng, info
 
 
-def magnetisation(model, D, sweeps=None, tol=3e-5, seed=0, log=None, sz2=None):
+def magnetisation(model, D, sweeps=None, tol=3e-5, seed=0, log=None, sz2=None, contraction='baseline'):
     """Lowest level of every S_z >= 0 sector, in every momentum sector K = 0 .. c/2 (K and -K have the same levels).
     Returns rows (2 S_z, {K: E}); the field at which the magnetisation steps from S_z to S_z + 1 is E(S_z+1) - E(S_z)."""
     N = model.lat.N; c = model.mod; rows = []
@@ -923,7 +1008,7 @@ def magnetisation(model, D, sweeps=None, tol=3e-5, seed=0, log=None, sz2=None):
         nup = (N+tz)//2; lev = {}
         for K in range(c//2+1):
             try:
-                lev[K] = ground_state(model, D, nup=nup, K=K, sweeps=sweeps, tol=tol, seed=seed)[0]
+                lev[K] = ground_state(model, D, nup=nup, K=K, sweeps=sweeps, tol=tol, seed=seed, contraction=contraction)[0]
             except AssertionError as e:                                 # a sector that does not exist (e.g. full polarisation, K != 0)
                 if 'does not exist' not in str(e):
                     raise
@@ -949,7 +1034,8 @@ def run_spec(spec):
     lat = lattice_from_spec(kv, cp); momentum = sol.get('labels', 'sz,k') != 'sz'
     if sec.get('Sz') == 'all':                                        # the whole magnetisation curve, every momentum
         model = Model(lat, Delta=cp.get('Delta', 1.0), momentum=True); D = int(sol.get('D', 256)); t0 = time.perf_counter()
-        rows = magnetisation(model, D, sweeps=int(sol['sweeps']) if 'sweeps' in sol else None, tol=float(sol.get('tol', 3e-5)))
+        rows = magnetisation(model, D, sweeps=int(sol['sweeps']) if 'sweeps' in sol else None, tol=float(sol.get('tol', 3e-5)),
+                             contraction=sol.get('contraction', 'baseline'))
         low = [min(lev.values()) for tz, lev in rows]
         return dict(lattice=lat.name, N=lat.N, model='heisenberg' if model.Delta == 1 else 'xxz', method='dmrg', D=D,
                     Sz=[tz/2 for tz, lev in rows], energy=low, momentum_of_lowest=[min(lev, key=lev.get) for tz, lev in rows],
@@ -959,7 +1045,7 @@ def run_spec(spec):
     kf = Fraction(sec.get('k', '0')); K = kf*lat.c/2; assert K.denominator == 1, f'k = 2 K / Ly in units of pi, K integer (Ly = {lat.c})'
     model = Model(lat, Delta=cp.get('Delta', 1.0), momentum=momentum); D = int(sol.get('D', 256))
     E, eng, info = ground_state(model, D, nup=int(nup2)//2, K=int(K), sweeps=int(sol['sweeps']) if 'sweeps' in sol else None,
-                                tol=float(sol.get('tol', 3e-5)), seed=int(sol.get('seed', 0)))
+                                tol=float(sol.get('tol', 3e-5)), seed=int(sol.get('seed', 0)), contraction=sol.get('contraction', 'baseline'))
     return dict(lattice=lat.name, N=lat.N, model='heisenberg' if model.Delta == 1 else 'xxz', method='dmrg', layers=model.n,
                 labels='sz,k' if momentum else 'sz', D=D, Sz=float(twosz/2), k=float(kf), energy=E, energies_by_sweep=info['energies'],
                 bond_sizes=info['bonds'], products=info['products'], discarded_weight=info['discarded'], seconds=round(info['time'], 3),
