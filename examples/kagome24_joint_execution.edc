@@ -1,0 +1,9 @@
+# Joint CPU layout + scalar execution selection for ordinary ED.
+# The first matching run pays the pilot cost and stores one JSON choice.
+# Later matching processes revalidate it and build a fresh engine without a pilot.
+# Cache timings remain historical; the construction budget is not a whole-job cap.
+# This is separate from the compiled-library cache configured with EDC_CACHE.
+lattice kagome a1=4,0 a2=0,2
+couplings J1=1 J2=0.2
+sector Sz=0 k=0,0 irrep=X0 flip=+1
+solve engine=layout device=cpu execution_policy=measured execution_cache=~/.cache/edc/choices/kagome24-j1j2-cpu.json expected_products=200 layout_memory_mib=512 layout_candidates=4 layout_tuning_seconds=30 execution_repeats=5 tol=1e-12 time_product=1

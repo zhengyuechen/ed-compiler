@@ -51,7 +51,12 @@
                                          # CPU opt-in: layout_policy=estimated|measured searches compatible site partitions.
                                          # expected_products=200 layout_memory_mib=512 layout_candidates=4 layout_tuning_seconds=30
                                          # Selection/search costs are included in seconds and returned in layout_selection.
+                                         # execution_policy=measured instead jointly chooses a layout and original/native scalar product;
+                                         # uses the same expected_products/layout_* options plus execution_repeats=5.
+                                         # Mutually exclusive with layout_policy; reports execution_selection and all selection costs.
+                                         # Optional execution_cache=path reuses a validated choice across runs (timings are historical).
                                          # layout_memory_mib guards construction + reserve=N vectors, not total job memory;
+                                         # execution_policy also admits the strategy's private buffers and pointer metadata.
                                          # later reduced-basis/Krylov vectors and observables are outside that budget.
 
     # kagome torus with inversion as its only point operation: one product through three layouts of the vector
@@ -212,6 +217,35 @@ def _layout_engine(spec, model, nup, cl, k, ir, flip, device, pops):
     """Preserve the default layout path; automatic CPU selection is opt-in."""
     sol = spec['solve']
     policy = sol.get('layout_policy')
+    execution_policy = sol.get('execution_policy')
+    if execution_policy is not None:
+        if policy is not None:
+            raise ValueError('execution_policy and layout_policy are mutually exclusive')
+        if execution_policy != 'measured':
+            raise ValueError('execution_policy currently supports measured only')
+        if device != 'cpu' or sol.get('devices'):
+            raise ValueError('execution_policy currently measures/selects CPU execution only')
+        if sol.get('fold', 'table') != 'table' or sol.get('expand', 'table') != 'table':
+            raise ValueError('execution_policy currently supports table/table layouts only')
+        kwargs = dict(
+            point_ops=pops, device=device,
+            expected_products=int(sol.get('expected_products', 200)),
+            memory_budget_bytes=int(float(sol.get('layout_memory_mib', 512))*2**20),
+            max_layouts=int(sol.get('layout_candidates', 4)),
+            tuning_seconds=float(sol.get('layout_tuning_seconds', 30)),
+            repeats=int(sol.get('execution_repeats', 5)),
+            reserve_vectors=int(sol.get('reserve', 4)))
+        if 'execution_cache' in sol:
+            from edc_execution_cache import choose_execution_cached
+            engine, report = choose_execution_cached(
+                model, nup, cl, k, ir, flip, cache_path=sol['execution_cache'], **kwargs)
+        else:
+            from edc_execution import choose_execution
+            engine, report = choose_execution(model, nup, cl, k, ir, flip, **kwargs)
+        report['reserved_vectors'] = int(sol.get('reserve', 4))
+        report['whole_job_memory_limit'] = False
+        engine.execution_selection_report = report
+        return engine
     if policy is not None:
         if device != 'cpu' or sol.get('devices'):
             raise ValueError('layout_policy currently measures/selects CPU layouts only')
@@ -238,6 +272,18 @@ def _layout_engine(spec, model, nup, cl, k, ir, flip, device, pops):
         reserve_vectors=int(sol.get('reserve', 4)))
 
 
+def _selection_reports(engine, out):
+    """Refresh timing validity after a solve/retune, including dense scan shortcuts."""
+    if hasattr(engine, 'layout_selection_report'):
+        out['layout_selection'] = engine.layout_selection_report
+    if hasattr(engine, 'execution_selection_report'):
+        report = engine.execution_selection_report
+        valid = getattr(engine.matvec, 'timing_evidence_valid', None)
+        if valid is not None:
+            report['timing_evidence_valid'] = bool(valid)
+        out['execution_selection'] = report
+
+
 def _spin_engine(spec, mb, nup, cl, k, ir, flip, device, pops):
     """The engine of one block for scans: `solve engine=layout` (edc_glayout) or the sub engine."""
     if spec['solve'].get('engine', 'sub') == 'layout':
@@ -254,8 +300,7 @@ def scan_spin(spec, kind, cl, nup, k, ir, flip, device, pops=None):
     t0 = time.perf_counter()
     e = _spin_engine(spec, mb, nup, cl, k, ir, flip, device, pops)
     out = dict(dim=int(e.dim))
-    if hasattr(e, 'layout_selection_report'):
-        out['layout_selection'] = e.layout_selection_report
+    _selection_reports(e, out)
     if e.dim == 0:
         return dict(out, E=None)
     if sc['method'] == 'points' or e.dim <= 400:
@@ -270,6 +315,7 @@ def scan_spin(spec, kind, cl, nup, k, ir, flip, device, pops=None):
                    largest_error_estimate=float(max(r['error_estimate'])), audit=[float(d) for _, d in r['audit']],
                    trained=[(pts[i][0] if len(pts[i]) == 1 else list(pts[i])) for i in r['trained']])
     out['seconds'] = time.perf_counter()-t0
+    _selection_reports(e, out)
     return out
 
 
@@ -318,8 +364,6 @@ def solve_spin(spec, kind, cl, m, nup, k, ir, flip, nev, tol, device, engine, de
             assert not devices, 'engine=layout: one device'
             e = _layout_engine(spec, m, nup, cl, k, ir, flip, device, pops)
             out.update(parts=e.p, layout_entries=int(sum(e.expanded.values())), table_bytes=e.stored_bytes, fold=e.fold, expand=e.expand)
-            if hasattr(e, 'layout_selection_report'):
-                out['layout_selection'] = e.layout_selection_report
         else:
             e = edc_sub.SubEngine(m, nup, cl, k, ir, flip, device=device, devices=devices, point_ops=pops, **_store_opts(spec))
         if sol.get('rule') == 'bound' and e.dim > 400 and not devices:       # several levels, stopped by an error bound
@@ -351,6 +395,7 @@ def solve_spin(spec, kind, cl, m, nup, k, ir, flip, nev, tol, device, engine, de
         e0 = float(E[0]) if isinstance(E, (list, tuple, np.ndarray)) else float(E); t_s = time.perf_counter()
         out['steps'] = int(spec['solve']['steps']); out['solve_seconds_before_steps'] = None
         out['recursion_seconds'] = recursion(lambda x, y: e.matvec(x, y), int(e.dim), device, 1.05*abs(e0), int(spec['solve']['steps']))
+    _selection_reports(e, out)
     return out
 
 
@@ -431,6 +476,21 @@ def run_layout3(spec):
 
 def run(spec):
     sol = spec['solve']
+    execution_policy = sol.get('execution_policy')
+    if execution_policy is not None and sol.get('layout_policy') is not None:
+        raise ValueError('execution_policy and layout_policy are mutually exclusive')
+    if 'execution_cache' in sol and execution_policy != 'measured':
+        raise ValueError('execution_cache requires execution_policy=measured')
+    if execution_policy is not None:
+        if execution_policy != 'measured':
+            raise ValueError('execution_policy currently supports measured only')
+        if (sol.get('engine', 'sub') != 'layout' or sol.get('method') == 'dmrg' or
+                spec['model'][0] != 'heisenberg'):
+            raise ValueError('execution_policy requires a spin Heisenberg solve with engine=layout; it cannot be ignored by another engine or method')
+        if sol.get('device', 'cpu') != 'cpu' or sol.get('devices'):
+            raise ValueError('execution_policy currently measures/selects CPU execution only')
+        if sol.get('fold', 'table') != 'table' or sol.get('expand', 'table') != 'table':
+            raise ValueError('execution_policy currently supports table/table layouts only')
     if sol.get('layout_policy') is not None:
         if (sol.get('engine', 'sub') != 'layout' or sol.get('method') == 'dmrg' or
                 spec['model'][0] != 'heisenberg'):

@@ -6,6 +6,7 @@
     sector Sz=0 k=0                      # k: momentum around the cylinder in units of pi (k = 2 K / Ly, K integer)
     solve method=dmrg D=512              # sweeps=9 (after two warm-up sweeps at D/4, D/2)  labels=sz,k (default) | sz   seed=0
                                          # contraction=cached | planned: bounded shape reuse, with optional slab specialization; default baseline
+                                         # vector_ops=streamed: FP64 Krylov updates without full-size temporary products; default numpy
                                          # tol=3e-5: relative residual of the eigensolver on one layer (a thirtieth
                                          # of it in the closing sweeps)
 
@@ -369,6 +370,30 @@ void set_blas(void *p) { dgemm_f = (dgemm_t)p; }
 void set_threads(int n) { omp_set_num_threads(n); }
 void counts(double *c, int reset) { c[0] = n_gemm; c[1] = n_slab; if (reset) { n_gemm = 0.0; n_slab = 0.0; } }
 
+/* The NumPy reference rounds alpha*x before subtracting/adding it.  Do not
+   contract these two operations into FMA or change their vector order. */
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#elif defined(__GNUC__)
+#pragma GCC push_options
+#pragma GCC optimize ("fp-contract=off")
+#endif
+void vector_sub(int64_t n, double alpha, const double *x, double *y) {
+  for (int64_t i = 0; i < n; i++) y[i] -= alpha*x[i];
+}
+void vector_sum(int64_t n, int k, const double *coefficients, const double *const *vectors, double *out) {
+  memset(out, 0, sizeof(double)*(size_t)n);
+  for (int j = 0; j < k; j++) {
+    const double *x = vectors[j]; double alpha = coefficients[j];
+    for (int64_t i = 0; i < n; i++) out[i] += alpha*x[i];
+  }
+}
+#if defined(__clang__)
+#pragma clang fp contract(fast)
+#elif defined(__GNUC__)
+#pragma GCC pop_options
+#endif
+
 /* row-major C (m x n) = alpha op(A) op(B) + beta C, through the column-major routine: C^T = op(B)^T op(A)^T */
 static void gemm(int ta, int tb, int m, int n, int k, double alpha, const double *A, int lda, const double *B, int ldb,
                  double beta, double *C, int ldc) {
@@ -730,6 +755,8 @@ def library(model):
             getattr(lib, name).argtypes = args; getattr(lib, name).restype = None
         lib.prepare_contract.argtypes = [PP, ctypes.c_int64]; lib.prepare_contract.restype = ctypes.c_int64
         lib.free_contract.argtypes = [V]; lib.free_contract.restype = None
+        lib.vector_sub.argtypes = [ctypes.c_int64, ctypes.c_double, V, V]; lib.vector_sub.restype = None
+        lib.vector_sum.argtypes = [ctypes.c_int64, ctypes.c_int, V, V, V]; lib.vector_sum.restype = None
         lib.set_blas(_blas_pointer()); lib.set_threads(int(os.environ.get('EDC_DMRG_THREADS', 1))); _LIBS[key] = (lib, dt)
     return _LIBS[key]
 
@@ -797,10 +824,13 @@ def _p(a):
 
 
 class DMRG:
-    def __init__(self, model, nup, K=0, D0=2, seed=0, contraction='baseline'):
+    def __init__(self, model, nup, K=0, D0=2, seed=0, contraction='baseline', vector_ops='numpy'):
         self.model = model; self.n = n = model.n; self.lib, self.compile_time = library(model); self.rng = rng = np.random.default_rng(seed)
         if contraction not in ('baseline', 'cached', 'planned'):
             raise ValueError("contraction must be 'baseline', 'cached', or 'planned'")
+        if vector_ops not in ('numpy', 'streamed'):
+            raise ValueError("vector_ops must be 'numpy' or 'streamed'")
+        self.vector_ops = vector_ops
         self.contraction = contraction; self._contract_planner = None
         if contraction != 'baseline':
             from edc_dmrg_contract import PlanFactory
@@ -854,6 +884,7 @@ class DMRG:
     # ---- lowest state of the effective Hamiltonian of layer r
     def solve(self, r, tol=1e-6, maxit=40):
         p = self.plan[r]; lib = self.lib; n = p.size; U = np.empty(n); oU = np.empty(n)
+        streamed = self.vector_ops == 'streamed'
         LH, GL, RH, GR, QL, PR = (_p(a) for a in (self.LH[r], self.GL[r], self.RH[r+1], self.GR[r+1], self.Q[r], self.P[r+1]))
 
         def mv(v):
@@ -863,19 +894,36 @@ class DMRG:
         if self.noise > 0:                                            # a start that is an exact eigenvector cannot leave its symmetry sector
             xi = self.rng.standard_normal(n); v = v + (self.noise/np.linalg.norm(xi))*xi; v /= np.linalg.norm(v)
         V = [v]; al = []; be = []; E = None; y = np.array([1.0])
+        vp = [_p(v)] if streamed else None
         for it in range(min(maxit, n)):
             w = mv(V[-1]); a = float(V[-1] @ w); al.append(a)
-            w -= a*V[-1]
-            if be:
-                w -= be[-1]*V[-2]
-            for u in V:
-                w -= (u @ w)*u
+            if streamed:
+                wp = _p(w); lib.vector_sub(n, a, vp[-1], wp)
+                if be:
+                    lib.vector_sub(n, be[-1], vp[-2], wp)
+                for u, up in zip(V, vp):
+                    lib.vector_sub(n, float(u @ w), up, wp)
+            else:
+                w -= a*V[-1]
+                if be:
+                    w -= be[-1]*V[-2]
+                for u in V:
+                    w -= (u @ w)*u
             b = float(np.linalg.norm(w))
             ev, Sv = np.linalg.eigh(np.diag(al) + np.diag(be, 1) + np.diag(be, -1)); E = float(ev[0]); y = Sv[:, 0]
             if b*abs(y[-1]) < tol*max(1.0, abs(E)) or b < 1e-13 or len(V) == n:
                 break
             be.append(b); V.append(w/b)
-        x = sum(c*u for c, u in zip(y, V)); self.M[r] = x/np.linalg.norm(x)
+            if streamed:
+                vp.append(_p(V[-1]))
+        if streamed:
+            # At maxit the reference may have one unused extra Krylov vector.
+            # Its zip(y, V) uses len(y), not len(V).  Eigenvector columns may be strided.
+            coefficients = np.ascontiguousarray(y); pointers = (ctypes.c_void_p*len(vp))(*vp); x = np.empty(n)
+            lib.vector_sum(n, len(y), _p(coefficients), pointers, _p(x))
+        else:
+            x = sum(c*u for c, u in zip(y, V))
+        self.M[r] = x/np.linalg.norm(x)
         self.stats['solves'] += 1; self.stats['t_products'] += time.perf_counter()-t0
         return E
 
@@ -974,12 +1022,14 @@ class DMRG:
 ALPHAS = [1e-2, 1e-2, 1e-3, 1e-3, 1e-4, 1e-5, 1e-6, 0.0, 0.0]
 
 
-def ground_state(model, D, nup=None, K=0, sweeps=None, alphas=None, tol=3e-5, seed=0, log=None, contraction='baseline'):
+def ground_state(model, D, nup=None, K=0, sweeps=None, alphas=None, tol=3e-5, seed=0, log=None, contraction='baseline', vector_ops='numpy'):
     """Lowest state with nup up spins and momentum 2 pi K / c.  ``contraction='cached'``
     reuses bounded shape plans; ``'planned'`` also specializes sparse slab assembly.
-    Both are opt-in; the default ``'baseline'`` keeps the original numerical path."""
+    Both are opt-in; the default ``'baseline'`` keeps the original contraction path.
+    ``vector_ops='streamed'`` avoids large temporary products in Krylov updates,
+    retaining FP64 precision, projection order, dot/norm operations, and solver tolerances."""
     nup = model.lat.N//2 if nup is None else nup
-    eng = DMRG(model, nup, K, seed=seed, contraction=contraction); c = (ctypes.c_double*2)(); eng.lib.counts(c, 1)
+    eng = DMRG(model, nup, K, seed=seed, contraction=contraction, vector_ops=vector_ops); c = (ctypes.c_double*2)(); eng.lib.counts(c, 1)
     alphas = list(alphas or ALPHAS); alphas = alphas[:sweeps] if sweeps and sweeps <= len(alphas) else alphas + [0.0]*((sweeps or 0)-len(alphas))
     t0 = time.perf_counter(); E = None
     for Dw in (max(min(D, 64), D//4), max(min(D, 64), D//2)):          # two warm-up sweeps at small bonds, with a random start
@@ -1000,7 +1050,7 @@ def ground_state(model, D, nup=None, K=0, sweeps=None, alphas=None, tol=3e-5, se
     return E, eng, info
 
 
-def magnetisation(model, D, sweeps=None, tol=3e-5, seed=0, log=None, sz2=None, contraction='baseline'):
+def magnetisation(model, D, sweeps=None, tol=3e-5, seed=0, log=None, sz2=None, contraction='baseline', vector_ops='numpy'):
     """Lowest level of every S_z >= 0 sector, in every momentum sector K = 0 .. c/2 (K and -K have the same levels).
     Returns rows (2 S_z, {K: E}); the field at which the magnetisation steps from S_z to S_z + 1 is E(S_z+1) - E(S_z)."""
     N = model.lat.N; c = model.mod; rows = []
@@ -1008,7 +1058,7 @@ def magnetisation(model, D, sweeps=None, tol=3e-5, seed=0, log=None, sz2=None, c
         nup = (N+tz)//2; lev = {}
         for K in range(c//2+1):
             try:
-                lev[K] = ground_state(model, D, nup=nup, K=K, sweeps=sweeps, tol=tol, seed=seed, contraction=contraction)[0]
+                lev[K] = ground_state(model, D, nup=nup, K=K, sweeps=sweeps, tol=tol, seed=seed, contraction=contraction, vector_ops=vector_ops)[0]
             except AssertionError as e:                                 # a sector that does not exist (e.g. full polarisation, K != 0)
                 if 'does not exist' not in str(e):
                     raise
@@ -1035,7 +1085,7 @@ def run_spec(spec):
     if sec.get('Sz') == 'all':                                        # the whole magnetisation curve, every momentum
         model = Model(lat, Delta=cp.get('Delta', 1.0), momentum=True); D = int(sol.get('D', 256)); t0 = time.perf_counter()
         rows = magnetisation(model, D, sweeps=int(sol['sweeps']) if 'sweeps' in sol else None, tol=float(sol.get('tol', 3e-5)),
-                             contraction=sol.get('contraction', 'baseline'))
+                             contraction=sol.get('contraction', 'baseline'), vector_ops=sol.get('vector_ops', 'numpy'))
         low = [min(lev.values()) for tz, lev in rows]
         return dict(lattice=lat.name, N=lat.N, model='heisenberg' if model.Delta == 1 else 'xxz', method='dmrg', D=D,
                     Sz=[tz/2 for tz, lev in rows], energy=low, momentum_of_lowest=[min(lev, key=lev.get) for tz, lev in rows],
@@ -1045,7 +1095,8 @@ def run_spec(spec):
     kf = Fraction(sec.get('k', '0')); K = kf*lat.c/2; assert K.denominator == 1, f'k = 2 K / Ly in units of pi, K integer (Ly = {lat.c})'
     model = Model(lat, Delta=cp.get('Delta', 1.0), momentum=momentum); D = int(sol.get('D', 256))
     E, eng, info = ground_state(model, D, nup=int(nup2)//2, K=int(K), sweeps=int(sol['sweeps']) if 'sweeps' in sol else None,
-                                tol=float(sol.get('tol', 3e-5)), seed=int(sol.get('seed', 0)), contraction=sol.get('contraction', 'baseline'))
+                                tol=float(sol.get('tol', 3e-5)), seed=int(sol.get('seed', 0)), contraction=sol.get('contraction', 'baseline'),
+                                vector_ops=sol.get('vector_ops', 'numpy'))
     return dict(lattice=lat.name, N=lat.N, model='heisenberg' if model.Delta == 1 else 'xxz', method='dmrg', layers=model.n,
                 labels='sz,k' if momentum else 'sz', D=D, Sz=float(twosz/2), k=float(kf), energy=E, energies_by_sweep=info['energies'],
                 bond_sizes=info['bonds'], products=info['products'], discarded_weight=info['discarded'], seconds=round(info['time'], 3),

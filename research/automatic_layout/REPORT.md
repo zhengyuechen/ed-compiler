@@ -1,5 +1,9 @@
 # Automatic layout and execution planning: completed exploration
 
+This is the first-round research record at local commit `8a7ee80ccb94e6362d60c6abd446895b53889919`.
+The [second-round report](../joint_execution/REPORT.md) adds joint scalar execution selection, persistent choice
+reuse, and the D384 Krylov-vector experiment. The historical measurements below are retained unchanged.
+
 This branch implements and tests three ED directions and one DMRG direction against upstream commit `18e054fea7d784183d3ea4b6be416b715d298d8f`. The main positive result is that a symmetry-compatible change of layout can substantially reduce the work in the existing pair kernel. Sharing the same work across multiple vectors provides a second, separately measured benefit, whose usefulness depends on the selected layout. The distributed experiment exposes a communication tradeoff; the DMRG experiment identifies a useful small-system optimization and limited gains on the larger tested case.
 
 ## Scope and environment
@@ -59,7 +63,8 @@ A fresh complete measured-selection workflow on the same kagome24 problem record
 
 The total includes surrounding bookkeeping, so it is not exactly the sum of separately measured stages. This one-shot tuning workflow loses to using an already known layout. Reusing the selected engine and tables across many products or a parameter scan is the useful application. The separate benchmark reconstruction of tuning cost is explicitly a lower bound; it omits warmups and bookkeeping. It must not be substituted for the complete workflow wall time above.
 
-Data: [`selection_workflow.json`](selection_workflow.json). There is no persistent cross-process tuning cache in this branch.
+Data: [`selection_workflow.json`](selection_workflow.json). This first-round checkpoint did not include a persistent
+cross-process choice cache; that is added in the [second round](../joint_execution/REPORT.md).
 
 A final three-seed, alternating-order workflow benchmark, after the common-compilation accounting fix, compares fresh engines with a warm compiler cache. It uses the ordinary scalar execution path in all modes, includes actual search/tuning/rebuild costs, and separately checks reconstructed vectors after timing.
 

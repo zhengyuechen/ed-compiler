@@ -1,0 +1,182 @@
+{
+  "scope": "Final numerical and integration gates; durations are verification costs, not performance benchmarks",
+  "date_utc": "2026-11-23T23:39:20.813900+00:00",
+  "base_commit": "8a7ee80ccb94e6362d60c6abd446895b53889919",
+  "upstream_commit": "18e054fea7d784183d3ea4b6be416b715d298d8f",
+  "environment": {
+    "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "affinity": [
+      6
+    ],
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "EDC_DMRG_THREADS": "1"
+    }
+  },
+  "source_sha256": {
+    "edc_execution.py": "87ade4b23b54f22bbd4f8b99320128c8a1b082c2a9ce64e6528ca319b5c78a72",
+    "edc_execution_cache.py": "6fecdc32b2e6fd76985058f6d0d02f067ab66a30c4513b168df49c094b47242d",
+    "edc_cli.py": "d8c362606d2d45428f540c2aef11487d689d2f8990821383e65ce095c062a20c",
+    "edc_dmrg.py": "90b0f11980df6b5b1645f84b38be1f1744cd68dca685257e718ddc7f3a5cc690",
+    "edc_autolayout.py": "3a12025730989c2fe9d679853be9187d65e6d65df469c3fd358d555d193bc936",
+    "edc_glayout.py": "38cf6e81d84f44537926e9d9333b5ea96073d628c05601212e448b5ab7683730",
+    "edc_glayout_native.py": "a90f5fe7f57d05b2a5e5646c83b29e3c64b46ddd2a668aa021a2706812a9bc78",
+    "edc_dmrg_contract.py": "df72cc186f2a4ac25166d1997b8c0f2c692685d437b137a355a9d6cf0e5c5cfb"
+  },
+  "results": [
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_execution.py"
+      ],
+      "returncode": 0,
+      "seconds": 1.8957751150010154,
+      "stdout": "",
+      "stderr": "test_crossed_selection_does_not_assume_native_or_baseline_wins (__main__.ExecutionTests.test_crossed_selection_does_not_assume_native_or_baseline_wins) ... ok\ntest_install_retune_zero_and_reinstall_are_numerically_safe (__main__.ExecutionTests.test_install_retune_zero_and_reinstall_are_numerically_safe) ... ok\ntest_original_baseline_survives_native_memory_rejection (__main__.ExecutionTests.test_original_baseline_survives_native_memory_rejection) ... ok\ntest_private_workspace_guard_refreshes_on_retune (__main__.ExecutionTests.test_private_workspace_guard_refreshes_on_retune) ... ok\ntest_real_complex_spectra_and_complete_cost_report (__main__.ExecutionTests.test_real_complex_spectra_and_complete_cost_report) ... ok\ntest_shared_preparation_and_one_engine_lifetime (__main__.ExecutionTests.test_shared_preparation_and_one_engine_lifetime) ... ok\ntest_timing_uses_actual_lanczos_accumulation_mode (__main__.ExecutionTests.test_timing_uses_actual_lanczos_accumulation_mode) ... ok\n\n----------------------------------------------------------------------\nRan 7 tests in 1.682s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_execution_cache.py"
+      ],
+      "returncode": 0,
+      "seconds": 3.5106221590012865,
+      "stdout": "",
+      "stderr": "test_complex_nonzero_momentum_replay (__main__.ExecutionCacheTests.test_complex_nonzero_momentum_replay) ... ok\ntest_corrupted_records_and_invalid_parts_do_not_construct_cached_engine (__main__.ExecutionCacheTests.test_corrupted_records_and_invalid_parts_do_not_construct_cached_engine) ... ok\ntest_current_memory_guard_rejects_forged_prior_admission (__main__.ExecutionCacheTests.test_current_memory_guard_rejects_forged_prior_admission) ... ok\ntest_fresh_process_replays_without_fresh_timing (__main__.ExecutionCacheTests.test_fresh_process_replays_without_fresh_timing) ... ok\ntest_hit_reuses_choice_without_pilot_and_remains_live_after_retune (__main__.ExecutionCacheTests.test_hit_reuses_choice_without_pilot_and_remains_live_after_retune) ... ok\ntest_model_work_and_declared_target_changes_invalidate (__main__.ExecutionCacheTests.test_model_work_and_declared_target_changes_invalidate) ... ok\ntest_real_cli_cache_route_and_full_json_report (__main__.ExecutionCacheTests.test_real_cli_cache_route_and_full_json_report) ... ok\ntest_write_failure_is_explicit_and_does_not_lose_engine (__main__.ExecutionCacheTests.test_write_failure_is_explicit_and_does_not_lose_engine) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 3.352s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_execution_cli.py"
+      ],
+      "returncode": 0,
+      "seconds": 2.252136877999874,
+      "stdout": "",
+      "stderr": "test_explicit_requests_cannot_be_silently_ignored (__main__.ExecutionCliTests.test_explicit_requests_cannot_be_silently_ignored) ... ok\ntest_opt_in_solve_matches_default_and_reports_complete_cost (__main__.ExecutionCliTests.test_opt_in_solve_matches_default_and_reports_complete_cost) ... ok\ntest_options_and_optional_cache_reach_the_correct_factory (__main__.ExecutionCliTests.test_options_and_optional_cache_reach_the_correct_factory) ... ok\ntest_points_and_family_scans_keep_correct_retunes_and_stale_evidence (__main__.ExecutionCliTests.test_points_and_family_scans_keep_correct_retunes_and_stale_evidence) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 2.097s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_auto_layout_cli.py"
+      ],
+      "returncode": 0,
+      "seconds": 1.3176726399997278,
+      "stdout": "test_auto_layout_cli: default, estimated, measured, scan, explicit memory scope, unsupported routes, GPU scope: passed\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_autolayout.py"
+      ],
+      "returncode": 0,
+      "seconds": 2.5207821749991126,
+      "stdout": "",
+      "stderr": "test_burnside_sizes_without_enumerating_spin_states (__main__.AutoLayoutTests.test_burnside_sizes_without_enumerating_spin_states) ... ok\ntest_common_kernel_preparation_precedes_candidate_timing (__main__.AutoLayoutTests.test_common_kernel_preparation_precedes_candidate_timing) ... ok\ntest_discovery_adds_valid_block_systems_and_retains_default (__main__.AutoLayoutTests.test_discovery_adds_valid_block_systems_and_retains_default) ... ok\ntest_exact_counts_match_actual_tables_and_independent_spectra (__main__.AutoLayoutTests.test_exact_counts_match_actual_tables_and_independent_spectra) ... ok\ntest_measured_choice_is_bounded_and_accounts_for_setup (__main__.AutoLayoutTests.test_measured_choice_is_bounded_and_accounts_for_setup) ... ok\ntest_memory_guard_and_noninvariant_model (__main__.AutoLayoutTests.test_memory_guard_and_noninvariant_model) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 2.371s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_dmrg_vectors.py",
+        "--output",
+        "research/joint_execution/final_dmrg_vectors_validation.json"
+      ],
+      "returncode": 0,
+      "seconds": 8.477779041000758,
+      "stdout": "{\"case\": \"square-Sz0\", \"seed\": 0, \"mode\": \"streamed\", \"energy\": -7.530137169010276, \"exact\": -7.530137169010309, \"error\": 3.2862601528904634e-14, \"residual\": 1.0963141354867775e-10, \"products\": 234, \"state_sha256\": \"3ab27b91e4ca083960c2027dc8cab613fcceda50ca8abb28660a214bc7402688\"}\n{\"case\": \"square-Sz0\", \"seed\": 1, \"mode\": \"streamed\", \"energy\": -7.530137169010274, \"exact\": -7.530137169010309, \"error\": 3.4638958368304884e-14, \"residual\": 1.5123284365678784e-10, \"products\": 229, \"state_sha256\": \"6c4c4b53a374b2bc9e2a5a79f3f453c13a38b2896de8398ab0bd7d60eb991fe3\"}\n{\"case\": \"square-Sz1\", \"seed\": 0, \"mode\": \"streamed\", \"energy\": -6.871724231813381, \"exact\": -6.871724231813393, \"error\": 1.1546319456101628e-14, \"residual\": 2.2512110497118806e-10, \"products\": 228, \"state_sha256\": \"2e265d2a4bb58433bebe74957a342621810db5bb5dca6aeae6297188618a6e4f\"}\n{\"case\": \"square-Sz1\", \"seed\": 1, \"mode\": \"streamed\", \"energy\": -6.871724231813382, \"exact\": -6.871724231813393, \"error\": 1.0658141036401503e-14, \"residual\": 1.42130668673325e-10, \"products\": 223, \"state_sha256\": \"1d61504ab69d5b96437d0967b9b668d115034b723d523aa84982d4cdddf50216\"}\n{\"case\": \"kagome\", \"seed\": 0, \"mode\": \"streamed\", \"energy\": -7.074630620602911, \"exact\": -7.07463062060289, \"error\": -2.1316282072803006e-14, \"residual\": 2.864510393625521e-10, \"products\": 700, \"state_sha256\": \"b623da4d884d5f3244a0956260e568c63a5f3c7bc38ea9035258300ba8858b92\"}\n{\"case\": \"kagome\", \"seed\": 1, \"mode\": \"streamed\", \"energy\": -7.0746306206029095, \"exact\": -7.07463062060289, \"error\": -1.9539925233402755e-14, \"residual\": 2.2091713678425014e-10, \"products\": 728, \"state_sha256\": \"2e70043e75df410045b139701cbb3884d7610690c287d07a1fd533ecf72d7360\"}\n{\"case\": \"kagome-far-XXZ\", \"seed\": 0, \"mode\": \"streamed\", \"energy\": -5.72198559088767, \"exact\": -5.721985590887679, \"error\": 9.769962616701378e-15, \"residual\": 1.7047043507716585e-10, \"products\": 848, \"state_sha256\": \"d71b121c3ec868f5affd13750968b08eb7b7311218f6dbfac480f2435a9c62b5\"}\n{\"case\": \"kagome-far-XXZ\", \"seed\": 1, \"mode\": \"streamed\", \"energy\": -5.7219855908876625, \"exact\": -5.721985590887679, \"error\": 1.687538997430238e-14, \"residual\": 1.5376787891989226e-10, \"products\": 866, \"state_sha256\": \"614c4304124117dd5e5aadea5672dfea83a7f9d5189ecb1ce8de3ace211f93f3\"}\n{\"case\": \"no-momentum\", \"seed\": 0, \"mode\": \"streamed\", \"energy\": -6.451342614943923, \"exact\": -6.451342614943925, \"error\": 1.7763568394002505e-15, \"residual\": 1.9486924401275342e-10, \"products\": 239, \"state_sha256\": \"f9fdd748c446be41a03712d3a4e16cd472b71cf6a179b4412b3b14350e7564c8\"}\n{\"case\": \"no-momentum\", \"seed\": 1, \"mode\": \"streamed\", \"energy\": -6.4513426149439255, \"exact\": -6.451342614943925, \"error\": -8.881784197001252e-16, \"residual\": 1.156524289781022e-10, \"products\": 245, \"state_sha256\": \"7d5c78e408ad91f1ed95b9660073519a6ea0cb45faef3bc0aeb1e380201bc0b2\"}\n{\"case\": \"flat-band\", \"seed\": 0, \"mode\": \"streamed\", \"energy\": 4.5919487300252015, \"exact\": 4.5919487300252, \"error\": 1.7763568394002505e-15, \"residual\": 2.4934907152260856e-14, \"products\": 134, \"state_sha256\": \"e3302945f02e44ecabe2b794269b01facc8a361b42ba9adc8e07c19ab036ab49\"}\n{\"case\": \"flat-band\", \"seed\": 1, \"mode\": \"streamed\", \"energy\": 4.591948730025204, \"exact\": 4.5919487300252, \"error\": 4.440892098500626e-15, \"residual\": 4.2003777342103016e-15, \"products\": 134, \"state_sha256\": \"cb23b5489ef93241e6ecb77832fdef5bce1a9b4cef64b79a6eeddb8302db25ab\"}\n{\"precision\": \"FP64; separate multiply/add or subtract rounding; original modified Gram-Schmidt order\", \"rounding_checks\": \"passed, including adversarial FMA cancellation and vector tails\", \"exhausted_maxit_checks\": [1, 2, 5], \"planned_contraction_combination\": \"bitwise identical\", \"max_energy_error\": 3.4638958368304884e-14, \"max_full_spin_residual\": 2.864510393625521e-10}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_dmrg_contract.py"
+      ],
+      "returncode": 0,
+      "seconds": 5.624510020999878,
+      "stdout": "{\"case\": \"square-singlet\", \"seed\": 0, \"mode\": \"planned\", \"energy\": -7.530137169010276, \"exact\": -7.530137169010309, \"error\": 3.2862601528904634e-14, \"residual\": 1.0963141354867775e-10}\n{\"case\": \"square-singlet\", \"seed\": 1, \"mode\": \"planned\", \"energy\": -7.530137169010274, \"exact\": -7.530137169010309, \"error\": 3.4638958368304884e-14, \"residual\": 1.5123284365678784e-10}\n{\"case\": \"square-Sz1\", \"seed\": 0, \"mode\": \"planned\", \"energy\": -6.871724231813381, \"exact\": -6.871724231813393, \"error\": 1.1546319456101628e-14, \"residual\": 2.2512110497118806e-10}\n{\"case\": \"square-Sz1\", \"seed\": 1, \"mode\": \"planned\", \"energy\": -6.871724231813382, \"exact\": -6.871724231813393, \"error\": 1.0658141036401503e-14, \"residual\": 1.42130668673325e-10}\n{\"case\": \"kagome\", \"seed\": 0, \"mode\": \"planned\", \"energy\": -7.074630620602911, \"exact\": -7.07463062060289, \"error\": -2.1316282072803006e-14, \"residual\": 2.864510393625521e-10}\n{\"case\": \"kagome\", \"seed\": 1, \"mode\": \"planned\", \"energy\": -7.0746306206029095, \"exact\": -7.07463062060289, \"error\": -1.9539925233402755e-14, \"residual\": 2.2091713678425014e-10}\n{\"case\": \"kagome-far-XXZ\", \"seed\": 0, \"mode\": \"planned\", \"energy\": -5.72198559088767, \"exact\": -5.721985590887679, \"error\": 9.769962616701378e-15, \"residual\": 1.7047043507716585e-10}\n{\"case\": \"kagome-far-XXZ\", \"seed\": 1, \"mode\": \"planned\", \"energy\": -5.7219855908876625, \"exact\": -5.721985590887679, \"error\": 1.687538997430238e-14, \"residual\": 1.5376787891989226e-10}\n{\"case\": \"no-momentum\", \"seed\": 0, \"mode\": \"planned\", \"energy\": -6.451342614943923, \"exact\": -6.451342614943917, \"error\": -6.217248937900877e-15, \"residual\": 1.9486924401275342e-10}\n{\"case\": \"no-momentum\", \"seed\": 1, \"mode\": \"planned\", \"energy\": -6.4513426149439255, \"exact\": -6.451342614943917, \"error\": -8.881784197001252e-15, \"residual\": 1.156524289781022e-10}\n{\"case\": \"flat-band\", \"seed\": 0, \"mode\": \"planned\", \"energy\": 4.5919487300252015, \"exact\": 4.5919487300252, \"error\": 1.7763568394002505e-15, \"residual\": 2.4934907152260856e-14}\n{\"case\": \"flat-band\", \"seed\": 1, \"mode\": \"planned\", \"energy\": 4.591948730025204, \"exact\": 4.5919487300252, \"error\": 4.440892098500626e-15, \"residual\": 4.2003777342103016e-15}\ntest_dmrg_contract: 36 full solves, two seeds, ED energies, full spin-state residuals, bitwise agreement, cache safety passed\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "bench/verify_upstream.py",
+        "/workspace/scratch/bc2766573c61/ed-compiler-baseline",
+        "--output",
+        "research/joint_execution/upstream_verification.json"
+      ],
+      "returncode": 0,
+      "seconds": 21.28488435500003,
+      "stdout": "{\"case\": \"square12\", \"mode\": \"upstream\", \"energy\": -7.530137169006225, \"products\": 129, \"state_sha256\": \"3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c\"}\n{\"case\": \"square12\", \"mode\": \"baseline\", \"energy\": -7.530137169006225, \"products\": 129, \"state_sha256\": \"3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c\"}\n{\"case\": \"square12\", \"mode\": \"cached\", \"energy\": -7.530137169006225, \"products\": 129, \"state_sha256\": \"3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c\"}\n{\"case\": \"square12\", \"mode\": \"planned\", \"energy\": -7.530137169006225, \"products\": 129, \"state_sha256\": \"3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c\"}\n{\"case\": \"kagome16_far_xxz\", \"mode\": \"upstream\", \"energy\": -6.618222078992839, \"products\": 441, \"state_sha256\": \"6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5\"}\n{\"case\": \"kagome16_far_xxz\", \"mode\": \"baseline\", \"energy\": -6.618222078992839, \"products\": 441, \"state_sha256\": \"6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5\"}\n{\"case\": \"kagome16_far_xxz\", \"mode\": \"cached\", \"energy\": -6.618222078992839, \"products\": 441, \"state_sha256\": \"6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5\"}\n{\"case\": \"kagome16_far_xxz\", \"mode\": \"planned\", \"energy\": -6.618222078992839, \"products\": 441, \"state_sha256\": \"6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5\"}\n{\"case\": \"kagome60\", \"mode\": \"upstream\", \"energy\": -26.62448668607031, \"products\": 3680, \"state_sha256\": \"af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1\"}\n{\"case\": \"kagome60\", \"mode\": \"baseline\", \"energy\": -26.62448668607031, \"products\": 3680, \"state_sha256\": \"af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1\"}\n{\"case\": \"kagome60\", \"mode\": \"cached\", \"energy\": -26.62448668607031, \"products\": 3680, \"state_sha256\": \"af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1\"}\n{\"case\": \"kagome60\", \"mode\": \"planned\", \"energy\": -26.62448668607031, \"products\": 3680, \"state_sha256\": \"af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1\"}\n",
+      "stderr": ""
+    }
+  ],
+  "all_passed": true,
+  "initial_gates_source_sha256": {
+    "edc_execution.py": "44f37bd5ac246a6dea17fc2c519552dae4b63dc21a9c5f85346ddccd19d88a60",
+    "edc_execution_cache.py": "2f84f585855be9357848402975ffdf320da1ff5c5d6f2498c3da2ae7aa79764b",
+    "edc_cli.py": "d8c362606d2d45428f540c2aef11487d689d2f8990821383e65ce095c062a20c",
+    "edc_dmrg.py": "90b0f11980df6b5b1645f84b38be1f1744cd68dca685257e718ddc7f3a5cc690",
+    "edc_autolayout.py": "3a12025730989c2fe9d679853be9187d65e6d65df469c3fd358d555d193bc936",
+    "edc_glayout.py": "38cf6e81d84f44537926e9d9333b5ea96073d628c05601212e448b5ab7683730",
+    "edc_glayout_native.py": "a90f5fe7f57d05b2a5e5646c83b29e3c64b46ddd2a668aa021a2706812a9bc78",
+    "edc_dmrg_contract.py": "df72cc186f2a4ac25166d1997b8c0f2c692685d437b137a355a9d6cf0e5c5cfb"
+  },
+  "initial_gates_source_hashes_unchanged": true,
+  "cache_review_followup": {
+    "command": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "test_execution_cache.py"
+    ],
+    "returncode": 0,
+    "seconds": 3.709726122000575,
+    "stdout": "",
+    "stderr": "test_complex_nonzero_momentum_replay (__main__.ExecutionCacheTests.test_complex_nonzero_momentum_replay) ... ok\ntest_corrupted_records_and_invalid_parts_do_not_construct_cached_engine (__main__.ExecutionCacheTests.test_corrupted_records_and_invalid_parts_do_not_construct_cached_engine) ... ok\ntest_current_memory_guard_rejects_forged_prior_admission (__main__.ExecutionCacheTests.test_current_memory_guard_rejects_forged_prior_admission) ... ok\ntest_fresh_process_replays_without_fresh_timing (__main__.ExecutionCacheTests.test_fresh_process_replays_without_fresh_timing) ... ok\ntest_hit_reuses_choice_without_pilot_and_remains_live_after_retune (__main__.ExecutionCacheTests.test_hit_reuses_choice_without_pilot_and_remains_live_after_retune) ... ok\ntest_model_work_and_declared_target_changes_invalidate (__main__.ExecutionCacheTests.test_model_work_and_declared_target_changes_invalidate) ... ok\ntest_real_cli_cache_route_and_full_json_report (__main__.ExecutionCacheTests.test_real_cli_cache_route_and_full_json_report) ... ok\ntest_set_and_frozenset_point_ops_match_the_core_api (__main__.ExecutionCacheTests.test_set_and_frozenset_point_ops_match_the_core_api) ... ok\ntest_write_failure_is_explicit_and_does_not_lose_engine (__main__.ExecutionCacheTests.test_write_failure_is_explicit_and_does_not_lose_engine) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 3.492s\n\nOK\n",
+    "reason": "Review fixes: miss estimate includes cache-wrapper overhead; set/frozenset point_ops accepted; all cache replay and actual CLI/process tests repeated"
+  },
+  "final_validation_scope": "Eight initial gates; complete cache rerun after cache-only fixes; core/cache/CLI suites rerun after pre-mutation retune validation; other implementation sources unchanged",
+  "final_source_hashes_verified": true,
+  "before_retune_review_source_sha256": {
+    "edc_execution.py": "44f37bd5ac246a6dea17fc2c519552dae4b63dc21a9c5f85346ddccd19d88a60",
+    "edc_execution_cache.py": "6fecdc32b2e6fd76985058f6d0d02f067ab66a30c4513b168df49c094b47242d",
+    "edc_cli.py": "d8c362606d2d45428f540c2aef11487d689d2f8990821383e65ce095c062a20c",
+    "edc_dmrg.py": "90b0f11980df6b5b1645f84b38be1f1744cd68dca685257e718ddc7f3a5cc690",
+    "edc_autolayout.py": "3a12025730989c2fe9d679853be9187d65e6d65df469c3fd358d555d193bc936",
+    "edc_glayout.py": "38cf6e81d84f44537926e9d9333b5ea96073d628c05601212e448b5ab7683730",
+    "edc_glayout_native.py": "a90f5fe7f57d05b2a5e5646c83b29e3c64b46ddd2a668aa021a2706812a9bc78",
+    "edc_dmrg_contract.py": "df72cc186f2a4ac25166d1997b8c0f2c692685d437b137a355a9d6cf0e5c5cfb"
+  },
+  "retune_review_followups": [
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_execution.py"
+      ],
+      "returncode": 0,
+      "seconds": 2.686883279999165,
+      "stdout": "",
+      "stderr": "test_crossed_selection_does_not_assume_native_or_baseline_wins (__main__.ExecutionTests.test_crossed_selection_does_not_assume_native_or_baseline_wins) ... ok\ntest_install_retune_zero_and_reinstall_are_numerically_safe (__main__.ExecutionTests.test_install_retune_zero_and_reinstall_are_numerically_safe) ... ok\ntest_invalid_retune_is_rejected_before_engine_or_evidence_changes (__main__.ExecutionTests.test_invalid_retune_is_rejected_before_engine_or_evidence_changes) ... ok\ntest_original_baseline_survives_native_memory_rejection (__main__.ExecutionTests.test_original_baseline_survives_native_memory_rejection) ... ok\ntest_private_workspace_guard_refreshes_on_retune (__main__.ExecutionTests.test_private_workspace_guard_refreshes_on_retune) ... ok\ntest_real_complex_spectra_and_complete_cost_report (__main__.ExecutionTests.test_real_complex_spectra_and_complete_cost_report) ... ok\ntest_shared_preparation_and_one_engine_lifetime (__main__.ExecutionTests.test_shared_preparation_and_one_engine_lifetime) ... ok\ntest_timing_uses_actual_lanczos_accumulation_mode (__main__.ExecutionTests.test_timing_uses_actual_lanczos_accumulation_mode) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 2.472s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_execution_cache.py"
+      ],
+      "returncode": 0,
+      "seconds": 3.8056227059987577,
+      "stdout": "",
+      "stderr": "test_complex_nonzero_momentum_replay (__main__.ExecutionCacheTests.test_complex_nonzero_momentum_replay) ... ok\ntest_corrupted_records_and_invalid_parts_do_not_construct_cached_engine (__main__.ExecutionCacheTests.test_corrupted_records_and_invalid_parts_do_not_construct_cached_engine) ... ok\ntest_current_memory_guard_rejects_forged_prior_admission (__main__.ExecutionCacheTests.test_current_memory_guard_rejects_forged_prior_admission) ... ok\ntest_fresh_process_replays_without_fresh_timing (__main__.ExecutionCacheTests.test_fresh_process_replays_without_fresh_timing) ... ok\ntest_hit_reuses_choice_without_pilot_and_remains_live_after_retune (__main__.ExecutionCacheTests.test_hit_reuses_choice_without_pilot_and_remains_live_after_retune) ... ok\ntest_model_work_and_declared_target_changes_invalidate (__main__.ExecutionCacheTests.test_model_work_and_declared_target_changes_invalidate) ... ok\ntest_real_cli_cache_route_and_full_json_report (__main__.ExecutionCacheTests.test_real_cli_cache_route_and_full_json_report) ... ok\ntest_set_and_frozenset_point_ops_match_the_core_api (__main__.ExecutionCacheTests.test_set_and_frozenset_point_ops_match_the_core_api) ... ok\ntest_write_failure_is_explicit_and_does_not_lose_engine (__main__.ExecutionCacheTests.test_write_failure_is_explicit_and_does_not_lose_engine) ... ok\n\n----------------------------------------------------------------------\nRan 9 tests in 3.639s\n\nOK\n"
+    },
+    {
+      "command": [
+        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "test_execution_cli.py"
+      ],
+      "returncode": 0,
+      "seconds": 2.1824953830000595,
+      "stdout": "",
+      "stderr": "test_explicit_requests_cannot_be_silently_ignored (__main__.ExecutionCliTests.test_explicit_requests_cannot_be_silently_ignored) ... ok\ntest_opt_in_solve_matches_default_and_reports_complete_cost (__main__.ExecutionCliTests.test_opt_in_solve_matches_default_and_reports_complete_cost) ... ok\ntest_options_and_optional_cache_reach_the_correct_factory (__main__.ExecutionCliTests.test_options_and_optional_cache_reach_the_correct_factory) ... ok\ntest_points_and_family_scans_keep_correct_retunes_and_stale_evidence (__main__.ExecutionCliTests.test_points_and_family_scans_keep_correct_retunes_and_stale_evidence) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 2.031s\n\nOK\n"
+    }
+  ]
+}

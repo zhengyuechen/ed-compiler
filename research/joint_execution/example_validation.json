@@ -1,0 +1,100 @@
+{
+  "scope": "Delivered example parsed and solved twice, using a temporary choice path; functional smoke check, no timing claim",
+  "example": "examples/kagome24_joint_execution.edc",
+  "source_sha256": "5e25226a90a1d9f41ea8e0d117c004ef2907aa86f755f16d48e2f3dcfd32502b",
+  "declared_choice_path": "~/.cache/edc/choices/kagome24-j1j2-cpu.json",
+  "results": [
+    {
+      "run": 1,
+      "dimension": 43276,
+      "energy": -11.296010202259742,
+      "cache_hit": false,
+      "timing_evidence_valid": true,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "strategy": "native"
+    },
+    {
+      "run": 2,
+      "dimension": 43276,
+      "energy": -11.296010202259742,
+      "cache_hit": true,
+      "timing_evidence_valid": false,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "strategy": "native"
+    }
+  ]
+}
