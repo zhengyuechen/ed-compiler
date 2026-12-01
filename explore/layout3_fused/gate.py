@@ -61,7 +61,7 @@ print('fused check', out['fused_check'], flush=True)
 
 out['counts'] = lay.counts(); print('counts', out['counts'], flush=True)
 
-lay.times = {}; lay.matvec_gpu(x, yr, timed=True); out['fly_phases_s'] = dict(lay.times)
+lay.times = dict(pack=0.0, pair=0.0, unpack=0.0, scale=0.0); lay.matvec_gpu(x, yr, timed=True); out['fly_phases_s'] = dict(lay.times)
 lay.times = {}; lay.matvec_fused(x, yf, timed=True); out['fused_phases_s'] = dict(lay.times)
 print('phases fly', out['fly_phases_s'], 'fused', out['fused_phases_s'], flush=True)
 out['fly'] = timeit(lambda: lay.matvec_gpu(x, yr)); print('Layout3Fly', out['fly']['median'], flush=True)
