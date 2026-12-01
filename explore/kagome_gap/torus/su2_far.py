@@ -267,7 +267,7 @@ def gpu_class(env=False):
     class ProductFar(sg.Product):
         """The through term in three batched steps (FAR_BATCHED, default): (A) T_g[rows (a2, s), cols of item i] = O_L,i C_i[:, slab s] for every
         item i of output block g and every multiplet s of the layer (one grouped call, every product writes its own region);
-        (B) R_g = T_g (s x K_g) . W_g (K_g x B2), W_g = [w_i O_R,i^T stacked], one product per output block (one grouped call);
+        (B) R_g = T_g (D2 s x K_g) . W_g (K_g x B2), W_g = [w_i O_R,i^T stacked], one product per output block (one grouped call);
         (C) R_g added into the output block by a block-gather plan of su2_gpu (each output block exactly once, one wave).
         FAR_BATCHED=0: the earlier loop over items, one product pair per item (kept as the reference)."""
         batched = os.environ.get('FAR_BATCHED', '1') == '1'
@@ -402,7 +402,7 @@ def gpu_class(env=False):
                     items = groups[g]; la2, q, lb2 = g; s = ns[q]; D2 = Dl[la2]; B2 = Dr[lb2]; K = sum(Dr[lb] for _, lb, _, _, _ in items); c = 0
                     for la, lb, w, Ol, Or in items:
                         D1, B1, C1 = Dl[la], Dr[lb], L.C[la]; ob = L.Moff[la] + L.coff[(la, q, lb)]; olp = uniq[id(Ol)].data.ptr
-                        for si in range(s):                               # T_g[(a2, si), c:c+B1] = O_L (x D1) . C[:, slab si] (x B1)
+                        for si in range(s):                               # T_g[(a2, si), c:c+B1] = O_L (D2 x D1) . C[:, slab si] (D1 x B1)
                             PA.append((olp, D1, xb + d*(ob + si*B1), C1, tb + d*(toff[g] + si*K + c), s*K, D2, B1, D1))
                         c += B1
                     PB.append((tb + d*toff[g], K, wb + d*woff[g], B2, rb + d*roff[g], B2, D2*s, B2, K))

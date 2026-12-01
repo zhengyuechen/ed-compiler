@@ -8,7 +8,7 @@
 2. A = the candidate of lowest energy.  B = lowest state orthogonal to A (penalty w |A><A|), from seeds 11, 12, 13.
 3. the lowest state orthogonal to the best B, from seeds 21, 22: does it come back to A?
 4. C = lowest state orthogonal to A and the best B (seed 31): the next level.
-5. (> 0) A and B once more at bond dimension D2 (A from A's seed, B orthogonal to it), and their overlaps with the
+5. (D2 > 0) A and B once more at bond dimension D2 (A from A's seed, B orthogonal to it), and their overlaps with the
    states of D.
 Every state: energy <psi|H|psi>, overlaps with all earlier states (contracted, both normalised), <S_z> per layer, and
 whether its last sweep ended converged.  Everything goes to outdir/summary.json as it is produced.
