@@ -90,11 +90,16 @@ __device__ __forceinline__ bool canon_s(unsigned int lo, unsigned int hi, long l
     return true;
 }
 
+__device__ __forceinline__ unsigned int code_of(int ssz, const int* DIV, int ndiv) {
+    for (int k = 0; k < ndiv; k++) if (DIV[k] == ssz) return (unsigned int)k;
+    return 15u;
+}
+
 // pack that also records, per entry, its compact index and stabiliser code if it is canonical in layout S (else ~0u)
 extern "C" __global__ void pack2(const double* x, double* X, unsigned int* JC, const unsigned int* W, const int* COLS, const int* OFFP,
         const int* IDX, const int* GT, const int* REP, const int* GIF, const int* COL, const int* OFFT,
         const int* STN, const int* STOFF, const int* STLIST, const long long* CB, const long long* BOFF, const int* TRIV,
-        const unsigned long long* BITS, const long long* RANKC, const int* STN3, const int* STOFF3, const int* STL3,
+        const unsigned long long* BITS, const long long* RANKC, const int* STN3, const int* STOFF3, const int* STL3, const int* DIV, int ndiv,
         int S, int M, long long n, int Nc, int nG, int half, int maxM) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     long long r = i / M; int col = (int)(i - r * M);
@@ -102,12 +107,12 @@ extern "C" __global__ void pack2(const double* x, double* X, unsigned int* JC, c
     unsigned int a[3]; a[S] = s; a[(S + 1) % 3] = lo; a[(S + 2) % 3] = hi; int ssz;
     long long j = compact_of(a, GT, REP, GIF, COL, OFFT, IDX, STN, STOFF, STLIST, CB, BOFF, TRIV, BITS, RANKC, Nc, nG, half, maxM, &ssz);
     X[i] = x[j] * sqrt((double)ssz);
-    JC[i] = canon_s(lo, hi, r, s, GT, OFFP, IDX, STN3, STOFF3, STL3, S, Nc, nG) ? ((unsigned int)j | ((unsigned int)(__ffs(ssz) - 1) << 30)) : 0xFFFFFFFFu;
+    JC[i] = canon_s(lo, hi, r, s, GT, OFFP, IDX, STN3, STOFF3, STL3, S, Nc, nG) ? ((unsigned int)j | (code_of(ssz, DIV, ndiv) << 28)) : 0xFFFFFFFFu;
 }
 
 // pair value of the canonical entries, added to y at the recorded compact index
 extern "C" __global__ void fold2(const double* X, double* y, const unsigned int* JC, const unsigned int* W, const int* OFFP, const int* IDX,
-        const unsigned int* MASK, int nb, double J, int M, long long n, int Nc) {
+        const unsigned int* MASK, int nb, double J, int M, long long n, int Nc, const double* ISQ) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     unsigned int jc = JC[i]; if (jc == 0xFFFFFFFFu) return;
     long long r = i / M; int col = (int)(i - r * M); unsigned int w = W[r], lom = (1u << Nc) - 1u; double acc = 0.0; int anti = 0;
@@ -115,8 +120,8 @@ extern "C" __global__ void fold2(const double* X, double* y, const unsigned int*
         unsigned int m = MASK[b], t = w & m;
         if (t && t != m) { anti++; unsigned int v = w ^ m; acc += X[((long long)OFFP[v >> Nc] + IDX[v & lom]) * M + col]; }
     }
-    int code = jc >> 30; double sc = code == 0 ? 1.0 : (code == 1 ? 0.7071067811865476 : 0.5);
-    y[jc & 0x3FFFFFFFu] += (0.25 * J * (nb - 2 * anti) * X[i] + 0.5 * J * acc) * sc;
+    double sc = ISQ[jc >> 28];
+    y[jc & 0x0FFFFFFFu] += (0.25 * J * (nb - 2 * anti) * X[i] + 0.5 * J * acc) * sc;
 }
 
 // Layout3Fly's pair kernel restricted to the canonical entries of layout S (Y elsewhere left as it is: unpack never reads it)
@@ -158,6 +163,10 @@ class Layout3Fused(l3.Layout3Fly):
                 STN3[S*NW+r] = len(st); STOFF3[S*NW+r] = len(L_); L_ += [g | (f << 8) for g, f in st]
         self.g.update(STN3=cp.asarray(STN3), STOFF3=cp.asarray(STOFF3), STL3=cp.asarray(np.array(L_, np.int32)))
         self.cnt = cp.zeros(2, cp.uint64)
+        # stabiliser sizes divide the group order (2 nG with the spin flip): a 4-bit code per entry, index < 2^28
+        self.divs = [d for d in range(1, 2*self.nG+1) if (2*self.nG) % d == 0]; assert len(self.divs) <= 15
+        isq = np.full(16, np.nan); isq[:len(self.divs)] = 1/np.sqrt(self.divs)
+        self.gDIV = cp.asarray(np.array(self.divs, np.int32)); self.gISQ = cp.asarray(isq)
 
     def _pack(self, S, p, x, X, cols, M):
         g = self.g; cnt = int(self.NROW[p])*M
@@ -219,16 +228,16 @@ class Layout3Fused(l3.Layout3Fly):
         g = self.g; cnt = int(self.NROW[p])*M
         self.kpack2(((cnt+255)//256,), (256,), (x, X, JC, self.gW[p], cols, self.gOFF[p], g['IDX'], g['GT'], g['REP'], g['GIF'], g['COL'], g['OFFT'],
                     g['STN'], g['STOFF'], g['STLIST'], g['CB'], g['BOFF'], g['TRIV'], g['BITS'], g['RANKC'], g['STN3'], g['STOFF3'], g['STL3'],
-                    np.int32(S), np.int32(M), np.int64(cnt), np.int32(self.Nc), np.int32(self.nG), np.int32(self.half), np.int32(self.maxM)))
+                    self.gDIV, np.int32(len(self.divs)), np.int32(S), np.int32(M), np.int64(cnt), np.int32(self.Nc), np.int32(self.nG), np.int32(self.half), np.int32(self.maxM)))
 
     def _fold2(self, S, p, X, y, JC, M):
         cnt = int(self.NROW[p])*M
         self.kfold2(((cnt+255)//256,), (256,), (X, y, JC, self.gW[p], self.gOFF[p], self.g['IDX'], self.gMASK[S], np.int32(len(self.MASK[S])),
-                    np.float64(self.J), np.int32(M), np.int64(cnt), np.int32(self.Nc)))
+                    np.float64(self.J), np.int32(M), np.int64(cnt), np.int32(self.Nc), self.gISQ))
 
     def matvec_fused2(self, x, y, timed=False):
         """Full-length X and a 4-byte index per entry; no Y, no unpack, no recomputation of the compact index."""
-        assert self.dim < 1 << 30
+        assert self.dim < 1 << 28
         cp = self.cp; sync = cp.cuda.Stream.null.synchronize; T = self.times
         if not hasattr(self, 'gJC'):
             self.gJC = cp.empty(max(self.nexp), cp.uint32)
@@ -247,7 +256,7 @@ class Layout3Fused(l3.Layout3Fly):
 
     def matvec_panel2(self, x, y):
         """Panels with the recorded index: pack2 a few columns into small buffers, fold2 them."""
-        assert self.dim < 1 << 30
+        assert self.dim < 1 << 28
         if getattr(self, 'gPJC', None) is None or len(self.gPJC) < self.panel_entries:
             self.gPJC = self.cp.empty(self.panel_entries, self.cp.uint32)
         y.fill(0.0); P, JC = self.gPanel, self.gPJC
