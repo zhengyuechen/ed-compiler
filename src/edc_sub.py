@@ -420,6 +420,16 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body + ' }'
                      ' for (int off = 4; off > 0; off >>= 1) ' + red +
                      ' if (lane == 0 && i < n) { vt r = DG[i] * x[r0 + i] + acc / sqrt((double)STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
+            # one column block q of the stored rows of a card: columns local to the block (JJ - first row of card q), the
+            # input piece xq of card q; mode 0: y = DG x_own + acc/s, 1: y += DG x_own + acc/s, 2: y += acc/s (later blocks)
+            o.append('extern "C" __global__ void spmv_rb(const vt* __restrict__ xq, const vt* __restrict__ xown, vt* __restrict__ y, i64 n, int mode,'
+                     f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
+                     ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; i64 i = t >> 3; int lane = (int)(t & 7); vt acc = 0.0;'
+                     ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body.replace('x[JJ[e]]', 'xq[JJ[e]]') + ' }'
+                     ' for (int off = 4; off > 0; off >>= 1) ' + red +
+                     ' if (lane == 0 && i < n) { vt r = acc / sqrt((double)STR[i]); if (mode < 2) r += DG[i] * xown[i];'
+                     ' y[i] = mode == 0 ? r : y[i] + r; } }')
             o.append('extern "C" __global__ void spmv32(const xt* __restrict__ x, xt* __restrict__ y, i64 n, int accumulate,'
                      f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
                      ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
@@ -1283,23 +1293,26 @@ class SubEngine:
                           ('BND1', self.bnd[1], np.int64), ('BND2', self.bnd[2], np.int64), ('BND3', self.bnd[3], np.int64)):
             mod.get_global(nm).copy_from_host(np.array([v], dt).ctypes.data, np.dtype(dt).itemsize)
 
-    def build_stored_multi(self, budget_bytes=None):
-        """Stored connectivity split by rows over the cards: card d writes the entries of its rows only (the same formats as
-        build_stored), and every product first copies the whole input vector to every card (all-gather over NVLink), so all
-        reads are local.  Every card must fit its part; otherwise nothing is kept and the product stays on the fly.
-        Returns True when every card holds its part."""
+    def build_stored_multi(self, budget_bytes=None, partial=True):
+        """Stored connectivity split by rows over the cards, and on each card by the card that owns the column (P column
+        blocks, columns relative to that card's first row).  A product passes the input pieces round the cards: each card
+        works on the block whose piece it holds while the next piece arrives (two receive buffers of the largest piece),
+        so no card ever holds the whole input vector.  partial: when a card cannot store all its rows, it stores the
+        first ones that fit (at least 5 %) and computes the rest on the fly from the other cards' pieces (remote reads).
+        Returns True when every card stores at least part of its rows; memory per card in self.multi_memory."""
         import cupy as cp
         if self.dim == 0 or self.dim >= 2**32 or self.group_order >= 1024 or self._stored_plan is None:
             return False
         src, M, divs, bcls, compact, code8 = self._stored_plan
         esize = 5 if code8 else 6 if compact else 8
         mdt = np.uint8 if code8 else np.uint16 if compact else np.uint32
-        n, vsize, blk = self.dim, (8 if self.real else 16), self.block
-        dt = cp.float64 if self.real else cp.complex128
+        n, vsize, blk, P = self.dim, (8 if self.real else 16), self.block, len(self.devices)
         meta = dict(M=M, divs=divs, bcls=bcls, compact=compact)
         vt = self._vt_table(st=meta) if compact else None
+        cuts = [r for r, _ in self.rows] + [n]
+        piece = max(nl for _, nl in self.rows)
         t0 = time.perf_counter(); parts = []
-        self.stored_multi_need = []          # (bytes needed, budget) per card examined
+        self.stored_multi_need = []          # (bytes needed for all rows, budget) per card
         for di, a in enumerate(self.devices):
             r0, nl = self.rows[di]
             with cp.cuda.Device(a):
@@ -1307,36 +1320,62 @@ class SubEngine:
                 cnt = cp.empty(max(nl, 1), cp.uint32)
                 mod.get_function('scnt_r')(((max(nl, 1)+blk-1)//blk,), (blk,), (cnt, np.int64(r0), np.int64(nl)))
                 RP = cp.zeros(nl+1, cp.uint64); cp.cumsum(cnt[:nl], dtype=cp.uint64, out=RP[1:]); del cnt
-                nnz = int(RP[-1]); need = nnz*esize + nl*18
                 free, _ = cp.cuda.runtime.memGetInfo()
-                full_copy = 0 if (getattr(self, 'xfull', None) and len(self.xfull) == len(self.devices)) else n*vsize
+                # resident: the entries (the split copy is made block by block: the original plus one block at the peak),
+                # 18 bytes per row, two receive buffers and the Lanczos vectors of the card
                 budget = budget_bytes if budget_bytes is not None else \
-                    0.85*free - full_copy - float(getattr(self, 'reserve_vectors', 3))*nl*vsize
-                self.stored_multi_need.append((int(need), int(budget)))
-                if need > budget:
+                    0.85*free - 2*piece*vsize - float(getattr(self, 'reserve_vectors', 3))*nl*vsize
+                cost = RP[1:].astype(cp.float64)*esize*(1+1.0/P) + cp.arange(1, nl+1, dtype=cp.float64)*18
+                need = int(cost[-1]) if nl else 0
+                self.stored_multi_need.append((need, int(budget)))
+                if need <= budget:
+                    ns = nl
+                elif partial:
+                    ns = int(cp.searchsorted(cost, cp.asarray(max(budget, 0.0)), side='right'))
+                else:
+                    ns = 0
+                del cost
+                if nl and ns < 0.05*nl:
                     del RP; parts.append(None); cp.get_default_memory_pool().free_all_blocks()
                     break
-                JJ = cp.empty(nnz, cp.uint32); MM = cp.empty(nnz, mdt)
-                DG = cp.empty(max(nl, 1), cp.float64); STR = cp.empty(max(nl, 1), cp.uint16)
-                mod.get_function('sfill_r')(((max(nl, 1)+blk-1)//blk,), (blk,), (RP, JJ, MM, DG, STR, np.int64(r0), np.int64(nl)))
-                parts.append(dict(k=mod.get_function('spmv_r'), RP=RP, JJ=JJ, MM=MM, DG=DG, STR=STR, nnz=nnz, bytes=need,
-                                  VT=cp.asarray(vt) if compact else None))
-        if len(parts) < len(self.devices) or any(p is None for p in parts):
+                RP = RP[:ns+1].copy(); nnz = int(RP[-1])
+                JJ = cp.empty(max(nnz, 1), cp.uint32); MM = cp.empty(max(nnz, 1), mdt)
+                DG = cp.empty(max(ns, 1), cp.float64); STR = cp.empty(max(ns, 1), cp.uint16)
+                mod.get_function('sfill_r')(((max(ns, 1)+blk-1)//blk,), (blk,), (RP, JJ, MM, DG, STR, np.int64(r0), np.int64(ns)))
+                cp.cuda.Device(a).synchronize()
+                JJ, MM = JJ[:nnz], MM[:nnz]
+                # split by column owner, keeping the row order: block q holds the entries with cuts[q] <= column < cuts[q+1]
+                own = cp.searchsorted(cp.asarray(np.array(cuts[1:P], np.int64)), JJ.astype(cp.int64), side='right').astype(cp.uint8)
+                blocks = []
+                for q in range(P):
+                    mk = own == q
+                    cs = cp.zeros(nnz+1, cp.uint64); cp.cumsum(mk, dtype=cp.uint64, out=cs[1:])
+                    RPq = cs[RP]; del cs
+                    JJq = (JJ[mk] - np.uint32(cuts[q])).astype(cp.uint32); MMq = MM[mk]; del mk
+                    blocks.append(dict(RP=RPq, JJ=JJq, MM=MMq))
+                del JJ, MM, own, RP
+                cp.get_default_memory_pool().free_all_blocks()
+                bufs = [cp.empty(max(piece, 1), cp.float64 if self.real else cp.complex128) for _ in range(2)]
+                sizes = dict(entries=sum(int(b['JJ'].nbytes + b['MM'].nbytes + b['RP'].nbytes) for b in blocks),
+                             rows=int(DG.nbytes + STR.nbytes), buffers=int(sum(b.nbytes for b in bufs)),
+                             tables=int(sum(v.nbytes for v in self.devt[di].values())))
+                parts.append(dict(k=mod.get_function('spmv_rb'), blocks=blocks, DG=DG, STR=STR, ns=ns, nnz=nnz, bufs=bufs,
+                                  VT=cp.asarray(vt) if compact else None, sizes=sizes,
+                                  cs=cp.cuda.Stream(non_blocking=True), ts=cp.cuda.Stream(non_blocking=True)))
+        if len(parts) < P or any(p is None for p in parts):
+            self._stm = None
             for a in self.devices:
                 with cp.cuda.Device(a):
                     cp.get_default_memory_pool().free_all_blocks()
             return False
         for a in self.devices:
             cp.cuda.Device(a).synchronize()
-        if not (getattr(self, 'xfull', None) and len(self.xfull) == len(self.devices)):
-            self.xfull = []
-            for a in self.devices:
-                with cp.cuda.Device(a):
-                    self.xfull.append(cp.empty(n, dt))
         self._stm = parts
-        self.stored_nnz = sum(p['nnz'] for p in parts); self.stored_bytes = sum(p['bytes'] for p in parts)
-        self.stored_format, self.stored_rows = esize, n
-        self.stored_bytes_per_card = [p['bytes'] for p in parts]
+        self.stored_nnz = sum(p['nnz'] for p in parts); self.stored_format = esize
+        self.stored_rows = sum(p['ns'] for p in parts)
+        self.stored_bytes_per_card = [p['sizes']['entries'] + p['sizes']['rows'] for p in parts]
+        self.stored_bytes = sum(self.stored_bytes_per_card)
+        self.multi_memory = [p['sizes'] for p in parts]
         self.stored_build_seconds = time.perf_counter()-t0
         return True
 
@@ -1346,17 +1385,8 @@ class SubEngine:
         P = len(self.devices)
         for a in self.devices:          # every device reads the others' parts of x: all pending updates must be finished
             cp.cuda.Device(a).synchronize()
-        if getattr(self, '_stm', None):     # stored rows per card: all-gather x, then each card's local stored product
-            self._gather_full(xs)
-            blk = self.block
-            for di, a in enumerate(self.devices):
-                with cp.cuda.Device(a):
-                    r0, nl = self.rows[di]; p = self._stm[di]
-                    args = (self.xfull[di], ys[di], np.int64(r0), np.int64(nl), np.int32(1 if accumulate else 0),
-                            p['RP'], p['JJ'], p['MM'], p['DG'], p['STR']) + ((p['VT'],) if p['VT'] is not None else ())
-                    p['k'](((8*max(nl, 1)+blk-1)//blk,), (blk,), args)
-            for a in self.devices:
-                cp.cuda.Device(a).synchronize()
+        if getattr(self, '_stm', None):     # stored rows per card, column blocks, input pieces passed round the cards
+            self._ring_product(xs, ys, accumulate)
             return
         if self.replicate:
             self._gather_full(xs)
@@ -1376,6 +1406,56 @@ class SubEngine:
                                (xp4[0], xp4[1], xp4[2], xp4[3], ys[di], np.int64(r0), np.int64(nl), np.int32(1 if accumulate else 0)))
         for a in self.devices:
             cp.cuda.Device(a).synchronize()
+
+    def _ring_product(self, xs, ys, accumulate):
+        """Step s on card d works on column block (d+s) mod P: step 0 uses the card's own piece, later steps a copy of
+        card q's piece in one of two buffers.  The copy for step s+1 runs on the copy stream while step s computes and
+        does not start before step s-1 (the last reader of that buffer) has finished.  Rows that are not stored are
+        computed on the fly afterwards from the pieces in place (remote reads)."""
+        import cupy as cp
+        P, blk = len(self.devices), self.block
+        es = 8 if self.real else 16
+        for di, a in enumerate(self.devices):
+            with cp.cuda.Device(a):
+                p = self._stm[di]; ns = p['ns']; cs, ts = p['cs'], p['ts']
+                done = [None, None]                       # compute-finished events of the last use of each buffer
+                arrived = None
+                for s in range(P):
+                    q = (di+s) % P
+                    nxt = None
+                    if s+1 < P:                           # start the copy for the next step into buffer (s+1) % 2
+                        nq = (di+s+1) % P; bb = (s+1) % 2; ln = self.rows[nq][1]
+                        if done[bb] is not None:
+                            ts.wait_event(done[bb])
+                        if ln:
+                            cp.cuda.runtime.memcpyPeerAsync(p['bufs'][bb].data.ptr, a, xs[nq].data.ptr, self.devices[nq], ln*es, ts.ptr)
+                        nxt = cp.cuda.Event(); nxt.record(ts)
+                    xq = xs[di] if s == 0 else p['bufs'][s % 2]
+                    if s > 0:
+                        cs.wait_event(arrived)
+                    bq = p['blocks'][q]
+                    mode = (1 if accumulate else 0) if s == 0 else 2
+                    args = (xq, xs[di], ys[di], np.int64(ns), np.int32(mode), bq['RP'], bq['JJ'], bq['MM'], p['DG'], p['STR']) + \
+                        ((p['VT'],) if p['VT'] is not None else ())
+                    if ns:
+                        p['k'](((8*ns+blk-1)//blk,), (blk,), args, stream=cs)
+                    ev = cp.cuda.Event(); ev.record(cs)
+                    if s > 0:
+                        done[s % 2] = ev
+                    arrived = nxt
+        for di, a in enumerate(self.devices):
+            with cp.cuda.Device(a):
+                self._stm[di]['cs'].synchronize(); self._stm[di]['ts'].synchronize()
+        rest = [(di, self._stm[di]['ns']) for di in range(P) if self._stm[di]['ns'] < self.rows[di][1]]
+        if rest:                                         # on the fly: the kernel reads the pieces where they are
+            xp4 = list(xs)+[xs[-1]]*(4-P)
+            for di, ns in rest:
+                with cp.cuda.Device(self.devices[di]):
+                    r0, nl = self.rows[di]; m = nl-ns
+                    self.kerns[di](((m+blk-1)//blk,), (blk,), (xp4[0], xp4[1], xp4[2], xp4[3], ys[di][ns:], np.int64(r0+ns),
+                                                              np.int64(m), np.int32(1 if accumulate else 0)))
+            for a in self.devices:
+                cp.cuda.Device(a).synchronize()
 
     def _gather_full(self, xs):
         """Every card's full copy of x from the per-card parts: one bulk peer copy per (card, part)."""
