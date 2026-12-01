@@ -29,6 +29,8 @@ XXZ couplings on any bond graph; no fields; one vector per pass.
 import math, time
 import numpy as np
 
+_DOT_ROWS = 1 << 20      # rows of the first stage of dot()
+
 
 # ------------------------------------------------------------------ host side: parts, tables, chunks
 def bonds_of(model):
@@ -534,7 +536,11 @@ class MultiGPU:
             self._scal = cp.ElementwiseKernel('float64 a', 'T y', 'y = (T)(a * (double)y)', 'mg_scal')
         for g, a in enumerate(self.devices):
             with cp.cuda.Device(a):
-                tot += float(self._rdot(A[g][:self.n_loc[g]], B[g][:self.n_loc[g]]))
+                n = self.n_loc[g]; m = n//_DOT_ROWS*_DOT_ROWS    # two stages: a reduction to one scalar runs in ONE block
+                if m:                                              # (1.6 s against 11 ms for 1.9e9 doubles on an H100)
+                    tot += float(self._rdot(A[g][:m].reshape(_DOT_ROWS, -1), B[g][:m].reshape(_DOT_ROWS, -1), axis=1).sum())
+                if n > m:
+                    tot += float(self._rdot(A[g][m:n], B[g][m:n]))
         return tot
 
     def time_matvec(self, reps=3, mode='overlap'):
