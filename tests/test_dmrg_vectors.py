@@ -51,7 +51,7 @@ def rounding_checks(lib):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', default='research/joint_execution/dmrg_vectors_validation.json')
+    parser.add_argument('--output', default='dmrg_vectors_validation.json')
     args = parser.parse_args()
     model = ed.Model(ed.square_cylinder(3, 4))
     lib, _ = ed.library(model)

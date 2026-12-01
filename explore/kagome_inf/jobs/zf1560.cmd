@@ -1,3 +1,0 @@
-# B (zero flux, 5.4 ladder; grow=spectrum: grow=optimal ran out of memory in its merged-layer environment at D = 1476, a test run): grow the D = 1476 state to target 1560 (one card for the two-layer: 1476 used 67.2 GB in use with slab=8), then the same-state one-layer / two-layer triplet K = 0, p = 0.
-cd $E && $P $C/yc_uniform_gpu.py $E $O/yc8_spec9_$J.json 4 1560 grow=spectrum load=$O/states_yc8p8_4712279/yc8_D1440.pkl loadD=1440 tol=1e-8 etol=1e-10 ecap=1e-5 accept=5e-6 maxit=1500 exc=0:0 excD=1560 save=$O/states_yc8p9_$J
-cd $E && $P $C/region_test.py $E $O/states_yc8p9_$J/yc8_D1560.pkl $O/region_yc8_D1560_$J.json cases=1:0:0 nev=2 maxit=900 residuals=true level_tol=1e-12 memhook=1 hostbg=1 slab=4

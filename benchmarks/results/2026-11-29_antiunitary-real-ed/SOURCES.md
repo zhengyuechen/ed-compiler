@@ -80,7 +80,7 @@ Pinned research branch: `55bd1a6c86a950c4a21c807cb8f16932bb4c12ca`.
 
 - [Automatic layout report](https://github.com/zhengyuechen/ed-compiler/blob/55bd1a6c86a950c4a21c807cb8f16932bb4c12ca/research/automatic_layout/REPORT.md)
 - [Joint execution report](https://github.com/zhengyuechen/ed-compiler/blob/55bd1a6c86a950c4a21c807cb8f16932bb4c12ca/research/joint_execution/REPORT.md)
-- [This round's independent audit](audit_prior_planning.md)
+- This round's independent audit
 
 That branch already has Burnside/cyclotomic dimension and work counts, layout search, CPU fusion, selection caches and virtual-rank communication counts. It provides no H100 measurement basis for this round; its main constraint is that resident Hv, number of solves, measurement cost and one-time workflow must be reported separately. This round cannot list these existing techniques as new results. [S5]
 

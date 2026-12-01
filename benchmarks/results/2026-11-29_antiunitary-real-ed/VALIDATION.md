@@ -6,14 +6,14 @@ The following are checks that have already been run, not a list still to be run.
 
 | Check | Wall time, s | Log |
 |---|---:|---|
-| test_real.py | 6.480745323002338 | [validation_logs/followup_test_real.log](validation_logs/followup_test_real.log) |
-| test_cli.py | 3.199893493001582 | [validation_logs/followup_test_cli.log](validation_logs/followup_test_cli.log) |
-| test_quickstart.py | 0.8935224009983358 | [validation_logs/followup_test_quickstart.log](validation_logs/followup_test_quickstart.log) |
-| check_package.py | 5.866334524995182 | [validation_logs/03_check_package.log](validation_logs/03_check_package.log) |
-| independent_reference.py | 16.626371615995595 | [validation_logs/04_independent_reference.log](validation_logs/04_independent_reference.log) |
-| adversarial_checks.py | 0.8971131860016612 | [validation_logs/05_adversarial_checks.log](validation_logs/05_adversarial_checks.log) |
-| antiunitary_algebra_checks.py | 0.13097168000240345 | [validation_logs/06_antiunitary_algebra_checks.log](validation_logs/06_antiunitary_algebra_checks.log) |
-| physics_demo.py --validate | 25.91701072199794 | [validation_logs/07_physics_demo.log](validation_logs/07_physics_demo.log) |
+| test_real.py | 6.480745323002338 | validation_logs/followup_test_real.log |
+| test_cli.py | 3.199893493001582 | validation_logs/followup_test_cli.log |
+| test_quickstart.py | 0.8935224009983358 | validation_logs/followup_test_quickstart.log |
+| check_package.py | 5.866334524995182 | validation_logs/03_check_package.log |
+| independent_reference.py | 16.626371615995595 | validation_logs/04_independent_reference.log |
+| adversarial_checks.py | 0.8971131860016612 | validation_logs/05_adversarial_checks.log |
+| antiunitary_algebra_checks.py | 0.13097168000240345 | validation_logs/06_antiunitary_algebra_checks.log |
+| physics_demo.py --validate | 25.91701072199794 | validation_logs/07_physics_demo.log |
 
 ## Coverage
 

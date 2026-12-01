@@ -30,7 +30,7 @@ level at magnetisation $M$, the stable values of $M$ are the vertices of the low
 stable $M$ holds for $h$ between the slopes to its two neighbours. On a finite cluster every stable $M$ is a step; a
 plateau is a step whose width survives the limit of large size. $m = M/M_{\rm sat}$.
 
-![The 36-site cluster and its momenta](../results/2026-11-22_kagome-plateaus/fig_cluster36.png)
+(figure not included: The 36-site cluster and its momenta)
 
 **Fig. 1.** The 36-site cluster and its twelve momenta.
 
@@ -83,7 +83,7 @@ At $J_2 = 0.12$, the one value besides zero with a published $C(T)$, the low-tem
 $T = 0.0643$, against $0.2522$ at $T = 0.0631$ read from the published figure; the difference in height, 3 % of the
 peak, is four times the statistical estimate and is not resolved.
 
-![Comparison with published thermodynamic curves](../results/2026-11-21_kagome36-thermo/compare_fix.png)
+(figure not included: Comparison with published thermodynamic curves)
 
 **Fig. 2.** Thermodynamics of 36 sites against the curves of Schnack et al. (2018) and Morita (2023).
 
@@ -124,7 +124,7 @@ $|J_2| \le 0.12$ and is no wider than they are at $J_2 = \pm 0.3$.
 $\Delta = 1$ to 0.396 at $\Delta = 2$ (fields in units of the in-plane coupling, saturation at $1 + 2\Delta$), with
 the same lowest block throughout; the width at $1/3$ grows from 0.045 to 1.460.
 
-![Step widths against J2](../results/2026-11-22_kagome-plateaus/fig_steps.png)
+(figure not included: Step widths against J2)
 
 **Fig. 3.** Widths of the magnetisation steps against $J_2$ on 27 and 36 sites.
 
@@ -174,7 +174,7 @@ On the same 36-site torus an avoided crossing of the two lowest levels at zero f
 is known (Changlani et al., 2018; Iqbal et al., 2021; Li, 2021). The present data show the crowding of levels at the
 same $J_2$ in the sectors $M = 1$ and $M = 2$.
 
-![Low levels of the 1/9 sector against J2](../results/2026-11-22_kagome-plateaus/fig_ninth_flow.png)
+(figure not included: Low levels of the 1/9 sector against J2)
 
 **Fig. 4.** Low levels of the sector $m = 1/9$ against $J_2$ on 27 sites (a) and 36 sites (b, c).
 
@@ -246,19 +246,19 @@ $\langle X^2 \rangle / N_t = 0.183$ on 27 sites and $0.151$ on 36 sites in the s
 which bounds a uniform chirality by $|\chi| \le 0.101$ and $0.079$ per triangle; the value 0.042 of the chiral $Z_3$
 state of He, Yu and Li (2024) lies below both bounds.
 
-![Leading bond patterns on 27 sites](../results/2026-11-22_kagome-correlations/fig_corr_patterns27.png)
+(figure not included: Leading bond patterns on 27 sites)
 
 **Fig. 5.** Leading bond patterns on 27 sites at $J_2 = 0$ (colours: the two signs; width: amplitude; dashed hexagon:
 one period). a, b: two members of the leading eigenspace (Q o) of the fully symmetric state at $m = 1/9$, invariant
 under the sixfold rotation (a) and under the threefold rotation and three mirrors (b). c: the leading pattern at
 $m = 1/3$.
 
-![Largest variance by kind on 27 sites](../results/2026-11-22_kagome-correlations/fig_corr_modes27.png)
+(figure not included: Largest variance by kind on 27 sites)
 
 **Fig. 6.** 27 sites, $J_2 = 0$: largest eigenvalue of each kind divided by the mean eigenvalue for $S^z$ on sites (a),
 $\mathbf S_i\cdot\mathbf S_j$ on bonds (b) and the chirality (c).
 
-![Largest variance by kind on 36 sites](../results/2026-11-22_kagome-correlations/fig_corr_modes36.png)
+(figure not included: Largest variance by kind on 36 sites)
 
 **Fig. 7.** 36 sites, $J_2 = 0$: the same for $S^z$ on sites (a), $S^z S^z$ on bonds (b), and at zero momentum
 $\mathbf S_i\cdot\mathbf S_j$ on bonds (c) and the chirality (d).
@@ -309,7 +309,7 @@ $T \ge 0.02$ when only the first 80 Lanczos steps are used. The entropy per site
 all seven tori within 0.007 and 0.003 (0.310 to 0.316 and 0.363 to 0.365 at $\alpha = 1$); at $T = 0.05$ the tori without the
 short period hold 0.157 to 0.177 and the others 0.061 to 0.116.
 
-![Specific heat of the XXZ model on seven tori](../results/2026-11-22_kagome-xxz/fig_xxz.png)
+(figure not included: Specific heat of the XXZ model on seven tori)
 
 **Fig. 8.** $C/N$ of the XXZ model. a–c: tori with a period of two lattice constants (18, 24, 30 sites); d–f: tori
 without one (24, 30, 36 sites); colours: $\alpha$. g, h: the six tori at $\alpha = 1$ and $0.4$. i: entropy per site at
@@ -379,13 +379,13 @@ gap between its ground state and the other seven sectors; for $\alpha \le 0.6$ i
 temperature at which the FTLM curves were checked. Why $\mathcal T$ raises one half on a tube of circumference two
 was not found; the raised energy is smallest on the longest tube ($0.3037\alpha$ at five cells).
 
-![First-order specific heat against the full model](../results/2026-11-23_kagome-ising-first-order/fig_first_order.png)
+(figure not included: First-order specific heat against the full model)
 
 **Fig. 9.** $C/N$ against $T/\alpha$: $C_1$ of the first-order Hamiltonian (black) and the full model at
 $\alpha = 0.1, 0.25, 0.4$ (colours; the rise at large $T/\alpha$ is the main maximum, outside the Ising ground
 states). a: 12 sites; b: 18; c: 24, $(2,2),(-2,2)$; d: 24, $(2,1),(-2,3)$.
 
-![Lowest first-order level of every momentum sector](../results/2026-11-23_kagome-ising-first-order/fig_first_order_levels.png)
+(figure not included: Lowest first-order level of every momentum sector)
 
 **Fig. 10.** Lowest level of $S_z = 0$ in every momentum sector above the ground state, first order. Filled: phase
 $+1$ under the translation by one lattice constant along the two-cell period; open: phase $-1$; the last two tori
@@ -491,7 +491,7 @@ level runs (rotations only at $\Gamma$) had left open: the triplet at 0.17468 is
 Above about 0.25 the single levels of a 400-step run are converged only where stated; the share below 0.5 changes by
 at most 1.5 % of $W$ between 300 and 400 steps.
 
-![Spectral functions of the two probes](../results/2026-11-23_kagome36-probes/fig_probes.png)
+(figure not included: Spectral functions of the two probes)
 
 **Fig. 11.** $A_O(\omega)/W$ on 36 sites with a Gaussian of width 0.012 on every level. a: site spin; b: triangle
 vector chirality; colours: kind.

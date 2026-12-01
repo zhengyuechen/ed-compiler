@@ -149,7 +149,6 @@ For the GPU engines, install the GPU extra on a CUDA 12 system: `python -m pip i
 | [`examples/`](examples) | model files for `edc` |
 | [`explore/`](explore) | research drivers used by some modules: SU(2) × momentum ED (`su2ed`), SU(2) DMRG (`dmrg`), kagome tori and cylinders, infinite-cylinder references |
 | [`gapcert/`](gapcert) | the gap certificates |
-| [`research/`](research) | reports and raw measurements of the automatic layout and execution selection |
 | [`benchmarks/`](benchmarks) | every measurement behind the numbers on this page: [BENCHMARK.md](benchmarks/BENCHMARK.md) indexes the reports and the raw records |
 | [`docs/`](docs) | [guide](docs/GUIDE.md), [benchmarks](docs/BENCHMARKS.md), [engine versions](docs/VERSIONS.md) |
 

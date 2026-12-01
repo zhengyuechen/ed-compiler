@@ -1,2 +1,0 @@
-cd ${EDC_ROOT}/kagome_gap
-for n in pD1600_A pD1600_N pD1600_C pD1600_F pD1600_S pD2000_A pD2000_N pD2000_C pD2000_F pD2000_S p116_S_B p116_K1_B p116_K1_A p116_K1_C p116_K1_random p140_S_B p140_K1_B p140_K1_A p140_K1_C p140_K1_random; do sbatch --job-name=$n --time=02:00:00 --partition=general-gpu --cpus-per-task=4 --mem=128G --export=ALL,ENGINE=v3gy,CMD=${EDC_ROOT}/kagome_gap/code/phys/explore/$n.cmd code/s4.sbatch; done

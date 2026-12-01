@@ -11,7 +11,7 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 - Excited states recognise the renamed GPU back ends (`dmrg-*` versions) as device engines again.
 - `bench/regression.py` runs on machines without a GPU (only the listed multi-card checks are skipped).
 - Layout real form: an operation that does not keep the model is no longer used to make a block real (checked bond by bond; `tests/test_glayout_realform_model.py`).
-- Merged the automatic layout and execution selection (`edc_autolayout`, `edc_execution`, `edc_execution_cache`, CPU batched layout products, layout shards, DMRG contraction plans, streamed Krylov updates) with its reports in `research/`. The policies select double-precision layouts without real form.
+- Merged the automatic layout and execution selection (`edc_autolayout`, `edc_execution`, `edc_execution_cache`, CPU batched layout products, layout shards, DMRG contraction plans, streamed Krylov updates) with its reports in `benchmarks/results/`. The policies select double-precision layouts without real form.
 - Multi-GPU: the bulk-transpose S_z product (`edc_mgpu`, 3.65–3.84× on 4 H100s), replicated input (`edc_sub` replicate=True), su2ed on several cards and the point group in reference form (`explore/su2ed`), sector-parallel scans; real-space parallel DMRG as an experimental module (`edc_dmrg_rsp`).
 - Triangular XXZ thermodynamics with odd N (`bench/thermo_run.py`, `bench/thermo_post.py`, `tests/test_thermo_xxz.py`).
 - `benchmarks/`: the measurement records and reports.

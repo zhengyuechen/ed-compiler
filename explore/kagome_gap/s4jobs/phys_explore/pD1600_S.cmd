@@ -1,1 +1,0 @@
-$S cont 11 4 1600 $O/p128_D1600_S_$J.json $ST/n128_S_B_4683349_Sz0_K0_B0.npz ladders=1 close=12 save=$W/states/s4phys

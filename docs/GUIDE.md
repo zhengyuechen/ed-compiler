@@ -142,7 +142,7 @@ edc examples/square4x4_j1j2.edc
 
 ## Automatic layout and execution-planning exploration
 
-The [complete research report](../research/automatic_layout/REPORT.md) records the implementation, CPU measurements,
+The [complete research report](../benchmarks/results/2026-11-29_automatic-layout/README.md) records the implementation, CPU measurements,
 independent numerical checks, negative results, memory costs, and reproduction commands. Raw timing samples and
 exact communication counts are retained beside it. The existing layout-selection and DMRG defaults are unchanged.
 
@@ -166,7 +166,7 @@ correctness. `edc_glayout_native.native_matvec(engine)` provides the native wrap
 
 ### Joint selection for ordinary ED, with optional choice reuse
 
-The [second-round report](../research/joint_execution/REPORT.md) follows the ordinary scalar solver all the way
+The [second-round report](../benchmarks/results/2026-11-29_joint-execution/README.md) follows the ordinary scalar solver all the way
 through setup, selection and repeated solves. `edc_execution.choose_execution(...)` crosses each admitted
 layout with the original and native scalar implementations. It minimizes setup plus an expected number of
 products, while reporting all search and final-build costs separately. The existing solver defaults remain.

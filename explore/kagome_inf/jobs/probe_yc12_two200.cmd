@@ -1,2 +1,0 @@
-# YC12 two-layer space at D = 200 (D ~ 100 was the feature test; 400 does not fit one card): probes at p = 0, 0.1 pi and the lowest levels, slabs in label ranges, host checks from the one-layer cell.
-cd $E && /usr/bin/time -v $P $C/probe_run.py $E $O/states_yc12_4731549/yc12_D200.pkl $O/probe_yc12_D200_two_$J.json probes=total,ab,abc ps=0,0.1 m=200 space=both check=1 levels=1 sparse=13 slab=4 hostvec=1 log=50
