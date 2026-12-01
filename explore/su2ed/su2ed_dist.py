@@ -208,7 +208,7 @@ class SU2Dist:
         """home pieces of a full host vector (canonical order)"""
         out = self.empty()
         for g, cd in enumerate(self.cards):
-            idx = np.concatenate([np.arange(o, o + s) for _, s, o in (self.host.blocks[b] for b in self.home_blocks[g])]) \
+            idx = np.concatenate([np.arange(o, o + int(np.prod(sh))) for _, sh, o in (self.host.blocks[b] for b in self.home_blocks[g])]) \
                 if len(self.home_blocks[g]) else np.zeros(0, np.int64)
             with cp.cuda.Device(cd['dev']):
                 out[g][:len(idx)] = cp.asarray(x[idx])
@@ -217,7 +217,7 @@ class SU2Dist:
     def gather(self, xs):
         x = np.zeros(self.dim)
         for g in range(self.P):
-            idx = np.concatenate([np.arange(o, o + s) for _, s, o in (self.host.blocks[b] for b in self.home_blocks[g])]) \
+            idx = np.concatenate([np.arange(o, o + int(np.prod(sh))) for _, sh, o in (self.host.blocks[b] for b in self.home_blocks[g])]) \
                 if len(self.home_blocks[g]) else np.zeros(0, np.int64)
             x[idx] = cp.asnumpy(xs[g][:len(idx)])
         return x
