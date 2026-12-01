@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks of bench/corr_tools.py and bench/corr_full.py on the 12-site kagome torus against explicit spin operators."""
 import os, sys, itertools
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
 import numpy as np
 import edc, edc_lattices as L
 import corr_tools as ct, corr_full as cf

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark numbers of the first-order calculation (results/2026-11-23_kagome-ising-first-order/benchmarks.json).
+"""Benchmark numbers of the first-order calculation (tests/data/kagome-ising-first-order/benchmarks.json).
 
 Recomputed here with bench/ising_eff.py, S_z = 0 only (about a minute on a laptop, no GPU): the number of Ising ground
 states, the lowest first-order level and the lowest level of every momentum sector on the 12-, 18- and both 24-site
@@ -8,11 +8,11 @@ on a torus with a two-cell period the sectors of the half without the ground sta
 (all four on 24 sites; on 18 and 30 sites all but k = 0, which keeps one level low); without such a period no sector
 is raised."""
 import os, sys, json
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
 import numpy as np
 import ising_eff as ie
 
-R = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', '2026-11-23_kagome-ising-first-order')
+R = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests', 'data', 'kagome-ising-first-order')
 bench = {t['label']: t for t in json.load(open(os.path.join(R, 'benchmarks.json')))['tori']}
 REF = {   # configurations, eps0, sorted lowest S_z = 0 level of every momentum sector above eps0
     '12': (450, -2.886001, [0.000000, 0.383610, 0.383610, 0.383610]),

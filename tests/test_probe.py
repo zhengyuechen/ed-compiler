@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """bench/probe_run.py on the 12-site kagome torus against explicit operators in the full S_z = 0 basis."""
 import os, sys, itertools
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
 import numpy as np, scipy.sparse as sps
 import edc_lattices as L
 import corr_tools as ct, probe_run as pr

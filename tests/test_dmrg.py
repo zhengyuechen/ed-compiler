@@ -55,9 +55,9 @@ for Lx, c, tail, J2, Delta, nups in ((3, 2, False, 0.2, 1.0, (8, 6)), (2, 3, Tru
             worst = max(worst, abs(ed.ground_state(model, 400, nup=nup, K=K)[0]-e))
     print(f'{lat.name}, Delta = {Delta}: bonds equal to the geometric first and second neighbours; largest error over the sectors {worst:.1e}')
     assert worst < 2e-8
-here = os.path.dirname(os.path.abspath(__file__))
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for name, exact, allow in (('dmrg_cylinder_6x4_k.edc', -11.0792516158, 2e-5), ('dmrg_kagome_yc6.edc', None, None)):
-    out = json.loads(subprocess.check_output([sys.executable, os.path.join(here, 'edc_cli.py'), os.path.join(here, 'examples', name)]))
+    out = json.loads(subprocess.check_output([sys.executable, os.path.join(here, 'src', 'edc_cli.py'), os.path.join(here, 'examples', name)]))
     print('language:', out['lattice'], '| Sz', out['Sz'], '| k', out['k'], '| E =', out['energy'])
     if exact is not None:
         assert -1e-9 < out['energy']-exact < allow

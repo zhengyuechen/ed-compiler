@@ -8,7 +8,7 @@
    iterations to the gauge error 1e-9 and final energies, printed; the expanded start must end no higher than the
    grown start (+1e-9 per cell)."""
 import sys, os, time, copy
-here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
 import edc_dmrg as ed
 import edc_umps_gpu as ug

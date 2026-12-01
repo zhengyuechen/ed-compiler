@@ -5,7 +5,7 @@ import ast
 import unittest
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parent.parent/'edc_uexc_gpu.py'
+SRC = Path(__file__).resolve().parent.parent/'src'/'edc_uexc_gpu.py'
 
 
 def load(name):

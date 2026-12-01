@@ -8,10 +8,10 @@ import tempfile
 
 
 def test_grouped_states():
-    root = Path(__file__).resolve().parent
+    root = Path(__file__).resolve().parents[1]
     check = root / "bench" / "dmrg_gpu" / "check_excited.py"
     env = os.environ.copy()
-    paths = [str(check.parent / "fakecupy"), str(root)]
+    paths = [str(check.parent / "fakecupy"), str(root / "src"), str(root)]
     if env.get("PYTHONPATH"):
         paths.append(env["PYTHONPATH"])
     env["PYTHONPATH"] = os.pathsep.join(paths)

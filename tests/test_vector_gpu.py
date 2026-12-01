@@ -12,7 +12,7 @@ Kagome tori 18b (S_z = 0, 48,620 states) and 24 (S_z = 0, 2,704,156 states), pla
 import time, sys, os
 import numpy as np, cupy as cp
 import edc, edc_gpu as eg
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'explore', 'kagome_gap', 'torus'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'explore', 'kagome_gap', 'torus'))
 from torus_geom import torus
 
 t0 = time.time()

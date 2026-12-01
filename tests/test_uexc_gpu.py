@@ -11,7 +11,7 @@
    implementation on the same background (1e-7).
 Timing: one application of the effective Hamiltonian on both."""
 import sys, os, time, json
-here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
 import cupy as cp
 import edc_dmrg as ed

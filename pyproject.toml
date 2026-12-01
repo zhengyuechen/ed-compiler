@@ -16,14 +16,17 @@ gpu = ["cupy-cuda12x[ctk]", "threadpoolctl"]
 [project.scripts]
 edc = "edc_cli:main"
 
-# The modules stay where they are (python edc_cli.py model.edc works as before); test_quickstart.py checks this list
-# against the edc*.py files.  vendor/ is installed as edc_vendor/: the OpenMP runtime that edc.py loads on macOS.
+# The modules live in src/ (one module per engine; `import edc_sub` after `pip install`).  tests/check_package.py checks
+# this list against the src/edc*.py files.  src/edc_vendor/ is the OpenMP runtime that edc.py loads on macOS.
 [tool.setuptools]
 py-modules = [
     "edc",
+    "edc_autolayout",
+    "edc_batch_plan",
     "edc_cli",
     "edc_dmrg",
     "edc_dmrg_combine",
+    "edc_dmrg_contract",
     "edc_dmrg_devenv",
     "edc_dmrg_devmove",
     "edc_dmrg_excited",
@@ -48,8 +51,11 @@ py-modules = [
     "edc_dmrg_state",
     "edc_dmrg_vector",
     "edc_dsf",
+    "edc_execution",
+    "edc_execution_cache",
     "edc_family",
     "edc_glayout",
+    "edc_glayout_native",
     "edc_gpu",
     "edc_gpu_lean",
     "edc_hubbard",
@@ -59,6 +65,7 @@ py-modules = [
     "edc_lattice",
     "edc_lattices",
     "edc_layout3",
+    "edc_layout_shards",
     "edc_levels",
     "edc_link",
     "edc_measure",
@@ -82,7 +89,7 @@ py-modules = [
     "edc_uslab",
 ]
 packages = ["edc_vendor"]
-package-dir = { edc_vendor = "vendor" }
+package-dir = { "" = "src" }
 
 [tool.setuptools.package-data]
 edc_vendor = ["libomp/include/*.h", "libomp/lib/libomp.dylib", "libomp/LICENSE.TXT", "libomp/README.md"]

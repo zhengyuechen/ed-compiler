@@ -29,7 +29,10 @@ import subprocess
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))           # the checkout
+SRC = os.path.join(HERE, 'src')
+# research tools that import explore/ and gapcert/ of a checkout: they do not import from an installed package alone
+CHECKOUT_ONLY = {'edc_su2_sym', 'edc_triplet_source'}
 
 
 def declared(path='pyproject.toml'):
@@ -43,7 +46,7 @@ def declared(path='pyproject.toml'):
 
 
 def on_disk():
-    return sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(HERE, 'edc*.py')))
+    return sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(SRC, 'edc*.py')))
 
 
 def import_in(folder, modules, verbose=False):
@@ -65,6 +68,10 @@ def import_in(folder, modules, verbose=False):
             gpu.append(m)
             if verbose:
                 print('  gpu-only', m)
+        elif m in CHECKOUT_ONLY and 'No module named' in tail:
+            gpu.append(m + ' (needs the checkout)')
+            if verbose:
+                print('  checkout', m)
         else:
             bad.append((m, tail))
             print('  FAILED  ', m, ':', tail)
@@ -88,7 +95,7 @@ def main():
     a = ap.parse_args()
     need_deps()
     if a.installed:
-        sys.path[:] = [p for p in sys.path if p and os.path.realpath(p) != os.path.realpath(HERE)]
+        sys.path[:] = [p for p in sys.path if p and os.path.realpath(p) not in (os.path.realpath(HERE), os.path.realpath(SRC))]
         try:
             import edc
         except ImportError:
@@ -113,11 +120,9 @@ def main():
     tmp = tempfile.mkdtemp(prefix='edc-pkg-')
     try:
         for m in want:
-            shutil.copy2(os.path.join(HERE, m+'.py'), os.path.join(tmp, m+'.py'))
-        for d in ('vendor', 'edc_vendor'):
-            if os.path.isdir(os.path.join(HERE, d)):
-                shutil.copytree(os.path.join(HERE, d), os.path.join(tmp, d))
-                break
+            shutil.copy2(os.path.join(SRC, m+'.py'), os.path.join(tmp, m+'.py'))
+        if os.path.isdir(os.path.join(SRC, 'edc_vendor')):
+            shutil.copytree(os.path.join(SRC, 'edc_vendor'), os.path.join(tmp, 'edc_vendor'))
         ok, gpu, bad = import_in(tmp, want, a.verbose)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

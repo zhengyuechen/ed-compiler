@@ -7,11 +7,11 @@
 Usage: test_levels.py [cpu|gpu]"""
 import sys, os, json, math, subprocess, tempfile, itertools
 import numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 import edc, edc_lattices as L
 
 device = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
-here = os.path.dirname(os.path.abspath(__file__))
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 tmp = tempfile.mkdtemp(prefix='levels_test_')
 
 

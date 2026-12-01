@@ -2,7 +2,7 @@
 """Regression run of ed-compiler on one GPU node: every test script, the SU(2) ED and SU(2) DMRG checks, and a few
 known energies.  Each check runs in its own process with a time limit; the summary is a table and a JSON file.
 
-usage: python bench/regression.py [out.json] [--only name,name] [--skip name,name] [--quick]
+usage: python bench/regression.py [out.json] [--only name,name] [--skip name,name] [--quick] [--list]
 --quick: only the checks marked quick (a few minutes in all).
 
 A check passes when its process exits with 0 and, if it has an expectation, the expected number is found in the
@@ -15,12 +15,11 @@ PY = sys.executable
 # (name, command relative to the repository root, time limit in s, quick, expectation or None)
 # expectation: (regex with one group, value, absolute tolerance)
 CHECKS = []
-for f in sorted(glob.glob(os.path.join(HERE, 'test_*.py'))):
-    n = os.path.basename(f)[:-3]
-    CHECKS.append((n, [PY, os.path.basename(f)], 3600, n in ('test_edc', 'test_lattice', 'test_glayout', 'test_uexc_gpu', 'test_dmrg'), None))
 for f in sorted(glob.glob(os.path.join(HERE, 'tests', 'test_*.py'))):
-    n = 'tests/' + os.path.basename(f)[:-3]
-    CHECKS.append((n, [PY, os.path.join('tests', os.path.basename(f))], 3600, False, None))
+    n = os.path.basename(f)[:-3]
+    CHECKS.append((n, [PY, os.path.join('tests', os.path.basename(f))], 3600,
+                   n in ('test_edc', 'test_lattice', 'test_glayout', 'test_uexc_gpu', 'test_dmrg'), None))
+CHECKS.append(('check_package', [PY, os.path.join('tests', 'check_package.py')], 600, True, None))
 CHECKS += [
     ('su2ed/brute_force', [PY, 'test_proto.py'], 1800, False, (r'kagome 18b triplet gap ([-0-9.]+)', 0.284567178, 1e-8), 'explore/su2ed'),
     ('su2ed/gpu_vs_proto', [PY, 'run_gpu.py', 'check'], 1800, True, None, 'explore/su2ed'),
@@ -52,8 +51,9 @@ def run(check, log):
         return dict(name=name, status='missing', seconds=0.0)
     t0 = time.time()
     try:
-        env = dict(os.environ, PYTHONPATH=HERE + (':' + os.environ['PYTHONPATH'] if os.environ.get('PYTHONPATH') else ''))
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env)   # tests/ import from the root
+        path = [os.path.join(HERE, 'src'), HERE] + ([os.environ['PYTHONPATH']] if os.environ.get('PYTHONPATH') else [])
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(path))                                  # the modules live in src/
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=limit, env=env)
         out, code = p.stdout + p.stderr, p.returncode
         status = 'pass' if code == 0 else 'FAIL'
     except subprocess.TimeoutExpired as e:
@@ -83,6 +83,10 @@ def main():
     if '--skip' in args:
         skip = set(args[args.index('--skip') + 1].split(','))
     quick = '--quick' in args
+    if '--list' in args:
+        for c in CHECKS:
+            print(norm(c)[0])
+        return
     log = out[:-5] + '.log'
     open(log, 'w').close()
     try:
@@ -97,7 +101,7 @@ def main():
         c = norm(c)
         if (only and c[0] not in only) or (skip and c[0] in skip) or (quick and not c[3]):
             continue
-        if NEEDS_GPUS.get(c[0], 1) > ngpu:
+        if NEEDS_GPUS.get(c[0], 0) > ngpu:                                  # only the listed multi-card checks are skipped
             r = dict(name=c[0], status='missing', seconds=0.0, note=f'needs {NEEDS_GPUS[c[0]]} GPUs, job has {ngpu}')
             res.append(r); print(f'{"skipped":>8s}  {0.0:8.1f} s  {c[0]} ({r["note"]})', flush=True); continue
         r = run(c, log)

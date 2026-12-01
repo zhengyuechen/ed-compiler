@@ -160,7 +160,7 @@ print(json.dumps(dict(hit=r['cache_hit'],fresh=r['calibration_is_current_measure
 '''
         p = subprocess.run([sys.executable, '-c', code, str(self.path), json.dumps(OPTIONS)],
                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           cwd=Path(__file__).resolve().parent, check=True)
+                           cwd=Path(__file__).resolve().parents[1], check=True)
         result = json.loads(p.stdout)
         self.assertTrue(result['hit'])
         self.assertFalse(result['fresh'])

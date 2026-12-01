@@ -7,7 +7,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-R = os.path.join(HERE, 'results', '2026-11-21_000000_first-night', 'ris')
+R = os.path.join(HERE, 'bench', 'data', 'first-night')
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['Helvetica', 'Arial', 'DejaVu Sans'],
                      'font.size': 8, 'axes.labelsize': 8, 'xtick.labelsize': 7.5, 'ytick.labelsize': 7.5,
                      'legend.fontsize': 7, 'legend.frameon': False, 'lines.linewidth': 1.1, 'lines.markersize': 3.6,

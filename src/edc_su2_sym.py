@@ -20,7 +20,7 @@ import time
 import numpy as np
 import scipy.sparse as sp
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent                           # the checkout (explore/ next to src/)
 for _p in (ROOT / 'explore/dmrg', ROOT / 'explore/kagome_gap/torus'):
     sys.path.insert(0, str(_p))
 import su2_far as sf

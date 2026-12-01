@@ -8,7 +8,7 @@
 3. Merged B against single-layer B on the same state: every merged level at most the single-layer level of the same
    index (the merged ansatz holds the single-layer one); the differences are printed."""
 import sys, os, time
-here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, here); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
+here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
 import cupy as cp
 import edc_dmrg as ed

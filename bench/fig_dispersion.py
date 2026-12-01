@@ -14,7 +14,7 @@ kk = np.linspace(0, np.pi, 200)
 ax.plot(kk, np.pi/2*np.abs(np.sin(kk)), color='#6e6e6e', lw=1.0, label=r'$(\pi/2)|\sin k|$, $L\to\infty$')
 summary = []
 for L, col, mk in ((24, '#9ecae1', 's'), (32, '#1f4e9c', 'o')):
-    rows = [json.loads(l) for l in open(os.path.join(HERE, 'results', '2026-11-21_000000_first-night', 'ris', f'ris_dispersion{L}.jsonl')) if l.strip()]
+    rows = [json.loads(l) for l in open(os.path.join(HERE, 'bench', 'data', 'first-night', f'ris_dispersion{L}.jsonl')) if l.strip()]
     e0 = min(r['E'] for r in rows if r['Sz'] == 0 and r['E'] is not None)
     s1 = sorted((r['k'], r['E']-e0) for r in rows if r['Sz'] == 1 and r['E'] is not None)
     ax.plot(*zip(*s1), mk, color=col, ms=3.2, label=f'L = {L}')

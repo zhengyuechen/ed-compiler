@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Benchmark numbers of the probe spectra on the 36-site torus (2,2),(-2,4), recomputed from the stored Lanczos
-coefficients (results/2026-11-23_kagome36-probes/probes_*.json; no engine, a few seconds).
+coefficients (tests/data/kagome36-probes/probes_*.json; no engine, a few seconds).
 
 Checked: total weight, lowest level with weight and its share, first level above one per cent, the first Lanczos
 coefficients of every probe; the benchmark file agrees with the stored runs; the lowest pole of every probe is the
 lowest triplet of its kind known from the level runs; the lowest
 pole of kind M B2 is the published spin gap of this cluster (0.164189901, Lauchli, Sudan and Sorensen 2011)."""
 import os, sys, json
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
 import numpy as np
 import probe_post as pp
 
-R = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'results', '2026-11-23_kagome36-probes')
+R = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tests', 'data', 'kagome36-probes')
 E0 = -15.781555118990687
 REF = {   # W, (lowest level, share), (first level above 1 %, share, converged), alpha_1 - E0, beta_1
     ('M:B2', 'spin:B2'): dict(W=0.438068949, low=(0.164189902, 6.206982e-02), strong=(0.164190, 0.06207, True), a1=1.000702131, b1=0.889368118),

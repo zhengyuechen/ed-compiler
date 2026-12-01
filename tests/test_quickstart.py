@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The quick start of README.md: its model is examples/kagome12.edc, its energy is the published one and that of a dense
 diagonalisation written without the engine, and pyproject.toml installs every edc module."""
-import glob, itertools, json, re
+import glob, itertools, json, os, re
 import numpy as np
 import edc_cli as cli
 
@@ -47,6 +47,6 @@ every = cli.run(cli.parse(model.replace('sector Sz=0 k=0,0 irrep=X2 flip=+1', 's
 assert every['sum_mult_dim'] == every['full_dim'] == 924 and abs(every['ground_state']['E']-r['E']) < 1e-10
 
 listed = re.findall(r'"(edc\w*)"', re.search(r'py-modules = \[(.*?)\]', open('pyproject.toml').read(), re.S).group(1))
-assert sorted(listed) == sorted(p[:-3] for p in glob.glob('edc*.py')), 'pyproject.toml: py-modules and the edc*.py files differ'
+assert sorted(listed) == sorted(os.path.basename(p)[:-3] for p in glob.glob('src/edc*.py')), 'pyproject.toml: py-modules and the edc*.py files differ'
 print(f'quick start: kagome 12 E = {r["E"]:.12f}, published {REF} (within {abs(r["E"]-REF):.1e}), dense {dense:.12f} '
       f'(within {abs(r["E"]-dense):.1e}), complete scan 924 states, {len(listed)} modules installed: ok')
