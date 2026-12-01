@@ -16,8 +16,8 @@ for k in ('edc_free', 'edc_stored'):
           + (f"; table {r['stored_MiB']:.0f} MiB" if k == 'edc_stored' else '') + f") | {r['Hv_seconds']*1e3:.1f} ms | {r['solve_seconds']:.1f} s ({r['Hv_calls']}) | {r['total_seconds']:.1f} s | {r['E'] - Eref:+.1e} |")
 if 'edc_momentum' in ed:
     r = ed['edc_momentum']; sc = r['sectors']; g = min(sc, key=lambda x: x['E'])
-    print(f"| ed-compiler, momentum, all three K | S_z + translation (Z_3), complex | {' / '.join(f'{x['dim']:,}' for x in sc)} | {r['build_seconds']:.2f} s | "
-          f"{' / '.join(f'{x['Hv_seconds']*1e3:.1f}' for x in sc)} ms | {r['solve_seconds']:.1f} s ({sum(x['Hv_calls'] for x in sc)}) | {r['total_seconds']:.1f} s | {r['E'] - Eref:+.1e} |")
+    print(f"| ed-compiler, momentum, all three K | S_z + translation (Z_3), complex | {' / '.join(format(x['dim'], ',') for x in sc)} | {r['build_seconds']:.2f} s | "
+          f"{' / '.join(format(x['Hv_seconds']*1e3, '.1f') for x in sc)} ms | {r['solve_seconds']:.1f} s ({sum(x['Hv_calls'] for x in sc)}) | {r['total_seconds']:.1f} s | {r['E'] - Eref:+.1e} |")
     print(f"| ed-compiler, momentum, K = {g['K']} only | same | {g['dim']:,} | {g['build_seconds']:.2f} s | {g['Hv_seconds']*1e3:.1f} ms | {g['solve_seconds']:.1f} s ({g['Hv_calls']}) | "
           f"{g['build_seconds'] + g['solve_seconds']:.1f} s | {g['E'] - Eref:+.1e} |")
 print('\n## DMRG, eight CPU threads: first sweep within the error (seconds from start, sweep number)\n')

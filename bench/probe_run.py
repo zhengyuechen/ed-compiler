@@ -87,7 +87,7 @@ def run(cluster, nup, mom, probes, J2=0.0, steps=300, device='gpu', save_psi='',
     xp = e.xp
     sync = (lambda: xp.cuda.Stream.null.synchronize()) if device == 'gpu' else (lambda: None)
     assert e.real
-    log(f'{N} sites, N_up = {nup}, momentum {mom} = ({q[0]/math.pi:.4f}, {q[1]/math.pi:.4f}) pi: {len(perms)} translations kept, {e.dim} states, {getattr(e, 'device_gib', 0.0):.1f} GiB of tables, stored rows {getattr(e, '_st', {}).get('rows', 0) if getattr(e, '_st', None) else 0}, set-up {time.perf_counter()-t0:.0f} s')
+    log(f'{N} sites, N_up = {nup}, momentum {mom} = ({q[0]/math.pi:.4f}, {q[1]/math.pi:.4f}) pi: {len(perms)} translations kept, {e.dim} states, {getattr(e, "device_gib", 0.0):.1f} GiB of tables, stored rows {getattr(e, "_st", {}).get("rows", 0) if getattr(e, "_st", None) else 0}, set-up {time.perf_counter()-t0:.0f} s')
     _, dot = hs._vec_ops(xp, True)
     t0 = time.perf_counter()
     def residual(x):

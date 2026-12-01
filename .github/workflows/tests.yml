@@ -24,3 +24,19 @@ jobs:
         env:
           OMP_NUM_THREADS: "2"
         run: python bench/regression.py ci.json --only "$(cat tests/ci_checks.txt)"
+
+  oldest-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - name: Every file compiles on the oldest supported Python
+        run: python -m compileall -q src tests bench explore gapcert examples
+      - name: Install and CPU tests
+        env:
+          OMP_NUM_THREADS: "2"
+        run: |
+          python -m pip install -e .
+          python bench/regression.py ci39.json --only "$(cat tests/ci_checks.txt)"
