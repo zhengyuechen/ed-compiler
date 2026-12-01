@@ -36,7 +36,7 @@ class HostChecks(unittest.TestCase):
         # Independent enumeration of the whole candidate space in index order.
         candidates = []
         for top in e.host['QMIN']:
-            n = 9-int(top).bit_count()
+            n = 9-bin(int(top)).count('1')
             if 0 <= n <= 18-e.w:
                 candidates += [(int(top) << (18-e.w)) | sum(1 << i for i in bits)
                                for bits in itertools.combinations(range(18-e.w), n)]
@@ -62,7 +62,7 @@ class HostChecks(unittest.TestCase):
             e.device, e.devices = 'cpu', None
             reps = []; seen = set()
             for s in range(1 << cl.N):
-                if s.bit_count() != 3 or s in seen: continue
+                if bin(s).count('1') != 3 or s in seen: continue
                 images = [permute(s, p) for p in e._perms]; seen.update(images)
                 r = min(images)
                 if all(abs(e._chars_all[i]-1) < 1e-10 for i, p in enumerate(e._perms) if permute(r, p) == r):
@@ -71,7 +71,7 @@ class HostChecks(unittest.TestCase):
             bits = np.zeros((e.index_bits+63)//64, dtype=np.uint64)
             for idx in indices: bits[int(idx)//64] |= np.uint64(1) << np.uint64(int(idx)%64)
             rank = np.zeros(len(bits), dtype=np.uint64)
-            for i in range(1, len(bits)): rank[i] = int(rank[i-1]) + int(bits[i-1]).bit_count()
+            for i in range(1, len(bits)): rank[i] = int(rank[i-1]) + bin(int(bits[i-1])).count('1')
             # ST is indexed by the bitmap order.
             e.arrs.update(BITS=bits, RANK=rank, ST=np.array([r for _, r in sorted(zip(indices, reps))], dtype=np.uint64))
             e.dim = len(reps)
@@ -119,7 +119,7 @@ class HostChecks(unittest.TestCase):
         q = (2*np.pi/3, 0.)
         k = q
         rng = np.random.default_rng(4)
-        states = [s for s in range(1 << cl.N) if s.bit_count() == 3]
+        states = [s for s in range(1 << cl.N) if bin(s).count('1') == 3]
         def translate(v, dx, dy):
             out = np.zeros_like(v)
             for s in range(1 << cl.N):
