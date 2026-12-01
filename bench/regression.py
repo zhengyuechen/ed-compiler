@@ -29,7 +29,7 @@ CHECKS += [
 ]
 
 
-NEEDS_GPUS = {'test_sub_multi': 4}          # checks that need more than one card (skipped on a one-card job)
+NEEDS_GPUS = {'test_sub_multi': 2}          # checks that need more than one card (skipped on a one-card job)
 
 
 def gpu_count():

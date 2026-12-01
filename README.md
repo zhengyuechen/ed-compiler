@@ -163,7 +163,7 @@ python bench/regression.py out.json --quick
 ```
 
 `bench/regression.py` runs every test script in its own process and writes a table and a JSON file. The GPU tests
-need CuPy and a CUDA device, and `test_sub_multi` needs four GPUs. The continuous-integration job runs the CPU tests.
+need CuPy and a CUDA device, and `test_sub_multi` needs two GPUs (four for its 4-card sets). The continuous-integration job runs the CPU tests.
 
 ## Citing
 
