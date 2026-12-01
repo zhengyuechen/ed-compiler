@@ -1,0 +1,146 @@
+         860027 function calls in 62.398 seconds
+
+   Ordered by: cumulative time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000   62.405   62.405 edc_dmrg.py:977(ground_state)
+        7    0.081    0.012   62.347    8.907 edc_dmrg.py:961(sweep)
+      175   15.584    0.089   58.737    0.336 edc_dmrg.py:855(solve)
+     4291   41.129    0.010   41.591    0.010 edc_dmrg.py:859(mv)
+       84    0.310    0.004    1.910    0.023 edc_dmrg.py:928(move_left)
+       84    0.338    0.004    1.619    0.019 edc_dmrg.py:895(move_right)
+     6046    1.028    0.000    1.071    0.000 _linalg.py:1689(svd)
+      175    0.188    0.001    0.843    0.005 {built-in method builtins.sum}
+       96    0.775    0.008    0.783    0.008 edc_dmrg.py:840(_grow_right)
+       84    0.696    0.008    0.705    0.008 edc_dmrg.py:847(_grow_left)
+     4466    0.656    0.000    0.656    0.000 edc_dmrg.py:878(<genexpr>)
+    19414    0.436    0.000    0.436    0.000 {built-in method numpy.zeros}
+     4291    0.305    0.000    0.390    0.000 _linalg.py:1536(eigh)
+      361    0.001    0.000    0.216    0.001 edc_dmrg.py:808(<lambda>)
+      361    0.065    0.000    0.216    0.001 edc_dmrg.py:764(__init__)
+     4906    0.053    0.000    0.199    0.000 _linalg.py:2623(norm)
+     4906    0.128    0.000    0.128    0.000 {method 'dot' of 'numpy.ndarray' objects}
+    12873    0.056    0.000    0.114    0.000 _twodim_base_impl.py:258(diag)
+    22978    0.065    0.000    0.093    0.000 edc_dmrg.py:795(_p)
+        1    0.007    0.007    0.058    0.058 edc_dmrg.py:800(__init__)
+     1444    0.027    0.000    0.058    0.000 edc_dmrg.py:749(stack)
+      168    0.013    0.000    0.036    0.000 edc_dmrg.py:889(_keep)
+    10608    0.008    0.000    0.036    0.000 fromnumeric.py:2338(sum)
+    13623    0.034    0.000    0.034    0.000 {built-in method numpy.asanyarray}
+     2104    0.030    0.000    0.032    0.000 edc_dmrg.py:745(lookup)
+     4668    0.014    0.000    0.032    0.000 edc_dmrg.py:758(_off)
+    11501    0.013    0.000    0.029    0.000 _ufunc_config.py:448(__enter__)
+    10608    0.009    0.000    0.026    0.000 fromnumeric.py:69(_wrapreduction)
+    50282    0.026    0.000    0.026    0.000 {method 'astype' of 'numpy.ndarray' objects}
+    10919    0.014    0.000    0.026    0.000 _linalg.py:207(_commonType)
+    13062    0.026    0.000    0.026    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+    34169    0.026    0.000    0.026    0.000 _internal.py:263(__init__)
+     6780    0.004    0.000    0.026    0.000 fromnumeric.py:2879(cumsum)
+     6960    0.004    0.000    0.023    0.000 fromnumeric.py:51(_wrapfunc)
+    11191    0.004    0.000    0.020    0.000 _internal.py:280(data_as)
+     6780    0.017    0.000    0.017    0.000 {method 'cumsum' of 'numpy.ndarray' objects}
+    25459    0.017    0.000    0.017    0.000 {method 'reshape' of 'numpy.ndarray' objects}
+      582    0.006    0.000    0.016    0.000 _linalg.py:986(qr)
+    11501    0.006    0.000    0.016    0.000 _ufunc_config.py:464(__exit__)
+    11191    0.015    0.000    0.015    0.000 __init__.py:520(cast)
+    10919    0.008    0.000    0.012    0.000 _linalg.py:182(_makearray)
+    21256    0.008    0.000    0.012    0.000 _linalg.py:201(_realType)
+     2286    0.001    0.000    0.011    0.000 {method 'sum' of 'numpy.ndarray' objects}
+    11502    0.011    0.000    0.011    0.000 {built-in method numpy._core._multiarray_umath._make_extobj}
+    27326    0.007    0.000    0.011    0.000 _linalg.py:187(isComplexType)
+     2286    0.001    0.000    0.010    0.000 _methods.py:49(_sum)
+    11502    0.010    0.000    0.010    0.000 {method 'reset' of '_contextvars.ContextVar' objects}
+        1    0.000    0.000    0.010    0.010 edc_dmrg.py:721(library)
+        1    0.000    0.000    0.009    0.009 edc_dmrg.py:677(emit_c)
+       50    0.000    0.000    0.009    0.000 edc_dmrg.py:680(table)
+     4906    0.009    0.000    0.009    0.000 {method 'ravel' of 'numpy.ndarray' objects}
+       64    0.001    0.000    0.008    0.000 {method 'join' of 'str' objects}
+    43151    0.008    0.000    0.008    0.000 {built-in method builtins.issubclass}
+    22978    0.007    0.000    0.007    0.000 _internal.py:317(data)
+    15679    0.002    0.000    0.007    0.000 edc_dmrg.py:682(<genexpr>)
+    13257    0.006    0.000    0.006    0.000 {method 'append' of 'list' objects}
+    17547    0.006    0.000    0.006    0.000 {method '__array_wrap__' of 'numpy.ndarray' objects}
+    21455    0.005    0.000    0.005    0.000 {built-in method builtins.abs}
+    10919    0.005    0.000    0.005    0.000 {built-in method __new__ of type object at 0x144d380}
+     5505    0.005    0.000    0.005    0.000 {built-in method builtins.max}
+    11191    0.005    0.000    0.005    0.000 {built-in method builtins.setattr}
+     4291    0.005    0.000    0.005    0.000 _linalg.py:256(_assert_stacked_square)
+    29078    0.005    0.000    0.005    0.000 {built-in method builtins.getattr}
+    11502    0.005    0.000    0.005    0.000 {method 'set' of '_contextvars.ContextVar' objects}
+      582    0.001    0.000    0.005    0.000 _twodim_base_impl.py:510(triu)
+    15825    0.005    0.000    0.005    0.000 {built-in method numpy.asarray}
+    17899    0.004    0.000    0.004    0.000 {built-in method builtins.len}
+     1050    0.004    0.000    0.004    0.000 {built-in method numpy.empty}
+    21256    0.004    0.000    0.004    0.000 {method 'get' of 'dict' objects}
+      168    0.002    0.000    0.003    0.000 edc_dmrg.py:883(_sketch)
+     4291    0.003    0.000    0.003    0.000 {method 'upper' of 'str' objects}
+      582    0.001    0.000    0.003    0.000 _twodim_base_impl.py:389(tri)
+     1225    0.000    0.000    0.003    0.000 edc_dmrg.py:857(<genexpr>)
+      168    0.000    0.000    0.002    0.000 fromnumeric.py:968(sort)
+     3610    0.001    0.000    0.002    0.000 edc_dmrg.py:778(<lambda>)
+    11501    0.002    0.000    0.002    0.000 _ufunc_config.py:438(__init__)
+     5230    0.002    0.000    0.002    0.000 {built-in method builtins.repr}
+     4906    0.002    0.000    0.002    0.000 _linalg.py:2619(_norm_dispatcher)
+      216    0.002    0.000    0.002    0.000 numeric.py:98(zeros_like)
+      168    0.002    0.000    0.002    0.000 {method 'sort' of 'numpy.ndarray' objects}
+    10399    0.002    0.000    0.002    0.000 edc_dmrg.py:678(<lambda>)
+     4930    0.002    0.000    0.002    0.000 {built-in method numpy.ascontiguousarray}
+     6628    0.002    0.000    0.002    0.000 _linalg.py:250(_assert_stacked_2d)
+      168    0.000    0.000    0.002    0.000 {method 'any' of 'numpy.ndarray' objects}
+     9358    0.002    0.000    0.002    0.000 {built-in method math.sqrt}
+    11280    0.002    0.000    0.002    0.000 {method 'items' of 'dict' objects}
+    10608    0.001    0.000    0.001    0.000 {built-in method builtins.isinstance}
+    13610    0.001    0.000    0.001    0.000 edc_dmrg.py:814(<lambda>)
+    12873    0.001    0.000    0.001    0.000 _twodim_base_impl.py:254(_diag_dispatcher)
+      168    0.000    0.000    0.001    0.000 _methods.py:57(_any)
+     2527    0.001    0.000    0.001    0.000 edc_dmrg.py:771(<genexpr>)
+    10608    0.001    0.000    0.001    0.000 fromnumeric.py:2333(_sum_dispatcher)
+      582    0.001    0.000    0.001    0.000 {method 'outer' of 'numpy.ufunc' objects}
+      564    0.001    0.000    0.001    0.000 {built-in method numpy.array}
+     9548    0.001    0.000    0.001    0.000 multiarray.py:188(concatenate)
+     1058    0.001    0.000    0.001    0.000 {method 'copy' of 'numpy.ndarray' objects}
+      180    0.000    0.000    0.001    0.000 fromnumeric.py:2018(nonzero)
+     6780    0.001    0.000    0.001    0.000 fromnumeric.py:2875(_cumsum_dispatcher)
+     6894    0.001    0.000    0.001    0.000 multiarray.py:391(where)
+     6046    0.001    0.000    0.001    0.000 _linalg.py:1685(_svd_dispatcher)
+     1164    0.000    0.000    0.001    0.000 _twodim_base_impl.py:47(_min_int)
+     1026    0.001    0.000    0.001    0.000 {built-in method time.perf_counter}
+     1178    0.000    0.000    0.000    0.000 {built-in method numpy.arange}
+     1805    0.000    0.000    0.000    0.000 edc_dmrg.py:787(<genexpr>)
+     4291    0.000    0.000    0.000    0.000 _linalg.py:1282(_eigvalsh_dispatcher)
+      582    0.000    0.000    0.000    0.000 _linalg.py:231(_to_native_byte_order)
+      180    0.000    0.000    0.000    0.000 {method 'nonzero' of 'numpy.ndarray' objects}
+      722    0.000    0.000    0.000    0.000 edc_dmrg.py:350(lstack)
+      722    0.000    0.000    0.000    0.000 edc_dmrg.py:353(rstack)
+       14    0.000    0.000    0.000    0.000 edc_dmrg.py:739(__init__)
+      759    0.000    0.000    0.000    0.000 {built-in method builtins.min}
+      582    0.000    0.000    0.000    0.000 <string>:1(<lambda>)
+       76    0.000    0.000    0.000    0.000 numeric.py:324(full)
+      361    0.000    0.000    0.000    0.000 {built-in method _ctypes.byref}
+      361    0.000    0.000    0.000    0.000 edc_dmrg.py:356(through)
+       24    0.000    0.000    0.000    0.000 edc_dmrg.py:690(<lambda>)
+     1164    0.000    0.000    0.000    0.000 getlimits.py:722(max)
+     1164    0.000    0.000    0.000    0.000 getlimits.py:709(min)
+        8    0.000    0.000    0.000    0.000 fromnumeric.py:41(_wrapit)
+      168    0.000    0.000    0.000    0.000 {method 'values' of 'dict' objects}
+        1    0.000    0.000    0.000    0.000 {built-in method _hashlib.openssl_sha1}
+       14    0.000    0.000    0.000    0.000 {built-in method builtins.sorted}
+      582    0.000    0.000    0.000    0.000 _linalg.py:982(_qr_dispatcher)
+      582    0.000    0.000    0.000    0.000 _twodim_base_impl.py:450(_trilu_dispatcher)
+      292    0.000    0.000    0.000    0.000 multiarray.py:1106(copyto)
+        1    0.000    0.000    0.000    0.000 edc_dmrg.py:970(bond_sizes)
+      180    0.000    0.000    0.000    0.000 fromnumeric.py:2014(_nonzero_dispatcher)
+        1    0.000    0.000    0.000    0.000 _ufunc_config.py:472(inner)
+      216    0.000    0.000    0.000    0.000 numeric.py:92(_zeros_like_dispatcher)
+      216    0.000    0.000    0.000    0.000 multiarray.py:115(empty_like)
+      168    0.000    0.000    0.000    0.000 fromnumeric.py:964(_sort_dispatcher)
+        1    0.000    0.000    0.000    0.000 {method 'disable' of '_lsprof.Profiler' objects}
+       50    0.000    0.000    0.000    0.000 edc_dmrg.py:698(<genexpr>)
+        1    0.000    0.000    0.000    0.000 <frozen abc>:117(__instancecheck__)
+        8    0.000    0.000    0.000    0.000 {method 'as_arrays' of 'numpy._core._multiarray_umath._array_converter' objects}
+        1    0.000    0.000    0.000    0.000 {method 'encode' of 'str' objects}
+        8    0.000    0.000    0.000    0.000 {method 'wrap' of 'numpy._core._multiarray_umath._array_converter' objects}
+        1    0.000    0.000    0.000    0.000 {built-in method _abc._abc_instancecheck}
+        1    0.000    0.000    0.000    0.000 {method 'hexdigest' of '_hashlib.HASH' objects}
+       12    0.000    0.000    0.000    0.000 edc_dmrg.py:689(<genexpr>)
+        2    0.000    0.000    0.000    0.000 {method 'pop' of 'list' objects}

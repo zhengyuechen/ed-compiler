@@ -1,0 +1,239 @@
+{
+  "parameters": {
+    "D": 384,
+    "case": "kagome60",
+    "seeds": "0",
+    "repeats": 2,
+    "modes": "numpy,streamed",
+    "alphas": "0.01,0.001,0.0001,0,0",
+    "tol": 3e-05,
+    "contraction": "baseline",
+    "profile": false,
+    "output": "research/joint_execution/dmrg_vectors_384_exploratory.json"
+  },
+  "case": "kagome60",
+  "N": 60,
+  "alphas": [
+    0.01,
+    0.001,
+    0.0001,
+    0.0,
+    0.0
+  ],
+  "warmup_sweeps": 2,
+  "precision": "FP64, original tolerances/truncation/MGS order and NumPy dot/norm",
+  "timing": "fresh engine, initialization and all sweeps; excludes model/library preparation and state hashing",
+  "instrumented": false,
+  "model_seconds": 0.04822562399931485,
+  "library_prepare_seconds": 0.8743333340007666,
+  "environment": {
+    "python": "3.12.14 (main, Aug 25 2026, 14:00:49) [Clang 22.1.3 ]",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "affinity": [
+      2
+    ],
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "EDC_DMRG_THREADS": "1"
+    }
+  },
+  "records": [
+    {
+      "seed": 0,
+      "repeat": 0,
+      "mode": "numpy",
+      "wall_seconds": 60.89189964899924,
+      "energy": -26.642012299277184,
+      "state_sha256": "72e551cb140ae3d807b80b68758668c80ada42b0e42ab4e342fd4fa53c33daef",
+      "info": {
+        "time": 60.844744124999124,
+        "compile": 0.8399095679997117,
+        "products": 4291,
+        "bonds": [
+          1,
+          64,
+          384,
+          384,
+          384,
+          383,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          64,
+          1
+        ],
+        "dense_multiply_adds": 464667078146.0,
+        "slab_multiply_adds": 34817982398.0,
+        "energies": [
+          -26.629100016550517,
+          -26.639865828748615,
+          -26.641208062415018,
+          -26.641658211802255,
+          -26.642012299277184
+        ],
+        "discarded": 5.773159728050814e-15,
+        "t_products": 57.38519878999068,
+        "t_svd": 1.805783682006222,
+        "t_env": 1.434067291987958
+      },
+      "max_final_local_vector": 590964
+    },
+    {
+      "seed": 0,
+      "repeat": 0,
+      "mode": "streamed",
+      "wall_seconds": 60.167888222998954,
+      "energy": -26.642012299277184,
+      "state_sha256": "72e551cb140ae3d807b80b68758668c80ada42b0e42ab4e342fd4fa53c33daef",
+      "info": {
+        "time": 60.13176052200106,
+        "compile": 0.8399095679997117,
+        "products": 4291,
+        "bonds": [
+          1,
+          64,
+          384,
+          384,
+          384,
+          383,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          64,
+          1
+        ],
+        "dense_multiply_adds": 464667078146.0,
+        "slab_multiply_adds": 34817982398.0,
+        "energies": [
+          -26.629100016550517,
+          -26.639865828748615,
+          -26.641208062415018,
+          -26.641658211802255,
+          -26.642012299277184
+        ],
+        "discarded": 5.773159728050814e-15,
+        "t_products": 56.48986341102318,
+        "t_svd": 1.919848831006675,
+        "t_env": 1.474811268006306
+      },
+      "max_final_local_vector": 590964
+    },
+    {
+      "seed": 0,
+      "repeat": 1,
+      "mode": "streamed",
+      "wall_seconds": 57.39324651500101,
+      "energy": -26.642012299277184,
+      "state_sha256": "72e551cb140ae3d807b80b68758668c80ada42b0e42ab4e342fd4fa53c33daef",
+      "info": {
+        "time": 57.35927590099891,
+        "compile": 0.8399095679997117,
+        "products": 4291,
+        "bonds": [
+          1,
+          64,
+          384,
+          384,
+          384,
+          383,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          64,
+          1
+        ],
+        "dense_multiply_adds": 464667078146.0,
+        "slab_multiply_adds": 34817982398.0,
+        "energies": [
+          -26.629100016550517,
+          -26.639865828748615,
+          -26.641208062415018,
+          -26.641658211802255,
+          -26.642012299277184
+        ],
+        "discarded": 5.773159728050814e-15,
+        "t_products": 53.90792851799779,
+        "t_svd": 1.8025390739876457,
+        "t_env": 1.4287215189997369
+      },
+      "max_final_local_vector": 590964
+    },
+    {
+      "seed": 0,
+      "repeat": 1,
+      "mode": "numpy",
+      "wall_seconds": 61.443115599999146,
+      "energy": -26.642012299277184,
+      "state_sha256": "72e551cb140ae3d807b80b68758668c80ada42b0e42ab4e342fd4fa53c33daef",
+      "info": {
+        "time": 61.406063393000295,
+        "compile": 0.8399095679997117,
+        "products": 4291,
+        "bonds": [
+          1,
+          64,
+          384,
+          384,
+          384,
+          383,
+          384,
+          384,
+          384,
+          384,
+          384,
+          384,
+          64,
+          1
+        ],
+        "dense_multiply_adds": 464667078146.0,
+        "slab_multiply_adds": 34817982398.0,
+        "energies": [
+          -26.629100016550517,
+          -26.639865828748615,
+          -26.641208062415018,
+          -26.641658211802255,
+          -26.642012299277184
+        ],
+        "discarded": 5.773159728050814e-15,
+        "t_products": 57.982752468009494,
+        "t_svd": 1.7934761439919384,
+        "t_env": 1.3947695979804848
+      },
+      "max_final_local_vector": 590964
+    }
+  ],
+  "summary": [
+    {
+      "seed": 0,
+      "median_wall_seconds": {
+        "numpy": 61.167507624499194,
+        "streamed": 58.78056736899998
+      },
+      "min_wall_seconds": {
+        "numpy": 60.89189964899924,
+        "streamed": 57.39324651500101
+      },
+      "max_wall_seconds": {
+        "numpy": 61.443115599999146,
+        "streamed": 60.167888222998954
+      },
+      "speedup_vs_numpy": {
+        "numpy": 1.0,
+        "streamed": 1.0406076423270125
+      }
+    }
+  ],
+  "peak_rss_kib": 364088
+}

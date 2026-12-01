@@ -1,0 +1,659 @@
+{
+  "description": "Symbolic-only preflight, CPU table/table guard, no GPU performance inference",
+  "cases": [
+    {
+      "name": "kagome36_example",
+      "example": "examples/kagome36_layout.edc",
+      "N": 36,
+      "k": [
+        1.0471975511965976,
+        5.235987755982989
+      ],
+      "irrep": "X0",
+      "nup": 19,
+      "flip": 0,
+      "J2": 0.12,
+      "independent_character_dimension": 358245470,
+      "planning_seconds": 0.09881398200013791,
+      "memory_guard_bytes": 536870912,
+      "admitted": 0,
+      "rejected": 4,
+      "candidates": [
+        {
+          "parts": [
+            [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            [
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ],
+            [
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ]
+          ],
+          "origin": "existing_default",
+          "baseline": true,
+          "p": 3,
+          "w": 12,
+          "dimension": 358245470,
+          "real": false,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                1
+              ],
+              "orbit_size": 1,
+              "stabilizer_order": 24,
+              "entries": 462509990,
+              "spectator_orbits": 226,
+              "nbonds": 48,
+              "transition_entries_per_bond": 236880562
+            },
+            {
+              "pair": [
+                0,
+                2
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 12,
+              "entries": 752829192,
+              "spectator_orbits": 362,
+              "nbonds": 48,
+              "transition_entries_per_bond": 385852038
+            }
+          ],
+          "expanded_entries": 1215339182,
+          "transition_entries": 29891164800,
+          "estimated_cpu_traffic_bytes": 1616776273104,
+          "guarded_peak_bytes": 74587224308,
+          "memory_terms": {
+            "words": 542638080,
+            "spectators": 2621440,
+            "maps": 15890974948,
+            "buffers_and_vectors": 47018244224,
+            "construction_workspace": 11132745616
+          },
+          "eligible": false,
+          "rejections": [
+            "construction_memory_guard"
+          ],
+          "rejection": "construction_memory_guard",
+          "candidate_id": 0
+        },
+        {
+          "parts": [
+            [
+              0,
+              2,
+              4,
+              7,
+              9,
+              11
+            ],
+            [
+              1,
+              3,
+              5,
+              6,
+              8,
+              10
+            ],
+            [
+              12,
+              14,
+              16,
+              19,
+              21,
+              23
+            ],
+            [
+              13,
+              15,
+              17,
+              18,
+              20,
+              22
+            ],
+            [
+              24,
+              26,
+              28,
+              31,
+              33,
+              35
+            ],
+            [
+              25,
+              27,
+              29,
+              30,
+              32,
+              34
+            ]
+          ],
+          "origin": "basis_linear:m=2,a=1,b=1",
+          "baseline": false,
+          "p": 6,
+          "w": 6,
+          "dimension": 358245470,
+          "real": false,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                2
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 12,
+              "entries": 716614696,
+              "spectator_orbits": 1398500,
+              "nbonds": 12,
+              "transition_entries_per_bond": 367406404
+            },
+            {
+              "pair": [
+                0,
+                3
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 12,
+              "entries": 718926040,
+              "spectator_orbits": 1403960,
+              "nbonds": 12,
+              "transition_entries_per_bond": 368581560
+            },
+            {
+              "pair": [
+                0,
+                4
+              ],
+              "orbit_size": 4,
+              "stabilizer_order": 6,
+              "entries": 1433221896,
+              "spectator_orbits": 2796976,
+              "nbonds": 12,
+              "transition_entries_per_bond": 734808988
+            },
+            {
+              "pair": [
+                0,
+                5
+              ],
+              "orbit_size": 4,
+              "stabilizer_order": 6,
+              "entries": 1433221896,
+              "spectator_orbits": 2796976,
+              "nbonds": 12,
+              "transition_entries_per_bond": 734808988
+            }
+          ],
+          "expanded_entries": 4301984528,
+          "transition_entries": 26467271280,
+          "estimated_cpu_traffic_bytes": 1941374507856,
+          "guarded_peak_bytes": 155631825732,
+          "memory_terms": {
+            "words": 233472,
+            "spectators": 15837691904,
+            "maps": 53756102404,
+            "buffers_and_vectors": 68790810752,
+            "construction_workspace": 17246987200
+          },
+          "eligible": false,
+          "rejections": [
+            "construction_memory_guard"
+          ],
+          "rejection": "construction_memory_guard",
+          "candidate_id": 1
+        },
+        {
+          "parts": [
+            [
+              0,
+              3,
+              7,
+              10,
+              13,
+              16,
+              20,
+              23,
+              26,
+              29,
+              30,
+              33
+            ],
+            [
+              1,
+              4,
+              8,
+              11,
+              14,
+              17,
+              18,
+              21,
+              24,
+              27,
+              31,
+              34
+            ],
+            [
+              2,
+              5,
+              6,
+              9,
+              12,
+              15,
+              19,
+              22,
+              25,
+              28,
+              32,
+              35
+            ]
+          ],
+          "origin": "mixed_linear:m=3,a=1,b=2,c=2",
+          "baseline": false,
+          "p": 3,
+          "w": 12,
+          "dimension": 358245470,
+          "real": false,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                1
+              ],
+              "orbit_size": 3,
+              "stabilizer_order": 8,
+              "entries": 1181445784,
+              "spectator_orbits": 570,
+              "nbonds": 72,
+              "transition_entries_per_bond": 605392896
+            }
+          ],
+          "expanded_entries": 1181445784,
+          "transition_entries": 43588288512,
+          "estimated_cpu_traffic_bytes": 2270781084684,
+          "guarded_peak_bytes": 105352251680,
+          "memory_terms": {
+            "words": 542638080,
+            "spectators": 819200,
+            "maps": 15687614560,
+            "buffers_and_vectors": 60733975168,
+            "construction_workspace": 28387204672
+          },
+          "eligible": false,
+          "rejections": [
+            "construction_memory_guard"
+          ],
+          "rejection": "construction_memory_guard",
+          "candidate_id": 2
+        },
+        {
+          "parts": [
+            [
+              0,
+              7,
+              13,
+              20,
+              26,
+              33
+            ],
+            [
+              1,
+              8,
+              14,
+              21,
+              27,
+              34
+            ],
+            [
+              2,
+              9,
+              15,
+              22,
+              28,
+              35
+            ],
+            [
+              3,
+              10,
+              16,
+              23,
+              29,
+              30
+            ],
+            [
+              4,
+              11,
+              17,
+              18,
+              24,
+              31
+            ],
+            [
+              5,
+              6,
+              12,
+              19,
+              25,
+              32
+            ]
+          ],
+          "origin": "mixed_linear:m=6,a=1,b=5,c=5",
+          "baseline": false,
+          "p": 6,
+          "w": 6,
+          "dimension": 358245470,
+          "real": false,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                1
+              ],
+              "orbit_size": 6,
+              "stabilizer_order": 4,
+              "entries": 2153196848,
+              "spectator_orbits": 4203520,
+              "nbonds": 24,
+              "transition_entries_per_bond": 1103922996
+            },
+            {
+              "pair": [
+                0,
+                2
+              ],
+              "orbit_size": 6,
+              "stabilizer_order": 4,
+              "entries": 2154094010,
+              "spectator_orbits": 4205568,
+              "nbonds": 20,
+              "transition_entries_per_bond": 1104379674
+            },
+            {
+              "pair": [
+                0,
+                3
+              ],
+              "orbit_size": 3,
+              "stabilizer_order": 8,
+              "entries": 1077015952,
+              "spectator_orbits": 2102800,
+              "nbonds": 24,
+              "transition_entries_per_bond": 552173438
+            }
+          ],
+          "expanded_entries": 5384306810,
+          "transition_entries": 61833907896,
+          "estimated_cpu_traffic_bytes": 3807405704328,
+          "guarded_peak_bytes": 219946041692,
+          "memory_terms": {
+            "words": 233472,
+            "spectators": 9663676416,
+            "maps": 66698454556,
+            "buffers_and_vectors": 91858718400,
+            "construction_workspace": 51724958848
+          },
+          "eligible": false,
+          "rejections": [
+            "construction_memory_guard"
+          ],
+          "rejection": "construction_memory_guard",
+          "candidate_id": 3
+        }
+      ],
+      "no_hilbert_state_enumeration": true,
+      "gpu_timing_or_memory_admission_inferred": false
+    },
+    {
+      "name": "square40_example",
+      "example": "examples/n40_j1j2_layout.edc",
+      "N": 40,
+      "k": [
+        0.0,
+        0.0
+      ],
+      "irrep": "A1",
+      "nup": 20,
+      "flip": 1,
+      "J2": 0.5,
+      "independent_character_dimension": 430909650,
+      "planning_seconds": 0.5048142549994736,
+      "memory_guard_bytes": 536870912,
+      "admitted": 0,
+      "rejected": 2,
+      "candidates": [
+        {
+          "parts": [
+            [
+              0,
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14,
+              16,
+              18
+            ],
+            [
+              1,
+              3,
+              5,
+              7,
+              9,
+              11,
+              13,
+              15,
+              17,
+              19
+            ],
+            [
+              20,
+              22,
+              24,
+              26,
+              28,
+              30,
+              32,
+              34,
+              36,
+              38
+            ],
+            [
+              21,
+              23,
+              25,
+              27,
+              29,
+              31,
+              33,
+              35,
+              37,
+              39
+            ]
+          ],
+          "origin": "existing_default",
+          "baseline": true,
+          "p": 4,
+          "w": 10,
+          "dimension": 430909650,
+          "real": true,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                1
+              ],
+              "orbit_size": 4,
+              "stabilizer_order": 80,
+              "entries": 1792249938,
+              "spectator_orbits": 13648,
+              "nbonds": 20,
+              "transition_entries_per_bond": 919265604
+            },
+            {
+              "pair": [
+                0,
+                3
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 160,
+              "entries": 911785587,
+              "spectator_orbits": 6937,
+              "nbonds": 40,
+              "transition_entries_per_bond": 467753076
+            }
+          ],
+          "expanded_entries": 2704035525,
+          "transition_entries": 37095435120,
+          "estimated_cpu_traffic_bytes": 1113872098230,
+          "guarded_peak_bytes": 123134620194,
+          "memory_terms": {
+            "words": 39518208,
+            "spectators": 3254779904,
+            "maps": 34323467026,
+            "buffers_and_vectors": 42465107808,
+            "construction_workspace": 43051747248
+          },
+          "eligible": false,
+          "rejections": [
+            "construction_memory_guard"
+          ],
+          "rejection": "construction_memory_guard",
+          "candidate_id": 0
+        },
+        {
+          "parts": [
+            [
+              0,
+              5,
+              10,
+              15,
+              23,
+              28,
+              33,
+              38
+            ],
+            [
+              1,
+              6,
+              11,
+              16,
+              24,
+              29,
+              34,
+              39
+            ],
+            [
+              2,
+              7,
+              12,
+              17,
+              20,
+              25,
+              30,
+              35
+            ],
+            [
+              3,
+              8,
+              13,
+              18,
+              21,
+              26,
+              31,
+              36
+            ],
+            [
+              4,
+              9,
+              14,
+              19,
+              22,
+              27,
+              32,
+              37
+            ]
+          ],
+          "origin": "basis_linear:m=5,a=1,b=2",
+          "baseline": false,
+          "p": 5,
+          "w": 8,
+          "dimension": 430909650,
+          "real": true,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                1
+              ],
+              "orbit_size": 10,
+              "stabilizer_order": 32,
+              "entries": 4336931536,
+              "spectator_orbits": 527632,
+              "nbonds": 16,
+              "transition_entries_per_bond": 2224303404
+            }
+          ],
+          "expanded_entries": 4336931536,
+          "transition_entries": 35588854464,
+          "estimated_cpu_traffic_bytes": 1217599705080,
+          "guarded_peak_bytes": 250231636420,
+          "memory_terms": {
+            "words": 3883008,
+            "spectators": 8455716864,
+            "maps": 54462674692,
+            "buffers_and_vectors": 83180013376,
+            "construction_workspace": 104129348480
+          },
+          "eligible": false,
+          "rejections": [
+            "construction_memory_guard",
+            "layout_uint32_index_limit"
+          ],
+          "rejection": "construction_memory_guard,layout_uint32_index_limit",
+          "candidate_id": 1
+        }
+      ],
+      "no_hilbert_state_enumeration": true,
+      "gpu_timing_or_memory_admission_inferred": false
+    }
+  ],
+  "process_peak_rss_bytes": 27254784
+}

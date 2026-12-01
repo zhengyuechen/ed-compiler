@@ -1,0 +1,89 @@
+{
+  "scope": "bitwise equivalence; no timing claim",
+  "results": [
+    {
+      "case": "square12",
+      "mode": "upstream",
+      "energy": -7.530137169006225,
+      "products": 129,
+      "state_sha256": "3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c"
+    },
+    {
+      "case": "square12",
+      "mode": "baseline",
+      "energy": -7.530137169006225,
+      "products": 129,
+      "state_sha256": "3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c"
+    },
+    {
+      "case": "square12",
+      "mode": "cached",
+      "energy": -7.530137169006225,
+      "products": 129,
+      "state_sha256": "3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c"
+    },
+    {
+      "case": "square12",
+      "mode": "planned",
+      "energy": -7.530137169006225,
+      "products": 129,
+      "state_sha256": "3bd69d4dc9f9eea7ec7d57a84fec18a5e38b900b0da0d586f20c6143df01863c"
+    },
+    {
+      "case": "kagome16_far_xxz",
+      "mode": "upstream",
+      "energy": -6.618222078992839,
+      "products": 441,
+      "state_sha256": "6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5"
+    },
+    {
+      "case": "kagome16_far_xxz",
+      "mode": "baseline",
+      "energy": -6.618222078992839,
+      "products": 441,
+      "state_sha256": "6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5"
+    },
+    {
+      "case": "kagome16_far_xxz",
+      "mode": "cached",
+      "energy": -6.618222078992839,
+      "products": 441,
+      "state_sha256": "6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5"
+    },
+    {
+      "case": "kagome16_far_xxz",
+      "mode": "planned",
+      "energy": -6.618222078992839,
+      "products": 441,
+      "state_sha256": "6b6a73a8eb60b4bd7604139a73571c645e2f2cf6c382fe455dd7bc1012eda2d5"
+    },
+    {
+      "case": "kagome60",
+      "mode": "upstream",
+      "energy": -26.62448668607031,
+      "products": 3680,
+      "state_sha256": "af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1"
+    },
+    {
+      "case": "kagome60",
+      "mode": "baseline",
+      "energy": -26.62448668607031,
+      "products": 3680,
+      "state_sha256": "af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1"
+    },
+    {
+      "case": "kagome60",
+      "mode": "cached",
+      "energy": -26.62448668607031,
+      "products": 3680,
+      "state_sha256": "af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1"
+    },
+    {
+      "case": "kagome60",
+      "mode": "planned",
+      "energy": -26.62448668607031,
+      "products": 3680,
+      "state_sha256": "af648a5ad8c699df9314002b749d2323a26ebb355430dcfdbd66a2bfd9ede5a1"
+    }
+  ]
+}

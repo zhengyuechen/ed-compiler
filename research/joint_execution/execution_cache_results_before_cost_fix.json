@@ -1,0 +1,4562 @@
+{
+  "case": "kagome24 (4,0),(0,2), J1=1 J2=.2, nup12 k0 X0 flip+",
+  "scope": "Fresh-process ED workflows with an explicit persisted execution choice.\n\nPrimary timings start after Python imports/model construction and include choice\nlookup/validation or tuning, fresh engine construction, and one energy solve.\nEigenvector reconstruction is separately timed. Parent process wall times also\ninclude imports and verification and are retained as a distinct metric.\n",
+  "expected_products": 200,
+  "repeats": 3,
+  "affinity": [
+    6
+  ],
+  "omp_threads": "1",
+  "blas_threads": "1",
+  "compiler_cache_scope": "shared source libraries prepared before training and timed workers; explicit choice cache starts empty",
+  "implementation_sha256": {
+    "edc_execution.py": "44f37bd5ac246a6dea17fc2c519552dae4b63dc21a9c5f85346ddccd19d88a60",
+    "edc_execution_cache.py": "2f84f585855be9357848402975ffdf320da1ff5c5d6f2498c3da2ae7aa79764b",
+    "edc_glayout.py": "38cf6e81d84f44537926e9d9333b5ea96073d628c05601212e448b5ab7683730",
+    "edc_glayout_native.py": "a90f5fe7f57d05b2a5e5646c83b29e3c64b46ddd2a668aa021a2706812a9bc78"
+  },
+  "records": [
+    {
+      "mode": "default",
+      "seed": 42,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ]
+      ],
+      "model_seconds": 0.23976236099952075,
+      "before_solve_seconds": 0.33361845199942763,
+      "solve_seconds": 1.07912869699976,
+      "workflow_seconds": 1.4127475599998434,
+      "verification_seconds": 0.894300812999063,
+      "energy": -11.29601020226036,
+      "iterations": 76,
+      "reconstructed_energy": -11.29601020226036,
+      "residual": 3.57422300417669e-11,
+      "state_sha256": "1544bdeb7e2fca76f21e7a33d8726ff0fe0768eb4d7b8c4a7789a75217985cbd",
+      "selection_report": null,
+      "process_wall_including_imports_and_verification_seconds": 2.645265492999897,
+      "process_stderr": "",
+      "repeat": 0
+    },
+    {
+      "mode": "estimated",
+      "seed": 42,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.2465226320000511,
+      "before_solve_seconds": 0.7170988180005224,
+      "solve_seconds": 0.4035663030008436,
+      "workflow_seconds": 1.1206656209997163,
+      "verification_seconds": 0.18589823900038027,
+      "energy": -11.296010202260364,
+      "iterations": 83,
+      "reconstructed_energy": -11.29601020226037,
+      "residual": 3.843298405524517e-11,
+      "state_sha256": "7332e823dfe75949d1eaeab9606f5cc71d88054aeef88e64b1b5b9fe6170a002",
+      "selection_report": {
+        "policy": "estimated",
+        "estimated_policy_is_heuristic": true,
+        "expected_matvecs": 200,
+        "memory_budget_bytes": 536870912,
+        "planning_seconds": 0.08503385600124602,
+        "tuning_seconds": 1.3820008462062106e-06,
+        "common_preparation_seconds": 0.0,
+        "common_preparation_variants": [],
+        "common_preparation_included_in_tuning": true,
+        "final_setup_seconds": 0.63201845399999,
+        "total_seconds_before_solve": 0.7170829740007321,
+        "selected_candidate_id": 1,
+        "baseline_candidate_id": 0,
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1
+          }
+        ],
+        "measurements": [],
+        "time_budget_is_soft": true,
+        "backend": "cpu_table_table"
+      },
+      "process_wall_including_imports_and_verification_seconds": 1.6615364370009047,
+      "process_stderr": "",
+      "repeat": 0
+    },
+    {
+      "mode": "joint_fresh",
+      "seed": 42,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.22241537899935793,
+      "before_solve_seconds": 1.9591104940009245,
+      "solve_seconds": 0.2748380040011398,
+      "workflow_seconds": 2.233949200001007,
+      "verification_seconds": 0.1222316139992472,
+      "energy": -11.296010202260364,
+      "iterations": 83,
+      "reconstructed_energy": -11.29601020226037,
+      "residual": 3.843298405524517e-11,
+      "state_sha256": "7332e823dfe75949d1eaeab9606f5cc71d88054aeef88e64b1b5b9fe6170a002",
+      "selection_report": {
+        "policy": "measured_joint_layout_scalar",
+        "selected_candidate_id": 1,
+        "selected_parts": [
+          [
+            0,
+            2,
+            4,
+            6
+          ],
+          [
+            1,
+            3,
+            5,
+            7
+          ],
+          [
+            8,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            11,
+            13,
+            15
+          ],
+          [
+            16,
+            18,
+            20,
+            22
+          ],
+          [
+            17,
+            19,
+            21,
+            23
+          ]
+        ],
+        "selected_strategy": "native",
+        "baseline_candidate_id": 0,
+        "expected_products": 200,
+        "deployment_score_seconds": 0.9843973054264228,
+        "deployment_score_scope": "layout construction + strategy factory and discarded first-use warmup + expected_products times median resident product; shared preparation and search/rebuild overhead are additional",
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0,
+            "strategy_admission": {
+              "original": {
+                "eligible": true,
+                "guarded_peak_bytes": 50566792,
+                "private_bytes": 0,
+                "rejections": []
+              },
+              "native": {
+                "eligible": true,
+                "guarded_peak_bytes": 51259736,
+                "private_bytes": 692944,
+                "rejections": []
+              }
+            }
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1,
+            "strategy_admission": {
+              "original": {
+                "eligible": true,
+                "guarded_peak_bytes": 153003700,
+                "private_bytes": 0,
+                "rejections": []
+              },
+              "native": {
+                "eligible": true,
+                "guarded_peak_bytes": 153696764,
+                "private_bytes": 693064,
+                "rejections": []
+              }
+            }
+          }
+        ],
+        "measurements": [
+          {
+            "candidate_id": 0,
+            "strategy": "original",
+            "layout_setup_seconds": 0.25905039999997825,
+            "factory_preparation_seconds": 1.526300002296921e-05,
+            "first_use_seconds": 0.012538173999928404,
+            "calibration_seconds": 0.011079055999289267,
+            "setup_seconds": 0.2716038369999296,
+            "pilot_vector_setup_seconds": 0.006540096999742673,
+            "target_calls_per_sample": 1,
+            "samples_seconds": [
+              0.011902782998731709,
+              0.012111400999856414,
+              0.011751951000405825,
+              0.021054701999673853,
+              0.02044551100152603
+            ],
+            "calls_per_sample": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "private_numeric_bytes": 0,
+            "metadata_bytes": 0,
+            "median_product_seconds": 0.012111400999856414,
+            "completed_samples": 5,
+            "deployment_score_seconds": 2.6938840369712125
+          },
+          {
+            "candidate_id": 0,
+            "strategy": "native",
+            "layout_setup_seconds": 0.25905039999997825,
+            "factory_preparation_seconds": 0.00015987700135156047,
+            "first_use_seconds": 0.013147644000127912,
+            "calibration_seconds": 0.011596330999964266,
+            "setup_seconds": 0.2723579210014577,
+            "pilot_vector_setup_seconds": 0.006540096999742673,
+            "target_calls_per_sample": 1,
+            "samples_seconds": [
+              0.011115269000583794,
+              0.011013850999006536,
+              0.01197806500022125,
+              0.017206132999490364,
+              0.016403797000748455
+            ],
+            "calls_per_sample": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "private_numeric_bytes": 692416,
+            "metadata_bytes": 528,
+            "median_product_seconds": 0.01197806500022125,
+            "completed_samples": 5,
+            "deployment_score_seconds": 2.6679709210457077
+          },
+          {
+            "candidate_id": 1,
+            "strategy": "original",
+            "layout_setup_seconds": 0.6684751590000815,
+            "factory_preparation_seconds": 6.770000254618935e-06,
+            "first_use_seconds": 0.0034762990017043194,
+            "calibration_seconds": 0.0022300969994830666,
+            "setup_seconds": 0.6719582280020404,
+            "pilot_vector_setup_seconds": 0.0006782119999115821,
+            "target_calls_per_sample": 5,
+            "samples_seconds": [
+              0.002139650600292953,
+              0.0021763528002338717,
+              0.0019567823997931554,
+              0.002026581399695715,
+              0.0022248868001042863
+            ],
+            "calls_per_sample": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "private_numeric_bytes": 0,
+            "metadata_bytes": 0,
+            "median_product_seconds": 0.002139650600292953,
+            "completed_samples": 5,
+            "deployment_score_seconds": 1.099888348060631
+          },
+          {
+            "candidate_id": 1,
+            "strategy": "native",
+            "layout_setup_seconds": 0.6684751590000815,
+            "factory_preparation_seconds": 0.0001606780006113695,
+            "first_use_seconds": 0.0018920969996543135,
+            "calibration_seconds": 0.001433739000276546,
+            "setup_seconds": 0.6705279340003472,
+            "pilot_vector_setup_seconds": 0.0006782119999115821,
+            "target_calls_per_sample": 7,
+            "samples_seconds": [
+              0.0016105262857308844,
+              0.0014572211426379259,
+              0.0014918321428142786,
+              0.0015826365714539342,
+              0.0015693468571303779
+            ],
+            "calls_per_sample": [
+              7,
+              7,
+              7,
+              7,
+              7
+            ],
+            "private_numeric_bytes": 692416,
+            "metadata_bytes": 648,
+            "median_product_seconds": 0.0015693468571303779,
+            "completed_samples": 5,
+            "deployment_score_seconds": 0.9843973054264228
+          }
+        ],
+        "planned_candidate_ids": [
+          0,
+          1
+        ],
+        "completed_candidate_ids": [
+          0,
+          1
+        ],
+        "skipped_candidates": [],
+        "planning_seconds": 0.0956980980008666,
+        "common_preparation_seconds": 0.0010069589989143424,
+        "common_preparation_variants": [
+          {
+            "strategy": "original",
+            "real": true,
+            "code_dtype": "uint8",
+            "seconds": 0.0006027210001775529
+          },
+          {
+            "strategy": "native",
+            "real": true,
+            "code_dtype": "uint8",
+            "seconds": 0.00016705699999874923
+          },
+          {
+            "strategy": "original",
+            "real": true,
+            "code_dtype": "uint16",
+            "seconds": 8.208200051740278e-05
+          },
+          {
+            "strategy": "native",
+            "real": true,
+            "code_dtype": "uint16",
+            "seconds": 7.981800081324764e-05
+          }
+        ],
+        "common_preparation_included_in_pilot": true,
+        "product_mode": "accumulate=True; output reset outside each timed sample",
+        "measured_dispatch_includes_runtime_guards": true,
+        "pilot_seconds": 1.2576785870005551,
+        "memory_budget_bytes": 536870912,
+        "reserved_vectors": 4,
+        "memory_budget_scope": "CPU layout construction plus reserved vectors (at least two for pilot x/y) plus strategy-private numeric vectors/steady pointer metadata; excludes Python/compiler memory, alias/dtype/stride copies, retune metadata-refresh transients, and later unreserved reduced-basis/Krylov/observable allocations",
+        "whole_job_memory_limit": false,
+        "time_budget_seconds": 30.0,
+        "time_budget_is_soft": true,
+        "time_budget_scope": "common preparation plus pilot builds, warmups and samples; first eligible layout and one sample per admitted strategy always complete",
+        "max_large_engines_retained": 1,
+        "timing_evidence_valid": true,
+        "search_scope": "bounded exact-count candidate family crossed with two scalar implementations; not a global layout optimum",
+        "final_engine_setup_seconds": 0.6015689039995777,
+        "selected_backend": "cpu_native_serial_matvec",
+        "execution_workspace_budget_bytes": 383867212,
+        "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+        "retuned_since_selection": false,
+        "construction_admission_valid_for_current_model": true,
+        "final_strategy_install_seconds": 0.00020785700144188013,
+        "current_execution_private_bytes": 693064,
+        "current_execution_metadata_bytes": 648,
+        "final_warmup_seconds": 0.003897821999998996,
+        "final_setup_seconds": 0.6056772869997076,
+        "total_seconds_before_solve": 1.9590922980005416,
+        "one_shot_expected_seconds_including_pilot": 2.2729616694266173
+      },
+      "process_wall_including_imports_and_verification_seconds": 2.6787858879997657,
+      "process_stderr": "",
+      "repeat": 0
+    },
+    {
+      "mode": "joint_cache",
+      "seed": 42,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.22872050799924182,
+      "before_solve_seconds": 0.6688691730014398,
+      "solve_seconds": 0.26661678300115454,
+      "workflow_seconds": 0.9354863759999716,
+      "verification_seconds": 0.12186879599903477,
+      "energy": -11.296010202260364,
+      "iterations": 83,
+      "reconstructed_energy": -11.29601020226037,
+      "residual": 3.843298405524517e-11,
+      "state_sha256": "7332e823dfe75949d1eaeab9606f5cc71d88054aeef88e64b1b5b9fe6170a002",
+      "selection_report": {
+        "policy": "cached_joint_layout_scalar",
+        "cache_hit": true,
+        "cache_status": "hit",
+        "cache_path": "/tmp/edc-choice-bench-lkln6jt0/choice.json",
+        "cache_lookup_validation_seconds": 0.09274597999865364,
+        "cache_fingerprint": "1289491d7bd999be9464c49b870276983003cac2e7275b8dbedfeb57cc30e36b",
+        "cached_calibration": {
+          "expected_products": 200,
+          "deployment_score_seconds": 0.9295665660210943,
+          "measurements": [
+            {
+              "candidate_id": 0,
+              "strategy": "original",
+              "layout_setup_seconds": 0.32879738199881103,
+              "factory_preparation_seconds": 9.904999387799762e-06,
+              "first_use_seconds": 0.012885643000117852,
+              "calibration_seconds": 0.011924935999559239,
+              "setup_seconds": 0.3416929299983167,
+              "pilot_vector_setup_seconds": 0.00622821999968437,
+              "target_calls_per_sample": 1,
+              "samples_seconds": [
+                0.011166558999320841,
+                0.01170168799944804,
+                0.01244198799940932,
+                0.012026065998725244,
+                0.012009690999548184
+              ],
+              "calls_per_sample": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "private_numeric_bytes": 0,
+              "metadata_bytes": 0,
+              "median_product_seconds": 0.012009690999548184,
+              "completed_samples": 5,
+              "deployment_score_seconds": 2.7436311299079534
+            },
+            {
+              "candidate_id": 0,
+              "strategy": "native",
+              "layout_setup_seconds": 0.32879738199881103,
+              "factory_preparation_seconds": 0.00015064200124470517,
+              "first_use_seconds": 0.012323945000389358,
+              "calibration_seconds": 0.011187189000338549,
+              "setup_seconds": 0.3412719690004451,
+              "pilot_vector_setup_seconds": 0.00622821999968437,
+              "target_calls_per_sample": 1,
+              "samples_seconds": [
+                0.011004418998709298,
+                0.011457266000434174,
+                0.011333264999848325,
+                0.011133899999549612,
+                0.012116839001464541
+              ],
+              "calls_per_sample": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "private_numeric_bytes": 692416,
+              "metadata_bytes": 528,
+              "median_product_seconds": 0.011333264999848325,
+              "completed_samples": 5,
+              "deployment_score_seconds": 2.60792496897011
+            },
+            {
+              "candidate_id": 1,
+              "strategy": "original",
+              "layout_setup_seconds": 0.6352180559988483,
+              "factory_preparation_seconds": 5.148000127519481e-06,
+              "first_use_seconds": 0.0030615619998570764,
+              "calibration_seconds": 0.0020093719995202264,
+              "setup_seconds": 0.6382847659988329,
+              "pilot_vector_setup_seconds": 0.0005614570000034291,
+              "target_calls_per_sample": 5,
+              "samples_seconds": [
+                0.001930949999950826,
+                0.0018812125999829732,
+                0.0018639793997863308,
+                0.00205259139984264,
+                0.0018452256001182832
+              ],
+              "calls_per_sample": [
+                5,
+                5,
+                5,
+                5,
+                5
+              ],
+              "private_numeric_bytes": 0,
+              "metadata_bytes": 0,
+              "median_product_seconds": 0.0018812125999829732,
+              "completed_samples": 5,
+              "deployment_score_seconds": 1.0145272859954275
+            },
+            {
+              "candidate_id": 1,
+              "strategy": "native",
+              "layout_setup_seconds": 0.6352180559988483,
+              "factory_preparation_seconds": 0.00016103699999803212,
+              "first_use_seconds": 0.0016508230000908952,
+              "calibration_seconds": 0.001352693998342147,
+              "setup_seconds": 0.6370299159989372,
+              "pilot_vector_setup_seconds": 0.0005614570000034291,
+              "target_calls_per_sample": 8,
+              "samples_seconds": [
+                0.001430747625136064,
+                0.0014626832501107856,
+                0.0017880691248137737,
+                0.0014655789998414548,
+                0.0013741766249495413
+              ],
+              "calls_per_sample": [
+                8,
+                8,
+                8,
+                8,
+                8
+              ],
+              "private_numeric_bytes": 692416,
+              "metadata_bytes": 648,
+              "median_product_seconds": 0.0014626832501107856,
+              "completed_samples": 5,
+              "deployment_score_seconds": 0.9295665660210943
+            }
+          ],
+          "scope": "historical warm resident measurements; shared-host load can change"
+        },
+        "selected_candidate_id": 1,
+        "selected_parts": [
+          [
+            0,
+            2,
+            4,
+            6
+          ],
+          [
+            1,
+            3,
+            5,
+            7
+          ],
+          [
+            8,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            11,
+            13,
+            15
+          ],
+          [
+            16,
+            18,
+            20,
+            22
+          ],
+          [
+            17,
+            19,
+            21,
+            23
+          ]
+        ],
+        "selected_strategy": "native",
+        "baseline_candidate_id": 0,
+        "expected_products": 200,
+        "deployment_score_seconds": 0.9295665660210943,
+        "deployment_score_scope": "historical calibration from the matching cache record; not a current timing measurement",
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1
+          }
+        ],
+        "measurements": [],
+        "planning_seconds": 0.09274597999865364,
+        "common_preparation_seconds": 0.0,
+        "pilot_seconds": 0.0,
+        "memory_budget_bytes": 536870912,
+        "reserved_vectors": 4,
+        "memory_budget_scope": "current symbolic CPU construction guard plus reserved vectors and strategy-private vectors/metadata; excludes Python/compiler memory and later unreserved solver allocations",
+        "whole_job_memory_limit": false,
+        "timing_evidence_valid": false,
+        "calibration_is_current_measurement": false,
+        "time_budget_is_soft": true,
+        "max_large_engines_retained": 1,
+        "search_scope": "reuse one prior bounded-search choice after current signature and exact-count admission checks",
+        "final_engine_setup_seconds": 0.5734200660008355,
+        "selected_backend": "cpu_native_serial_matvec",
+        "execution_workspace_budget_bytes": 383867212,
+        "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+        "retuned_since_selection": false,
+        "construction_admission_valid_for_current_model": true,
+        "final_strategy_install_seconds": 0.0003233170009480091,
+        "current_execution_private_bytes": 693064,
+        "current_execution_metadata_bytes": 648,
+        "final_warmup_seconds": 0.002330464998522075,
+        "final_setup_seconds": 0.576086557999588,
+        "total_seconds_before_solve": 0.6688442750000831
+      },
+      "process_wall_including_imports_and_verification_seconds": 1.3873065130010218,
+      "process_stderr": "",
+      "repeat": 0
+    },
+    {
+      "mode": "estimated",
+      "seed": 43,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.22448264699960419,
+      "before_solve_seconds": 0.6897207390011317,
+      "solve_seconds": 0.3248865339992335,
+      "workflow_seconds": 1.0146078840007249,
+      "verification_seconds": 0.16363482600172574,
+      "energy": -11.296010202260364,
+      "iterations": 82,
+      "reconstructed_energy": -11.296010202260367,
+      "residual": 4.350175243673274e-11,
+      "state_sha256": "97575a9999606163c7da6b47a79d9e49073cc8a12a7d1a596f3e690f7a3e8644",
+      "selection_report": {
+        "policy": "estimated",
+        "estimated_policy_is_heuristic": true,
+        "expected_matvecs": 200,
+        "memory_budget_bytes": 536870912,
+        "planning_seconds": 0.09258579499874031,
+        "tuning_seconds": 1.731999873300083e-06,
+        "common_preparation_seconds": 0.0,
+        "common_preparation_variants": [],
+        "common_preparation_included_in_tuning": true,
+        "final_setup_seconds": 0.597108104999279,
+        "total_seconds_before_solve": 0.689703242998803,
+        "selected_candidate_id": 1,
+        "baseline_candidate_id": 0,
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1
+          }
+        ],
+        "measurements": [],
+        "time_budget_is_soft": true,
+        "backend": "cpu_table_table"
+      },
+      "process_wall_including_imports_and_verification_seconds": 1.5041919960003725,
+      "process_stderr": "",
+      "repeat": 1
+    },
+    {
+      "mode": "joint_fresh",
+      "seed": 43,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.22017900199898577,
+      "before_solve_seconds": 1.8244498019994353,
+      "solve_seconds": 0.2828322320001462,
+      "workflow_seconds": 2.1072825840001315,
+      "verification_seconds": 0.12986534999981814,
+      "energy": -11.296010202260364,
+      "iterations": 82,
+      "reconstructed_energy": -11.296010202260367,
+      "residual": 4.350175243673274e-11,
+      "state_sha256": "97575a9999606163c7da6b47a79d9e49073cc8a12a7d1a596f3e690f7a3e8644",
+      "selection_report": {
+        "policy": "measured_joint_layout_scalar",
+        "selected_candidate_id": 1,
+        "selected_parts": [
+          [
+            0,
+            2,
+            4,
+            6
+          ],
+          [
+            1,
+            3,
+            5,
+            7
+          ],
+          [
+            8,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            11,
+            13,
+            15
+          ],
+          [
+            16,
+            18,
+            20,
+            22
+          ],
+          [
+            17,
+            19,
+            21,
+            23
+          ]
+        ],
+        "selected_strategy": "native",
+        "baseline_candidate_id": 0,
+        "expected_products": 200,
+        "deployment_score_seconds": 0.9150846751048708,
+        "deployment_score_scope": "layout construction + strategy factory and discarded first-use warmup + expected_products times median resident product; shared preparation and search/rebuild overhead are additional",
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0,
+            "strategy_admission": {
+              "original": {
+                "eligible": true,
+                "guarded_peak_bytes": 50566792,
+                "private_bytes": 0,
+                "rejections": []
+              },
+              "native": {
+                "eligible": true,
+                "guarded_peak_bytes": 51259736,
+                "private_bytes": 692944,
+                "rejections": []
+              }
+            }
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1,
+            "strategy_admission": {
+              "original": {
+                "eligible": true,
+                "guarded_peak_bytes": 153003700,
+                "private_bytes": 0,
+                "rejections": []
+              },
+              "native": {
+                "eligible": true,
+                "guarded_peak_bytes": 153696764,
+                "private_bytes": 693064,
+                "rejections": []
+              }
+            }
+          }
+        ],
+        "measurements": [
+          {
+            "candidate_id": 0,
+            "strategy": "original",
+            "layout_setup_seconds": 0.2517908110003191,
+            "factory_preparation_seconds": 1.0144998668693006e-05,
+            "first_use_seconds": 0.012053806000039913,
+            "calibration_seconds": 0.012971527001354843,
+            "setup_seconds": 0.2638547619990277,
+            "pilot_vector_setup_seconds": 0.006029897998814704,
+            "target_calls_per_sample": 1,
+            "samples_seconds": [
+              0.011318403998302529,
+              0.011254458999246708,
+              0.011305554000500706,
+              0.011360094998963177,
+              0.011347555000611464
+            ],
+            "calls_per_sample": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "private_numeric_bytes": 0,
+            "metadata_bytes": 0,
+            "median_product_seconds": 0.011318403998302529,
+            "completed_samples": 5,
+            "deployment_score_seconds": 2.5275355616595334
+          },
+          {
+            "candidate_id": 0,
+            "strategy": "native",
+            "layout_setup_seconds": 0.2517908110003191,
+            "factory_preparation_seconds": 0.0001684079998085508,
+            "first_use_seconds": 0.011604655001065112,
+            "calibration_seconds": 0.011173260001669405,
+            "setup_seconds": 0.26356387400119274,
+            "pilot_vector_setup_seconds": 0.006029897998814704,
+            "target_calls_per_sample": 1,
+            "samples_seconds": [
+              0.010843163001482026,
+              0.011203744999875198,
+              0.011281688999588368,
+              0.011244925000937656,
+              0.011276360999545432
+            ],
+            "calls_per_sample": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "private_numeric_bytes": 692416,
+            "metadata_bytes": 528,
+            "median_product_seconds": 0.011244925000937656,
+            "completed_samples": 5,
+            "deployment_score_seconds": 2.512548874188724
+          },
+          {
+            "candidate_id": 1,
+            "strategy": "original",
+            "layout_setup_seconds": 0.6276050119995489,
+            "factory_preparation_seconds": 5.7080014812527224e-06,
+            "first_use_seconds": 0.0029989049999130657,
+            "calibration_seconds": 0.00249587399957818,
+            "setup_seconds": 0.6306096250009432,
+            "pilot_vector_setup_seconds": 0.0006381099992722739,
+            "target_calls_per_sample": 5,
+            "samples_seconds": [
+              0.002022917999784113,
+              0.0019216769997001393,
+              0.0018680484001379228,
+              0.001995291400089627,
+              0.0019713239998964127
+            ],
+            "calls_per_sample": [
+              5,
+              5,
+              5,
+              5,
+              5
+            ],
+            "private_numeric_bytes": 0,
+            "metadata_bytes": 0,
+            "median_product_seconds": 0.0019713239998964127,
+            "completed_samples": 5,
+            "deployment_score_seconds": 1.0248744249802257
+          },
+          {
+            "candidate_id": 1,
+            "strategy": "native",
+            "layout_setup_seconds": 0.6276050119995489,
+            "factory_preparation_seconds": 0.00016462199891975615,
+            "first_use_seconds": 0.001578383999003563,
+            "calibration_seconds": 0.0014589479997084709,
+            "setup_seconds": 0.6293480179974722,
+            "pilot_vector_setup_seconds": 0.0006381099992722739,
+            "target_calls_per_sample": 7,
+            "samples_seconds": [
+              0.0014268451429545945,
+              0.001377197428415197,
+              0.001428683285536993,
+              0.0016915547143331164,
+              0.0014582684283855737
+            ],
+            "calls_per_sample": [
+              7,
+              7,
+              7,
+              7,
+              7
+            ],
+            "private_numeric_bytes": 692416,
+            "metadata_bytes": 648,
+            "median_product_seconds": 0.001428683285536993,
+            "completed_samples": 5,
+            "deployment_score_seconds": 0.9150846751048708
+          }
+        ],
+        "planned_candidate_ids": [
+          0,
+          1
+        ],
+        "completed_candidate_ids": [
+          0,
+          1
+        ],
+        "skipped_candidates": [],
+        "planning_seconds": 0.07523273900005734,
+        "common_preparation_seconds": 0.000979422000455088,
+        "common_preparation_variants": [
+          {
+            "strategy": "original",
+            "real": true,
+            "code_dtype": "uint8",
+            "seconds": 0.0005280170007608831
+          },
+          {
+            "strategy": "native",
+            "real": true,
+            "code_dtype": "uint8",
+            "seconds": 0.00020629400023608468
+          },
+          {
+            "strategy": "original",
+            "real": true,
+            "code_dtype": "uint16",
+            "seconds": 0.0001372620008623926
+          },
+          {
+            "strategy": "native",
+            "real": true,
+            "code_dtype": "uint16",
+            "seconds": 9.80849999905331e-05
+          }
+        ],
+        "common_preparation_included_in_pilot": true,
+        "product_mode": "accumulate=True; output reset outside each timed sample",
+        "measured_dispatch_includes_runtime_guards": true,
+        "pilot_seconds": 1.1672546949994285,
+        "memory_budget_bytes": 536870912,
+        "reserved_vectors": 4,
+        "memory_budget_scope": "CPU layout construction plus reserved vectors (at least two for pilot x/y) plus strategy-private numeric vectors/steady pointer metadata; excludes Python/compiler memory, alias/dtype/stride copies, retune metadata-refresh transients, and later unreserved reduced-basis/Krylov/observable allocations",
+        "whole_job_memory_limit": false,
+        "time_budget_seconds": 30.0,
+        "time_budget_is_soft": true,
+        "time_budget_scope": "common preparation plus pilot builds, warmups and samples; first eligible layout and one sample per admitted strategy always complete",
+        "max_large_engines_retained": 1,
+        "timing_evidence_valid": true,
+        "search_scope": "bounded exact-count candidate family crossed with two scalar implementations; not a global layout optimum",
+        "final_engine_setup_seconds": 0.5781814900001336,
+        "selected_backend": "cpu_native_serial_matvec",
+        "execution_workspace_budget_bytes": 383867212,
+        "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+        "retuned_since_selection": false,
+        "construction_admission_valid_for_current_model": true,
+        "final_strategy_install_seconds": 0.0002056319990515476,
+        "current_execution_private_bytes": 693064,
+        "current_execution_metadata_bytes": 648,
+        "final_warmup_seconds": 0.003515194999636151,
+        "final_setup_seconds": 0.5819053420000273,
+        "total_seconds_before_solve": 1.8244341179997718,
+        "one_shot_expected_seconds_including_pilot": 2.1101707751071705
+      },
+      "process_wall_including_imports_and_verification_seconds": 2.5609743770000932,
+      "process_stderr": "",
+      "repeat": 1
+    },
+    {
+      "mode": "joint_cache",
+      "seed": 43,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.2295086350004567,
+      "before_solve_seconds": 0.699838162998276,
+      "solve_seconds": 0.2593996550003794,
+      "workflow_seconds": 0.9592382879982324,
+      "verification_seconds": 0.11973899399890797,
+      "energy": -11.296010202260364,
+      "iterations": 82,
+      "reconstructed_energy": -11.296010202260367,
+      "residual": 4.350175243673274e-11,
+      "state_sha256": "97575a9999606163c7da6b47a79d9e49073cc8a12a7d1a596f3e690f7a3e8644",
+      "selection_report": {
+        "policy": "cached_joint_layout_scalar",
+        "cache_hit": true,
+        "cache_status": "hit",
+        "cache_path": "/tmp/edc-choice-bench-lkln6jt0/choice.json",
+        "cache_lookup_validation_seconds": 0.11526983099975041,
+        "cache_fingerprint": "1289491d7bd999be9464c49b870276983003cac2e7275b8dbedfeb57cc30e36b",
+        "cached_calibration": {
+          "expected_products": 200,
+          "deployment_score_seconds": 0.9295665660210943,
+          "measurements": [
+            {
+              "candidate_id": 0,
+              "strategy": "original",
+              "layout_setup_seconds": 0.32879738199881103,
+              "factory_preparation_seconds": 9.904999387799762e-06,
+              "first_use_seconds": 0.012885643000117852,
+              "calibration_seconds": 0.011924935999559239,
+              "setup_seconds": 0.3416929299983167,
+              "pilot_vector_setup_seconds": 0.00622821999968437,
+              "target_calls_per_sample": 1,
+              "samples_seconds": [
+                0.011166558999320841,
+                0.01170168799944804,
+                0.01244198799940932,
+                0.012026065998725244,
+                0.012009690999548184
+              ],
+              "calls_per_sample": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "private_numeric_bytes": 0,
+              "metadata_bytes": 0,
+              "median_product_seconds": 0.012009690999548184,
+              "completed_samples": 5,
+              "deployment_score_seconds": 2.7436311299079534
+            },
+            {
+              "candidate_id": 0,
+              "strategy": "native",
+              "layout_setup_seconds": 0.32879738199881103,
+              "factory_preparation_seconds": 0.00015064200124470517,
+              "first_use_seconds": 0.012323945000389358,
+              "calibration_seconds": 0.011187189000338549,
+              "setup_seconds": 0.3412719690004451,
+              "pilot_vector_setup_seconds": 0.00622821999968437,
+              "target_calls_per_sample": 1,
+              "samples_seconds": [
+                0.011004418998709298,
+                0.011457266000434174,
+                0.011333264999848325,
+                0.011133899999549612,
+                0.012116839001464541
+              ],
+              "calls_per_sample": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "private_numeric_bytes": 692416,
+              "metadata_bytes": 528,
+              "median_product_seconds": 0.011333264999848325,
+              "completed_samples": 5,
+              "deployment_score_seconds": 2.60792496897011
+            },
+            {
+              "candidate_id": 1,
+              "strategy": "original",
+              "layout_setup_seconds": 0.6352180559988483,
+              "factory_preparation_seconds": 5.148000127519481e-06,
+              "first_use_seconds": 0.0030615619998570764,
+              "calibration_seconds": 0.0020093719995202264,
+              "setup_seconds": 0.6382847659988329,
+              "pilot_vector_setup_seconds": 0.0005614570000034291,
+              "target_calls_per_sample": 5,
+              "samples_seconds": [
+                0.001930949999950826,
+                0.0018812125999829732,
+                0.0018639793997863308,
+                0.00205259139984264,
+                0.0018452256001182832
+              ],
+              "calls_per_sample": [
+                5,
+                5,
+                5,
+                5,
+                5
+              ],
+              "private_numeric_bytes": 0,
+              "metadata_bytes": 0,
+              "median_product_seconds": 0.0018812125999829732,
+              "completed_samples": 5,
+              "deployment_score_seconds": 1.0145272859954275
+            },
+            {
+              "candidate_id": 1,
+              "strategy": "native",
+              "layout_setup_seconds": 0.6352180559988483,
+              "factory_preparation_seconds": 0.00016103699999803212,
+              "first_use_seconds": 0.0016508230000908952,
+              "calibration_seconds": 0.001352693998342147,
+              "setup_seconds": 0.6370299159989372,
+              "pilot_vector_setup_seconds": 0.0005614570000034291,
+              "target_calls_per_sample": 8,
+              "samples_seconds": [
+                0.001430747625136064,
+                0.0014626832501107856,
+                0.0017880691248137737,
+                0.0014655789998414548,
+                0.0013741766249495413
+              ],
+              "calls_per_sample": [
+                8,
+                8,
+                8,
+                8,
+                8
+              ],
+              "private_numeric_bytes": 692416,
+              "metadata_bytes": 648,
+              "median_product_seconds": 0.0014626832501107856,
+              "completed_samples": 5,
+              "deployment_score_seconds": 0.9295665660210943
+            }
+          ],
+          "scope": "historical warm resident measurements; shared-host load can change"
+        },
+        "selected_candidate_id": 1,
+        "selected_parts": [
+          [
+            0,
+            2,
+            4,
+            6
+          ],
+          [
+            1,
+            3,
+            5,
+            7
+          ],
+          [
+            8,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            11,
+            13,
+            15
+          ],
+          [
+            16,
+            18,
+            20,
+            22
+          ],
+          [
+            17,
+            19,
+            21,
+            23
+          ]
+        ],
+        "selected_strategy": "native",
+        "baseline_candidate_id": 0,
+        "expected_products": 200,
+        "deployment_score_seconds": 0.9295665660210943,
+        "deployment_score_scope": "historical calibration from the matching cache record; not a current timing measurement",
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1
+          }
+        ],
+        "measurements": [],
+        "planning_seconds": 0.11526983099975041,
+        "common_preparation_seconds": 0.0,
+        "pilot_seconds": 0.0,
+        "memory_budget_bytes": 536870912,
+        "reserved_vectors": 4,
+        "memory_budget_scope": "current symbolic CPU construction guard plus reserved vectors and strategy-private vectors/metadata; excludes Python/compiler memory and later unreserved solver allocations",
+        "whole_job_memory_limit": false,
+        "timing_evidence_valid": false,
+        "calibration_is_current_measurement": false,
+        "time_budget_is_soft": true,
+        "max_large_engines_retained": 1,
+        "search_scope": "reuse one prior bounded-search choice after current signature and exact-count admission checks",
+        "final_engine_setup_seconds": 0.5818598870009737,
+        "selected_backend": "cpu_native_serial_matvec",
+        "execution_workspace_budget_bytes": 383867212,
+        "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+        "retuned_since_selection": false,
+        "construction_admission_valid_for_current_model": true,
+        "final_strategy_install_seconds": 0.00032842400105437264,
+        "current_execution_private_bytes": 693064,
+        "current_execution_metadata_bytes": 648,
+        "final_warmup_seconds": 0.0023312680004892172,
+        "final_setup_seconds": 0.5845329790008691,
+        "total_seconds_before_solve": 0.6998152790001768
+      },
+      "process_wall_including_imports_and_verification_seconds": 1.4062788629998977,
+      "process_stderr": "",
+      "repeat": 1
+    },
+    {
+      "mode": "default",
+      "seed": 43,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ]
+      ],
+      "model_seconds": 0.2253099919998931,
+      "before_solve_seconds": 0.30754572700061544,
+      "solve_seconds": 1.0327213759992446,
+      "workflow_seconds": 1.3402676440000505,
+      "verification_seconds": 0.9037049710004794,
+      "energy": -11.296010202260362,
+      "iterations": 77,
+      "reconstructed_energy": -11.296010202260364,
+      "residual": 3.576331113702379e-11,
+      "state_sha256": "dba178971f5d2ec01e0db69a321936e464b81d630404a2d8e6e7feb5e1aedfbc",
+      "selection_report": null,
+      "process_wall_including_imports_and_verification_seconds": 2.5672192980000546,
+      "process_stderr": "",
+      "repeat": 1
+    },
+    {
+      "mode": "joint_fresh",
+      "seed": 44,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.221830800999669,
+      "before_solve_seconds": 1.9135039080010756,
+      "solve_seconds": 0.24414392600010615,
+      "workflow_seconds": 2.157648455000526,
+      "verification_seconds": 0.11340021499927389,
+      "energy": -11.296010202260364,
+      "iterations": 76,
+      "reconstructed_energy": -11.296010202260366,
+      "residual": 3.9084316014479686e-11,
+      "state_sha256": "eea2b73f9e28cf9ac1fb56bcae1ed5712ce11792b9e8e6bfac9c496d2520675e",
+      "selection_report": {
+        "policy": "measured_joint_layout_scalar",
+        "selected_candidate_id": 1,
+        "selected_parts": [
+          [
+            0,
+            2,
+            4,
+            6
+          ],
+          [
+            1,
+            3,
+            5,
+            7
+          ],
+          [
+            8,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            11,
+            13,
+            15
+          ],
+          [
+            16,
+            18,
+            20,
+            22
+          ],
+          [
+            17,
+            19,
+            21,
+            23
+          ]
+        ],
+        "selected_strategy": "native",
+        "baseline_candidate_id": 0,
+        "expected_products": 200,
+        "deployment_score_seconds": 0.9595201129941415,
+        "deployment_score_scope": "layout construction + strategy factory and discarded first-use warmup + expected_products times median resident product; shared preparation and search/rebuild overhead are additional",
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0,
+            "strategy_admission": {
+              "original": {
+                "eligible": true,
+                "guarded_peak_bytes": 50566792,
+                "private_bytes": 0,
+                "rejections": []
+              },
+              "native": {
+                "eligible": true,
+                "guarded_peak_bytes": 51259736,
+                "private_bytes": 692944,
+                "rejections": []
+              }
+            }
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1,
+            "strategy_admission": {
+              "original": {
+                "eligible": true,
+                "guarded_peak_bytes": 153003700,
+                "private_bytes": 0,
+                "rejections": []
+              },
+              "native": {
+                "eligible": true,
+                "guarded_peak_bytes": 153696764,
+                "private_bytes": 693064,
+                "rejections": []
+              }
+            }
+          }
+        ],
+        "measurements": [
+          {
+            "candidate_id": 0,
+            "strategy": "original",
+            "layout_setup_seconds": 0.255050649999248,
+            "factory_preparation_seconds": 1.0875999578274786e-05,
+            "first_use_seconds": 0.012863370000559371,
+            "calibration_seconds": 0.01142247600000701,
+            "setup_seconds": 0.2679248959993856,
+            "pilot_vector_setup_seconds": 0.00627408200125501,
+            "target_calls_per_sample": 1,
+            "samples_seconds": [
+              0.011389736999262823,
+              0.011697992000335944,
+              0.011537283999132342,
+              0.011554549999345909,
+              0.011416586999985157
+            ],
+            "calls_per_sample": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "private_numeric_bytes": 0,
+            "metadata_bytes": 0,
+            "median_product_seconds": 0.011537283999132342,
+            "completed_samples": 5,
+            "deployment_score_seconds": 2.575381695825854
+          },
+          {
+            "candidate_id": 0,
+            "strategy": "native",
+            "layout_setup_seconds": 0.255050649999248,
+            "factory_preparation_seconds": 0.00017461700008425396,
+            "first_use_seconds": 0.011699433000103454,
+            "calibration_seconds": 0.011345962999257608,
+            "setup_seconds": 0.2669246999994357,
+            "pilot_vector_setup_seconds": 0.00627408200125501,
+            "target_calls_per_sample": 1,
+            "samples_seconds": [
+              0.01122948199918028,
+              0.01114533600048162,
+              0.012767268000970944,
+              0.011474520999399829,
+              0.01090912799918442
+            ],
+            "calls_per_sample": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "private_numeric_bytes": 692416,
+            "metadata_bytes": 528,
+            "median_product_seconds": 0.01122948199918028,
+            "completed_samples": 5,
+            "deployment_score_seconds": 2.5128210998354916
+          },
+          {
+            "candidate_id": 1,
+            "strategy": "original",
+            "layout_setup_seconds": 0.675506175000919,
+            "factory_preparation_seconds": 5.90899981034454e-06,
+            "first_use_seconds": 0.0028987749992666068,
+            "calibration_seconds": 0.0019507569995766971,
+            "setup_seconds": 0.678410858999996,
+            "pilot_vector_setup_seconds": 0.000531874000444077,
+            "target_calls_per_sample": 6,
+            "samples_seconds": [
+              0.002004070500030745,
+              0.001912713999748424,
+              0.0019946818335180674,
+              0.0018907431664653511,
+              0.0020064073332832777
+            ],
+            "calls_per_sample": [
+              6,
+              6,
+              6,
+              6,
+              6
+            ],
+            "private_numeric_bytes": 0,
+            "metadata_bytes": 0,
+            "median_product_seconds": 0.0019946818335180674,
+            "completed_samples": 5,
+            "deployment_score_seconds": 1.0773472257036094
+          },
+          {
+            "candidate_id": 1,
+            "strategy": "native",
+            "layout_setup_seconds": 0.675506175000919,
+            "factory_preparation_seconds": 0.0001560099990456365,
+            "first_use_seconds": 0.0018430279997119214,
+            "calibration_seconds": 0.0013967399991088314,
+            "setup_seconds": 0.6775052129996766,
+            "pilot_vector_setup_seconds": 0.000531874000444077,
+            "target_calls_per_sample": 8,
+            "samples_seconds": [
+              0.0014100744999723247,
+              0.001409677749961702,
+              0.0014119910001682001,
+              0.0014832261249466683,
+              0.001377000625097935
+            ],
+            "calls_per_sample": [
+              8,
+              8,
+              8,
+              8,
+              8
+            ],
+            "private_numeric_bytes": 692416,
+            "metadata_bytes": 648,
+            "median_product_seconds": 0.0014100744999723247,
+            "completed_samples": 5,
+            "deployment_score_seconds": 0.9595201129941415
+          }
+        ],
+        "planned_candidate_ids": [
+          0,
+          1
+        ],
+        "completed_candidate_ids": [
+          0,
+          1
+        ],
+        "skipped_candidates": [],
+        "planning_seconds": 0.07713300099931075,
+        "common_preparation_seconds": 0.0008664769993629307,
+        "common_preparation_variants": [
+          {
+            "strategy": "original",
+            "real": true,
+            "code_dtype": "uint8",
+            "seconds": 0.0005157499999768334
+          },
+          {
+            "strategy": "native",
+            "real": true,
+            "code_dtype": "uint8",
+            "seconds": 0.00013120299990987405
+          },
+          {
+            "strategy": "original",
+            "real": true,
+            "code_dtype": "uint16",
+            "seconds": 0.00011650200030999258
+          },
+          {
+            "strategy": "native",
+            "real": true,
+            "code_dtype": "uint16",
+            "seconds": 9.5610999778728e-05
+          }
+        ],
+        "common_preparation_included_in_pilot": true,
+        "product_mode": "accumulate=True; output reset outside each timed sample",
+        "measured_dispatch_includes_runtime_guards": true,
+        "pilot_seconds": 1.2369647760006046,
+        "memory_budget_bytes": 536870912,
+        "reserved_vectors": 4,
+        "memory_budget_scope": "CPU layout construction plus reserved vectors (at least two for pilot x/y) plus strategy-private numeric vectors/steady pointer metadata; excludes Python/compiler memory, alias/dtype/stride copies, retune metadata-refresh transients, and later unreserved reduced-basis/Krylov/observable allocations",
+        "whole_job_memory_limit": false,
+        "time_budget_seconds": 30.0,
+        "time_budget_is_soft": true,
+        "time_budget_scope": "common preparation plus pilot builds, warmups and samples; first eligible layout and one sample per admitted strategy always complete",
+        "max_large_engines_retained": 1,
+        "timing_evidence_valid": true,
+        "search_scope": "bounded exact-count candidate family crossed with two scalar implementations; not a global layout optimum",
+        "final_engine_setup_seconds": 0.595705915000508,
+        "selected_backend": "cpu_native_serial_matvec",
+        "execution_workspace_budget_bytes": 383867212,
+        "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+        "retuned_since_selection": false,
+        "construction_admission_valid_for_current_model": true,
+        "final_strategy_install_seconds": 0.0002584309986559674,
+        "current_execution_private_bytes": 693064,
+        "current_execution_metadata_bytes": 648,
+        "final_warmup_seconds": 0.0033809950000431854,
+        "final_setup_seconds": 0.5993480260003707,
+        "total_seconds_before_solve": 1.9134887660002278,
+        "one_shot_expected_seconds_including_pilot": 2.1955036659946927
+      },
+      "process_wall_including_imports_and_verification_seconds": 2.5956216200011113,
+      "process_stderr": "",
+      "repeat": 2
+    },
+    {
+      "mode": "joint_cache",
+      "seed": 44,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.22932711100111192,
+      "before_solve_seconds": 0.7832038919987099,
+      "solve_seconds": 0.2890527050003584,
+      "workflow_seconds": 1.0722569869994913,
+      "verification_seconds": 0.13740445000075852,
+      "energy": -11.296010202260364,
+      "iterations": 76,
+      "reconstructed_energy": -11.296010202260366,
+      "residual": 3.9084316014479686e-11,
+      "state_sha256": "eea2b73f9e28cf9ac1fb56bcae1ed5712ce11792b9e8e6bfac9c496d2520675e",
+      "selection_report": {
+        "policy": "cached_joint_layout_scalar",
+        "cache_hit": true,
+        "cache_status": "hit",
+        "cache_path": "/tmp/edc-choice-bench-lkln6jt0/choice.json",
+        "cache_lookup_validation_seconds": 0.09594591899985971,
+        "cache_fingerprint": "1289491d7bd999be9464c49b870276983003cac2e7275b8dbedfeb57cc30e36b",
+        "cached_calibration": {
+          "expected_products": 200,
+          "deployment_score_seconds": 0.9295665660210943,
+          "measurements": [
+            {
+              "candidate_id": 0,
+              "strategy": "original",
+              "layout_setup_seconds": 0.32879738199881103,
+              "factory_preparation_seconds": 9.904999387799762e-06,
+              "first_use_seconds": 0.012885643000117852,
+              "calibration_seconds": 0.011924935999559239,
+              "setup_seconds": 0.3416929299983167,
+              "pilot_vector_setup_seconds": 0.00622821999968437,
+              "target_calls_per_sample": 1,
+              "samples_seconds": [
+                0.011166558999320841,
+                0.01170168799944804,
+                0.01244198799940932,
+                0.012026065998725244,
+                0.012009690999548184
+              ],
+              "calls_per_sample": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "private_numeric_bytes": 0,
+              "metadata_bytes": 0,
+              "median_product_seconds": 0.012009690999548184,
+              "completed_samples": 5,
+              "deployment_score_seconds": 2.7436311299079534
+            },
+            {
+              "candidate_id": 0,
+              "strategy": "native",
+              "layout_setup_seconds": 0.32879738199881103,
+              "factory_preparation_seconds": 0.00015064200124470517,
+              "first_use_seconds": 0.012323945000389358,
+              "calibration_seconds": 0.011187189000338549,
+              "setup_seconds": 0.3412719690004451,
+              "pilot_vector_setup_seconds": 0.00622821999968437,
+              "target_calls_per_sample": 1,
+              "samples_seconds": [
+                0.011004418998709298,
+                0.011457266000434174,
+                0.011333264999848325,
+                0.011133899999549612,
+                0.012116839001464541
+              ],
+              "calls_per_sample": [
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "private_numeric_bytes": 692416,
+              "metadata_bytes": 528,
+              "median_product_seconds": 0.011333264999848325,
+              "completed_samples": 5,
+              "deployment_score_seconds": 2.60792496897011
+            },
+            {
+              "candidate_id": 1,
+              "strategy": "original",
+              "layout_setup_seconds": 0.6352180559988483,
+              "factory_preparation_seconds": 5.148000127519481e-06,
+              "first_use_seconds": 0.0030615619998570764,
+              "calibration_seconds": 0.0020093719995202264,
+              "setup_seconds": 0.6382847659988329,
+              "pilot_vector_setup_seconds": 0.0005614570000034291,
+              "target_calls_per_sample": 5,
+              "samples_seconds": [
+                0.001930949999950826,
+                0.0018812125999829732,
+                0.0018639793997863308,
+                0.00205259139984264,
+                0.0018452256001182832
+              ],
+              "calls_per_sample": [
+                5,
+                5,
+                5,
+                5,
+                5
+              ],
+              "private_numeric_bytes": 0,
+              "metadata_bytes": 0,
+              "median_product_seconds": 0.0018812125999829732,
+              "completed_samples": 5,
+              "deployment_score_seconds": 1.0145272859954275
+            },
+            {
+              "candidate_id": 1,
+              "strategy": "native",
+              "layout_setup_seconds": 0.6352180559988483,
+              "factory_preparation_seconds": 0.00016103699999803212,
+              "first_use_seconds": 0.0016508230000908952,
+              "calibration_seconds": 0.001352693998342147,
+              "setup_seconds": 0.6370299159989372,
+              "pilot_vector_setup_seconds": 0.0005614570000034291,
+              "target_calls_per_sample": 8,
+              "samples_seconds": [
+                0.001430747625136064,
+                0.0014626832501107856,
+                0.0017880691248137737,
+                0.0014655789998414548,
+                0.0013741766249495413
+              ],
+              "calls_per_sample": [
+                8,
+                8,
+                8,
+                8,
+                8
+              ],
+              "private_numeric_bytes": 692416,
+              "metadata_bytes": 648,
+              "median_product_seconds": 0.0014626832501107856,
+              "completed_samples": 5,
+              "deployment_score_seconds": 0.9295665660210943
+            }
+          ],
+          "scope": "historical warm resident measurements; shared-host load can change"
+        },
+        "selected_candidate_id": 1,
+        "selected_parts": [
+          [
+            0,
+            2,
+            4,
+            6
+          ],
+          [
+            1,
+            3,
+            5,
+            7
+          ],
+          [
+            8,
+            10,
+            12,
+            14
+          ],
+          [
+            9,
+            11,
+            13,
+            15
+          ],
+          [
+            16,
+            18,
+            20,
+            22
+          ],
+          [
+            17,
+            19,
+            21,
+            23
+          ]
+        ],
+        "selected_strategy": "native",
+        "baseline_candidate_id": 0,
+        "expected_products": 200,
+        "deployment_score_seconds": 0.9295665660210943,
+        "deployment_score_scope": "historical calibration from the matching cache record; not a current timing measurement",
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1
+          }
+        ],
+        "measurements": [],
+        "planning_seconds": 0.09594591899985971,
+        "common_preparation_seconds": 0.0,
+        "pilot_seconds": 0.0,
+        "memory_budget_bytes": 536870912,
+        "reserved_vectors": 4,
+        "memory_budget_scope": "current symbolic CPU construction guard plus reserved vectors and strategy-private vectors/metadata; excludes Python/compiler memory and later unreserved solver allocations",
+        "whole_job_memory_limit": false,
+        "timing_evidence_valid": false,
+        "calibration_is_current_measurement": false,
+        "time_budget_is_soft": true,
+        "max_large_engines_retained": 1,
+        "search_scope": "reuse one prior bounded-search choice after current signature and exact-count admission checks",
+        "final_engine_setup_seconds": 0.6845019140000659,
+        "selected_backend": "cpu_native_serial_matvec",
+        "execution_workspace_budget_bytes": 383867212,
+        "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+        "retuned_since_selection": false,
+        "construction_admission_valid_for_current_model": true,
+        "final_strategy_install_seconds": 0.0003227950001019053,
+        "current_execution_private_bytes": 693064,
+        "current_execution_metadata_bytes": 648,
+        "final_warmup_seconds": 0.002382388000114588,
+        "final_setup_seconds": 0.6872203780003474,
+        "total_seconds_before_solve": 0.7831788450002932
+      },
+      "process_wall_including_imports_and_verification_seconds": 1.552387568000995,
+      "process_stderr": "",
+      "repeat": 2
+    },
+    {
+      "mode": "default",
+      "seed": 44,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        [
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23
+        ]
+      ],
+      "model_seconds": 0.25765665399922,
+      "before_solve_seconds": 0.3383853680006723,
+      "solve_seconds": 1.0524102229992423,
+      "workflow_seconds": 1.3907960220003588,
+      "verification_seconds": 0.8728474960007588,
+      "energy": -11.29601020226036,
+      "iterations": 75,
+      "reconstructed_energy": -11.296010202260371,
+      "residual": 3.0295722570221285e-11,
+      "state_sha256": "762e6a25cad81d8fcd759ad1b2ac5f9ddad0eaa003789ee044632fda2f0f4224",
+      "selection_report": null,
+      "process_wall_including_imports_and_verification_seconds": 2.6319627369994123,
+      "process_stderr": "",
+      "repeat": 2
+    },
+    {
+      "mode": "estimated",
+      "seed": 44,
+      "dimension": 43276,
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "model_seconds": 0.22073790400099824,
+      "before_solve_seconds": 0.6622493069990014,
+      "solve_seconds": 0.2923730809998233,
+      "workflow_seconds": 0.9546228679992055,
+      "verification_seconds": 0.1480886119989009,
+      "energy": -11.296010202260364,
+      "iterations": 76,
+      "reconstructed_energy": -11.296010202260366,
+      "residual": 3.9084316014479686e-11,
+      "state_sha256": "eea2b73f9e28cf9ac1fb56bcae1ed5712ce11792b9e8e6bfac9c496d2520675e",
+      "selection_report": {
+        "policy": "estimated",
+        "estimated_policy_is_heuristic": true,
+        "expected_matvecs": 200,
+        "memory_budget_bytes": 536870912,
+        "planning_seconds": 0.07316392999928212,
+        "tuning_seconds": 1.4319994079414755e-06,
+        "common_preparation_seconds": 0.0,
+        "common_preparation_variants": [],
+        "common_preparation_included_in_tuning": true,
+        "final_setup_seconds": 0.5890572059997794,
+        "total_seconds_before_solve": 0.6622304600005009,
+        "selected_candidate_id": 1,
+        "baseline_candidate_id": 0,
+        "candidates": [
+          {
+            "parts": [
+              [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              [
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23
+              ]
+            ],
+            "origin": "existing_default",
+            "baseline": true,
+            "p": 3,
+            "w": 8,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  1
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 232128,
+                "spectator_orbits": 22,
+                "nbonds": 32,
+                "transition_entries_per_bond": 121420
+              },
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 1,
+                "stabilizer_order": 64,
+                "entries": 186940,
+                "spectator_orbits": 18,
+                "nbonds": 32,
+                "transition_entries_per_bond": 97682
+              }
+            ],
+            "expanded_entries": 419068,
+            "transition_entries": 7011264,
+            "estimated_cpu_traffic_bytes": 194794848,
+            "guarded_peak_bytes": 50566792,
+            "memory_terms": {
+              "words": 2441216,
+              "spectators": 348160,
+              "maps": 4601608,
+              "buffers_and_vectors": 5098880,
+              "construction_workspace": 38076928
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 0
+          },
+          {
+            "parts": [
+              [
+                0,
+                2,
+                4,
+                6
+              ],
+              [
+                1,
+                3,
+                5,
+                7
+              ],
+              [
+                8,
+                10,
+                12,
+                14
+              ],
+              [
+                9,
+                11,
+                13,
+                15
+              ],
+              [
+                16,
+                18,
+                20,
+                22
+              ],
+              [
+                17,
+                19,
+                21,
+                23
+              ]
+            ],
+            "origin": "basis_linear:m=2,a=1,b=0",
+            "baseline": false,
+            "p": 6,
+            "w": 4,
+            "dimension": 43276,
+            "real": true,
+            "layouts": [
+              {
+                "pair": [
+                  0,
+                  2
+                ],
+                "orbit_size": 8,
+                "stabilizer_order": 8,
+                "entries": 347774,
+                "spectator_orbits": 8384,
+                "nbonds": 8,
+                "transition_entries_per_bond": 181752
+              },
+              {
+                "pair": [
+                  0,
+                  4
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              },
+              {
+                "pair": [
+                  0,
+                  5
+                ],
+                "orbit_size": 2,
+                "stabilizer_order": 32,
+                "entries": 94654,
+                "spectator_orbits": 2292,
+                "nbonds": 8,
+                "transition_entries_per_bond": 49536
+              }
+            ],
+            "expanded_entries": 537082,
+            "transition_entries": 2246592,
+            "estimated_cpu_traffic_bytes": 98499996,
+            "guarded_peak_bytes": 153003700,
+            "memory_terms": {
+              "words": 37888,
+              "spectators": 81788928,
+              "maps": 7646596,
+              "buffers_and_vectors": 6949216,
+              "construction_workspace": 56581072
+            },
+            "eligible": true,
+            "rejections": [],
+            "rejection": null,
+            "candidate_id": 1
+          }
+        ],
+        "measurements": [],
+        "time_budget_is_soft": true,
+        "backend": "cpu_table_table"
+      },
+      "process_wall_including_imports_and_verification_seconds": 1.4261265229997662,
+      "process_stderr": "",
+      "repeat": 2
+    }
+  ],
+  "common_library_preparation_seconds": 0.0010067540006275522,
+  "common_library_variants": [
+    {
+      "strategy": "original",
+      "real": true,
+      "code_dtype": "uint8",
+      "seconds": 0.0004519060003076447
+    },
+    {
+      "strategy": "native",
+      "real": true,
+      "code_dtype": "uint8",
+      "seconds": 0.00018431200078339316
+    },
+    {
+      "strategy": "original",
+      "real": true,
+      "code_dtype": "uint16",
+      "seconds": 0.00022356999943440314
+    },
+    {
+      "strategy": "native",
+      "real": true,
+      "code_dtype": "uint16",
+      "seconds": 0.00013961500008008443
+    }
+  ],
+  "training": {
+    "mode": "joint_cache",
+    "seed": 42,
+    "dimension": 43276,
+    "parts": [
+      [
+        0,
+        2,
+        4,
+        6
+      ],
+      [
+        1,
+        3,
+        5,
+        7
+      ],
+      [
+        8,
+        10,
+        12,
+        14
+      ],
+      [
+        9,
+        11,
+        13,
+        15
+      ],
+      [
+        16,
+        18,
+        20,
+        22
+      ],
+      [
+        17,
+        19,
+        21,
+        23
+      ]
+    ],
+    "model_seconds": 0.23535618700043415,
+    "before_solve_seconds": 1.9460954669993953,
+    "solve_seconds": 0.24736661900169565,
+    "workflow_seconds": 2.1934624160003295,
+    "verification_seconds": 0.12029067000003124,
+    "energy": -11.296010202260364,
+    "iterations": 83,
+    "reconstructed_energy": -11.29601020226037,
+    "residual": 3.843298405524517e-11,
+    "state_sha256": "7332e823dfe75949d1eaeab9606f5cc71d88054aeef88e64b1b5b9fe6170a002",
+    "selection_report": {
+      "policy": "measured_joint_layout_scalar",
+      "selected_candidate_id": 1,
+      "selected_parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "selected_strategy": "native",
+      "baseline_candidate_id": 0,
+      "expected_products": 200,
+      "deployment_score_seconds": 0.9295665660210943,
+      "deployment_score_scope": "layout construction + strategy factory and discarded first-use warmup + expected_products times median resident product; shared preparation and search/rebuild overhead are additional",
+      "candidates": [
+        {
+          "parts": [
+            [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            [
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            [
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23
+            ]
+          ],
+          "origin": "existing_default",
+          "baseline": true,
+          "p": 3,
+          "w": 8,
+          "dimension": 43276,
+          "real": true,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                1
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 32,
+              "entries": 232128,
+              "spectator_orbits": 22,
+              "nbonds": 32,
+              "transition_entries_per_bond": 121420
+            },
+            {
+              "pair": [
+                0,
+                2
+              ],
+              "orbit_size": 1,
+              "stabilizer_order": 64,
+              "entries": 186940,
+              "spectator_orbits": 18,
+              "nbonds": 32,
+              "transition_entries_per_bond": 97682
+            }
+          ],
+          "expanded_entries": 419068,
+          "transition_entries": 7011264,
+          "estimated_cpu_traffic_bytes": 194794848,
+          "guarded_peak_bytes": 50566792,
+          "memory_terms": {
+            "words": 2441216,
+            "spectators": 348160,
+            "maps": 4601608,
+            "buffers_and_vectors": 5098880,
+            "construction_workspace": 38076928
+          },
+          "eligible": true,
+          "rejections": [],
+          "rejection": null,
+          "candidate_id": 0,
+          "strategy_admission": {
+            "original": {
+              "eligible": true,
+              "guarded_peak_bytes": 50566792,
+              "private_bytes": 0,
+              "rejections": []
+            },
+            "native": {
+              "eligible": true,
+              "guarded_peak_bytes": 51259736,
+              "private_bytes": 692944,
+              "rejections": []
+            }
+          }
+        },
+        {
+          "parts": [
+            [
+              0,
+              2,
+              4,
+              6
+            ],
+            [
+              1,
+              3,
+              5,
+              7
+            ],
+            [
+              8,
+              10,
+              12,
+              14
+            ],
+            [
+              9,
+              11,
+              13,
+              15
+            ],
+            [
+              16,
+              18,
+              20,
+              22
+            ],
+            [
+              17,
+              19,
+              21,
+              23
+            ]
+          ],
+          "origin": "basis_linear:m=2,a=1,b=0",
+          "baseline": false,
+          "p": 6,
+          "w": 4,
+          "dimension": 43276,
+          "real": true,
+          "layouts": [
+            {
+              "pair": [
+                0,
+                2
+              ],
+              "orbit_size": 8,
+              "stabilizer_order": 8,
+              "entries": 347774,
+              "spectator_orbits": 8384,
+              "nbonds": 8,
+              "transition_entries_per_bond": 181752
+            },
+            {
+              "pair": [
+                0,
+                4
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 32,
+              "entries": 94654,
+              "spectator_orbits": 2292,
+              "nbonds": 8,
+              "transition_entries_per_bond": 49536
+            },
+            {
+              "pair": [
+                0,
+                5
+              ],
+              "orbit_size": 2,
+              "stabilizer_order": 32,
+              "entries": 94654,
+              "spectator_orbits": 2292,
+              "nbonds": 8,
+              "transition_entries_per_bond": 49536
+            }
+          ],
+          "expanded_entries": 537082,
+          "transition_entries": 2246592,
+          "estimated_cpu_traffic_bytes": 98499996,
+          "guarded_peak_bytes": 153003700,
+          "memory_terms": {
+            "words": 37888,
+            "spectators": 81788928,
+            "maps": 7646596,
+            "buffers_and_vectors": 6949216,
+            "construction_workspace": 56581072
+          },
+          "eligible": true,
+          "rejections": [],
+          "rejection": null,
+          "candidate_id": 1,
+          "strategy_admission": {
+            "original": {
+              "eligible": true,
+              "guarded_peak_bytes": 153003700,
+              "private_bytes": 0,
+              "rejections": []
+            },
+            "native": {
+              "eligible": true,
+              "guarded_peak_bytes": 153696764,
+              "private_bytes": 693064,
+              "rejections": []
+            }
+          }
+        }
+      ],
+      "measurements": [
+        {
+          "candidate_id": 0,
+          "strategy": "original",
+          "layout_setup_seconds": 0.32879738199881103,
+          "factory_preparation_seconds": 9.904999387799762e-06,
+          "first_use_seconds": 0.012885643000117852,
+          "calibration_seconds": 0.011924935999559239,
+          "setup_seconds": 0.3416929299983167,
+          "pilot_vector_setup_seconds": 0.00622821999968437,
+          "target_calls_per_sample": 1,
+          "samples_seconds": [
+            0.011166558999320841,
+            0.01170168799944804,
+            0.01244198799940932,
+            0.012026065998725244,
+            0.012009690999548184
+          ],
+          "calls_per_sample": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "private_numeric_bytes": 0,
+          "metadata_bytes": 0,
+          "median_product_seconds": 0.012009690999548184,
+          "completed_samples": 5,
+          "deployment_score_seconds": 2.7436311299079534
+        },
+        {
+          "candidate_id": 0,
+          "strategy": "native",
+          "layout_setup_seconds": 0.32879738199881103,
+          "factory_preparation_seconds": 0.00015064200124470517,
+          "first_use_seconds": 0.012323945000389358,
+          "calibration_seconds": 0.011187189000338549,
+          "setup_seconds": 0.3412719690004451,
+          "pilot_vector_setup_seconds": 0.00622821999968437,
+          "target_calls_per_sample": 1,
+          "samples_seconds": [
+            0.011004418998709298,
+            0.011457266000434174,
+            0.011333264999848325,
+            0.011133899999549612,
+            0.012116839001464541
+          ],
+          "calls_per_sample": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "private_numeric_bytes": 692416,
+          "metadata_bytes": 528,
+          "median_product_seconds": 0.011333264999848325,
+          "completed_samples": 5,
+          "deployment_score_seconds": 2.60792496897011
+        },
+        {
+          "candidate_id": 1,
+          "strategy": "original",
+          "layout_setup_seconds": 0.6352180559988483,
+          "factory_preparation_seconds": 5.148000127519481e-06,
+          "first_use_seconds": 0.0030615619998570764,
+          "calibration_seconds": 0.0020093719995202264,
+          "setup_seconds": 0.6382847659988329,
+          "pilot_vector_setup_seconds": 0.0005614570000034291,
+          "target_calls_per_sample": 5,
+          "samples_seconds": [
+            0.001930949999950826,
+            0.0018812125999829732,
+            0.0018639793997863308,
+            0.00205259139984264,
+            0.0018452256001182832
+          ],
+          "calls_per_sample": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "private_numeric_bytes": 0,
+          "metadata_bytes": 0,
+          "median_product_seconds": 0.0018812125999829732,
+          "completed_samples": 5,
+          "deployment_score_seconds": 1.0145272859954275
+        },
+        {
+          "candidate_id": 1,
+          "strategy": "native",
+          "layout_setup_seconds": 0.6352180559988483,
+          "factory_preparation_seconds": 0.00016103699999803212,
+          "first_use_seconds": 0.0016508230000908952,
+          "calibration_seconds": 0.001352693998342147,
+          "setup_seconds": 0.6370299159989372,
+          "pilot_vector_setup_seconds": 0.0005614570000034291,
+          "target_calls_per_sample": 8,
+          "samples_seconds": [
+            0.001430747625136064,
+            0.0014626832501107856,
+            0.0017880691248137737,
+            0.0014655789998414548,
+            0.0013741766249495413
+          ],
+          "calls_per_sample": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "private_numeric_bytes": 692416,
+          "metadata_bytes": 648,
+          "median_product_seconds": 0.0014626832501107856,
+          "completed_samples": 5,
+          "deployment_score_seconds": 0.9295665660210943
+        }
+      ],
+      "planned_candidate_ids": [
+        0,
+        1
+      ],
+      "completed_candidate_ids": [
+        0,
+        1
+      ],
+      "skipped_candidates": [],
+      "planning_seconds": 0.07594748100018478,
+      "common_preparation_seconds": 0.0007825129996490432,
+      "common_preparation_variants": [
+        {
+          "strategy": "original",
+          "real": true,
+          "code_dtype": "uint8",
+          "seconds": 0.0004941789993608836
+        },
+        {
+          "strategy": "native",
+          "real": true,
+          "code_dtype": "uint8",
+          "seconds": 0.0001316940015385626
+        },
+        {
+          "strategy": "original",
+          "real": true,
+          "code_dtype": "uint16",
+          "seconds": 7.926699981908314e-05
+        },
+        {
+          "strategy": "native",
+          "real": true,
+          "code_dtype": "uint16",
+          "seconds": 7.019399890850764e-05
+        }
+      ],
+      "common_preparation_included_in_pilot": true,
+      "product_mode": "accumulate=True; output reset outside each timed sample",
+      "measured_dispatch_includes_runtime_guards": true,
+      "pilot_seconds": 1.2651524699995207,
+      "memory_budget_bytes": 536870912,
+      "reserved_vectors": 4,
+      "memory_budget_scope": "CPU layout construction plus reserved vectors (at least two for pilot x/y) plus strategy-private numeric vectors/steady pointer metadata; excludes Python/compiler memory, alias/dtype/stride copies, retune metadata-refresh transients, and later unreserved reduced-basis/Krylov/observable allocations",
+      "whole_job_memory_limit": false,
+      "time_budget_seconds": 30.0,
+      "time_budget_is_soft": true,
+      "time_budget_scope": "common preparation plus pilot builds, warmups and samples; first eligible layout and one sample per admitted strategy always complete",
+      "max_large_engines_retained": 1,
+      "timing_evidence_valid": true,
+      "search_scope": "bounded exact-count candidate family crossed with two scalar implementations; not a global layout optimum",
+      "final_engine_setup_seconds": 0.5820022660009272,
+      "selected_backend": "cpu_native_serial_matvec",
+      "execution_workspace_budget_bytes": 383867212,
+      "execution_workspace_budget_scope": "strategy-private numeric vectors and steady pointer metadata only; engine construction validated separately; alias/dtype/stride copies and retune metadata-refresh transients excluded",
+      "retuned_since_selection": false,
+      "construction_admission_valid_for_current_model": true,
+      "final_strategy_install_seconds": 0.00020373000006657094,
+      "current_execution_private_bytes": 693064,
+      "current_execution_metadata_bytes": 648,
+      "final_warmup_seconds": 0.002860475999113987,
+      "final_setup_seconds": 0.5850691470004676,
+      "total_seconds_before_solve": 1.9460785619994567,
+      "one_shot_expected_seconds_including_pilot": 2.218746398022631,
+      "cache_hit": false,
+      "cache_status": "missing",
+      "cache_path": "/tmp/edc-choice-bench-lkln6jt0/choice.json",
+      "cache_fingerprint": "1289491d7bd999be9464c49b870276983003cac2e7275b8dbedfeb57cc30e36b",
+      "cache_lookup_validation_seconds": 0.01930837799955043,
+      "selector_total_seconds_before_solve": 1.926209748000474,
+      "cache_write_seconds": 0.0004801779996341793,
+      "cache_write_error": null,
+      "calibration_is_current_measurement": true
+    },
+    "process_wall_including_imports_and_verification_seconds": 2.714589075998447,
+    "process_stderr": ""
+  },
+  "choice_cache_record": {
+    "format_version": 1,
+    "fingerprint": {
+      "key": "1289491d7bd999be9464c49b870276983003cac2e7275b8dbedfeb57cc30e36b",
+      "source_sha256": {
+        "edc.py": "9a1cf995d0ce1f0fc3f83a9c259aad2be1df855096ceb40f6d8b72affdd825bb",
+        "edc_lattice.py": "ddd803c62950fec57d30267902ea6c9777233c2a645b9efbfd1f0bede21a58ac",
+        "edc_lattices.py": "55a1a6bd51745b80b8e8594b1e66f8dbdbdc3a68296251403ee9888ed30424cb",
+        "edc_glayout.py": "38cf6e81d84f44537926e9d9333b5ea96073d628c05601212e448b5ab7683730",
+        "edc_glayout_native.py": "a90f5fe7f57d05b2a5e5646c83b29e3c64b46ddd2a668aa021a2706812a9bc78",
+        "edc_autolayout.py": "3a12025730989c2fe9d679853be9187d65e6d65df469c3fd358d555d193bc936",
+        "edc_execution.py": "44f37bd5ac246a6dea17fc2c519552dae4b63dc21a9c5f85346ddccd19d88a60",
+        "edc_execution_cache.py": "2f84f585855be9357848402975ffdf320da1ff5c5d6f2498c3da2ae7aa79764b"
+      },
+      "environment": {
+        "system": "Linux",
+        "machine": "x86_64",
+        "cpu": "AMD EPYC 9V74 80-Core Processor",
+        "python": [
+          3,
+          12,
+          14
+        ],
+        "numpy": "2.3.5",
+        "compiler_command": [
+          "gcc",
+          "-O3",
+          "-march=native",
+          "-ffp-contract=fast",
+          "-fopenmp",
+          "-shared",
+          "-fPIC"
+        ],
+        "compiler_identity": "gcc (Debian 14.2.0-19) 14.2.0",
+        "affinity": [
+          6
+        ],
+        "declared_thread_environment": {
+          "OMP_NUM_THREADS": "1",
+          "OMP_DYNAMIC": null,
+          "OMP_PROC_BIND": null,
+          "OMP_PLACES": null,
+          "OMP_SCHEDULE": null,
+          "OPENBLAS_NUM_THREADS": "1",
+          "MKL_NUM_THREADS": null,
+          "BLIS_NUM_THREADS": null,
+          "VECLIB_MAXIMUM_THREADS": null
+        }
+      }
+    },
+    "created_utc": "2026-11-23T23:34:14.983050+00:00",
+    "decision": {
+      "parts": [
+        [
+          0,
+          2,
+          4,
+          6
+        ],
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        [
+          8,
+          10,
+          12,
+          14
+        ],
+        [
+          9,
+          11,
+          13,
+          15
+        ],
+        [
+          16,
+          18,
+          20,
+          22
+        ],
+        [
+          17,
+          19,
+          21,
+          23
+        ]
+      ],
+      "strategy": "native",
+      "dimension": 43276,
+      "real": true
+    },
+    "decision_sha256": "9ec07a7f0d559ab5a301875205c53c41513ca41924dca7b81f5e5d8ff886d497",
+    "calibration": {
+      "expected_products": 200,
+      "deployment_score_seconds": 0.9295665660210943,
+      "measurements": [
+        {
+          "candidate_id": 0,
+          "strategy": "original",
+          "layout_setup_seconds": 0.32879738199881103,
+          "factory_preparation_seconds": 9.904999387799762e-06,
+          "first_use_seconds": 0.012885643000117852,
+          "calibration_seconds": 0.011924935999559239,
+          "setup_seconds": 0.3416929299983167,
+          "pilot_vector_setup_seconds": 0.00622821999968437,
+          "target_calls_per_sample": 1,
+          "samples_seconds": [
+            0.011166558999320841,
+            0.01170168799944804,
+            0.01244198799940932,
+            0.012026065998725244,
+            0.012009690999548184
+          ],
+          "calls_per_sample": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "private_numeric_bytes": 0,
+          "metadata_bytes": 0,
+          "median_product_seconds": 0.012009690999548184,
+          "completed_samples": 5,
+          "deployment_score_seconds": 2.7436311299079534
+        },
+        {
+          "candidate_id": 0,
+          "strategy": "native",
+          "layout_setup_seconds": 0.32879738199881103,
+          "factory_preparation_seconds": 0.00015064200124470517,
+          "first_use_seconds": 0.012323945000389358,
+          "calibration_seconds": 0.011187189000338549,
+          "setup_seconds": 0.3412719690004451,
+          "pilot_vector_setup_seconds": 0.00622821999968437,
+          "target_calls_per_sample": 1,
+          "samples_seconds": [
+            0.011004418998709298,
+            0.011457266000434174,
+            0.011333264999848325,
+            0.011133899999549612,
+            0.012116839001464541
+          ],
+          "calls_per_sample": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "private_numeric_bytes": 692416,
+          "metadata_bytes": 528,
+          "median_product_seconds": 0.011333264999848325,
+          "completed_samples": 5,
+          "deployment_score_seconds": 2.60792496897011
+        },
+        {
+          "candidate_id": 1,
+          "strategy": "original",
+          "layout_setup_seconds": 0.6352180559988483,
+          "factory_preparation_seconds": 5.148000127519481e-06,
+          "first_use_seconds": 0.0030615619998570764,
+          "calibration_seconds": 0.0020093719995202264,
+          "setup_seconds": 0.6382847659988329,
+          "pilot_vector_setup_seconds": 0.0005614570000034291,
+          "target_calls_per_sample": 5,
+          "samples_seconds": [
+            0.001930949999950826,
+            0.0018812125999829732,
+            0.0018639793997863308,
+            0.00205259139984264,
+            0.0018452256001182832
+          ],
+          "calls_per_sample": [
+            5,
+            5,
+            5,
+            5,
+            5
+          ],
+          "private_numeric_bytes": 0,
+          "metadata_bytes": 0,
+          "median_product_seconds": 0.0018812125999829732,
+          "completed_samples": 5,
+          "deployment_score_seconds": 1.0145272859954275
+        },
+        {
+          "candidate_id": 1,
+          "strategy": "native",
+          "layout_setup_seconds": 0.6352180559988483,
+          "factory_preparation_seconds": 0.00016103699999803212,
+          "first_use_seconds": 0.0016508230000908952,
+          "calibration_seconds": 0.001352693998342147,
+          "setup_seconds": 0.6370299159989372,
+          "pilot_vector_setup_seconds": 0.0005614570000034291,
+          "target_calls_per_sample": 8,
+          "samples_seconds": [
+            0.001430747625136064,
+            0.0014626832501107856,
+            0.0017880691248137737,
+            0.0014655789998414548,
+            0.0013741766249495413
+          ],
+          "calls_per_sample": [
+            8,
+            8,
+            8,
+            8,
+            8
+          ],
+          "private_numeric_bytes": 692416,
+          "metadata_bytes": 648,
+          "median_product_seconds": 0.0014626832501107856,
+          "completed_samples": 5,
+          "deployment_score_seconds": 0.9295665660210943
+        }
+      ],
+      "scope": "historical warm resident measurements; shared-host load can change"
+    }
+  },
+  "maximum_energy_difference": 3.552713678800501e-15,
+  "maximum_residual": 4.350175243673274e-11,
+  "summary": {
+    "default": {
+      "workflow_seconds": 1.3907960220003588,
+      "before_solve_seconds": 0.33361845199942763,
+      "solve_seconds": 1.0524102229992423,
+      "process_wall_including_imports_and_verification_seconds": 2.6319627369994123,
+      "workflow_min_seconds": 1.3402676440000505,
+      "workflow_max_seconds": 1.4127475599998434,
+      "workflow_speedup_vs_default": 1.0
+    },
+    "estimated": {
+      "workflow_seconds": 1.0146078840007249,
+      "before_solve_seconds": 0.6897207390011317,
+      "solve_seconds": 0.3248865339992335,
+      "process_wall_including_imports_and_verification_seconds": 1.5041919960003725,
+      "workflow_min_seconds": 0.9546228679992055,
+      "workflow_max_seconds": 1.1206656209997163,
+      "workflow_speedup_vs_default": 1.370771944444466
+    },
+    "joint_fresh": {
+      "workflow_seconds": 2.157648455000526,
+      "before_solve_seconds": 1.9135039080010756,
+      "solve_seconds": 0.2748380040011398,
+      "process_wall_including_imports_and_verification_seconds": 2.5956216200011113,
+      "workflow_min_seconds": 2.1072825840001315,
+      "workflow_max_seconds": 2.233949200001007,
+      "workflow_speedup_vs_default": 0.644588797019772
+    },
+    "joint_cache": {
+      "workflow_seconds": 0.9592382879982324,
+      "before_solve_seconds": 0.699838162998276,
+      "solve_seconds": 0.26661678300115454,
+      "process_wall_including_imports_and_verification_seconds": 1.4062788629998977,
+      "workflow_min_seconds": 0.9354863759999716,
+      "workflow_max_seconds": 1.0722569869994913,
+      "workflow_speedup_vs_default": 1.4498962764535954
+    }
+  },
+  "training_cost_is_separate_from_cached_hit_times": true
+}
