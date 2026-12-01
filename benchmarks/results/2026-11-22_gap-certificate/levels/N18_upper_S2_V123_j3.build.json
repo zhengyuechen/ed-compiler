@@ -1,0 +1,38 @@
+{
+ "tag": "N18_upper_S2_V123_j3",
+ "N": 18,
+ "kind": "upper",
+ "args": [
+  "2",
+  "3",
+  "upper",
+  "2",
+  "123",
+  "3",
+  "${SCRATCH}/gapcert/results/levels"
+ ],
+ "nvar": 6400,
+ "nfree": 3111,
+ "nops": {
+  "S": 154,
+  "V": 2619
+ },
+ "norbits": {
+  "S": 10,
+  "V": 83
+ },
+ "nseen": 3111,
+ "max_block": 148,
+ "nblocks": 40,
+ "build_seconds": 857.6954572200775,
+ "ed_debug": {
+  "E0": -8.048270773541233,
+  "E1": -7.763703595899117,
+  "gap": 0.28456717764211614,
+  "true_state_eq_residual": 4.224662286667069e-12,
+  "true_state_min_block_eig": -8.197699445125088e-11,
+  "bound_with_exact_correlations": 0.3244829054008721
+ },
+ "peak_rss_gb": 31.408864,
+ "peak_rss_children_gb": 10.458456
+}

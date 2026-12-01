@@ -1,0 +1,1 @@
+{"code": "xdiag", "spec": "hub4x4.spec", "threads": 1, "group_order": 128, "dim": 1297076, "setup_seconds": 0.5923590660095215, "iterations": 62, "lanczos_seconds": 99.66510796546936, "seconds_per_iteration": 1.607501741378538, "E0": -13.621854821152647, "peak_rss_gib": 0.38228607177734375}

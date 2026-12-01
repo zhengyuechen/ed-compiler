@@ -1,0 +1,99 @@
+{
+ "machine": {
+  "cpu": "Apple M6",
+  "threads": "1",
+  "compiler": "clang -O3 -mcpu=native -ffp-contract=fast -Xpreprocessor -fopenmp -I<local>) -shared -fPIC -undefined dynamic_lookup",
+  "cache": "/private/tmp/assistant-501/-Users-jeremy-Desktop-Research/014faaa5-d4f5-4a0c-94e1-a0f8fc9f9b33/scratchpad/codegen/c30"
+ },
+ "small": {
+  "cluster": "kagome (2,0)x(0,2)",
+  "sectors": 16,
+  "Hv_rel_diff": 0.0,
+  "E_diff": 0.0
+ },
+ "main": {
+  "cluster": "kagome (2,-1)x(0,5)",
+  "N": 30,
+  "nup": 15,
+  "flip": 0,
+  "k": "(0.0, 0.0)",
+  "irrep": "X0",
+  "dim": 3884280,
+  "full_dim": 155117520,
+  "group_order": 40,
+  "K": 40,
+  "cosets": 1,
+  "w": 10,
+  "real": true,
+  "setup": {
+   "B_total": 0.4055633330717683,
+   "B_tables_and_generation": 0.00809245789423585,
+   "B_generation": 0.0004219580441713333,
+   "B_compile": 0.1445732917636633,
+   "A_compile_once": 0.16255291691049933,
+   "A_build_call": 0.00015120767056941986,
+   "A_description": 5.0833914428949356e-05,
+   "rep_bits_A": 0.23030916694551706,
+   "rep_bits_B": 0.19924304215237498,
+   "reps_A": 0.04802358290180564,
+   "reps_B": 0.04622158268466592,
+   "bits_equal": true,
+   "reps_equal": true
+  },
+  "specialised": {
+   "source_lines": 100,
+   "source_bytes": 9148,
+   "cosets": 1,
+   "shift_groups_per_coset": [
+    1
+   ],
+   "families": 3,
+   "shift_groups_per_family": [
+    7,
+    6,
+    1
+   ],
+   "flip_masks": 90
+  },
+  "Hv_rel_diff": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Hv_A": {
+   "q25": 1.5325625208206475,
+   "median": 1.5352429999038577,
+   "q75": 1.5390270620118827
+  },
+  "Hv_B": {
+   "q25": 1.0961133744567633,
+   "median": 1.1025688331574202,
+   "q75": 1.1052880629431456
+  },
+  "reps": 1,
+  "rounds": 7,
+  "lanczos": {
+   "B": {
+    "E": -13.20860490148891,
+    "iterations": 126,
+    "Hv_calls": 126,
+    "seconds": 140.78853241633624,
+    "replay_seconds": 1.3331882655620575e-06,
+    "replay_Hv_calls": 0,
+    "residual": NaN
+   },
+   "A": {
+    "E": -13.20860490148891,
+    "iterations": 126,
+    "Hv_calls": 126,
+    "seconds": 196.1006627078168,
+    "replay_seconds": 1.666136085987091e-06,
+    "replay_Hv_calls": 0,
+    "residual": NaN
+   }
+  },
+  "break_even_products": 0.3349966950496221,
+  "extra_prep_seconds": 0.14494441589340568,
+  "saved_per_Hv": 0.43267416674643755
+ }
+}

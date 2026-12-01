@@ -1,0 +1,28 @@
+cylinder of 8 rings x 6: 48 sites, 90 bonds
+block2su2  D =   500: E = -31.1603806929 | 18.6 s | {'chi': 500}
+block2su2  D =  1000: E = -31.1603829176 | 85.2 s | {'chi': 1000}
+block2su2  D =  2000: E = -31.1603830028 | 533.1 s | {'chi': 2000}
+cylinder of 8 rings x 6: 48 sites, 90 bonds
+block2     D =   256: E = -31.1564408053 | 10.4 s | {'chi': 256}
+block2     D =   512: E = -31.1599141162 | 36.8 s | {'chi': 512}
+block2     D =  1024: E = -31.1603419729 | 166.1 s | {'chi': 1024}
+snake DMRG (TeNPy, S_z labels), cylinder of 8 rings x 6, D = 256: E = -31.1563537427
+  ring 0: bond sizes along the ring [1, 2, 4, 8, 16, 32, 64] | single-site product, summed over the ring: 4.191e+05 multiply-adds
+  ring 1: bond sizes along the ring [64, 128, 256, 256, 256, 256, 256] | single-site product, summed over the ring: 2.366e+08 multiply-adds
+  ring 2: bond sizes along the ring [256, 256, 256, 256, 256, 256, 256] | single-site product, summed over the ring: 3.221e+08 multiply-adds
+  ring 3: bond sizes along the ring [256, 256, 256, 256, 256, 256, 256] | single-site product, summed over the ring: 3.175e+08 multiply-adds
+  ring 4: bond sizes along the ring [256, 256, 256, 256, 256, 256, 256] | single-site product, summed over the ring: 3.193e+08 multiply-adds
+  ring 5: bond sizes along the ring [256, 256, 256, 256, 256, 256, 256] | single-site product, summed over the ring: 3.221e+08 multiply-adds
+  ring 6: bond sizes along the ring [256, 256, 256, 256, 256, 128, 64] | single-site product, summed over the ring: 2.384e+08 multiply-adds
+  ring 7: bond sizes along the ring [64, 32, 16, 8, 4, 2, 1] | single-site product, summed over the ring: 4.551e+05 multiply-adds
+  whole chain: 1.757e+09 multiply-adds for one product at every site
+snake DMRG (TeNPy, S_z labels), cylinder of 8 rings x 6, D = 512: E = -31.1599008153
+  ring 0: bond sizes along the ring [1, 2, 4, 8, 16, 32, 64] | single-site product, summed over the ring: 4.191e+05 multiply-adds
+  ring 1: bond sizes along the ring [64, 128, 256, 512, 512, 512, 512] | single-site product, summed over the ring: 1.349e+09 multiply-adds
+  ring 2: bond sizes along the ring [512, 512, 512, 512, 512, 512, 512] | single-site product, summed over the ring: 2.433e+09 multiply-adds
+  ring 3: bond sizes along the ring [512, 512, 512, 512, 512, 512, 512] | single-site product, summed over the ring: 2.395e+09 multiply-adds
+  ring 4: bond sizes along the ring [512, 512, 512, 512, 512, 512, 512] | single-site product, summed over the ring: 2.402e+09 multiply-adds
+  ring 5: bond sizes along the ring [512, 512, 512, 512, 512, 512, 512] | single-site product, summed over the ring: 2.441e+09 multiply-adds
+  ring 6: bond sizes along the ring [512, 512, 512, 512, 256, 128, 64] | single-site product, summed over the ring: 1.352e+09 multiply-adds
+  ring 7: bond sizes along the ring [64, 32, 16, 8, 4, 2, 1] | single-site product, summed over the ring: 4.551e+05 multiply-adds
+  whole chain: 1.237e+10 multiply-adds for one product at every site

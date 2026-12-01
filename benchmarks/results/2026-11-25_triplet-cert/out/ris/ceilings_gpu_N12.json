@@ -1,0 +1,195 @@
+{
+ "name": "kagome torus (2,0),(0,2), 12 sites",
+ "N": 12,
+ "T1": [
+  2,
+  0
+ ],
+ "T2": [
+  0,
+  2
+ ],
+ "bonds": [
+  [
+   0,
+   1
+  ],
+  [
+   0,
+   3
+  ],
+  [
+   0,
+   5
+  ],
+  [
+   0,
+   10
+  ],
+  [
+   1,
+   2
+  ],
+  [
+   1,
+   4
+  ],
+  [
+   1,
+   10
+  ],
+  [
+   2,
+   3
+  ],
+  [
+   2,
+   4
+  ],
+  [
+   2,
+   11
+  ],
+  [
+   3,
+   5
+  ],
+  [
+   3,
+   11
+  ],
+  [
+   4,
+   6
+  ],
+  [
+   4,
+   7
+  ],
+  [
+   5,
+   8
+  ],
+  [
+   5,
+   9
+  ],
+  [
+   6,
+   7
+  ],
+  [
+   6,
+   9
+  ],
+  [
+   6,
+   11
+  ],
+  [
+   7,
+   8
+  ],
+  [
+   7,
+   10
+  ],
+  [
+   8,
+   9
+  ],
+  [
+   8,
+   10
+  ],
+  [
+   9,
+   11
+  ]
+ ],
+ "E0": -5.444875216971855,
+ "E1": -5.062206850847243,
+ "gap": 0.3826683661246122,
+ "baseline": 1.2099722704381901,
+ "device": "gpu",
+ "solver": "edc_gpu.GPUEngine Lanczos + replay",
+ "state": {
+  "device": "gpu",
+  "E0": -5.444875216971855,
+  "next_S_z0": -5.328392404511663,
+  "overlap_two_starts": 0.999999999999999,
+  "residual": 4.6968570680405966e-08,
+  "E1": -5.062206850847243,
+  "next_S_z1": -4.969158663079706,
+  "overlap_two_starts_S_z1": 0.1460595817654847,
+  "residual_S_z1": 1.1506435279303233e-07,
+  "S2": [
+   2.5236330568714784e-15,
+   2.0000000000000058
+  ]
+ },
+ "regions": {
+  "one site": {
+   "sites": [
+    0
+   ],
+   "schmidt_rank": 2,
+   "bound": 1.2099722704785147,
+   "spin1_multiplets": 1,
+   "singlet_check": 1.7763568394002505e-15,
+   "seconds": 1.6
+  },
+  "one bond": {
+   "sites": [
+    0,
+    1
+   ],
+   "schmidt_rank": 4,
+   "bound": 0.9672640618414476,
+   "spin1_multiplets": 3,
+   "singlet_check": 8.881784197001252e-16,
+   "seconds": 1.4
+  },
+  "one triangle": {
+   "sites": [
+    0,
+    1,
+    10
+   ],
+   "schmidt_rank": 8,
+   "bound": 0.9463139974512256,
+   "spin1_multiplets": 9,
+   "singlet_check": -1.7763568394002505e-15,
+   "seconds": 1.1
+  }
+ },
+ "sets": {
+  "V1: z_i on all sites": {
+   "operators": 12,
+   "rank": 11,
+   "bound": 0.9046474714502993
+  },
+  "V2: V1 + A_ij on all bonds": {
+   "operators": 36,
+   "rank": 35,
+   "bound": 0.5611027457301828
+  },
+  "V3: all spin-1 operators of every triangle": {
+   "operators": 72,
+   "rank": 59,
+   "bound": 0.5611027457301794
+  },
+  "one triangle, listed operators (9)": {
+   "operators": 9,
+   "rank": 9,
+   "bound": 0.9463139974512226
+  }
+ },
+ "seconds_states": 9.1,
+ "one_site_per_site": {
+  "min": 1.2099722688240107,
+  "max": 1.209972271916719,
+  "mean": 1.2099722705435072
+ },
+ "seconds_total": 13.3
+}

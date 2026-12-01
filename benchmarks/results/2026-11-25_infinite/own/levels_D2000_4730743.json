@@ -1,0 +1,32 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p10_4722032/yc8_D2000_cont.pkl",
+ "bond_dimensions": [
+  2050,
+  2030,
+  2056,
+  2048
+ ],
+ "E_per_spin": -0.4383155353640573,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "levels": [
+    0.16529294302251077,
+    0.16999236135098575
+   ],
+   "eigen_residuals": [
+    3.8975373017949045e-07,
+    1.5887537057306149e-06
+   ],
+   "residual_mode": "true",
+   "eigen_overlaps": {
+    "0-1": 1.4148773298805484e-13
+   },
+   "applications": 752,
+   "seconds": 553.1459530964494,
+   "peak_device_gb": 50.62158250808716
+  }
+ ]
+}

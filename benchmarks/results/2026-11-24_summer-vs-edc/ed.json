@@ -1,0 +1,91 @@
+{
+ "N": 24,
+ "nup": 12,
+ "bonds": 42,
+ "numpy": "2.5.5",
+ "scipy": {
+  "symmetry": "S_z (U(1)) only",
+  "dim": 2704156,
+  "basis_seconds": 1.8762494307011366,
+  "build_seconds": 7.440111940726638,
+  "nnz": 61650188,
+  "matrix_MiB": 715.8459510803223,
+  "Hv_seconds": 0.05874314345419407,
+  "Hv_reps": 33,
+  "solve_seconds": 68.29151851311326,
+  "Hv_calls": 579,
+  "E": -10.867449539685028,
+  "total_seconds": 75.7316304538399
+ },
+ "compiler": "gcc -O3 -march=native -ffp-contract=fast -fopenmp -shared -fPIC",
+ "edc_free": {
+  "symmetry": "S_z (U(1)) only",
+  "kernel": "free",
+  "dim": 2704156,
+  "build_seconds": 0.2825860567390919,
+  "compile_seconds": 0.2703664619475603,
+  "stored_build_seconds": 0.0,
+  "stored_MiB": 0.0,
+  "Hv_seconds": 0.08785702846944332,
+  "Hv_reps": 22,
+  "solve_seconds": 10.764755792915821,
+  "Hv_calls": 112,
+  "E": -10.86744953966517,
+  "total_seconds": 11.047341849654913
+ },
+ "edc_stored": {
+  "symmetry": "S_z (U(1)) only",
+  "kernel": "stored",
+  "dim": 2704156,
+  "build_seconds": 0.11386102810502052,
+  "compile_seconds": 0.005953118205070496,
+  "stored_build_seconds": 0.0980935487896204,
+  "stored_MiB": 246.6758804321289,
+  "Hv_seconds": 0.042452333495020866,
+  "Hv_reps": 47,
+  "solve_seconds": 5.689926818013191,
+  "Hv_calls": 112,
+  "E": -10.86744953966517,
+  "total_seconds": 5.803787846118212
+ },
+ "edc_momentum": {
+  "symmetry": "S_z and translation around the cylinder (Z_3), complex vectors",
+  "sectors": [
+   {
+    "K": 0,
+    "dim": 901432,
+    "build_seconds": 0.22280043736100197,
+    "compile_seconds": 0.21009034477174282,
+    "Hv_seconds": 0.06618832983076572,
+    "solve_seconds": 7.0986799374222755,
+    "Hv_calls": 98,
+    "E": -10.867449539675581
+   },
+   {
+    "K": 1,
+    "dim": 901362,
+    "build_seconds": 0.20649058371782303,
+    "compile_seconds": 0.18418856523931026,
+    "Hv_seconds": 0.06612854730337858,
+    "solve_seconds": 6.444057730957866,
+    "Hv_calls": 89,
+    "E": -10.787485184370837
+   },
+   {
+    "K": 2,
+    "dim": 901362,
+    "build_seconds": 0.2080474365502596,
+    "compile_seconds": 0.19296192564070225,
+    "Hv_seconds": 0.06617067940533161,
+    "solve_seconds": 6.2985885720700026,
+    "Hv_calls": 87,
+    "E": -10.787485184366476
+   }
+  ],
+  "build_seconds": 0.6373384576290846,
+  "solve_seconds": 19.841326240450144,
+  "E": -10.867449539675581,
+  "ground_K": 0,
+  "total_seconds": 20.47866469807923
+ }
+}

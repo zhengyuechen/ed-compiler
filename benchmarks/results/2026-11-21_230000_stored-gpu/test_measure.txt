@@ -1,0 +1,5 @@
+square 4x4 J1-J2 (J2 = 0.5): N=16, 36 sectors, 72 runs x 3 Q; max |dS| default 2.9e-15, Lanczos 1.1e-08 (max residual 3.0e-07)
+kagome 12: N=12, 20 sectors, 24 runs x 3 Q; max |dS| default 8.9e-16, Lanczos 2.2e-10 (max residual 5.2e-09)
+triangular 12: N=12, 30 sectors, 30 runs x 3 Q; max |dS| default 3.3e-15, Lanczos 0.0e+00 (max residual 0.0e+00)
+honeycomb 18: N=18, 22 sectors, 44 runs x 3 Q; max |dS| default 5.1e-09, Lanczos 5.1e-09 (max residual 2.8e-07)
+all passed

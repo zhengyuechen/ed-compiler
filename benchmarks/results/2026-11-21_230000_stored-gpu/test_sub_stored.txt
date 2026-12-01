@@ -1,0 +1,8 @@
+kagome 12: 20 sectors, max relative |stored - on the fly| = 3.3e-16, energies 0.0e+00
+kagome 18 (J2 = 0.2): 12 sectors, max relative |stored - on the fly| = 8.0e-16, energies 1.8e-15
+triangular 12 (J2 = 0.1): 30 sectors, max relative |stored - on the fly| = 1.7e-14, energies 0.0e+00
+triangular 21: 12 sectors, max relative |stored - on the fly| = 4.6e-14, energies 3.6e-15
+honeycomb 18 (J2 = 0.3): 22 sectors, max relative |stored - on the fly| = 1.8e-15, energies 1.8e-15
+square 4x4 J1-J2: 36 sectors, max relative |stored - on the fly| = 5.8e-15, energies 0.0e+00
+square 20 J1-J2: 28 sectors, max relative |stored - on the fly| = 1.7e-15, energies 1.8e-15
+all passed

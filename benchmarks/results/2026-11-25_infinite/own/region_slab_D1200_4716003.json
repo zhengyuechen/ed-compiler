@@ -1,0 +1,92 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p6_4710254/yc8_D1200.pkl",
+ "c": 4,
+ "D": 1238,
+ "bond_dimensions": [
+  1238,
+  1225,
+  1208,
+  1220
+ ],
+ "E_per_spin": -0.438280487971058,
+ "E_per_spin_merged": -0.43828048797105773,
+ "merged_isometry_error": 8.215650382226158e-15,
+ "merged_gauge_error": 3.1114508409670145e-08,
+ "seconds_model": 46.279977368190885,
+ "seconds_merge": 83.6600693333894,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.17025315268634547,
+     0.17757889011453484
+    ],
+    "numbers": 33382704,
+    "seconds": 211.42751382477582,
+    "seconds_setup": 0.9803124200552702,
+    "applications": 749,
+    "worst_residual": 9.908183313528732e-13,
+    "peak_device_gb": 3.096806049346924,
+    "eigen_residuals": [
+     8.555874278332401e-09,
+     1.4592260341638396e-06
+    ],
+    "eigen_residual_estimates": [
+     8.55587404402938e-09,
+     1.4592260349237323e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 1.088817842094178e-09
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 249,
+    "products_replay": 500,
+    "peaks_in_use_gb": {
+     "construction": 3.705580234527588,
+     "whole": 4.633199691772461
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.16675201450653226,
+     0.17228759593846987
+    ],
+    "numbers": 463258036,
+    "seconds": 3900.1419567298144,
+    "seconds_setup": 11.011412730440497,
+    "applications": 821,
+    "worst_residual": 9.956852016928225e-13,
+    "peak_device_gb": 23.623679637908936,
+    "eigen_residuals": [
+     1.0390961068302607e-07,
+     1.6489072677641622e-06
+    ],
+    "eigen_residual_estimates": [
+     1.0390961179615852e-07,
+     1.6489072647347904e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 5.796112016991789e-11
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 273,
+    "products_replay": 548,
+    "peaks_in_use_gb": {
+     "construction": 38.084871768951416,
+     "whole": 49.08445119857788
+    }
+   },
+   "lowered_by": [
+    0.003501138179813207,
+    0.00529129417606497
+   ]
+  }
+ ]
+}

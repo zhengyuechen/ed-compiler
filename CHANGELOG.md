@@ -2,20 +2,35 @@
 
 Selected changes, newest first. Dates are commit dates. Add new entries above the most recent dated section while a change is unreleased.
 
-## Unreleased
+## 0.2.0 (unreleased)
 
-- Added `check_package.py`: the declared module list against the files (both directions), and every declared module imported from a directory holding nothing else, or with `--installed` from the installed package. It reports the ten GPU modules as needing the `[gpu]` extra instead of failing on their `cupy` import.
+- New layout: the modules are in `src/` (install with `pip install -e .`, or set `PYTHONPATH=src`), the tests and their data in `tests/`, the benchmark records in `bench/data/`, research drivers in `explore/`, documentation in `docs/`. Module names and imports are unchanged.
+- New engines from the development tree: SU(2) × momentum exact diagonalization of the kagome Heisenberg model (`explore/su2ed`); uniform MPS, plane-wave excitations and probe spectra on the GPU (`edc_umps_gpu`, `edc_uexc_gpu`, `edc_uprobe` and helpers); the excitation product on two GPUs or nodes (`edc_uexc_dist`, `edc_link`); dynamical structure factor (`edc_dsf`); twisted boundaries (`edc_twist`); gap certificates (`gapcert/`).
+- The GPU DMRG versions have descriptive names (`docs/VERSIONS.md`); the old module names remain as aliases.
+- Every GPU DMRG engine builds its layer product from `product_cls`, so the excited-state penalty also reaches the grouped products of the newer engines.
+- Excited states recognise the renamed GPU back ends (`dmrg-*` versions) as device engines again.
+- `bench/regression.py` runs on machines without a GPU (only the listed multi-card checks are skipped).
+- Layout real form: an operation that does not keep the model is no longer used to make a block real (checked bond by bond; `tests/test_glayout_realform_model.py`).
+- Merged the automatic layout and execution selection (`edc_autolayout`, `edc_execution`, `edc_execution_cache`, CPU batched layout products, layout shards, DMRG contraction plans, streamed Krylov updates) with its reports in `research/`. The policies select double-precision layouts without real form.
+- Multi-GPU: the bulk-transpose S_z product (`edc_mgpu`, 3.65–3.84× on 4 H100s), replicated input (`edc_sub` replicate=True), su2ed on several cards and the point group in reference form (`explore/su2ed`), sector-parallel scans; real-space parallel DMRG as an experimental module (`edc_dmrg_rsp`).
+- Triangular XXZ thermodynamics with odd N (`bench/thermo_run.py`, `bench/thermo_post.py`, `tests/test_thermo_xxz.py`).
+- `benchmarks/`: the measurement records and reports.
+- README with measured comparisons against XDiag, SciPy, TeNPy, ITensor, block2 and a GPU FTLM code ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)); MIT license; citation file; CPU tests in continuous integration.
+
+## Earlier unreleased changes
+
+- Added `tests/check_package.py`: the declared module list against the files (both directions), and every declared module imported from a directory holding nothing else, or with `--installed` from the installed package. It reports the ten GPU modules as needing the `[gpu]` extra instead of failing on their `cupy` import.
 - Added a [contributor guide](AGENTS.md) with entry points, reference implementations and focused checks.
 
 ## 2026-11-24
 
-- Added grouped GPU DMRG products and the mirror-state subspace solvers. Grouped and excited-state solves use the engine instance's product. See `c1d7858` and [the two-level regression](test_dmrg_grouped_states.py).
+- Added grouped GPU DMRG products and the mirror-state subspace solvers. Grouped and excited-state solves use the engine instance's product. See `c1d7858` and [the two-level regression](tests/test_dmrg_grouped_states.py).
 
 ## 2026-11-23
 
-- Added GPU layer DMRG, saved-state reload and additional states in one symmetry sector. See `d26c330`, `e44f762` and [the saved-state checks](test_dmrg_states.py).
+- Added GPU layer DMRG, saved-state reload and additional states in one symmetry sector. See `d26c330`, `e44f762` and [the saved-state checks](tests/test_dmrg_states.py).
 - Added the installable `edc` command and a tested kagome quick start (`c4f819e`).
 
 ## 2026-11-22
 
-- Added the layout engine for symmetry blocks on kagome, triangular and square lattices (`18e054f`). See [the layout comparison](test_glayout.py).
+- Added the layout engine for symmetry blocks on kagome, triangular and square lattices (`18e054f`). See [the layout comparison](tests/test_glayout.py).

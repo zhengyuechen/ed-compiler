@@ -1,0 +1,2 @@
+{"case": "rows 6x6", "rows": 3335586, "entries": 831241342, "K1_ms_per_vector": 4.39248, "check": 0.0, "K2_ms_per_vector": 3.06294, "K4_ms_per_vector": 1.95794, "K8_ms_per_vector": 2.28878, "K16_ms_per_vector": 3.23311, "gain_K8": 1.92, "gain_K16": 1.36}
+{"case": "random columns n=30000000 m=37", "rows": 30000000, "entries": 1110000000, "K1_ms_per_vector": 35.26164, "check": 0.0, "K2_ms_per_vector": 20.28439, "K4_ms_per_vector": 10.03872, "K8_ms_per_vector": 5.81549, "K16_ms_per_vector": 5.94733, "gain_K8": 6.06, "gain_K16": 5.93}

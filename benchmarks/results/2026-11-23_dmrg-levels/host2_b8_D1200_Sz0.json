@@ -1,0 +1,197 @@
+{
+ "engine": "host-2",
+ "machine": {
+  "host": "<node>",
+  "threads": {
+   "EDC_DMRG": "32",
+   "OMP": "32",
+   "OPENBLAS": "1"
+  },
+  "cores_allowed": 32,
+  "cpu": "INTEL(R) XEON(R) GOLD 6548Y+"
+ },
+ "problem": {
+  "LX": 7,
+  "CC": 3,
+  "N": 60,
+  "D": 1200,
+  "nup": 30,
+  "K": 0,
+  "sweeps_at_D": 3,
+  "layers": 13,
+  "E_state": -26.643842572478906,
+  "E_after_pass": -26.64384257247885,
+  "made_with": "gpu-v3",
+  "bond_sizes_state": [
+   1,
+   146,
+   1036,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   512,
+   64,
+   1
+  ],
+  "bond_sizes_pass": [
+   1,
+   64,
+   512,
+   1199,
+   1199,
+   1200,
+   1199,
+   1200,
+   1200,
+   1200,
+   1200,
+   512,
+   64,
+   1
+  ],
+  "run_seconds": 25.145771380513906,
+  "pass_seconds": 1.9616394098848104,
+  "last_sweep_products": 491,
+  "last_sweep_seconds": 4.164114097133279
+ },
+ "load_seconds": 0.7840715646743774,
+ "layers": [
+  {
+   "layer": 0,
+   "solve_E": -26.643842572478924,
+   "solve_products": 1,
+   "solve_seconds_min": 0.00019108783453702927,
+   "solve_seconds_all": [
+    0.00029729772359132767,
+    0.00019108783453702927
+   ]
+  },
+  {
+   "layer": 1,
+   "solve_E": -26.6438425724789,
+   "solve_products": 1,
+   "solve_seconds_min": 0.03161595482379198,
+   "solve_seconds_all": [
+    0.033495972864329815,
+    0.03161595482379198
+   ]
+  },
+  {
+   "layer": 2,
+   "solve_E": -26.6438425724789,
+   "solve_products": 1,
+   "solve_seconds_min": 0.0660278145223856,
+   "solve_seconds_all": [
+    0.06863406952470541,
+    0.0660278145223856
+   ]
+  },
+  {
+   "layer": 3,
+   "solve_E": -26.643843332437314,
+   "solve_products": 3,
+   "solve_seconds_min": 0.11152605339884758,
+   "solve_seconds_all": [
+    0.11152605339884758,
+    0.11310813762247562
+   ]
+  },
+  {
+   "layer": 4,
+   "solve_E": -26.643855820922766,
+   "solve_products": 40,
+   "solve_seconds_min": 6.1909635635092854,
+   "solve_seconds_all": [
+    6.1909635635092854,
+    6.541112823411822
+   ]
+  },
+  {
+   "layer": 5,
+   "solve_E": -26.643880521083062,
+   "solve_products": 40,
+   "solve_seconds_min": 1.4947714870795608,
+   "solve_seconds_all": [
+    1.5169981010258198,
+    1.4947714870795608
+   ]
+  },
+  {
+   "layer": 6,
+   "solve_E": -26.643960217167084,
+   "solve_products": 40,
+   "solve_seconds_min": 6.050281843170524,
+   "solve_seconds_all": [
+    6.06712244078517,
+    6.050281843170524
+   ]
+  },
+  {
+   "layer": 7,
+   "solve_E": -26.64397259097796,
+   "solve_products": 40,
+   "solve_seconds_min": 1.4715974247083068,
+   "solve_seconds_all": [
+    1.4715974247083068,
+    1.4788198806345463
+   ]
+  },
+  {
+   "layer": 8,
+   "solve_E": -26.644022083581838,
+   "solve_products": 40,
+   "solve_seconds_min": 6.003563542850316,
+   "solve_seconds_all": [
+    6.003563542850316,
+    6.016809984110296
+   ]
+  },
+  {
+   "layer": 9,
+   "solve_E": -26.64391992977093,
+   "solve_products": 40,
+   "solve_seconds_min": 1.5200172290205956,
+   "solve_seconds_all": [
+    1.5423619030043483,
+    1.5200172290205956
+   ]
+  },
+  {
+   "layer": 10,
+   "solve_E": -26.643896689904768,
+   "solve_products": 40,
+   "solve_seconds_min": 2.818169611506164,
+   "solve_seconds_all": [
+    2.823857191950083,
+    2.818169611506164
+   ]
+  },
+  {
+   "layer": 11,
+   "solve_E": -26.643843246591647,
+   "solve_products": 5,
+   "solve_seconds_min": 0.15473939664661884,
+   "solve_seconds_all": [
+    0.15473939664661884,
+    0.1548393853008747
+   ]
+  },
+  {
+   "layer": 12,
+   "solve_E": -26.64384257247885,
+   "solve_products": 1,
+   "solve_seconds_min": 0.030864283442497253,
+   "solve_seconds_all": [
+    0.03094182349741459,
+    0.030864283442497253
+   ]
+  }
+ ],
+ "sum_solve_seconds": 25.94432929251343,
+ "sum_solve_products": 292
+}

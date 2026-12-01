@@ -1,0 +1,505 @@
+{
+ "lattice": "infinite kagome cylinder YC4",
+ "device": "NVIDIA H100 80GB HBM3",
+ "spins_per_cell": 12,
+ "rings_of_the_finite_cylinder": 9,
+ "stages": [
+  {
+   "D": 16,
+   "converged": true,
+   "start": "random 1",
+   "candidates": [
+    {
+     "start": "random 1",
+     "E_per_spin": -0.44499687152698514,
+     "error": 9.601806710834992e-10,
+     "iterations": 319
+    },
+    {
+     "start": "random 2",
+     "E_per_spin": -0.4443423573307519,
+     "error": 9.79478831375502e-10,
+     "iterations": 456
+    },
+    {
+     "start": "random 3",
+     "E_per_spin": -0.4418984351403368,
+     "error": 0.02297685081972356,
+     "iterations": 800
+    }
+   ],
+   "bond_dimensions": [
+    16,
+    17,
+    17,
+    17
+   ],
+   "sectors": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "E_per_spin": -0.44499687152698514,
+   "E_per_spin_from_bonds": -0.4449968715446573,
+   "classes": {
+    "ring 0 / +": -0.13495205369477942,
+    "ring 0 / -": -0.4823315899133055,
+    "0 > layer": -0.2613891610181506,
+    "layer > 1": -0.13524883606222773,
+    "ring 1 / -": -0.4101832906572535,
+    "ring 1 / +": 0.0048206277447692325,
+    "1 > layer": -0.3503703660691827,
+    "layer > 0": -0.07665909822412613
+   },
+   "iterations": 319,
+   "error": 9.601806710834992e-10,
+   "seconds_finite": 0.9344949126243591,
+   "seconds_vumps": 380.18058348447084,
+   "seconds_per_iteration": 0.23394672344307355,
+   "seconds_classes": 0.05536924488842487,
+   "finite_energy": -23.567173478106564,
+   "peak_device_gb": 0.01883220672607422,
+   "peak_rss_gb": 0.5970611572265625,
+   "excitations": []
+  },
+  {
+   "D": 32,
+   "converged": true,
+   "start": "random 2",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.44644616932010495,
+     "error": 0.0008416300970521704,
+     "iterations": 800
+    },
+    {
+     "start": "random 1",
+     "E_per_spin": -0.4451915257059391,
+     "error": 9.887798175720053e-10,
+     "iterations": 163
+    },
+    {
+     "start": "random 2",
+     "E_per_spin": -0.4465227408462031,
+     "error": 9.564023392694132e-10,
+     "iterations": 452
+    },
+    {
+     "start": "random 3",
+     "E_per_spin": -0.44652274081041726,
+     "error": 9.94789889352532e-10,
+     "iterations": 419
+    }
+   ],
+   "bond_dimensions": [
+    34,
+    33,
+    32,
+    33
+   ],
+   "sectors": [
+    10,
+    10,
+    10,
+    10
+   ],
+   "E_per_spin": -0.4465227408462031,
+   "E_per_spin_from_bonds": -0.44652274060043745,
+   "classes": {
+    "ring 0 / +": -0.26721580313657045,
+    "ring 0 / -": -0.25515376202445383,
+    "0 > layer": -0.20089307258556666,
+    "layer > 1": -0.20216999318739254,
+    "ring 1 / -": -0.26561435868001676,
+    "ring 1 / +": -0.2520600497682286,
+    "1 > layer": -0.20924834223710098,
+    "layer > 0": -0.20723482698661727
+   },
+   "iterations": 452,
+   "error": 9.564023392694132e-10,
+   "seconds_finite": 1.2974782045930624,
+   "seconds_vumps": 672.3038221094757,
+   "seconds_per_iteration": 0.36646012474774525,
+   "seconds_classes": 0.06912850216031075,
+   "finite_energy": -23.58130223103561,
+   "peak_device_gb": 0.03716707229614258,
+   "peak_rss_gb": 0.6004791259765625,
+   "excitations": [
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2900826963864603,
+      0.3795844113692214
+     ],
+     "numbers": 4191,
+     "seconds": 30.49129174090922,
+     "seconds_setup": 0.1511119995266199,
+     "applications": 277,
+     "worst_residual": 9.887795038364967e-13,
+     "peak_device_gb": 0.05861997604370117,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.3145403436515785,
+      0.33170592954559636
+     ],
+     "numbers": 4191,
+     "seconds": 26.281541297212243,
+     "seconds_setup": 0.0,
+     "applications": 240,
+     "worst_residual": 9.885494838441614e-13,
+     "peak_device_gb": 0.05861997604370117,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2330369610012566,
+      0.24353070674863023
+     ],
+     "numbers": 4238,
+     "seconds": 16.50460221618414,
+     "seconds_setup": 0.14991206116974354,
+     "applications": 230,
+     "worst_residual": 1.1198071439674287e-16,
+     "peak_device_gb": 0.06809282302856445,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.2330369610012551,
+      0.2435307067486357
+     ],
+     "numbers": 4238,
+     "seconds": 17.05854487605393,
+     "seconds_setup": 0.0,
+     "applications": 237,
+     "worst_residual": 1.0464785015322886e-16,
+     "peak_device_gb": 0.06809282302856445,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "D": 64,
+   "converged": true,
+   "start": "random 2",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.4467201403538556,
+     "error": 9.853449688124183e-10,
+     "iterations": 472
+    },
+    {
+     "start": "random 1",
+     "E_per_spin": -0.4466542936645448,
+     "error": 9.637992985115035e-10,
+     "iterations": 188
+    },
+    {
+     "start": "random 2",
+     "E_per_spin": -0.446720140409355,
+     "error": 9.765589929051043e-10,
+     "iterations": 488
+    },
+    {
+     "start": "random 3",
+     "E_per_spin": -0.44672011848598037,
+     "error": 8.944521056979127e-10,
+     "iterations": 240
+    }
+   ],
+   "bond_dimensions": [
+    64,
+    65,
+    67,
+    66
+   ],
+   "sectors": [
+    10,
+    10,
+    10,
+    10
+   ],
+   "E_per_spin": -0.446720140409355,
+   "E_per_spin_from_bonds": -0.44672014039436014,
+   "classes": {
+    "ring 0 / +": -0.2616349745925716,
+    "ring 0 / -": -0.2576657975878946,
+    "0 > layer": -0.20415712784037687,
+    "layer > 1": -0.2041745117175518,
+    "ring 1 / -": -0.26158735246446424,
+    "ring 1 / +": -0.2577964298370837,
+    "1 > layer": -0.206205293122262,
+    "layer > 0": -0.2062812112618826
+   },
+   "iterations": 488,
+   "error": 9.765589929051043e-10,
+   "seconds_finite": 1.9131675530225039,
+   "seconds_vumps": 772.6985909156501,
+   "seconds_per_iteration": 0.5166332602966577,
+   "seconds_classes": 0.07404754497110844,
+   "finite_energy": -23.58343289090726,
+   "peak_device_gb": 0.06809282302856445,
+   "peak_rss_gb": 0.6276817321777344,
+   "excitations": [
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2887475905022313,
+      0.3219149174471274
+     ],
+     "numbers": 16508,
+     "seconds": 38.32111585140228,
+     "seconds_setup": 0.17737575806677341,
+     "applications": 321,
+     "worst_residual": 9.724381232345209e-13,
+     "peak_device_gb": 0.10499143600463867,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.3017528785925976,
+      0.30785441220824084
+     ],
+     "numbers": 16508,
+     "seconds": 40.793703723698854,
+     "seconds_setup": 0.0,
+     "applications": 341,
+     "worst_residual": 9.517940000836777e-13,
+     "peak_device_gb": 0.10499143600463867,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2266667770556412,
+      0.22810699813182372
+     ],
+     "numbers": 16632,
+     "seconds": 23.87462644651532,
+     "seconds_setup": 0.17650003358721733,
+     "applications": 322,
+     "worst_residual": 7.727347159710941e-17,
+     "peak_device_gb": 0.1421670913696289,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.22666677705564062,
+      0.22810699813182356
+     ],
+     "numbers": 16632,
+     "seconds": 23.39104570262134,
+     "seconds_setup": 0.0,
+     "applications": 315,
+     "worst_residual": 7.736497887052175e-17,
+     "peak_device_gb": 0.1421670913696289,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  },
+  {
+   "D": 128,
+   "converged": true,
+   "start": "random 1",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.4467497558898941,
+     "error": 9.599770349304204e-10,
+     "iterations": 719
+    },
+    {
+     "start": "random 1",
+     "E_per_spin": -0.44674975597670574,
+     "error": 9.600285774680195e-10,
+     "iterations": 305
+    },
+    {
+     "start": "random 2",
+     "E_per_spin": -0.44674975589533056,
+     "error": 9.165101837182998e-10,
+     "iterations": 742
+    },
+    {
+     "start": "random 3",
+     "E_per_spin": -0.44674873253224784,
+     "error": 6.217750712687539e-05,
+     "iterations": 800
+    }
+   ],
+   "bond_dimensions": [
+    126,
+    129,
+    127,
+    128
+   ],
+   "sectors": [
+    14,
+    14,
+    10,
+    18
+   ],
+   "E_per_spin": -0.44674975597670574,
+   "E_per_spin_from_bonds": -0.44674975592121197,
+   "classes": {
+    "ring 0 / +": -0.26026206250535844,
+    "ring 0 / -": -0.25902870173738896,
+    "0 > layer": -0.20489733937820162,
+    "layer > 1": -0.20491771752458562,
+    "ring 1 / -": -0.2602268961574352,
+    "ring 1 / +": -0.25904240307545057,
+    "1 > layer": -0.20557413743507533,
+    "layer > 0": -0.20558004168795677
+   },
+   "iterations": 305,
+   "error": 9.600285774680195e-10,
+   "seconds_finite": 193.11774534359574,
+   "seconds_vumps": 2721.322679579258,
+   "seconds_per_iteration": 1.1798533840929386,
+   "seconds_classes": 0.1082574687898159,
+   "finite_energy": -23.5835525552236,
+   "peak_device_gb": 0.1421670913696289,
+   "peak_rss_gb": 0.6790809631347656,
+   "excitations": [
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2671062479047371,
+      0.2778092012804058
+     ],
+     "numbers": 58230,
+     "seconds": 78.37519528344274,
+     "seconds_setup": 0.2887789998203516,
+     "applications": 422,
+     "worst_residual": 9.863223917949994e-13,
+     "peak_device_gb": 0.2723217010498047,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.2671062479047318,
+      0.2778092012804017
+     ],
+     "numbers": 58230,
+     "seconds": 79.8428137730807,
+     "seconds_setup": 0.0,
+     "applications": 422,
+     "worst_residual": 9.993679426411521e-13,
+     "peak_device_gb": 0.2723217010498047,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.22251258060411713,
+      0.2235895684047844
+     ],
+     "numbers": 58497,
+     "seconds": 51.37288228608668,
+     "seconds_setup": 0.28921811655163765,
+     "applications": 497,
+     "worst_residual": 6.649184354740746e-17,
+     "peak_device_gb": 0.4030728340148926,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.22251258060411153,
+      0.2235895684047835
+     ],
+     "numbers": 58497,
+     "seconds": 50.9793994165957,
+     "seconds_setup": 0.0,
+     "applications": 493,
+     "worst_residual": 6.426094723903283e-17,
+     "peak_device_gb": 0.4030728340148926,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,275 @@
+[
+ {
+  "file": "yc8_104_D1200_4680329_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 52,
+  "K": 0,
+  "D": 1200,
+  "E": -45.94874072343442,
+  "S2": 0.0011398981864278927,
+  "minimal": 0.0,
+  "excess": 0.0011398981864278927,
+  "higher_spin_weight_upper": 0.0005699490932139464,
+  "seconds": 3.859181033447385,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.948740723434426
+  }
+ },
+ {
+  "file": "yc8_104_D1200_4680329_Sz0_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 52,
+  "K": 1,
+  "D": 1200,
+  "E": -45.9149705138914,
+  "S2": 0.0011614162898205744,
+  "minimal": 0.0,
+  "excess": 0.0011614162898205744,
+  "higher_spin_weight_upper": 0.0005807081449102872,
+  "seconds": 3.7384820245206356,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.9149705138914
+  }
+ },
+ {
+  "file": "yc8_104_D1200_4680329_Sz0_K2_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 52,
+  "K": 2,
+  "D": 1200,
+  "E": -45.94681677544747,
+  "S2": 0.0010468498639584142,
+  "minimal": 0.0,
+  "excess": 0.0010468498639584142,
+  "higher_spin_weight_upper": 0.0005234249319792071,
+  "seconds": 3.7492770962417126,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.94681677544747
+  }
+ },
+ {
+  "file": "yc8_104_D1200_4680329_Sz1_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 0,
+  "D": 1200,
+  "E": -45.81112283952413,
+  "S2": 2.0041266466558234,
+  "minimal": 2.0,
+  "excess": 0.004126646655823407,
+  "higher_spin_weight_upper": 0.0010316616639558518,
+  "seconds": 3.7584850285202265,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.81112283952413
+  }
+ },
+ {
+  "file": "yc8_104_D1200_4680329_Sz1_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 1,
+  "D": 1200,
+  "E": -45.81200124339847,
+  "S2": 2.004286273491521,
+  "minimal": 2.0,
+  "excess": 0.004286273491520998,
+  "higher_spin_weight_upper": 0.0010715683728802494,
+  "seconds": 3.7449503745883703,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.81200124339847
+  }
+ },
+ {
+  "file": "yc8_104_D1200_4680329_Sz1_K2_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 2,
+  "D": 1200,
+  "E": -45.803899897606854,
+  "S2": 2.0064318919907995,
+  "minimal": 2.0,
+  "excess": 0.006431891990799521,
+  "higher_spin_weight_upper": 0.0016079729976998802,
+  "seconds": 3.717601342126727,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.803899897606854
+  }
+ },
+ {
+  "file": "yc8_104_D2400_s_4680329_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 52,
+  "K": 0,
+  "D": 2400,
+  "E": -45.95253920712146,
+  "S2": 0.0004893257478386623,
+  "minimal": 0.0,
+  "excess": 0.0004893257478386623,
+  "higher_spin_weight_upper": 0.00024466287391933114,
+  "seconds": 13.117603434249759,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.95253920712146
+  }
+ },
+ {
+  "file": "yc8_104_D2400_startA_s_4680329_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 52,
+  "K": 0,
+  "D": 2400,
+  "E": -45.952958887892166,
+  "S2": 5.0780706537522944e-05,
+  "minimal": 0.0,
+  "excess": 5.0780706537522944e-05,
+  "higher_spin_weight_upper": 2.5390353268761472e-05,
+  "seconds": 14.434233585372567,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "A",
+   "job": "4680329",
+   "energy": -45.952958887892166
+  }
+ },
+ {
+  "file": "yc8_104_D2400_startA_t_4680329_Sz1_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 1,
+  "D": 2400,
+  "E": -45.82008852938175,
+  "S2": 2.0021535444089666,
+  "minimal": 2.0,
+  "excess": 0.0021535444089666456,
+  "higher_spin_weight_upper": 0.0005383861022416614,
+  "seconds": 14.529089581221342,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "A",
+   "job": "4680329",
+   "energy": -45.82008852938175
+  }
+ },
+ {
+  "file": "yc8_104_D2400_startB_s_4680329_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 52,
+  "K": 0,
+  "D": 2400,
+  "E": -45.95295492787024,
+  "S2": 5.2164954936539644e-05,
+  "minimal": 0.0,
+  "excess": 5.2164954936539644e-05,
+  "higher_spin_weight_upper": 2.6082477468269822e-05,
+  "seconds": 14.434071641415358,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "B",
+   "job": "4680329",
+   "energy": -45.95295492787024
+  }
+ },
+ {
+  "file": "yc8_104_D2400_startB_t_4680329_Sz1_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 1,
+  "D": 2400,
+  "E": -45.82257431050938,
+  "S2": 2.0015269594290546,
+  "minimal": 2.0,
+  "excess": 0.001526959429054564,
+  "higher_spin_weight_upper": 0.000381739857263641,
+  "seconds": 14.492398869246244,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "B",
+   "job": "4680329",
+   "energy": -45.82257431050938
+  }
+ },
+ {
+  "file": "yc8_104_D2400_t_4680329_Sz1_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 0,
+  "D": 2400,
+  "E": -45.817972779318694,
+  "S2": 2.0024682602615207,
+  "minimal": 2.0,
+  "excess": 0.002468260261520694,
+  "higher_spin_weight_upper": 0.0006170650653801735,
+  "seconds": 13.137232078239322,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.817972779318694
+  }
+ },
+ {
+  "file": "yc8_104_D2400_t_4680329_Sz1_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 9 rings",
+  "N": 104,
+  "nup": 53,
+  "K": 1,
+  "D": 2400,
+  "E": -45.819122962787105,
+  "S2": 2.002666198405903,
+  "minimal": 2.0,
+  "excess": 0.0026661984059028754,
+  "higher_spin_weight_upper": 0.0006665496014757188,
+  "seconds": 13.120456747710705,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -45.819122962787105
+  }
+ }
+]

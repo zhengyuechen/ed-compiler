@@ -1,0 +1,24 @@
+ring DMRG, cylinder of 8 rings x 6, S_z = 0, momentum label on, K = 0
+  sweep 1 (expansion 1e-02): E = -31.1573075583 | middle bond 256 states in 36 sectors | products 495 | multiply-adds: products 9.29e+09, environments 5.68e+08, expansion 1.80e+08, SVD (m n min) 2.02e+09 | discarded 2.8e-06 | 67 s
+  sweep 2 (expansion 1e-02): E = -31.1583654771 | middle bond 256 states in 36 sectors | products 320 | multiply-adds: products 1.22e+10, environments 5.57e+08, expansion 2.83e+08, SVD (m n min) 3.70e+09 | discarded 2.9e-06 | 126 s
+  sweep 3 (expansion 1e-03): E = -31.1587337600 | middle bond 256 states in 36 sectors | products 279 | multiply-adds: products 1.11e+10, environments 5.57e+08, expansion 2.83e+08, SVD (m n min) 3.70e+09 | discarded 5.7e-10 | 177 s
+  sweep 4 (expansion 1e-03): E = -31.1588898483 | middle bond 256 states in 36 sectors | products 254 | multiply-adds: products 1.04e+10, environments 5.57e+08, expansion 2.83e+08, SVD (m n min) 3.70e+09 | discarded 5.9e-10 | 223 s
+  sweep 5 (expansion 1e-04): E = -31.1589418497 | middle bond 256 states in 36 sectors | products 225 | multiply-adds: products 9.72e+09, environments 5.57e+08, expansion 2.83e+08, SVD (m n min) 3.70e+09 | discarded 5.8e-14 | 270 s
+  sweep 6 (expansion 1e-05): E = -31.1589672142 | middle bond 256 states in 36 sectors | products 208 | multiply-adds: products 9.21e+09, environments 5.57e+08, expansion 2.83e+08, SVD (m n min) 3.70e+09 | discarded 2.6e-15 | 320 s
+  sweep 7 (expansion 1e-06): E = -31.1589778253 | middle bond 256 states in 36 sectors | products 198 | multiply-adds: products 8.80e+09, environments 5.57e+08, expansion 2.83e+08, SVD (m n min) 3.70e+09 | discarded 2.4e-15 | 370 s
+  sweep 8 (expansion 0e+00): E = -31.1589815013 | middle bond 256 states in 36 sectors | products 185 | multiply-adds: products 8.19e+09, environments 4.68e+08, expansion 0.00e+00, SVD (m n min) 1.15e+07 | discarded 8.9e-16 | 415 s
+  sweep 9 (expansion 0e+00): E = -31.1589833251 | middle bond 256 states in 36 sectors | products 174 | multiply-adds: products 7.73e+09, environments 4.68e+08, expansion 0.00e+00, SVD (m n min) 1.15e+07 | discarded 2.1e-15 | 457 s
+D = 256: E = -31.1589833251 | middle bond: 256 states, sum of cubes 2.604e+04 with (S_z, k), 9.090e+05 with S_z alone (ratio 34.9)
+   bond sizes [1, 64, 256, 256, 256, 256, 256, 64, 1] | one product on each ring, multiply-adds: 1.436e+04, 9.478e+06, 5.368e+07, 5.301e+07, 5.413e+07, 5.437e+07, 9.385e+06, 1.436e+04
+  sweep 1 (expansion 1e-02): E = -31.1600565984 | middle bond 512 states in 42 sectors | products 514 | multiply-adds: products 5.43e+10, environments 3.54e+09, expansion 9.26e+08, SVD (m n min) 1.27e+10 | discarded 6.8e-07 | 154 s
+  sweep 2 (expansion 1e-02): E = -31.1602142707 | middle bond 512 states in 42 sectors | products 298 | multiply-adds: products 7.41e+10, environments 3.69e+09, expansion 1.67e+09, SVD (m n min) 2.63e+10 | discarded 9.5e-07 | 257 s
+  sweep 3 (expansion 1e-03): E = -31.1602396261 | middle bond 512 states in 42 sectors | products 234 | multiply-adds: products 6.22e+10, environments 3.68e+09, expansion 1.67e+09, SVD (m n min) 2.63e+10 | discarded 9.4e-10 | 345 s
+  sweep 4 (expansion 1e-03): E = -31.1602414493 | middle bond 512 states in 42 sectors | products 177 | multiply-adds: products 4.83e+10, environments 3.68e+09, expansion 1.67e+09, SVD (m n min) 2.63e+10 | discarded 9.9e-10 | 414 s
+  sweep 5 (expansion 1e-04): E = -31.1602421521 | middle bond 512 states in 42 sectors | products 146 | multiply-adds: products 4.12e+10, environments 3.68e+09, expansion 1.67e+09, SVD (m n min) 2.63e+10 | discarded 9.7e-14 | 465 s
+  sweep 6 (expansion 1e-05): E = -31.1602425800 | middle bond 512 states in 42 sectors | products 134 | multiply-adds: products 3.89e+10, environments 3.68e+09, expansion 1.67e+09, SVD (m n min) 2.63e+10 | discarded 1.2e-15 | 509 s
+  sweep 7 (expansion 1e-06): E = -31.1602428348 | middle bond 512 states in 42 sectors | products 126 | multiply-adds: products 3.67e+10, environments 3.68e+09, expansion 1.67e+09, SVD (m n min) 2.63e+10 | discarded 2.4e-15 | 553 s
+  sweep 8 (expansion 0e+00): E = -31.1602430074 | middle bond 512 states in 42 sectors | products 117 | multiply-adds: products 3.41e+10, environments 2.99e+09, expansion 0.00e+00, SVD (m n min) 8.07e+07 | discarded 3.0e-15 | 583 s
+  sweep 9 (expansion 0e+00): E = -31.1602431642 | middle bond 512 states in 42 sectors | products 117 | multiply-adds: products 3.41e+10, environments 2.99e+09, expansion 0.00e+00, SVD (m n min) 8.07e+07 | discarded 8.9e-16 | 614 s
+D = 512: E = -31.1602431642 | middle bond: 512 states, sum of cubes 1.893e+05 with (S_z, k), 6.784e+06 with S_z alone (ratio 35.8)
+   bond sizes [1, 64, 512, 512, 512, 512, 512, 64, 1] | one product on each ring, multiply-adds: 1.436e+04, 2.834e+07, 3.580e+08, 3.588e+08, 3.630e+08, 3.605e+08, 2.816e+07, 1.436e+04
+$P ring_dmrg.py 8 6 256,512 0  1051.55s user 10.15s system 98% cpu 17:55.58 total

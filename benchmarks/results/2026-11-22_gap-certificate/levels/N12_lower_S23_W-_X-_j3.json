@@ -1,0 +1,44 @@
+{
+ "tag": "N12_lower_S23_W-_X-_j3",
+ "N": 12,
+ "kind": "lower",
+ "args": [
+  "2",
+  "2",
+  "lower",
+  "23",
+  "-",
+  "-",
+  "3",
+  "${SCRATCH}/gapcert/results/levels"
+ ],
+ "nvar": 759,
+ "nfree": 331,
+ "nops": {
+  "P": 287
+ },
+ "norbits": {
+  "P": 14
+ },
+ "nseen": 239,
+ "max_block": 19,
+ "nblocks": 20,
+ "build_seconds": 7.2494142055511475,
+ "ed_debug": {
+  "E0": -5.444875216971928,
+  "E1": -5.062206850847282,
+  "gap": 0.38266836612464594,
+  "true_state_eq_residual": 4.847650059147668e-13,
+  "true_state_min_block_eig": -1.4266350747409798e-15
+ },
+ "E_min": -5.219987447843205,
+ "E_max": -4.003453452926026,
+ "E_status": [
+  "maxit",
+  "maxit"
+ ],
+ "E_seconds": 3.4095191955566406,
+ "total_seconds": 12.383908033370972,
+ "peak_rss_gb": 0.292292,
+ "peak_rss_children_gb": 0.28872
+}

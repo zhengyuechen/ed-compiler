@@ -1,0 +1,195 @@
+{
+ "problem": {
+  "LX": 7,
+  "CC": 3,
+  "N": 60,
+  "D": 1200,
+  "nup": 30,
+  "K": 0,
+  "sweeps_at_D": 3,
+  "layers": 13,
+  "E_state": -26.643842572478906,
+  "E_after_pass": -26.64384257247885,
+  "made_with": "gpu-v3",
+  "bond_sizes_state": [
+   1,
+   146,
+   1036,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   512,
+   64,
+   1
+  ],
+  "bond_sizes_pass": [
+   1,
+   64,
+   512,
+   1199,
+   1199,
+   1200,
+   1199,
+   1200,
+   1200,
+   1200,
+   1200,
+   512,
+   64,
+   1
+  ],
+  "run_seconds": 25.145771380513906,
+  "pass_seconds": 1.9616394098848104,
+  "last_sweep_products": 491,
+  "last_sweep_seconds": 4.164114097133279
+ },
+ "machine": {
+  "host": "<node>",
+  "threads": {
+   "EDC_DMRG": "4",
+   "OMP": "4",
+   "OPENBLAS": "1"
+  },
+  "cores_allowed": 4,
+  "cpu": "Intel(R) Xeon(R) Gold 6448Y",
+  "device": "NVIDIA H100 80GB HBM3"
+ },
+ "worst": 6.41852571341903e-15,
+ "layers": [
+  {
+   "layer": 0,
+   "size": 654,
+   "relative_difference": 7.275372498132603e-16,
+   "largest_difference": 1.2434497875801753e-14,
+   "vHv_host": -26.643842572478924,
+   "vHv_device": -26.64384257247891,
+   "zHv_host": 1.5851006909081722,
+   "zHv_device": 1.5851006909081915
+  },
+  {
+   "layer": 1,
+   "size": 32464,
+   "relative_difference": 5.44514162190775e-16,
+   "largest_difference": 5.329070518200751e-15,
+   "vHv_host": -26.643842572478917,
+   "vHv_device": -26.64384257247892,
+   "zHv_host": -3.0281143168018856,
+   "zHv_device": -3.028114316801881
+  },
+  {
+   "layer": 2,
+   "size": 2127552,
+   "relative_difference": 6.41852571341903e-15,
+   "largest_difference": 3.6415315207705135e-14,
+   "vHv_host": -26.643842572479134,
+   "vHv_device": -26.643842572478793,
+   "zHv_host": -29.00300341334012,
+   "zHv_device": -29.00300341333998
+  },
+  {
+   "layer": 3,
+   "size": 682327,
+   "relative_difference": 6.145014722060858e-16,
+   "largest_difference": 5.329070518200751e-15,
+   "vHv_host": -26.64384257247892,
+   "vHv_device": -26.643842572478942,
+   "zHv_host": -11.779385318866147,
+   "zHv_device": -11.779385318866145
+  },
+  {
+   "layer": 4,
+   "size": 4855332,
+   "relative_difference": 1.4632487064422871e-15,
+   "largest_difference": 1.0658141036401503e-14,
+   "vHv_host": -26.643842572478853,
+   "vHv_device": -26.64384257247878,
+   "zHv_host": 6.97763471799063,
+   "zHv_device": 6.977634717990559
+  },
+  {
+   "layer": 5,
+   "size": 632582,
+   "relative_difference": 4.2373569195303377e-16,
+   "largest_difference": 3.552713678800501e-15,
+   "vHv_host": -26.64384257247882,
+   "vHv_device": -26.64384257247883,
+   "zHv_host": -18.418158382065954,
+   "zHv_device": -18.418158382065943
+  },
+  {
+   "layer": 6,
+   "size": 4798649,
+   "relative_difference": 8.433131832386617e-16,
+   "largest_difference": 5.329070518200751e-15,
+   "vHv_host": -26.643842572478878,
+   "vHv_device": -26.643842572478842,
+   "zHv_host": 0.5462431248160902,
+   "zHv_device": 0.5462431248161186
+  },
+  {
+   "layer": 7,
+   "size": 640324,
+   "relative_difference": 6.724680469820891e-16,
+   "largest_difference": 5.329070518200751e-15,
+   "vHv_host": -26.64384257247894,
+   "vHv_device": -26.643842572478917,
+   "zHv_host": -13.808933898569977,
+   "zHv_device": -13.808933898570006
+  },
+  {
+   "layer": 8,
+   "size": 4755876,
+   "relative_difference": 1.0632033182999053e-15,
+   "largest_difference": 8.881784197001252e-15,
+   "vHv_host": -26.643842572478757,
+   "vHv_device": -26.643842572478707,
+   "zHv_host": -36.07292922425724,
+   "zHv_device": -36.07292922425721
+  },
+  {
+   "layer": 9,
+   "size": 649067,
+   "relative_difference": 3.9858387060111083e-16,
+   "largest_difference": 3.552713678800501e-15,
+   "vHv_host": -26.643842572478885,
+   "vHv_device": -26.6438425724789,
+   "zHv_host": -6.9973018521200725,
+   "zHv_device": -6.997301852120058
+  },
+  {
+   "layer": 10,
+   "size": 2115430,
+   "relative_difference": 1.6847135481173127e-15,
+   "largest_difference": 8.881784197001252e-15,
+   "vHv_host": -26.64384257247897,
+   "vHv_device": -26.643842572478885,
+   "zHv_host": -24.819593204918025,
+   "zHv_device": -24.81959320491794
+  },
+  {
+   "layer": 11,
+   "size": 16220,
+   "relative_difference": 5.873588646978797e-16,
+   "largest_difference": 5.329070518200751e-15,
+   "vHv_host": -26.64384257247887,
+   "vHv_device": -26.64384257247885,
+   "zHv_host": -12.297073912222906,
+   "zHv_device": -12.297073912222892
+  },
+  {
+   "layer": 12,
+   "size": 312,
+   "relative_difference": 3.4256696395906374e-16,
+   "largest_difference": 5.329070518200751e-15,
+   "vHv_host": -26.64384257247885,
+   "vHv_device": -26.643842572478857,
+   "zHv_host": 11.71941592709042,
+   "zHv_device": 11.719415927090427
+  }
+ ]
+}

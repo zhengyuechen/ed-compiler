@@ -1,0 +1,527 @@
+{
+ "patch": {
+  "sites": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    1
+   ],
+   [
+    0,
+    0,
+    2
+   ],
+   [
+    -1,
+    0,
+    1
+   ],
+   [
+    0,
+    -1,
+    2
+   ],
+   [
+    1,
+    0,
+    0
+   ],
+   [
+    1,
+    -1,
+    2
+   ],
+   [
+    0,
+    1,
+    0
+   ],
+   [
+    -1,
+    1,
+    1
+   ]
+  ],
+  "bonds": [
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    0,
+    3
+   ],
+   [
+    0,
+    4
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    1,
+    5
+   ],
+   [
+    1,
+    6
+   ],
+   [
+    5,
+    6
+   ],
+   [
+    2,
+    7
+   ],
+   [
+    2,
+    8
+   ],
+   [
+    7,
+    8
+   ]
+  ],
+  "interior": [
+   0,
+   1,
+   2
+  ]
+ },
+ "solver": "gapcert.ipm.solve_lmi",
+ "device": "gpu",
+ "numpy": "2.5.5",
+ "rows": [
+  {
+   "symmetry": "C1",
+   "level": "site3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 6,
+   "automorphisms": 0,
+   "unknowns": 21,
+   "delta_passes": 1.2615814208984375,
+   "delta_excluded": 1.2615966796875,
+   "state_below": {
+    "trace": 0.9999999999964182,
+    "min_eig_rho": 1.6081077790329445e-07,
+    "equalities": 2.0467763766878334e-10,
+    "gap_condition": 2.630012506843471e-05,
+    "stationarity": 3.550777429801961e-13,
+    "singlet_condition": 0.33749908948661456
+   },
+   "seconds_build": 1.04,
+   "seconds_bisection": 17.42
+  },
+  {
+   "symmetry": "C1",
+   "level": "z3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 6,
+   "automorphisms": 0,
+   "unknowns": 24,
+   "delta_passes": 1.1986846923828125,
+   "delta_excluded": 1.198699951171875,
+   "state_below": {
+    "trace": 0.9999999999947291,
+    "min_eig_rho": 2.3638281316483162e-07,
+    "equalities": 2.2700102419255432e-10,
+    "gap_condition": 7.341032552203483e-05,
+    "stationarity": 1.451865591295936e-13,
+    "singlet_condition": 0.35020048279401683
+   },
+   "seconds_build": 0.33,
+   "seconds_bisection": 12.22
+  },
+  {
+   "symmetry": "C1",
+   "level": "pair",
+   "operators": 6,
+   "singlet_condition": true,
+   "equalities": 6,
+   "automorphisms": 0,
+   "unknowns": 39,
+   "delta_passes": 1.0555572509765625,
+   "delta_excluded": 1.055572509765625,
+   "state_below": {
+    "trace": 0.9999999999956048,
+    "min_eig_rho": 1.462065199639033e-07,
+    "equalities": 9.545019916838216e-11,
+    "gap_condition": 1.0760529782038126e-05,
+    "stationarity": 3.5982673899844255e-13,
+    "singlet_condition": 0.1233137362784702
+   },
+   "seconds_build": 0.62,
+   "seconds_bisection": 10.56
+  },
+  {
+   "symmetry": "C1",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": true,
+   "equalities": 6,
+   "automorphisms": 0,
+   "unknowns": 63,
+   "delta_passes": 1.05029296875,
+   "delta_excluded": 1.0503082275390625,
+   "state_below": {
+    "trace": 0.9999999999901792,
+    "min_eig_rho": 2.3811862470159917e-07,
+    "equalities": 2.990183425387018e-10,
+    "gap_condition": 9.114326568480992e-05,
+    "stationarity": 2.1832446389748635e-13,
+    "singlet_condition": 0.1265657407957559
+   },
+   "seconds_build": 1.05,
+   "seconds_bisection": 14.71
+  },
+  {
+   "symmetry": "C1",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": false,
+   "equalities": 6,
+   "automorphisms": 0,
+   "unknowns": 53,
+   "delta_passes": 1.05029296875,
+   "delta_excluded": 1.0503082275390625,
+   "state_below": {
+    "trace": 0.9999999999967831,
+    "min_eig_rho": 2.7800842117718773e-07,
+    "equalities": 1.174195012800124e-10,
+    "gap_condition": 1.708630795427936e-05,
+    "stationarity": 1.2495943614021222e-13
+   },
+   "seconds_build": 0.94,
+   "seconds_bisection": 12.91
+  },
+  {
+   "symmetry": "C2",
+   "level": "site3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 30,
+   "automorphisms": 0,
+   "unknowns": 45,
+   "delta_passes": 1.2557220458984375,
+   "delta_excluded": 1.2557373046875,
+   "state_below": {
+    "trace": 0.9999999999958209,
+    "min_eig_rho": 9.038401501413802e-08,
+    "equalities": 3.9625677924066656e-10,
+    "gap_condition": 2.9170286276247737e-05,
+    "stationarity": 1.5422502436155197e-13,
+    "singlet_condition": 0.3579892667064475
+   },
+   "seconds_build": 4.02,
+   "seconds_bisection": 9.88
+  },
+  {
+   "symmetry": "C2",
+   "level": "z3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 30,
+   "automorphisms": 0,
+   "unknowns": 48,
+   "delta_passes": 1.1946258544921875,
+   "delta_excluded": 1.19464111328125,
+   "state_below": {
+    "trace": 0.9999999999972702,
+    "min_eig_rho": 5.061744944330409e-07,
+    "equalities": 2.655248202096416e-10,
+    "gap_condition": 3.435095765717131e-05,
+    "stationarity": 1.8888782792774989e-13,
+    "singlet_condition": 0.3588609332982029
+   },
+   "seconds_build": 1.06,
+   "seconds_bisection": 13.05
+  },
+  {
+   "symmetry": "C2",
+   "level": "pair",
+   "operators": 6,
+   "singlet_condition": true,
+   "equalities": 30,
+   "automorphisms": 0,
+   "unknowns": 63,
+   "delta_passes": 1.03167724609375,
+   "delta_excluded": 1.0316925048828125,
+   "state_below": {
+    "trace": 0.9999999999998236,
+    "min_eig_rho": 1.3696200515707223e-07,
+    "equalities": 3.29248780592135e-10,
+    "gap_condition": 9.307778206588802e-06,
+    "stationarity": 4.1802050864356654e-14,
+    "singlet_condition": 0.3573313813357397
+   },
+   "seconds_build": 9.35,
+   "seconds_bisection": 13.91
+  },
+  {
+   "symmetry": "C2",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": true,
+   "equalities": 30,
+   "automorphisms": 0,
+   "unknowns": 87,
+   "delta_passes": 1.02923583984375,
+   "delta_excluded": 1.0292510986328125,
+   "state_below": {
+    "trace": 0.9999999999856115,
+    "min_eig_rho": 1.7324555653422227e-07,
+    "equalities": 2.0492157397300258e-09,
+    "gap_condition": 2.886879631617628e-05,
+    "stationarity": 3.999206836214876e-12,
+    "singlet_condition": 0.35459833390704776
+   },
+   "seconds_build": 1.78,
+   "seconds_bisection": 14.76
+  },
+  {
+   "symmetry": "C2",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": false,
+   "equalities": 30,
+   "automorphisms": 0,
+   "unknowns": 77,
+   "delta_passes": 1.02923583984375,
+   "delta_excluded": 1.0292510986328125,
+   "state_below": {
+    "trace": 0.9999999999940157,
+    "min_eig_rho": 1.56354507519329e-07,
+    "equalities": 4.764743410851687e-10,
+    "gap_condition": 6.536707234720058e-05,
+    "stationarity": 1.0687203671189767e-12
+   },
+   "seconds_build": 1.8,
+   "seconds_bisection": 12.95
+  },
+  {
+   "symmetry": "C6",
+   "level": "site3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 10,
+   "automorphisms": 2,
+   "unknowns": 25,
+   "delta_passes": 1.2557220458984375,
+   "delta_excluded": 1.2557373046875,
+   "state_below": {
+    "trace": 0.9999999999993608,
+    "min_eig_rho": 9.038517650292577e-08,
+    "equalities": 1.2768811589632925e-09,
+    "gap_condition": 2.9170714461956848e-05,
+    "stationarity": 6.382769232025557e-14,
+    "singlet_condition": 0.3579892674428422
+   },
+   "seconds_build": 2.94,
+   "seconds_bisection": 10.03
+  },
+  {
+   "symmetry": "C6",
+   "level": "z3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 10,
+   "automorphisms": 2,
+   "unknowns": 28,
+   "delta_passes": 1.1946258544921875,
+   "delta_excluded": 1.19464111328125,
+   "state_below": {
+    "trace": 0.999999999996741,
+    "min_eig_rho": 5.061743188209741e-07,
+    "equalities": 7.79442448970474e-10,
+    "gap_condition": 3.4351251815848044e-05,
+    "stationarity": 1.9430332261635352e-14,
+    "singlet_condition": 0.35886092990656127
+   },
+   "seconds_build": 2.82,
+   "seconds_bisection": 12.58
+  },
+  {
+   "symmetry": "C6",
+   "level": "pair",
+   "operators": 6,
+   "singlet_condition": true,
+   "equalities": 10,
+   "automorphisms": 2,
+   "unknowns": 43,
+   "delta_passes": 1.03167724609375,
+   "delta_excluded": 1.0316925048828125,
+   "state_below": {
+    "trace": 0.9999999999986137,
+    "min_eig_rho": 1.3696192838629696e-07,
+    "equalities": 7.647299280875584e-10,
+    "gap_condition": 9.307927247000576e-06,
+    "stationarity": 4.0051933882228084e-13,
+    "singlet_condition": 0.35733138024177225
+   },
+   "seconds_build": 4.14,
+   "seconds_bisection": 14.09
+  },
+  {
+   "symmetry": "C6",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": true,
+   "equalities": 10,
+   "automorphisms": 2,
+   "unknowns": 67,
+   "delta_passes": 1.02923583984375,
+   "delta_excluded": 1.0292510986328125,
+   "state_below": {
+    "trace": 0.9999999999976501,
+    "min_eig_rho": 1.7216328883306645e-07,
+    "equalities": 8.401223412963805e-10,
+    "gap_condition": 2.869576634022441e-05,
+    "stationarity": 9.621192171787071e-14,
+    "singlet_condition": 0.35465092528126013
+   },
+   "seconds_build": 4.08,
+   "seconds_bisection": 14.27
+  },
+  {
+   "symmetry": "C6",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": false,
+   "equalities": 10,
+   "automorphisms": 2,
+   "unknowns": 57,
+   "delta_passes": 1.02923583984375,
+   "delta_excluded": 1.0292510986328125,
+   "state_below": {
+    "trace": 0.9999999999973116,
+    "min_eig_rho": 1.6596261322889333e-07,
+    "equalities": 1.876478646058654e-09,
+    "gap_condition": 1.3037272248426042e-05,
+    "stationarity": 1.1534879833563076e-12
+   },
+   "seconds_build": 3.57,
+   "seconds_bisection": 12.15
+  },
+  {
+   "symmetry": "C6v",
+   "level": "site3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 5,
+   "automorphisms": 5,
+   "unknowns": 20,
+   "delta_passes": 1.2557220458984375,
+   "delta_excluded": 1.2557373046875,
+   "state_below": {
+    "trace": 0.9999999999928946,
+    "min_eig_rho": 9.0384873575588e-08,
+    "equalities": 1.3039328000334856e-09,
+    "gap_condition": 2.917107378808126e-05,
+    "stationarity": 1.0760962804748285e-16,
+    "singlet_condition": 0.35798926790973706
+   },
+   "seconds_build": 6.27,
+   "seconds_bisection": 11.45
+  },
+  {
+   "symmetry": "C6v",
+   "level": "z3",
+   "operators": 3,
+   "singlet_condition": true,
+   "equalities": 5,
+   "automorphisms": 5,
+   "unknowns": 23,
+   "delta_passes": 1.1946258544921875,
+   "delta_excluded": 1.19464111328125,
+   "state_below": {
+    "trace": 0.9999999999939723,
+    "min_eig_rho": 5.061741723038564e-07,
+    "equalities": 7.80301539060732e-10,
+    "gap_condition": 3.435150409791934e-05,
+    "stationarity": 1.0699447236561741e-16,
+    "singlet_condition": 0.3588609282601716
+   },
+   "seconds_build": 5.74,
+   "seconds_bisection": 12.55
+  },
+  {
+   "symmetry": "C6v",
+   "level": "pair",
+   "operators": 6,
+   "singlet_condition": true,
+   "equalities": 5,
+   "automorphisms": 5,
+   "unknowns": 38,
+   "delta_passes": 1.03167724609375,
+   "delta_excluded": 1.0316925048828125,
+   "state_below": {
+    "trace": 0.9999999999984946,
+    "min_eig_rho": 1.3696173383345074e-07,
+    "equalities": 1.4236785092525364e-09,
+    "gap_condition": 9.308050524350423e-06,
+    "stationarity": 1.085202372155491e-16,
+    "singlet_condition": 0.3573313775062151
+   },
+   "seconds_build": 10.65,
+   "seconds_bisection": 11.27
+  },
+  {
+   "symmetry": "C6v",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": true,
+   "equalities": 5,
+   "automorphisms": 5,
+   "unknowns": 62,
+   "delta_passes": 1.02923583984375,
+   "delta_excluded": 1.0292510986328125,
+   "state_below": {
+    "trace": 0.9999999999954435,
+    "min_eig_rho": 1.7216313076875622e-07,
+    "equalities": 1.4092331987499625e-09,
+    "gap_condition": 2.869583776142645e-05,
+    "stationarity": 1.0845493185241856e-16,
+    "singlet_condition": 0.35465092560627554
+   },
+   "seconds_build": 6.48,
+   "seconds_bisection": 12.07
+  },
+  {
+   "symmetry": "C6v",
+   "level": "tri",
+   "operators": 9,
+   "singlet_condition": false,
+   "equalities": 5,
+   "automorphisms": 5,
+   "unknowns": 52,
+   "delta_passes": 1.02923583984375,
+   "delta_excluded": 1.0292510986328125,
+   "state_below": {
+    "trace": 0.999999999995282,
+    "min_eig_rho": 1.6596223053063062e-07,
+    "equalities": 3.2046518251797743e-09,
+    "gap_condition": 1.3037536545763862e-05,
+    "stationarity": 1.0835597137693826e-16
+   },
+   "seconds_build": 8.97,
+   "seconds_bisection": 14.27
+  }
+ ]
+}

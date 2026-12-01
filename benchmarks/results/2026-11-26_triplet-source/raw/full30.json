@@ -1,0 +1,931 @@
+{
+  "torus": {
+    "name": "kagome torus (2,1),(-2,4), 30 sites",
+    "N": 30,
+    "T1": [
+      2,
+      1
+    ],
+    "T2": [
+      -2,
+      4
+    ]
+  },
+  "rule": {
+    "name": "probe30_hex10",
+    "sha256": "f90f751891cd4a6a5493cd6fe69c51716c68a1a6ceec6296fd86f796435d8698",
+    "positions": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        2
+      ],
+      [
+        -1,
+        0,
+        0
+      ],
+      [
+        -1,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        2
+      ],
+      [
+        1,
+        -1,
+        2
+      ],
+      [
+        1,
+        0,
+        1
+      ],
+      [
+        -2,
+        0,
+        1
+      ]
+    ],
+    "placements": "one",
+    "number_of_placements": 1,
+    "dSz": 1,
+    "momentum": [
+      "0",
+      "0"
+    ],
+    "momentum_allowed": true,
+    "B": 23.79887281540788,
+    "placed_sites": [
+      0,
+      2,
+      3,
+      1,
+      28,
+      29,
+      27,
+      6,
+      5,
+      26
+    ],
+    "region": {
+      "lattice_bonds": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "torus_bonds": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          6
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          9
+        ]
+      ],
+      "wrap_bonds": [
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          9
+        ]
+      ],
+      "missing_bonds": [],
+      "boundary_bonds": 12,
+      "wraps": true
+    }
+  },
+  "checks": [
+    {
+      "name": "region lattice bonds present on torus",
+      "value": 0.0,
+      "tolerance": 0,
+      "passed": true,
+      "required": true
+    },
+    {
+      "name": "singlet S2[0]",
+      "value": 3.20950614373789e-17,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "name": "singlet S2[1]",
+      "value": 6.193007482398504e-19,
+      "tolerance": 1e-08,
+      "passed": true
+    },
+    {
+      "name": "archived E_s",
+      "value": 0.0,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "singlet momentum sum",
+      "value": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "singlet momentum imaginary part",
+      "value": 2.2204460492503132e-17,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "source[0] norm bound excess",
+      "value": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "source[1] norm bound excess",
+      "value": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "source[0] momentum sum",
+      "value": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "source[0] momentum imaginary part",
+      "value": 1.734723475976807e-18,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "source[1] momentum sum",
+      "value": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "source[1] momentum imaginary part",
+      "value": 1.3877787807814458e-18,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "source mixture momentum sum",
+      "value": 0.0,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "source mixture momentum imaginary part",
+      "value": 1.734723475976807e-18,
+      "tolerance": 1e-12,
+      "passed": true
+    },
+    {
+      "name": "G relative Hermitian error",
+      "value": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "F relative Hermitian error",
+      "value": 2.5685661346733217e-16,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "archived gap",
+      "value": -8.171241461241152e-14,
+      "tolerance": 1e-09,
+      "passed": true
+    },
+    {
+      "name": "w in [0,1]",
+      "value": 0.0,
+      "tolerance": 1e-10,
+      "passed": true
+    },
+    {
+      "name": "projector versus Krylov[0]",
+      "value": 5.70060350920526e-12,
+      "tolerance": 1e-10,
+      "passed": true,
+      "required": true
+    },
+    {
+      "name": "projector versus Krylov[1]",
+      "value": 5.997139471223406e-12,
+      "tolerance": 1e-10,
+      "passed": true,
+      "required": true
+    }
+  ],
+  "timing": {
+    "singlet": 110.66392781585455,
+    "triplet": 73.82213440351188,
+    "source": 2.4843572545796633,
+    "energy": 0.039583513513207436,
+    "krylov": 11.59660347737372,
+    "momentum": 13.694492775946856,
+    "save": 11.272178839892149
+  },
+  "gpu_memory": {
+    "singlet": {
+      "in_use_peak": 15938854912,
+      "reserved_peak": 26803755520
+    },
+    "triplet": {
+      "in_use_peak": 15038284288,
+      "reserved_peak": 26803755520
+    },
+    "source": {
+      "in_use_peak": 16356783104,
+      "reserved_peak": 26803755520
+    },
+    "energy": {
+      "in_use_peak": 8261628928,
+      "reserved_peak": 26803755520
+    },
+    "krylov": {
+      "in_use_peak": 10588392448,
+      "reserved_peak": 26803755520
+    },
+    "momentum": {
+      "in_use_peak": 9812761088,
+      "reserved_peak": 26803755520
+    },
+    "save": {
+      "in_use_peak": 7330879488,
+      "reserved_peak": 26803755520
+    }
+  },
+  "saved": {
+    "singlet": {
+      "path": "states30/S0_2,1,-2,4.npz",
+      "bytes": 3722823535,
+      "columns": 2
+    },
+    "triplet": {
+      "path": "states30/S1_2,1,-2,4.npz",
+      "bytes": 2326766697,
+      "columns": 1
+    }
+  },
+  "warnings": [
+    "Region wrap pairs [[3, 4], [3, 9]] connect through the torus periods; the operator acts on a different local graph than on the infinite lattice."
+  ],
+  "singlet": {
+    "E_s": -13.154318948470646,
+    "degeneracy": 2,
+    "residuals": [
+      4.856463255504341e-09,
+      7.080927752634024e-10
+    ],
+    "S2": [
+      3.20950614373789e-17,
+      6.193007482398504e-19
+    ],
+    "source": "ED: torus_level",
+    "momentum_weights": [
+      {
+        "k": [
+          "0",
+          "0"
+        ],
+        "label": "Gamma",
+        "weight": 0.0,
+        "imaginary_residual": 0.0
+      },
+      {
+        "k": [
+          "1/10",
+          "4/5"
+        ],
+        "label": null,
+        "weight": 5.551115123125783e-18,
+        "imaginary_residual": 1.9428902930940238e-17
+      },
+      {
+        "k": [
+          "1/5",
+          "3/5"
+        ],
+        "label": null,
+        "weight": 3.053113317719181e-17,
+        "imaginary_residual": 2.2204460492503132e-17
+      },
+      {
+        "k": [
+          "3/10",
+          "2/5"
+        ],
+        "label": null,
+        "weight": 0.49999999999999983,
+        "imaginary_residual": 1.1102230246251566e-17
+      },
+      {
+        "k": [
+          "2/5",
+          "1/5"
+        ],
+        "label": null,
+        "weight": 5.551115123125783e-18,
+        "imaginary_residual": 2.7755575615628915e-18
+      },
+      {
+        "k": [
+          "1/2",
+          "0"
+        ],
+        "label": "M",
+        "weight": 3.552713678800501e-16,
+        "imaginary_residual": 0.0
+      },
+      {
+        "k": [
+          "3/5",
+          "4/5"
+        ],
+        "label": null,
+        "weight": 3.053113317719181e-17,
+        "imaginary_residual": 2.7755575615628915e-18
+      },
+      {
+        "k": [
+          "7/10",
+          "3/5"
+        ],
+        "label": null,
+        "weight": 0.49999999999999983,
+        "imaginary_residual": 0.0
+      },
+      {
+        "k": [
+          "4/5",
+          "2/5"
+        ],
+        "label": null,
+        "weight": 0.0,
+        "imaginary_residual": 1.1102230246251566e-17
+      },
+      {
+        "k": [
+          "9/10",
+          "1/5"
+        ],
+        "label": null,
+        "weight": 0.0,
+        "imaginary_residual": 1.3877787807814457e-17
+      }
+    ]
+  },
+  "source": {
+    "per_state": [
+      {
+        "norm2": 0.7725905025691668,
+        "norm_over_B": 0.03693331537106246,
+        "zero": false,
+        "S_z": 1,
+        "partner_used": false,
+        "measured_S_z": 1,
+        "S2": 2.0000000000000004,
+        "spin1": true,
+        "momentum_weights": [
+          {
+            "k": [
+              "0",
+              "0"
+            ],
+            "label": "Gamma",
+            "weight": 0.0706183015698456,
+            "imaginary_residual": 0.0
+          },
+          {
+            "k": [
+              "1/10",
+              "4/5"
+            ],
+            "label": null,
+            "weight": 0.09916851679458011,
+            "imaginary_residual": 1.7347234759768072e-19
+          },
+          {
+            "k": [
+              "1/5",
+              "3/5"
+            ],
+            "label": null,
+            "weight": 0.12149203671280817,
+            "imaginary_residual": 1.734723475976807e-18
+          },
+          {
+            "k": [
+              "3/10",
+              "2/5"
+            ],
+            "label": null,
+            "weight": 0.12505061172510754,
+            "imaginary_residual": 0.0
+          },
+          {
+            "k": [
+              "2/5",
+              "1/5"
+            ],
+            "label": null,
+            "weight": 0.08485575648513319,
+            "imaginary_residual": 5.204170427930421e-19
+          },
+          {
+            "k": [
+              "1/2",
+              "0"
+            ],
+            "label": "M",
+            "weight": 0.0682478549948964,
+            "imaginary_residual": 0.0
+          },
+          {
+            "k": [
+              "3/5",
+              "4/5"
+            ],
+            "label": null,
+            "weight": 0.08485575648513319,
+            "imaginary_residual": 1.7347234759768072e-19
+          },
+          {
+            "k": [
+              "7/10",
+              "3/5"
+            ],
+            "label": null,
+            "weight": 0.12505061172510754,
+            "imaginary_residual": 1.734723475976807e-18
+          },
+          {
+            "k": [
+              "4/5",
+              "2/5"
+            ],
+            "label": null,
+            "weight": 0.12149203671280817,
+            "imaginary_residual": 0.0
+          },
+          {
+            "k": [
+              "9/10",
+              "1/5"
+            ],
+            "label": null,
+            "weight": 0.09916851679458011,
+            "imaginary_residual": 6.938893903907229e-19
+          }
+        ],
+        "momentum_sector": "0,0 Gamma; 1/10,4/5; 1/5,3/5; 3/10,2/5; 2/5,1/5; 1/2,0 M; 3/5,4/5; 7/10,3/5; 4/5,2/5; 9/10,1/5",
+        "partner_S2": 2.0000000000000004,
+        "original_S2": 2.0000000000000004
+      },
+      {
+        "norm2": 1.2274094974308323,
+        "norm_over_B": 0.04655200079896977,
+        "zero": false,
+        "S_z": 1,
+        "partner_used": false,
+        "measured_S_z": 1,
+        "S2": 2.000000000000001,
+        "spin1": true,
+        "momentum_weights": [
+          {
+            "k": [
+              "0",
+              "0"
+            ],
+            "label": "Gamma",
+            "weight": 0.058309952571039346,
+            "imaginary_residual": 0.0
+          },
+          {
+            "k": [
+              "1/10",
+              "4/5"
+            ],
+            "label": null,
+            "weight": 0.08826700274152295,
+            "imaginary_residual": 3.4694469519536144e-19
+          },
+          {
+            "k": [
+              "1/5",
+              "3/5"
+            ],
+            "label": null,
+            "weight": 0.12302301228675519,
+            "imaginary_residual": 3.4694469519536144e-19
+          },
+          {
+            "k": [
+              "3/10",
+              "2/5"
+            ],
+            "label": null,
+            "weight": 0.1362396347979345,
+            "imaginary_residual": 1.3877787807814458e-18
+          },
+          {
+            "k": [
+              "2/5",
+              "1/5"
+            ],
+            "label": null,
+            "weight": 0.08531753693680587,
+            "imaginary_residual": 1.0408340855860842e-18
+          },
+          {
+            "k": [
+              "1/2",
+              "0"
+            ],
+            "label": "M",
+            "weight": 0.07599567390292374,
+            "imaginary_residual": 0.0
+          },
+          {
+            "k": [
+              "3/5",
+              "4/5"
+            ],
+            "label": null,
+            "weight": 0.0853175369368059,
+            "imaginary_residual": 3.4694469519536144e-19
+          },
+          {
+            "k": [
+              "7/10",
+              "3/5"
+            ],
+            "label": null,
+            "weight": 0.1362396347979345,
+            "imaginary_residual": 3.4694469519536144e-19
+          },
+          {
+            "k": [
+              "4/5",
+              "2/5"
+            ],
+            "label": null,
+            "weight": 0.12302301228675519,
+            "imaginary_residual": 1.3877787807814458e-18
+          },
+          {
+            "k": [
+              "9/10",
+              "1/5"
+            ],
+            "label": null,
+            "weight": 0.08826700274152292,
+            "imaginary_residual": 1.7347234759768072e-19
+          }
+        ],
+        "momentum_sector": "0,0 Gamma; 1/10,4/5; 1/5,3/5; 3/10,2/5; 2/5,1/5; 1/2,0 M; 3/5,4/5; 7/10,3/5; 4/5,2/5; 9/10,1/5",
+        "partner_S2": 2.000000000000001,
+        "original_S2": 2.000000000000001
+      }
+    ],
+    "mixture": {
+      "norm2": 0.9999999999999996,
+      "norm_over_B": 0.04201879676219704,
+      "zero": false,
+      "S_z": 1,
+      "measured_S_z": 1,
+      "S2": 2.000000000000001,
+      "spin1": true,
+      "momentum_weights": [
+        {
+          "k": [
+            "0",
+            "0"
+          ],
+          "label": "Gamma",
+          "weight": 0.06306460934043157,
+          "imaginary_residual": 0.0
+        },
+        {
+          "k": [
+            "1/10",
+            "4/5"
+          ],
+          "label": null,
+          "weight": 0.09247820585203108,
+          "imaginary_residual": 1.7347234759768072e-19
+        },
+        {
+          "k": [
+            "1/5",
+            "3/5"
+          ],
+          "label": null,
+          "weight": 0.12243160369270678,
+          "imaginary_residual": 1.734723475976807e-18
+        },
+        {
+          "k": [
+            "3/10",
+            "2/5"
+          ],
+          "label": null,
+          "weight": 0.1319173683183878,
+          "imaginary_residual": 0.0
+        },
+        {
+          "k": [
+            "2/5",
+            "1/5"
+          ],
+          "label": null,
+          "weight": 0.08513915334118867,
+          "imaginary_residual": 5.204170427930421e-19
+        },
+        {
+          "k": [
+            "1/2",
+            "0"
+          ],
+          "label": "M",
+          "weight": 0.07300272825093986,
+          "imaginary_residual": 0.0
+        },
+        {
+          "k": [
+            "3/5",
+            "4/5"
+          ],
+          "label": null,
+          "weight": 0.08513915334118868,
+          "imaginary_residual": 1.7347234759768072e-19
+        },
+        {
+          "k": [
+            "7/10",
+            "3/5"
+          ],
+          "label": null,
+          "weight": 0.1319173683183878,
+          "imaginary_residual": 1.734723475976807e-18
+        },
+        {
+          "k": [
+            "4/5",
+            "2/5"
+          ],
+          "label": null,
+          "weight": 0.12243160369270678,
+          "imaginary_residual": 0.0
+        },
+        {
+          "k": [
+            "9/10",
+            "1/5"
+          ],
+          "label": null,
+          "weight": 0.09247820585203108,
+          "imaginary_residual": 6.938893903907229e-19
+        }
+      ],
+      "momentum_sector": "0,0 Gamma; 1/10,4/5; 1/5,3/5; 3/10,2/5; 2/5,1/5; 1/2,0 M; 3/5,4/5; 7/10,3/5; 4/5,2/5; 9/10,1/5",
+      "partner_used": false
+    }
+  },
+  "R": {
+    "mixture": 0.36079784073248716,
+    "range": [
+      0.3502739343396805,
+      0.37741499288611385
+    ],
+    "per_state": [
+      0.37453363919141325,
+      0.35215186931318215
+    ]
+  },
+  "w": {
+    "mixture": 0.0003705907051275111,
+    "range": [
+      6.776263578034403e-20,
+      0.0006573176707402437
+    ],
+    "per_state": [
+      0.00025592092491692644,
+      0.000442769373540808
+    ],
+    "coverage": "whole lowest Sz=1 level; independent-start rank closure (2 starts used, at most 14, max_dim=12)",
+    "krylov": {
+      "per_state": [
+        {
+          "value": 0.00025592093061752995,
+          "parts": [
+            {
+              "norm_fraction": 1.0,
+              "weight": 0.00025592093061752995,
+              "lowest_ritz": -13.00146341201357,
+              "steps": 300,
+              "converged": true,
+              "status": "converged"
+            }
+          ]
+        },
+        {
+          "value": 0.0004427693795379475,
+          "parts": [
+            {
+              "norm_fraction": 1.0,
+              "weight": 0.0004427693795379475,
+              "lowest_ritz": -13.001463412031098,
+              "steps": 300,
+              "converged": true,
+              "status": "converged"
+            }
+          ]
+        }
+      ],
+      "mixture": 0.0003705907110101001,
+      "differences": [
+        5.70060350920526e-12,
+        5.997139471223406e-12
+      ],
+      "mixture_difference": 5.882589012261297e-12,
+      "note": "Krylov covers the energy window; an incomplete projector may differ"
+    }
+  },
+  "triplet_reference": {
+    "E_t": -13.001463412047656,
+    "degeneracy": 1,
+    "S2": [
+      2.0
+    ],
+    "residuals": [
+      7.907823808392948e-10
+    ],
+    "gram_eigenvalues": [
+      1.0000000000000062
+    ],
+    "start_gram_eigenvalues": [
+      -2.7755575615628914e-16,
+      1.999999999999988
+    ],
+    "starts": [
+      {
+        "seed": 42,
+        "steps": 539,
+        "E": -13.001463412047574,
+        "residual": 1.0784004682088295e-09
+      },
+      {
+        "seed": 7,
+        "steps": 491,
+        "E": -13.001463412047574,
+        "residual": 1.149634141432234e-09
+      }
+    ],
+    "complete": true,
+    "available": true,
+    "next_level": -12.986710312817449,
+    "separation": 0.014753099230206956,
+    "coverage": "whole lowest Sz=1 level; independent-start rank closure (2 starts used, at most 14, max_dim=12)",
+    "next_residual": 1.109251145722618e-09,
+    "next_steps": 812,
+    "gap": 0.1528555364229902
+  },
+  "status": "ok",
+  "row": {
+    "torus": "kagome torus (2,1),(-2,4), 30 sites",
+    "N": 30,
+    "E_s": -13.154318948470646,
+    "singlet_degeneracy": 2,
+    "gap": 0.1528555364229902,
+    "triplet_degeneracy": 1,
+    "norm2": 0.9999999999999996,
+    "momentum": "0,0 Gamma; 1/10,4/5; 1/5,3/5; 3/10,2/5; 2/5,1/5; 1/2,0 M; 3/5,4/5; 7/10,3/5; 4/5,2/5; 9/10,1/5",
+    "R_L": 0.36079784073248716,
+    "w_min": 0.0003705907051275111,
+    "w_krylov_difference": 5.882589012261297e-12,
+    "coverage": "whole lowest Sz=1 level; independent-start rank closure (2 starts used, at most 14, max_dim=12)",
+    "status": "ok",
+    "region": "wraps: 14 torus / 12 lattice inner bonds, extra [[3, 4], [3, 9]]"
+  }
+}

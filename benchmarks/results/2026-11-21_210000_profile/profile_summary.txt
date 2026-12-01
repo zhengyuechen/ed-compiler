@@ -1,0 +1,11 @@
+kag36_G_store 31527894 True G 288 cos 3 check 0.0e+00 full 0.134 s gather 0.1 index 0.9 representative 3.1 bond_loop 0.0 row_overhead 0.0
+kag36_G_nostore 31527894 True G 288 cos 3 check 0.0e+00 full 0.136 s gather 0.1 index 0.9 representative 3.1 bond_loop 0.0 row_overhead 0.1
+kag36_lowsym_store 189067266 False G 48 cos 1 check 0.0e+00 full 0.159 s gather 0.2 index 0.2 representative 0.4 bond_loop 0.0 row_overhead 0.0
+tri36_G_store 10524036 True G 864 cos 3 check 0.0e+00 full 0.150 s gather 0.2 index 1.3 representative 12.6 bond_loop 0.1 row_overhead 0.0
+sq40_G_store 430909650 True G 320 cos 2 check 0.0e+00 full 1.948 s gather 0.7 index 1.5 representative 2.1 bond_loop 0.1 row_overhead 0.1
+sq40_G_nostore 430909650 True G 320 cos 2 check 0.0e+00 full 1.975 s gather 0.7 index 1.5 representative 2.1 bond_loop 0.1 row_overhead 0.2
+JobID           Elapsed      State 
+------------ ---------- ---------- 
+4650393        00:01:59  COMPLETED 
+
+[exited with code 0]

@@ -1,0 +1,1 @@
+{"code": "xdiag", "spec": "hub18.spec", "threads": 64, "group_order": 144, "dim": 16421304, "setup_seconds": 1.5747160911560059, "iterations": 51, "lanczos_seconds": 57.466349840164185, "seconds_per_iteration": 1.1267911733365525, "E0": -17.252393686838108, "peak_rss_gib": 0.7457199096679688}

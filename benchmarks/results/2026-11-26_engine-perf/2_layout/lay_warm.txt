@@ -1,0 +1,97 @@
+layout engine: 3 parts of 12 sites, group 288, dimension 31,527,894; home layout 189,823,623 entries; 4.1 s
+==== construction 0: wall 4.12 s, dim 31527894, mode table/table, module create+get_function total 0.02 s
+  create: 0.000 s
+  get_function pair: 0.015 s
+  get_function expand: 0.000 s
+  get_function fold: 0.000 s
+  get_function pairdot: 0.000 s
+  get_function foldfly: 0.000 s
+  get_function scatter: 0.000 s
+  get_function canon: 0.000 s
+         762798 function calls (753662 primitive calls) in 4.114 seconds
+
+   Ordered by: cumulative time
+   List reduced from 1516 to 45 due to restriction <45>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.193    0.193    4.114    4.114 ${EDC_ROOT}/subcache/base/edc_glayout.py:377(__init__)
+       12    0.263    0.022    2.533    0.211 ${EDC_ROOT}/subcache/base/edc_glayout.py:804(_canon)
+     1486    0.635    0.000    0.813    0.001 ${EDC_ROOT}/subcache/base/edc_glayout.py:782(_apply_var)
+     1463    0.002    0.000    0.774    0.001 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/_sorting/search.py:145(flatnonzero)
+     1463    0.740    0.001    0.769    0.001 {method 'nonzero' of 'cupy._core.core._ndarray_base' objects}
+       14    0.006    0.000    0.513    0.037 ${EDC_ROOT}/subcache/base/edc_glayout.py:796(_decode)
+    239/2    0.002    0.000    0.506    0.253 <frozen importlib._bootstrap>:1349(_find_and_load)
+    233/2    0.001    0.000    0.505    0.253 <frozen importlib._bootstrap>:1304(_find_and_load_unlocked)
+    211/4    0.000    0.000    0.505    0.126 <frozen importlib._bootstrap_external>:993(exec_module)
+   228/12    0.001    0.000    0.502    0.042 <frozen importlib._bootstrap>:911(_load_unlocked)
+    542/5    0.009    0.000    0.498    0.100 <frozen importlib._bootstrap>:480(_call_with_frames_removed)
+    216/4    0.001    0.000    0.493    0.123 {built-in method builtins.exec}
+       84    0.000    0.000    0.489    0.006 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/_creation/from_data.py:59(asarray)
+       84    0.489    0.006    0.489    0.006 {built-in method cupy._core.core.array}
+     69/3    0.000    0.000    0.434    0.145 {built-in method builtins.__import__}
+   193/41    0.000    0.000    0.418    0.010 <frozen importlib._bootstrap>:1390(_handle_fromlist)
+     61/1    0.000    0.000    0.416    0.416 <frozen importlib.util>:172(__getattribute__)
+        1    0.000    0.000    0.414    0.414 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/__init__.py:1(<module>)
+     1480    0.269    0.000    0.389    0.000 ${EDC_ROOT}/subcache/base/edc_glayout.py:812(upd)
+        1    0.000    0.000    0.389    0.389 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/linalg/__init__.py:1(<module>)
+        1    0.000    0.000    0.385    0.385 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/linalg/sparse/__init__.py:1(<module>)
+        1    0.000    0.000    0.382    0.382 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/linalg/sparse/_solve.py:1(<module>)
+      211    0.002    0.000    0.359    0.002 <frozen importlib._bootstrap_external>:1066(get_code)
+ 2387/335    0.001    0.000    0.351    0.001 {built-in method builtins.hasattr}
+      3/1    0.000    0.000    0.349    0.349 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/scipy/__init__.py:48(__getattr__)
+      7/1    0.000    0.000    0.349    0.349 /cm/local/apps/python312/lib/python3.12/importlib/__init__.py:73(import_module)
+      7/1    0.000    0.000    0.349    0.349 <frozen importlib._bootstrap>:1375(_gcd_import)
+        1    0.000    0.000    0.347    0.347 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/scipy/sparse/__init__.py:1(<module>)
+      211    0.001    0.000    0.335    0.002 <frozen importlib._bootstrap_external>:1187(get_data)
+        1    0.000    0.000    0.325    0.325 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupyx/scipy/sparse/_base.py:1(<module>)
+        1    0.000    0.000    0.319    0.319 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/sparse/__init__.py:1(<module>)
+     1486    0.242    0.000    0.261    0.000 ${EDC_ROOT}/subcache/base/edc_glayout.py:792(_entry)
+        1    0.000    0.000    0.256    0.256 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/sparse/_csr.py:1(<module>)
+        1    0.000    0.000    0.253    0.253 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/sparse/_compressed.py:1(<module>)
+        1    0.000    0.000    0.246    0.246 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/_lib/_util.py:1(<module>)
+        1    0.000    0.000    0.244    0.244 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/_lib/_array_api.py:1(<module>)
+       57    0.000    0.000    0.232    0.004 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/cuda/compiler.py:624(_compile_module_with_cache)
+       57    0.002    0.000    0.232    0.004 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/cuda/compiler.py:655(_compile_with_cache_cuda)
+      268    0.202    0.001    0.202    0.001 {method '__exit__' of '_io._IOBase' objects}
+        1    0.000    0.000    0.189    0.189 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/_external/array_api_compat/numpy/__init__.py:1(<module>)
+        9    0.000    0.000    0.185    0.021 ${EDC_ROOT}/venv/lib/python3.12/site-packages/numpy/__init__.py:700(__getattr__)
+      211    0.183    0.001    0.183    0.001 {built-in method _io.open_code}
+        3    0.000    0.000    0.164    0.055 ${EDC_ROOT}/venv/lib/python3.12/site-packages/scipy/_external/array_api_compat/_internal.py:56(clone_module)
+        1    0.000    0.000    0.163    0.163 <string>:1(<module>)
+       57    0.000    0.000    0.144    0.003 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/cuda/_compiler_cache.py:149(load)
+
+
+
+         762798 function calls (753662 primitive calls) in 4.114 seconds
+
+   Ordered by: internal time
+   List reduced from 1516 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     1463    0.740    0.001    0.769    0.001 {method 'nonzero' of 'cupy._core.core._ndarray_base' objects}
+     1486    0.635    0.000    0.813    0.001 ${EDC_ROOT}/subcache/base/edc_glayout.py:782(_apply_var)
+       84    0.489    0.006    0.489    0.006 {built-in method cupy._core.core.array}
+     1480    0.269    0.000    0.389    0.000 ${EDC_ROOT}/subcache/base/edc_glayout.py:812(upd)
+       12    0.263    0.022    2.533    0.211 ${EDC_ROOT}/subcache/base/edc_glayout.py:804(_canon)
+     1486    0.242    0.000    0.261    0.000 ${EDC_ROOT}/subcache/base/edc_glayout.py:792(_entry)
+      268    0.202    0.001    0.202    0.001 {method '__exit__' of '_io._IOBase' objects}
+        1    0.193    0.193    4.114    4.114 ${EDC_ROOT}/subcache/base/edc_glayout.py:377(__init__)
+      211    0.183    0.001    0.183    0.001 {built-in method _io.open_code}
+     5956    0.064    0.000    0.080    0.000 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/_sorting/search.py:175(where)
+     1498    0.064    0.000    0.102    0.000 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/_creation/ranges.py:12(arange)
+     1487    0.063    0.000    0.068    0.000 {built-in method cupy._core._routines_manipulation.concatenate_method}
+       59    0.062    0.001    0.062    0.001 {built-in method _io.open}
+        4    0.055    0.014    0.055    0.014 {built-in method cupy_backends.cuda.libs.nvrtc.compileProgram}
+        2    0.045    0.023    0.045    0.023 {method 'free_all_blocks' of 'cupy.cuda.memory.MemoryPool' objects}
+    53332    0.040    0.000    0.084    0.000 ${EDC_ROOT}/venv/lib/python3.12/site-packages/numpy/_core/numeric.py:1911(isscalar)
+      970    0.032    0.000    0.032    0.000 {built-in method posix.stat}
+   130184    0.030    0.000    0.052    0.000 {built-in method builtins.isinstance}
+     5892    0.021    0.000    0.021    0.000 ${EDC_ROOT}/venv/lib/python3.12/site-packages/cupy/_creation/basic.py:15(empty)
+     1456    0.017    0.000    0.017    0.000 {method 'astype' of 'numpy.ndarray' objects}
+       57    0.016    0.000    0.016    0.000 {method 'load' of 'cupy.cuda.function.Module' objects}
+      211    0.016    0.000    0.016    0.000 {built-in method marshal.loads}
+       12    0.015    0.001    0.019    0.002 {built-in method cupy._core._routines_math.scan_core}
+       16    0.013    0.001    0.014    0.001 {built-in method _imp.create_dynamic}
+    52270    0.012    0.000    0.012    0.000 {built-in method _abc._abc_instancecheck}
+
+

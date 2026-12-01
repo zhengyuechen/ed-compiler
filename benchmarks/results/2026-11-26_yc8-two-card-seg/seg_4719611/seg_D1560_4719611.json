@@ -1,0 +1,622 @@
+{
+ "setup": {
+  "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p9_4718052/yc8_D1560.pkl",
+  "c": 4,
+  "slab_gb": 4.0,
+  "sigma": [
+   1,
+   0
+  ],
+  "p_over_pi": 0.0,
+  "products": 5,
+  "device": "NVIDIA H100 80GB HBM3",
+  "seconds_merge": 109.85470893234015,
+  "seconds_construction": 18.440540922805667,
+  "construction_in_use_peak_GiB": 54.30472707748413,
+  "bond_dimensions": [
+   1574,
+   1574
+  ],
+  "numbers": 770221520,
+  "vector_bytes": 6161772160,
+  "layer_numbers": [
+   385110760,
+   385110760
+  ],
+  "environment_numbers": {
+   "LB": [
+    122562,
+    124396
+   ],
+   "LX": [
+    2046259,
+    1384218
+   ],
+   "R1": [
+    122562,
+    124396
+   ],
+   "RY": [
+    2046259,
+    1384218
+   ]
+  },
+  "slab_block_bytes": 4595422208,
+  "work_block_bytes": 13391322624,
+  "chunked": true,
+  "batched": true,
+  "in_use_after_construction_GiB": 29.47748374938965
+ },
+ "products": [
+  {
+   "product": 0,
+   "seconds": 7.970544565469027,
+   "exclusive": {
+    "HX[0].apply": 0.3745838776230812,
+    "HX[1].apply": 0.37854173220694065,
+    "apply": 0.055043770000338554,
+    "gmres_left": 0.0035587679594755173,
+    "gmres_right_H": 0.0037322919815778732,
+    "gmres_right_R1": 0.0037731286138296127,
+    "gmres_transfer_left[0]": 0.1519401464611292,
+    "gmres_transfer_left[1]": 0.15042741037905216,
+    "gmres_transfer_right[0]": 0.3620072491466999,
+    "gmres_transfer_right[1]": 0.3641202263534069,
+    "left_envs": 0.00020586326718330383,
+    "left_step_B[0]": 0.940849544480443,
+    "left_step_B[1]": 0.30221326649188995,
+    "load_vector": 0.0018610469996929169,
+    "local[0]": 0.6174474563449621,
+    "local[1]": 0.5380868818610907,
+    "m2u": 0.01214308850467205,
+    "open_left[0]": 0.4031249098479748,
+    "open_left[1]": 0.6127249281853437,
+    "project": 0.08856683596968651,
+    "right_envs": 0.000379050150513649,
+    "right_step_B[0]": 1.1430929228663445,
+    "right_step_B[1]": 1.4621201697736979
+   },
+   "calls": {
+    "project": 2,
+    "m2u": 2,
+    "load_vector": 1,
+    "open_left[1]": 2,
+    "open_left[0]": 2,
+    "left_step_B[0]": 2,
+    "left_step_B[1]": 1,
+    "gmres_transfer_left[0]": 7,
+    "gmres_transfer_left[1]": 7,
+    "gmres_left": 1,
+    "left_envs": 1,
+    "right_step_B[1]": 4,
+    "right_step_B[0]": 3,
+    "gmres_transfer_right[1]": 16,
+    "gmres_transfer_right[0]": 16,
+    "gmres_right_R1": 1,
+    "gmres_right_H": 1,
+    "right_envs": 1,
+    "HX[0].apply": 1,
+    "local[0]": 1,
+    "HX[1].apply": 1,
+    "local[1]": 1,
+    "apply": 1
+   },
+   "in_use_peak_GiB": 61.108503341674805,
+   "in_use_before_GiB": 35.228166580200195,
+   "pool_total_GiB": 62.09560441970825,
+   "gmres": [
+    {
+     "product": 0,
+     "tag": "gmres_left",
+     "lhs_applications": 7,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 4.85648667250357e-13
+    },
+    {
+     "product": 0,
+     "tag": "gmres_right_R1",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 7.653048439747436e-14
+    },
+    {
+     "product": 0,
+     "tag": "gmres_right_H",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 9.324411408309571e-14
+    }
+   ]
+  },
+  {
+   "product": 1,
+   "seconds": 7.94222554191947,
+   "exclusive": {
+    "HX[0].apply": 0.37462209537625313,
+    "HX[1].apply": 0.37856551446020603,
+    "apply": 0.034669866785407066,
+    "gmres_left": 0.003382587805390358,
+    "gmres_right_H": 0.0038053542375564575,
+    "gmres_right_R1": 0.0035351738333702087,
+    "gmres_transfer_left[0]": 0.15195228904485703,
+    "gmres_transfer_left[1]": 0.15040879882872105,
+    "gmres_transfer_right[0]": 0.36193311773240566,
+    "gmres_transfer_right[1]": 0.36405024491250515,
+    "left_envs": 0.00018480606377124786,
+    "left_step_B[0]": 0.9409434646368027,
+    "left_step_B[1]": 0.30229201912879944,
+    "load_vector": 0.0018795952200889587,
+    "local[0]": 0.6173540931195021,
+    "local[1]": 0.5381205771118402,
+    "m2u": 0.010945666581392288,
+    "open_left[0]": 0.40303853526711464,
+    "open_left[1]": 0.6127969622612,
+    "project": 0.08861863426864147,
+    "right_envs": 0.0003627035766839981,
+    "right_step_B[0]": 1.1429322697222233,
+    "right_step_B[1]": 1.4558311719447374
+   },
+   "calls": {
+    "project": 2,
+    "m2u": 2,
+    "load_vector": 1,
+    "open_left[1]": 2,
+    "open_left[0]": 2,
+    "left_step_B[0]": 2,
+    "left_step_B[1]": 1,
+    "gmres_transfer_left[0]": 7,
+    "gmres_transfer_left[1]": 7,
+    "gmres_left": 1,
+    "left_envs": 1,
+    "right_step_B[1]": 4,
+    "right_step_B[0]": 3,
+    "gmres_transfer_right[1]": 16,
+    "gmres_transfer_right[0]": 16,
+    "gmres_right_R1": 1,
+    "gmres_right_H": 1,
+    "right_envs": 1,
+    "HX[0].apply": 1,
+    "local[0]": 1,
+    "HX[1].apply": 1,
+    "local[1]": 1,
+    "apply": 1
+   },
+   "in_use_peak_GiB": 61.108503341674805,
+   "in_use_before_GiB": 35.228166580200195,
+   "pool_total_GiB": 62.09560441970825,
+   "gmres": [
+    {
+     "product": 1,
+     "tag": "gmres_left",
+     "lhs_applications": 7,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 5.703989262723329e-13
+    },
+    {
+     "product": 1,
+     "tag": "gmres_right_R1",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 3.2285319107168695e-14
+    },
+    {
+     "product": 1,
+     "tag": "gmres_right_H",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 3.942051188248939e-14
+    }
+   ]
+  },
+  {
+   "product": 2,
+   "seconds": 7.942047324031591,
+   "exclusive": {
+    "HX[0].apply": 0.3746171984821558,
+    "HX[1].apply": 0.3785986825823784,
+    "apply": 0.03466012515127659,
+    "gmres_left": 0.003487454727292061,
+    "gmres_right_H": 0.003839392215013504,
+    "gmres_right_R1": 0.0035494081676006317,
+    "gmres_transfer_left[0]": 0.1519385240972042,
+    "gmres_transfer_left[1]": 0.15043556690216064,
+    "gmres_transfer_right[0]": 0.36200468987226486,
+    "gmres_transfer_right[1]": 0.3640509955585003,
+    "left_envs": 0.00018059462308883667,
+    "left_step_B[0]": 0.9408750962466002,
+    "left_step_B[1]": 0.30221723951399326,
+    "load_vector": 0.001961899921298027,
+    "local[0]": 0.6172251906245947,
+    "local[1]": 0.5382343884557486,
+    "m2u": 0.010947031900286674,
+    "open_left[0]": 0.40302042476832867,
+    "open_left[1]": 0.6125801745802164,
+    "project": 0.08856580778956413,
+    "right_envs": 0.00035819411277770996,
+    "right_step_B[0]": 1.1428661048412323,
+    "right_step_B[1]": 1.455833138898015
+   },
+   "calls": {
+    "project": 2,
+    "m2u": 2,
+    "load_vector": 1,
+    "open_left[1]": 2,
+    "open_left[0]": 2,
+    "left_step_B[0]": 2,
+    "left_step_B[1]": 1,
+    "gmres_transfer_left[0]": 7,
+    "gmres_transfer_left[1]": 7,
+    "gmres_left": 1,
+    "left_envs": 1,
+    "right_step_B[1]": 4,
+    "right_step_B[0]": 3,
+    "gmres_transfer_right[1]": 16,
+    "gmres_transfer_right[0]": 16,
+    "gmres_right_R1": 1,
+    "gmres_right_H": 1,
+    "right_envs": 1,
+    "HX[0].apply": 1,
+    "local[0]": 1,
+    "HX[1].apply": 1,
+    "local[1]": 1,
+    "apply": 1
+   },
+   "in_use_peak_GiB": 61.108503341674805,
+   "in_use_before_GiB": 35.228166580200195,
+   "pool_total_GiB": 62.09560441970825,
+   "gmres": [
+    {
+     "product": 2,
+     "tag": "gmres_left",
+     "lhs_applications": 7,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 6.530613541388858e-13
+    },
+    {
+     "product": 2,
+     "tag": "gmres_right_R1",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.9179864763966793e-14
+    },
+    {
+     "product": 2,
+     "tag": "gmres_right_H",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 2.5745421893740393e-14
+    }
+   ]
+  },
+  {
+   "product": 3,
+   "seconds": 7.941790057346225,
+   "exclusive": {
+    "HX[0].apply": 0.3746235966682434,
+    "HX[1].apply": 0.3786670435220003,
+    "apply": 0.03465594723820686,
+    "gmres_left": 0.0034244097769260406,
+    "gmres_right_H": 0.003764759749174118,
+    "gmres_right_R1": 0.0036006756126880646,
+    "gmres_transfer_left[0]": 0.15195787325501442,
+    "gmres_transfer_left[1]": 0.15043670870363712,
+    "gmres_transfer_right[0]": 0.3619485590606928,
+    "gmres_transfer_right[1]": 0.36396849155426025,
+    "left_envs": 0.0001942850649356842,
+    "left_step_B[0]": 0.9408905562013388,
+    "left_step_B[1]": 0.3022393472492695,
+    "load_vector": 0.0019424203783273697,
+    "local[0]": 0.6172258034348488,
+    "local[1]": 0.5381552278995514,
+    "m2u": 0.010941503569483757,
+    "open_left[0]": 0.40305380523204803,
+    "open_left[1]": 0.6126017794013023,
+    "project": 0.08855501003563404,
+    "right_envs": 0.00033401697874069214,
+    "right_step_B[0]": 1.1429363526403904,
+    "right_step_B[1]": 1.4556718841195107
+   },
+   "calls": {
+    "project": 2,
+    "m2u": 2,
+    "load_vector": 1,
+    "open_left[1]": 2,
+    "open_left[0]": 2,
+    "left_step_B[0]": 2,
+    "left_step_B[1]": 1,
+    "gmres_transfer_left[0]": 7,
+    "gmres_transfer_left[1]": 7,
+    "gmres_left": 1,
+    "left_envs": 1,
+    "right_step_B[1]": 4,
+    "right_step_B[0]": 3,
+    "gmres_transfer_right[1]": 16,
+    "gmres_transfer_right[0]": 16,
+    "gmres_right_R1": 1,
+    "gmres_right_H": 1,
+    "right_envs": 1,
+    "HX[0].apply": 1,
+    "local[0]": 1,
+    "HX[1].apply": 1,
+    "local[1]": 1,
+    "apply": 1
+   },
+   "in_use_peak_GiB": 61.108503341674805,
+   "in_use_before_GiB": 35.228166580200195,
+   "pool_total_GiB": 62.09560441970825,
+   "gmres": [
+    {
+     "product": 3,
+     "tag": "gmres_left",
+     "lhs_applications": 7,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 7.02189154917485e-13
+    },
+    {
+     "product": 3,
+     "tag": "gmres_right_R1",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.46557414302391e-14
+    },
+    {
+     "product": 3,
+     "tag": "gmres_right_H",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.7767821878558502e-14
+    }
+   ]
+  },
+  {
+   "product": 4,
+   "seconds": 7.942002706229687,
+   "exclusive": {
+    "HX[0].apply": 0.3746354803442955,
+    "HX[1].apply": 0.3785382267087698,
+    "apply": 0.0346783772110939,
+    "gmres_left": 0.0034073982387781143,
+    "gmres_right_H": 0.003775639459490776,
+    "gmres_right_R1": 0.0038894377648830414,
+    "gmres_transfer_left[0]": 0.1519609708338976,
+    "gmres_transfer_left[1]": 0.15037445351481438,
+    "gmres_transfer_right[0]": 0.3619344513863325,
+    "gmres_transfer_right[1]": 0.3639779519289732,
+    "left_envs": 0.00021835975348949432,
+    "left_step_B[0]": 0.9406828638166189,
+    "left_step_B[1]": 0.3022152092307806,
+    "load_vector": 0.0018418598920106888,
+    "local[0]": 0.6173715312033892,
+    "local[1]": 0.5380882732570171,
+    "m2u": 0.010941041633486748,
+    "open_left[0]": 0.4031410478055477,
+    "open_left[1]": 0.6126382239162922,
+    "project": 0.08856735751032829,
+    "right_envs": 0.0005316417664289474,
+    "right_step_B[0]": 1.1428261641412973,
+    "right_step_B[1]": 1.4557667449116707
+   },
+   "calls": {
+    "project": 2,
+    "m2u": 2,
+    "load_vector": 1,
+    "open_left[1]": 2,
+    "open_left[0]": 2,
+    "left_step_B[0]": 2,
+    "left_step_B[1]": 1,
+    "gmres_transfer_left[0]": 7,
+    "gmres_transfer_left[1]": 7,
+    "gmres_left": 1,
+    "left_envs": 1,
+    "right_step_B[1]": 4,
+    "right_step_B[0]": 3,
+    "gmres_transfer_right[1]": 16,
+    "gmres_transfer_right[0]": 16,
+    "gmres_right_R1": 1,
+    "gmres_right_H": 1,
+    "right_envs": 1,
+    "HX[0].apply": 1,
+    "local[0]": 1,
+    "HX[1].apply": 1,
+    "local[1]": 1,
+    "apply": 1
+   },
+   "in_use_peak_GiB": 61.108503341674805,
+   "in_use_before_GiB": 35.228166580200195,
+   "pool_total_GiB": 62.09560441970825,
+   "gmres": [
+    {
+     "product": 4,
+     "tag": "gmres_left",
+     "lhs_applications": 7,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 7.097287501022091e-13
+    },
+    {
+     "product": 4,
+     "tag": "gmres_right_R1",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.5128826906458105e-14
+    },
+    {
+     "product": 4,
+     "tag": "gmres_right_H",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.8715368301699713e-14
+    }
+   ]
+  },
+  {
+   "product": 5,
+   "seconds": 7.941469572484493,
+   "exclusive": {
+    "HX[0].apply": 0.3746110536158085,
+    "HX[1].apply": 0.3785068206489086,
+    "apply": 0.03463512100279331,
+    "gmres_left": 0.0033964216709136963,
+    "gmres_right_H": 0.0037353094667196274,
+    "gmres_right_R1": 0.003561807796359062,
+    "gmres_transfer_left[0]": 0.1519320011138916,
+    "gmres_transfer_left[1]": 0.1504115927964449,
+    "gmres_transfer_right[0]": 0.36192574724555016,
+    "gmres_transfer_right[1]": 0.36394049413502216,
+    "left_envs": 0.00017031095921993256,
+    "left_step_B[0]": 0.9408205524086952,
+    "left_step_B[1]": 0.3022593352943659,
+    "load_vector": 0.0019289292395114899,
+    "local[0]": 0.6172265931963921,
+    "local[1]": 0.5381040927022696,
+    "m2u": 0.010944532230496407,
+    "open_left[0]": 0.40311962738633156,
+    "open_left[1]": 0.6125020422041416,
+    "project": 0.08858272805809975,
+    "right_envs": 0.0003077760338783264,
+    "right_step_B[0]": 1.1429134029895067,
+    "right_step_B[1]": 1.4559332802891731
+   },
+   "calls": {
+    "project": 2,
+    "m2u": 2,
+    "load_vector": 1,
+    "open_left[1]": 2,
+    "open_left[0]": 2,
+    "left_step_B[0]": 2,
+    "left_step_B[1]": 1,
+    "gmres_transfer_left[0]": 7,
+    "gmres_transfer_left[1]": 7,
+    "gmres_left": 1,
+    "left_envs": 1,
+    "right_step_B[1]": 4,
+    "right_step_B[0]": 3,
+    "gmres_transfer_right[1]": 16,
+    "gmres_transfer_right[0]": 16,
+    "gmres_right_R1": 1,
+    "gmres_right_H": 1,
+    "right_envs": 1,
+    "HX[0].apply": 1,
+    "local[0]": 1,
+    "HX[1].apply": 1,
+    "local[1]": 1,
+    "apply": 1
+   },
+   "in_use_peak_GiB": 61.108503341674805,
+   "in_use_before_GiB": 35.228166580200195,
+   "pool_total_GiB": 62.09560441970825,
+   "gmres": [
+    {
+     "product": 5,
+     "tag": "gmres_left",
+     "lhs_applications": 7,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 6.836499186917464e-13
+    },
+    {
+     "product": 5,
+     "tag": "gmres_right_R1",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.5275235513725156e-14
+    },
+    {
+     "product": 5,
+     "tag": "gmres_right_H",
+     "lhs_applications": 8,
+     "rhs_numbers": 122562,
+     "rhs_bytes": 980496,
+     "relative_residual": 1.995476732244618e-14
+    }
+   ]
+  }
+ ],
+ "mean_seconds": 7.941907040402294,
+ "mean_exclusive": {
+  "HX[0].apply": 0.37462188489735126,
+  "HX[1].apply": 0.37857525758445265,
+  "apply": 0.034659887477755544,
+  "gmres_left": 0.003419654443860054,
+  "gmres_right_H": 0.0037840910255908964,
+  "gmres_right_R1": 0.0036273006349802016,
+  "gmres_transfer_left[0]": 0.15194833166897298,
+  "gmres_transfer_left[1]": 0.15041342414915562,
+  "gmres_transfer_right[0]": 0.3619493130594492,
+  "gmres_transfer_right[1]": 0.3639976356178522,
+  "left_envs": 0.00018967129290103912,
+  "left_step_B[0]": 0.9408425066620112,
+  "left_step_B[1]": 0.3022446300834417,
+  "load_vector": 0.0019109409302473068,
+  "local[0]": 0.6172806423157453,
+  "local[1]": 0.5381405118852853,
+  "m2u": 0.010943955183029175,
+  "open_left[0]": 0.40307468809187413,
+  "open_left[1]": 0.6126238364726305,
+  "project": 0.08857790753245354,
+  "right_envs": 0.0003788664937019348,
+  "right_step_B[0]": 1.14289485886693,
+  "right_step_B[1]": 1.4558072440326213
+ },
+ "groups": {
+  "local: HX[l].apply (B on its own layer)": 0.7531971424818039,
+  "rest of apply / env functions": 0.035228425264358515,
+  "GMRES: Gram-Schmidt + host least squares": 0.010831046104431152,
+  "GMRES: transfer steps (lhs)": 1.02830870449543,
+  "environments: B-steps outside GMRES": 4.857487764209509,
+  "layout changes + load_vector": 0.012854896113276481,
+  "local: steps.local (environment terms of the layer)": 1.1554211542010306,
+  "project": 0.08857790753245354
+ },
+ "per_layer": {
+  "0": {
+   "HX[0].apply": 0.37462188489735126,
+   "gmres_transfer_left[0]": 0.15194833166897298,
+   "gmres_transfer_right[0]": 0.3619493130594492,
+   "left_step_B[0]": 0.9408425066620112,
+   "local[0]": 0.6172806423157453,
+   "open_left[0]": 0.40307468809187413,
+   "right_step_B[0]": 1.14289485886693
+  },
+  "1": {
+   "HX[1].apply": 0.37857525758445265,
+   "gmres_transfer_left[1]": 0.15041342414915562,
+   "gmres_transfer_right[1]": 0.3639976356178522,
+   "left_step_B[1]": 0.3022446300834417,
+   "local[1]": 0.5381405118852853,
+   "open_left[1]": 0.6126238364726305,
+   "right_step_B[1]": 1.4558072440326213
+  }
+ },
+ "gmres_mean": {
+  "gmres_left": {
+   "lhs_applications": 7.0,
+   "rhs_bytes": 980496
+  },
+  "gmres_right_R1": {
+   "lhs_applications": 8.0,
+   "rhs_bytes": 980496
+  },
+  "gmres_right_H": {
+   "lhs_applications": 8.0,
+   "rhs_bytes": 980496
+  }
+ },
+ "in_use_peak_GiB": 61.108503341674805,
+ "pool_total_GiB": 62.09560441970825
+}

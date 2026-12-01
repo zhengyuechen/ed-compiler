@@ -1,0 +1,5 @@
+kagome 12: 20 sectors, R = 5, max relative |batched - single| = 0.0e+00
+triangular 12 (J2 = 0.1): 30 sectors, R = 5, max relative |batched - single| = 0.0e+00
+honeycomb 18: 22 sectors, R = 8, max relative |batched - single| = 0.0e+00
+square 4x4 J1-J2: 36 sectors, R = 3, max relative |batched - single| = 0.0e+00
+all passed

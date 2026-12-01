@@ -1,0 +1,404 @@
+[
+ {
+  "code": "v3 (ours), K = 0 given",
+  "setting": "standard schedule, seed 0",
+  "D": 1200,
+  "per_sweep": 3.207212077376122,
+  "singlet": [
+   [
+    5,
+    23.011087676044554
+   ],
+   [
+    6,
+    26.752415845170617
+   ],
+   null
+  ],
+  "triplet": [
+   [
+    6,
+    27.10198031598702
+   ],
+   null,
+   null
+  ],
+  "T": [
+   50.113067992031574,
+   null,
+   null
+  ],
+  "startup": 0.0,
+  "compile": 0.0
+ },
+ {
+  "code": "v3 (ours), K = 0 given",
+  "setting": "standard schedule, seed 1",
+  "D": 1200,
+  "per_sweep": 2.979197493935418,
+  "singlet": [
+   [
+    5,
+    23.39479401288554
+   ],
+   [
+    6,
+    27.191339215729386
+   ],
+   null
+  ],
+  "triplet": [
+   [
+    6,
+    25.474703358020633
+   ],
+   null,
+   null
+  ],
+  "T": [
+   48.869497370906174,
+   null,
+   null
+  ],
+  "startup": 0.0,
+  "compile": 0.0
+ },
+ {
+  "code": "v3 (ours), K = 0 given",
+  "setting": "standard schedule, seed 2",
+  "D": 1200,
+  "per_sweep": 3.2524248257331134,
+  "singlet": [
+   [
+    6,
+    27.261394632980227
+   ],
+   [
+    6,
+    27.261394632980227
+   ],
+   null
+  ],
+  "triplet": [
+   [
+    6,
+    27.448665426578373
+   ],
+   null,
+   null
+  ],
+  "T": [
+   54.7100600595586,
+   null,
+   null
+  ],
+  "startup": 0.0,
+  "compile": 0.0
+ },
+ {
+  "code": "v3 (ours), K = 0 given",
+  "setting": "standard schedule, seed 0",
+  "D": 2400,
+  "per_sweep": 5.461269516109799,
+  "singlet": [
+   [
+    5,
+    29.96623892802745
+   ],
+   [
+    5,
+    29.96623892802745
+   ],
+   [
+    6,
+    34.69582333602011
+   ]
+  ],
+  "triplet": [
+   [
+    5,
+    30.545156233944
+   ],
+   [
+    6,
+    38.22717355983332
+   ],
+   [
+    7,
+    42.648674169089645
+   ]
+  ],
+  "T": [
+   60.51139516197145,
+   68.19341248786077,
+   77.34449750510976
+  ],
+  "startup": 0.0,
+  "compile": 0.0
+ },
+ {
+  "code": "v3 (ours), K = 0 given",
+  "setting": "standard schedule, seed 1",
+  "D": 2400,
+  "per_sweep": 5.133976887911558,
+  "singlet": [
+   [
+    4,
+    23.191110777202994
+   ],
+   [
+    5,
+    28.766677764244378
+   ],
+   [
+    5,
+    28.766677764244378
+   ]
+  ],
+  "triplet": [
+   [
+    5,
+    29.71101694786921
+   ],
+   [
+    5,
+    29.71101694786921
+   ],
+   [
+    6,
+    35.15608782693744
+   ]
+  ],
+  "T": [
+   52.902127725072205,
+   58.47769471211359,
+   63.922765591181815
+  ],
+  "startup": 0.0,
+  "compile": 0.0
+ },
+ {
+  "code": "v3 (ours), K = 0 given",
+  "setting": "standard schedule, seed 2",
+  "D": 2400,
+  "per_sweep": 5.575457371926556,
+  "singlet": [
+   [
+    5,
+    30.421668313909322
+   ],
+   [
+    5,
+    30.421668313909322
+   ],
+   [
+    6,
+    35.85613008076325
+   ]
+  ],
+  "triplet": [
+   [
+    5,
+    31.09080349979922
+   ],
+   [
+    6,
+    38.72887054597959
+   ],
+   [
+    7,
+    43.49217555811629
+   ]
+  ],
+  "T": [
+   61.512471813708544,
+   69.15053885988891,
+   79.34830563887954
+  ],
+  "startup": 0.0,
+  "compile": 0.0
+ },
+ {
+  "code": "ITensorMPS.jl 0.4.2 + CUDA, dense",
+  "setting": "T2 schedule; triplet from a random MPS",
+  "D": 1200,
+  "per_sweep": 16.589166666666667,
+  "singlet": [
+   [
+    5,
+    75.82
+   ],
+   null,
+   null
+  ],
+  "triplet": [
+   null,
+   null,
+   null
+  ],
+  "T": [
+   null,
+   null,
+   null
+  ],
+  "startup": 27.54,
+  "compile": 49.0
+ },
+ {
+  "code": "ITensorMPS.jl 0.4.2 + CUDA, dense",
+  "setting": "T2 schedule; triplet from a random MPS",
+  "D": 2400,
+  "per_sweep": 81.99571428571429,
+  "singlet": [
+   [
+    5,
+    88.54
+   ],
+   [
+    5,
+    88.54
+   ],
+   [
+    6,
+    162.56
+   ]
+  ],
+  "triplet": [
+   [
+    9,
+    377.02
+   ],
+   [
+    12,
+    634.85
+   ],
+   null
+  ],
+  "T": [
+   492.87,
+   750.7,
+   null
+  ],
+  "startup": 27.310000000000002,
+  "compile": 49.0
+ },
+ {
+  "code": "ITensorMPS.jl 0.4.2 + CUDA, dense",
+  "setting": "T2 schedule; triplet from a product state with S_z = 1 (singlet of the run above)",
+  "D": 2400,
+  "per_sweep": 82.76125,
+  "singlet": [
+   [
+    5,
+    88.54
+   ],
+   [
+    5,
+    88.54
+   ],
+   [
+    6,
+    162.56
+   ]
+  ],
+  "triplet": [
+   [
+    8,
+    356.06
+   ],
+   [
+    10,
+    529.29
+   ],
+   null
+  ],
+  "T": [
+   471.91,
+   645.14,
+   null
+  ],
+  "startup": 27.310000000000002,
+  "compile": 49.0
+ },
+ {
+  "code": "YASTN 2.0, torch + CUDA, U(1)",
+  "setting": "no_fusion, SVD on the host, Lanczos size 3",
+  "D": 1200,
+  "per_sweep": 22.836785714285714,
+  "singlet": [
+   [
+    10,
+    171.76
+   ],
+   null,
+   null
+  ],
+  "triplet": [
+   null,
+   null,
+   null
+  ],
+  "T": [
+   null,
+   null,
+   null
+  ],
+  "startup": 7.86,
+  "compile": 0.0
+ },
+ {
+  "code": "YASTN 2.0, torch + CUDA, U(1)",
+  "setting": "no_fusion, SVD on the host, Lanczos size 5",
+  "D": 1200,
+  "per_sweep": 25.948571428571427,
+  "singlet": [
+   [
+    7,
+    120.52
+   ],
+   null,
+   null
+  ],
+  "triplet": [
+   null,
+   null,
+   null
+  ],
+  "T": [
+   null,
+   null,
+   null
+  ],
+  "startup": 7.59,
+  "compile": 0.0
+ },
+ {
+  "code": "YASTN 2.0, torch + CUDA, U(1)",
+  "setting": "no_fusion, SVD on the host, Lanczos size 3",
+  "D": 2400,
+  "per_sweep": 70.46136363636363,
+  "singlet": [
+   [
+    10,
+    400.91
+   ],
+   [
+    16,
+    826.69
+   ],
+   null
+  ],
+  "triplet": [
+   null,
+   null,
+   null
+  ],
+  "T": [
+   null,
+   null,
+   null
+  ],
+  "startup": 7.56,
+  "compile": 0.0
+ }
+]

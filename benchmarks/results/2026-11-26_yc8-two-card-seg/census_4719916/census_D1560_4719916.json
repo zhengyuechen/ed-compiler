@@ -1,0 +1,223 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p9_4718052/yc8_D1560.pkl",
+ "slab_gb": 4.0,
+ "sigma": [
+  1,
+  0
+ ],
+ "bond_dimensions": [
+  1574,
+  1574
+ ],
+ "numbers": 770221520,
+ "pool_used_GiB": 29.47748374938965,
+ "pool_total_GiB": 30.533316135406494,
+ "census_GiB": {
+  "layer0": 6.36474084854126,
+  "layer1": 6.349981784820557,
+  "shared": 16.762761116027832
+ },
+ "census_total_GiB": 29.47748374938965,
+ "largest": [
+  {
+   "name": "ex._work[l]",
+   "kind": "shared",
+   "GiB": 12.471641540527344
+  },
+  {
+   "name": "ex.UAL[l]",
+   "kind": "layer",
+   "GiB": 6.235820770263672
+  },
+  {
+   "name": "ex.ARs[l]",
+   "kind": "layer",
+   "GiB": 6.235820770263672
+  },
+  {
+   "name": "ex._slab",
+   "kind": "shared",
+   "GiB": 4.279820442199707
+  },
+  {
+   "name": "ex.g._left[l][l]",
+   "kind": "layer",
+   "GiB": 0.030228137969970703
+  },
+  {
+   "name": "ex.g.GR[l]",
+   "kind": "layer",
+   "GiB": 0.029137611389160156
+  },
+  {
+   "name": "ex.GRs[l]",
+   "kind": "layer",
+   "GiB": 0.029137611389160156
+  },
+  {
+   "name": "ex.steps.LXb[l]",
+   "kind": "layer",
+   "GiB": 0.025559425354003906
+  },
+  {
+   "name": "ex.steps.RYb[l]",
+   "kind": "layer",
+   "GiB": 0.025559425354003906
+  },
+  {
+   "name": "ex.steps.outX[l]",
+   "kind": "layer",
+   "GiB": 0.025559425354003906
+  },
+  {
+   "name": "ex.steps.outy[l]",
+   "kind": "layer",
+   "GiB": 0.025559425354003906
+  },
+  {
+   "name": "ex.geo.tables.L[l][l]",
+   "kind": "shared",
+   "GiB": 0.005073070526123047
+  },
+  {
+   "name": "ex.tLs[l][l]",
+   "kind": "layer",
+   "GiB": 0.005073070526123047
+  },
+  {
+   "name": "ex.geo.tables.R[l][l]",
+   "kind": "shared",
+   "GiB": 0.0030074119567871094
+  },
+  {
+   "name": "ex.tRs[l][l]",
+   "kind": "layer",
+   "GiB": 0.0030074119567871094
+  },
+  {
+   "name": "ex.g.C[l]",
+   "kind": "layer",
+   "GiB": 0.002163410186767578
+  },
+  {
+   "name": "ex.RHs[l]",
+   "kind": "layer",
+   "GiB": 0.002163410186767578
+  },
+  {
+   "name": "ex.BL[l].E",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.BL[l].out",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.BR[l].F",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.BR[l].out",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.steps.LBb[l]",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.steps.R1b[l]",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.steps.RBb[l]",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.steps.outL[l]",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.steps.out1[l]",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.steps.outh[l]",
+   "kind": "layer",
+   "GiB": 0.0018405914306640625
+  },
+  {
+   "name": "ex.g.RH[l]",
+   "kind": "layer",
+   "GiB": 0.0010905265808105469
+  },
+  {
+   "name": "ex.g._lx0",
+   "kind": "shared",
+   "GiB": 0.0010728836059570312
+  },
+  {
+   "name": "ex.g._dLH",
+   "kind": "shared",
+   "GiB": 0.0010728836059570312
+  },
+  {
+   "name": "ex.g._rx0",
+   "kind": "shared",
+   "GiB": 0.0010728836059570312
+  },
+  {
+   "name": "ex.geo.tables.H[l][l]",
+   "kind": "layer",
+   "GiB": 0.0008492469787597656
+  },
+  {
+   "name": "ex.g.T[l].cst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].rst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].ul",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].mr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].cumc",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].cumr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].cst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].rst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  }
+ ]
+}

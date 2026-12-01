@@ -1,0 +1,1 @@
+{"code": "edc-gpu-lean-k", "model": "ring:38", "q": 19, "nup": 19, "dim": 930138522, "full_dim": 35345263800, "setup_seconds": 2.5165356108918786, "device_gib": 13.108026791363955, "iterations": 61, "lanczos_seconds": 76.57209798088297, "seconds_per_iteration": 1.2552802947685733, "E0": -16.861318463815774, "E0_per_site": -0.44371890694252036}

@@ -1,0 +1,43 @@
+{
+ "tag": "N12_upper_S23_V-_j3",
+ "N": 12,
+ "kind": "upper",
+ "args": [
+  "2",
+  "2",
+  "upper",
+  "23",
+  "-",
+  "3",
+  "/private/tmp/assistant-501/-Users-jeremy-Desktop-Research/86c1772c-57f2-49f1-a9cc-f2cbb3e1fbc5/scratchpad/lev"
+ ],
+ "nvar": 390,
+ "nfree": 104,
+ "nops": {
+  "S": 287
+ },
+ "norbits": {
+  "S": 14
+ },
+ "nseen": 98,
+ "max_block": 14,
+ "nblocks": 20,
+ "build_seconds": 2.1734020709991455,
+ "ed_debug": {
+  "E0": -5.444875216971868,
+  "E1": -5.062206850847257,
+  "gap": 0.3826683661246104,
+  "true_state_eq_residual": 4.1303602469831253e-13,
+  "true_state_min_block_eig": -7.753986487437237e-13
+ },
+ "E_min": -5.464941155106847,
+ "E_max": -4.780255305844478,
+ "E_status": [
+  "maxit",
+  "maxit"
+ ],
+ "E_seconds": 0.6711010932922363,
+ "total_seconds": 3.052894115447998,
+ "peak_rss_gb": 0.236322816,
+ "peak_rss_children_gb": 0.362512384
+}

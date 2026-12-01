@@ -1,0 +1,1 @@
+{"kind": "kagome", "N": 36, "dim": 31527894, "real": true, "fraction": 1.0, "rows_stored": 31527894, "stored_gib": 5.964806174859405, "matvec_seconds": 0.010573825798928738, "setup_seconds": 6.966101935133338, "check": 0.0}

@@ -1,0 +1,196 @@
+{
+ "lattice": "infinite kagome cylinder YC8",
+ "device": "NVIDIA H100 80GB HBM3",
+ "spins_per_cell": 24,
+ "rings_of_the_finite_cylinder": 7,
+ "stages": [
+  {
+   "D": 240,
+   "converged": true,
+   "start": "grown",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.4377515424900246,
+     "error": 9.841120858109995e-09,
+     "iterations": 340
+    }
+   ],
+   "bond_dimensions": [
+    260,
+    244,
+    258,
+    258
+   ],
+   "sectors": [
+    24,
+    20,
+    20,
+    20
+   ],
+   "E_per_spin": -0.4377515424900246,
+   "E_per_spin_from_bonds": -0.4377515425668375,
+   "classes": {
+    "ring 0 / +": -0.21716064737733692,
+    "ring 0 / -": -0.21659232655336985,
+    "0 > layer": -0.21974504706131867,
+    "layer > 1": -0.21982630794061983,
+    "ring 1 / -": -0.21698324112043335,
+    "ring 1 / +": -0.2170578675186368,
+    "1 > layer": -0.2197445166492946,
+    "layer > 0": -0.22004171476439113
+   },
+   "iterations": 340,
+   "error": 9.841120858109995e-09,
+   "seconds_finite": 0.000177738256752491,
+   "seconds_vumps": 199.63528504036367,
+   "seconds_per_iteration": 0.5840677378589616,
+   "seconds_classes": 1.9046759651973844,
+   "finite_energy": null,
+   "peak_device_gb": 1.2346253395080566,
+   "peak_rss_gb": 0.6643028259277344,
+   "excitations": [
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.1961185804186515,
+      0.2070482458628573
+     ],
+     "numbers": 1466472,
+     "seconds": 58.2868699003011,
+     "seconds_setup": 0.3827871475368738,
+     "applications": 399,
+     "worst_residual": 9.904123962552467e-13,
+     "peak_device_gb": 2.5577611923217773,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.20672252211181405,
+      0.20695807132156674
+     ],
+     "numbers": 1466472,
+     "seconds": 44.6246026000008,
+     "seconds_setup": 0.0,
+     "applications": 312,
+     "worst_residual": 9.163348824495607e-13,
+     "peak_device_gb": 2.5577611923217773,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.22990588656399039,
+      0.25309259439174814
+     ],
+     "numbers": 1467160,
+     "seconds": 72.60093671176583,
+     "seconds_setup": 0.38666760735213757,
+     "applications": 501,
+     "worst_residual": 9.752868776672455e-13,
+     "peak_device_gb": 3.6194405555725098,
+     "P_over_pi": 0.5,
+     "screw_momenta_over_pi": [
+      0.25,
+      1.25
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.2306345964217752,
+      0.23063697527414215
+     ],
+     "numbers": 1467160,
+     "seconds": 73.03433790337294,
+     "seconds_setup": 0.0,
+     "applications": 506,
+     "worst_residual": 6.465109061149251e-13,
+     "peak_device_gb": 3.6194405555725098,
+     "P_over_pi": 1.5,
+     "screw_momenta_over_pi": [
+      0.75,
+      1.75
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 2,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2530522001011159,
+      0.2534474883229325
+     ],
+     "numbers": 1466472,
+     "seconds": 70.78224297333509,
+     "seconds_setup": 0.4001782760024071,
+     "applications": 497,
+     "worst_residual": 9.972701923768123e-13,
+     "peak_device_gb": 4.745230674743652,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 2,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.2576709570554175,
+      0.25800172590309156
+     ],
+     "numbers": 1466472,
+     "seconds": 85.39109342452139,
+     "seconds_setup": 0.0,
+     "applications": 600,
+     "worst_residual": 9.96092922196777e-13,
+     "peak_device_gb": 4.745230674743652,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "Sz": 2,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.5857381347674226,
+      0.6220564340499113
+     ],
+     "numbers": 1075244,
+     "seconds": 45.390277368947864,
+     "seconds_setup": 0.36499518156051636,
+     "applications": 373,
+     "worst_residual": 9.999143171491648e-13,
+     "peak_device_gb": 5.3861260414123535,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    }
+   ]
+  }
+ ]
+}

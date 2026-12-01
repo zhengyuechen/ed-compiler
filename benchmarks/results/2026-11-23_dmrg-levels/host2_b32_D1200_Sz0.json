@@ -1,0 +1,228 @@
+{
+ "engine": "host-2",
+ "machine": {
+  "host": "<node>",
+  "threads": {
+   "EDC_DMRG": "32",
+   "OMP": "32",
+   "OPENBLAS": "1"
+  },
+  "cores_allowed": 32,
+  "cpu": "INTEL(R) XEON(R) GOLD 6548Y+"
+ },
+ "problem": {
+  "LX": 7,
+  "CC": 3,
+  "N": 60,
+  "D": 1200,
+  "nup": 30,
+  "K": 0,
+  "sweeps_at_D": 3,
+  "layers": 13,
+  "E_state": -26.643842572478906,
+  "E_after_pass": -26.64384257247885,
+  "made_with": "gpu-v3",
+  "bond_sizes_state": [
+   1,
+   146,
+   1036,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   1200,
+   512,
+   64,
+   1
+  ],
+  "bond_sizes_pass": [
+   1,
+   64,
+   512,
+   1199,
+   1199,
+   1200,
+   1199,
+   1200,
+   1200,
+   1200,
+   1200,
+   512,
+   64,
+   1
+  ],
+  "run_seconds": 25.145771380513906,
+  "pass_seconds": 1.9616394098848104,
+  "last_sweep_products": 491,
+  "last_sweep_seconds": 4.164114097133279
+ },
+ "load_seconds": 1.3076405627653003,
+ "layers": [
+  {
+   "layer": 0,
+   "solve_E": -26.643842572478924,
+   "solve_products": 1,
+   "solve_seconds_min": 0.0001841038465499878,
+   "solve_seconds_all": [
+    0.0002737855538725853,
+    0.0001841038465499878
+   ]
+  },
+  {
+   "layer": 1,
+   "solve_E": -26.643842572478903,
+   "solve_products": 1,
+   "solve_seconds_min": 0.08022855874150991,
+   "solve_seconds_all": [
+    0.1332657365128398,
+    0.08022855874150991
+   ]
+  },
+  {
+   "layer": 2,
+   "solve_E": -26.643842572478892,
+   "solve_products": 1,
+   "solve_seconds_min": 0.12048562057316303,
+   "solve_seconds_all": [
+    0.12048562057316303,
+    0.14572008419781923
+   ]
+  },
+  {
+   "layer": 3,
+   "solve_E": -26.64384333243731,
+   "solve_products": 3,
+   "solve_seconds_min": 0.27761735301464796,
+   "solve_seconds_all": [
+    0.27761735301464796,
+    0.2954796040430665
+   ]
+  },
+  {
+   "layer": 4,
+   "solve_E": -26.643855820922763,
+   "solve_products": 40,
+   "solve_seconds_min": 8.181544533930719,
+   "solve_seconds_all": [
+    8.181544533930719,
+    8.970266462303698
+   ]
+  },
+  {
+   "layer": 5,
+   "solve_E": -26.643880521083105,
+   "solve_products": 40,
+   "solve_seconds_min": 4.786536144092679,
+   "solve_seconds_all": [
+    4.786536144092679,
+    5.405801514163613
+   ]
+  },
+  {
+   "layer": 6,
+   "solve_E": -26.643960217167074,
+   "solve_products": 40,
+   "solve_seconds_min": 8.134299408644438,
+   "solve_seconds_all": [
+    9.098486348986626,
+    8.134299408644438
+   ]
+  },
+  {
+   "layer": 7,
+   "solve_E": -26.64397259097795,
+   "solve_products": 40,
+   "solve_seconds_min": 4.8665645234286785,
+   "solve_seconds_all": [
+    4.8665645234286785,
+    5.218248161487281
+   ]
+  },
+  {
+   "layer": 8,
+   "solve_E": -26.644022083581852,
+   "solve_products": 40,
+   "solve_seconds_min": 8.315450959838927,
+   "solve_seconds_all": [
+    8.315450959838927,
+    9.020358230918646
+   ]
+  },
+  {
+   "layer": 9,
+   "solve_E": -26.64391992977091,
+   "solve_products": 40,
+   "solve_seconds_min": 4.603368904441595,
+   "solve_seconds_all": [
+    4.966177216731012,
+    4.603368904441595
+   ]
+  },
+  {
+   "layer": 10,
+   "solve_E": -26.643896689904782,
+   "solve_products": 40,
+   "solve_seconds_min": 5.317576492205262,
+   "solve_seconds_all": [
+    6.594274102710187,
+    5.317576492205262
+   ]
+  },
+  {
+   "layer": 11,
+   "solve_E": -26.64384324659164,
+   "solve_products": 5,
+   "solve_seconds_min": 0.6876845210790634,
+   "solve_seconds_all": [
+    0.7633527554571629,
+    0.6876845210790634
+   ]
+  },
+  {
+   "layer": 12,
+   "solve_E": -26.64384257247885,
+   "solve_products": 1,
+   "solve_seconds_min": 0.00015979260206222534,
+   "solve_seconds_all": [
+    0.01564987190067768,
+    0.00015979260206222534
+   ]
+  }
+ ],
+ "sum_solve_seconds": 45.371700916439295,
+ "sum_solve_products": 292,
+ "level3": {
+  "load_seconds": 0.6834430247545242,
+  "sweeps": [
+   {
+    "sweep": "expansion",
+    "expansion": 0.001,
+    "tolerance": 3e-05,
+    "E": -26.644352429564336,
+    "seconds": 91.29888651240617,
+    "products": 417,
+    "solves": 25,
+    "solve": 75.31490869820118,
+    "moves": 12.877390029840171,
+    "environments": 2.8773243855684996,
+    "largest_bond": 1200
+   },
+   {
+    "sweep": "closing",
+    "expansion": 0.0,
+    "tolerance": 1e-06,
+    "E": -26.64442725209481,
+    "seconds": 123.23045319411904,
+    "products": 647,
+    "solves": 25,
+    "solve": 106.31620704568923,
+    "moves": 14.081668146885931,
+    "environments": 2.6288663214072585,
+    "largest_bond": 1200
+   }
+  ]
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "tag": "N12_upper_S24_V123_j4",
+ "N": 12,
+ "kind": "upper",
+ "args": [
+  "2",
+  "2",
+  "upper",
+  "24",
+  "123",
+  "4",
+  "${SCRATCH}/gapcert/results/levels"
+ ],
+ "nvar": 1572,
+ "nfree": 71,
+ "nops": {
+  "S": 1552,
+  "V": 738
+ },
+ "norbits": {
+  "S": 52,
+  "V": 23
+ },
+ "nseen": 71,
+ "max_block": 63,
+ "nblocks": 40,
+ "build_seconds": 57.15383529663086,
+ "ed_debug": {
+  "E0": -5.444875216971928,
+  "E1": -5.062206850847282,
+  "gap": 0.38266836612464594,
+  "true_state_eq_residual": 2.269129328880126e-12,
+  "true_state_min_block_eig": -2.5401175468698486e-09,
+  "bound_with_exact_correlations": 0.3826683661145338
+ },
+ "E_min": -5.444874056288583,
+ "E_max": -1.6363635921963278,
+ "E_status": [
+  "cholesky",
+  "close"
+ ],
+ "E_seconds": 2.9779961109161377,
+ "gap_bracket": [
+  0.4801025390625,
+  0.48046875
+ ],
+ "gap_bound": 0.48046875,
+ "gap_seconds": 52.168864011764526,
+ "total_seconds": 114.23980259895325,
+ "peak_rss_gb": 4.951876,
+ "peak_rss_children_gb": 2.099372
+}

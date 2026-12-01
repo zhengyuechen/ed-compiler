@@ -1,0 +1,29 @@
+{
+ "tag": "N18_lower_S2_W-_X-_j3",
+ "N": 18,
+ "kind": "lower",
+ "args": [
+  "2",
+  "3",
+  "lower",
+  "2",
+  "-",
+  "-",
+  "3",
+  "${SCRATCH}/gapcert/results/levels"
+ ],
+ "nvar": 9814,
+ "nfree": 6595,
+ "nops": {
+  "P": 154
+ },
+ "norbits": {
+  "P": 10
+ },
+ "nseen": 235,
+ "max_block": 12,
+ "nblocks": 20,
+ "build_seconds": 50.36201882362366,
+ "peak_rss_gb": 4.220236,
+ "peak_rss_children_gb": 0.60564
+}

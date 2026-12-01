@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use ed-compiler, please cite it as below."
+title: "ed-compiler: exact diagonalization, finite-temperature Lanczos and DMRG compiled for the model and the machine"
+type: software
+authors:
+  - family-names: Chen
+    given-names: Zhengyue
+repository-code: "https://github.com/zhengyuechen/ed-compiler"
+license: MIT
+version: 0.2.0
+keywords:
+  - exact diagonalization
+  - Lanczos
+  - finite-temperature Lanczos
+  - DMRG
+  - quantum magnetism
+  - GPU

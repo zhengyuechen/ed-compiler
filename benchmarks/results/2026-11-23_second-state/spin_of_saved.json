@@ -1,0 +1,542 @@
+[
+ {
+  "file": "yc8_56_D1200_4680329_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 28,
+  "K": 0,
+  "D": 1200,
+  "E": -24.934193713897493,
+  "S2": 0.000127547028162533,
+  "minimal": 0.0,
+  "excess": 0.000127547028162533,
+  "higher_spin_weight_upper": 6.37735140812665e-05,
+  "seconds": 1.9182202406227589,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.934193713897493
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz0_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 28,
+  "K": 1,
+  "D": 1200,
+  "E": -24.895774803259847,
+  "S2": 0.0002641694065641515,
+  "minimal": 0.0,
+  "excess": 0.0002641694065641515,
+  "higher_spin_weight_upper": 0.00013208470328207576,
+  "seconds": 1.6922352369874716,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.895774803259847
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz0_K2_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 28,
+  "K": 2,
+  "D": 1200,
+  "E": -24.90903952052485,
+  "S2": 0.00012300493440586794,
+  "minimal": 0.0,
+  "excess": 0.00012300493440586794,
+  "higher_spin_weight_upper": 6.150246720293397e-05,
+  "seconds": 1.73230448551476,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.90903952052485
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz1_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 29,
+  "K": 0,
+  "D": 1200,
+  "E": -24.784385571184195,
+  "S2": 2.0010155525613054,
+  "minimal": 2.0,
+  "excess": 0.0010155525613053662,
+  "higher_spin_weight_upper": 0.00025388814032634155,
+  "seconds": 1.7952620051801205,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.784385571184195
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz1_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 29,
+  "K": 1,
+  "D": 1200,
+  "E": -24.803017487322684,
+  "S2": 2.0005881438450803,
+  "minimal": 2.0,
+  "excess": 0.0005881438450803245,
+  "higher_spin_weight_upper": 0.00014703596127008112,
+  "seconds": 1.8627960681915283,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.803017487322684
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz1_K2_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 29,
+  "K": 2,
+  "D": 1200,
+  "E": -24.781120692671827,
+  "S2": 2.0007207641658646,
+  "minimal": 2.0,
+  "excess": 0.0007207641658646402,
+  "higher_spin_weight_upper": 0.00018019104146616005,
+  "seconds": 1.817342123016715,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.781120692671827
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz2_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 30,
+  "K": 0,
+  "D": 1200,
+  "E": -24.52065562150149,
+  "S2": 6.00217483905593,
+  "minimal": 6.0,
+  "excess": 0.002174839055929745,
+  "higher_spin_weight_upper": 0.0003624731759882908,
+  "seconds": 1.7614247556775808,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.52065562150149
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz2_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 30,
+  "K": 1,
+  "D": 1200,
+  "E": -24.520901004092014,
+  "S2": 6.002252529157613,
+  "minimal": 6.0,
+  "excess": 0.0022525291576132034,
+  "higher_spin_weight_upper": 0.0003754215262688672,
+  "seconds": 1.7282647248357534,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.520901004092014
+  }
+ },
+ {
+  "file": "yc8_56_D1200_4680329_Sz2_K2_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 30,
+  "K": 2,
+  "D": 1200,
+  "E": -24.523362538262234,
+  "S2": 6.001609526892955,
+  "minimal": 6.0,
+  "excess": 0.0016095268929552375,
+  "higher_spin_weight_upper": 0.0002682544821592063,
+  "seconds": 1.7202683128416538,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.523362538262234
+  }
+ },
+ {
+  "file": "yc8_56_D2400_4680329_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 28,
+  "K": 0,
+  "D": 2400,
+  "E": -24.934785123119553,
+  "S2": 2.5822013654641536e-05,
+  "minimal": 0.0,
+  "excess": 2.5822013654641536e-05,
+  "higher_spin_weight_upper": 1.2911006827320768e-05,
+  "seconds": 2.346350844949484,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.934785123119553
+  }
+ },
+ {
+  "file": "yc8_56_D2400_4680329_Sz0_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 28,
+  "K": 1,
+  "D": 2400,
+  "E": -24.897027930245557,
+  "S2": 8.644811138625015e-05,
+  "minimal": 0.0,
+  "excess": 8.644811138625015e-05,
+  "higher_spin_weight_upper": 4.322405569312508e-05,
+  "seconds": 2.258788937702775,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.897027930245557
+  }
+ },
+ {
+  "file": "yc8_56_D2400_4680329_Sz0_K2_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 28,
+  "K": 2,
+  "D": 2400,
+  "E": -24.90957384481389,
+  "S2": 2.393383162702099e-05,
+  "minimal": 0.0,
+  "excess": 2.393383162702099e-05,
+  "higher_spin_weight_upper": 1.1966915813510495e-05,
+  "seconds": 2.1232813596725464,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.90957384481389
+  }
+ },
+ {
+  "file": "yc8_56_D2400_4680329_Sz1_K0_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 29,
+  "K": 0,
+  "D": 2400,
+  "E": -24.785975848020556,
+  "S2": 2.0002043178377638,
+  "minimal": 2.0,
+  "excess": 0.00020431783776375667,
+  "higher_spin_weight_upper": 5.107945944093917e-05,
+  "seconds": 2.1777721606194973,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.785975848020556
+  }
+ },
+ {
+  "file": "yc8_56_D2400_4680329_Sz1_K1_seed0.npz",
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "nup": 29,
+  "K": 1,
+  "D": 2400,
+  "E": -24.803912157090192,
+  "S2": 2.0001068753693856,
+  "minimal": 2.0,
+  "excess": 0.00010687536938558395,
+  "higher_spin_weight_upper": 2.6718842346395988e-05,
+  "seconds": 2.2279459964483976,
+  "meta": {
+   "D": 2400,
+   "seed": 0,
+   "start": "random",
+   "job": "4680329",
+   "energy": -24.803912157090192
+  }
+ },
+ {
+  "file": "A_D2400.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 2400,
+  "E": -42.311712694533334,
+  "S2": 2.000268760722245,
+  "minimal": 2.0,
+  "excess": 0.00026876072224490954,
+  "higher_spin_weight_upper": 6.719018056122739e-05,
+  "seconds": 4.411907996982336,
+  "meta": {
+   "D": 2400,
+   "seed": 2,
+   "orthogonal_to": [],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "B11.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.309247178242835,
+  "S2": 2.000244771055248,
+  "minimal": 2.0,
+  "excess": 0.00024477105524800535,
+  "higher_spin_weight_upper": 6.119276381200134e-05,
+  "seconds": 3.0094928815960884,
+  "meta": {
+   "D": 1200,
+   "seed": 11,
+   "orthogonal_to": [
+    "cand2"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "B12.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.30925198869298,
+  "S2": 2.0002519991144503,
+  "minimal": 2.0,
+  "excess": 0.00025199911445028533,
+  "higher_spin_weight_upper": 6.299977861257133e-05,
+  "seconds": 2.605247087776661,
+  "meta": {
+   "D": 1200,
+   "seed": 12,
+   "orthogonal_to": [
+    "cand2"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "B13.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.3092418200136,
+  "S2": 2.000256808101913,
+  "minimal": 2.0,
+  "excess": 0.00025680810191319736,
+  "higher_spin_weight_upper": 6.420202547829934e-05,
+  "seconds": 2.9879416543990374,
+  "meta": {
+   "D": 1200,
+   "seed": 13,
+   "orthogonal_to": [
+    "cand2"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "B_D2400.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 2400,
+  "E": -42.30971500748599,
+  "S2": 2.000089832193477,
+  "minimal": 2.0,
+  "excess": 8.983219347680205e-05,
+  "higher_spin_weight_upper": 2.2458048369200512e-05,
+  "seconds": 4.208236366510391,
+  "meta": {
+   "D": 2400,
+   "seed": 12,
+   "orthogonal_to": [
+    "A_D2400"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "C31.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.30923243670313,
+  "S2": 2.0002562210569437,
+  "minimal": 2.0,
+  "excess": 0.0002562210569436729,
+  "higher_spin_weight_upper": 6.405526423591823e-05,
+  "seconds": 3.1747987754642963,
+  "meta": {
+   "D": 1200,
+   "seed": 31,
+   "orthogonal_to": [
+    "cand2",
+    "B12"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "cand0.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.310521753350166,
+  "S2": 2.0006371520898343,
+  "minimal": 2.0,
+  "excess": 0.0006371520898342808,
+  "higher_spin_weight_upper": 0.0001592880224585702,
+  "seconds": 2.7783898524940014,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "orthogonal_to": [],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "cand1.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.30935433402801,
+  "S2": 2.0004353692468397,
+  "minimal": 2.0,
+  "excess": 0.0004353692468397341,
+  "higher_spin_weight_upper": 0.00010884231170993353,
+  "seconds": 3.5403991509228945,
+  "meta": {
+   "D": 1200,
+   "seed": 1,
+   "orthogonal_to": [],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "cand2.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.31052811654463,
+  "S2": 2.0006484115825667,
+  "minimal": 2.0,
+  "excess": 0.000648411582566677,
+  "higher_spin_weight_upper": 0.00016210289564166924,
+  "seconds": 2.5619677789509296,
+  "meta": {
+   "D": 1200,
+   "seed": 2,
+   "orthogonal_to": [],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "notB21.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.30933631419848,
+  "S2": 2.000459009955737,
+  "minimal": 2.0,
+  "excess": 0.00045900995573688874,
+  "higher_spin_weight_upper": 0.00011475248893422219,
+  "seconds": 2.835102219134569,
+  "meta": {
+   "D": 1200,
+   "seed": 21,
+   "orthogonal_to": [
+    "B12"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ },
+ {
+  "file": "notB22.npz",
+  "lattice": "kagome cylinder YC6, 11 rings",
+  "N": 96,
+  "nup": 49,
+  "K": 0,
+  "D": 1200,
+  "E": -42.31036776453063,
+  "S2": 2.000595557506695,
+  "minimal": 2.0,
+  "excess": 0.0005955575066951546,
+  "higher_spin_weight_upper": 0.00014888937667378865,
+  "seconds": 3.0599650721997023,
+  "meta": {
+   "D": 1200,
+   "seed": 22,
+   "orthogonal_to": [
+    "B12"
+   ],
+   "weight": 4.0,
+   "script": "two_states.py"
+  }
+ }
+]

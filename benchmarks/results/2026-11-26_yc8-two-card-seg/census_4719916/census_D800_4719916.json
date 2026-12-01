@@ -1,0 +1,223 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p4_4708764/yc8_D800.pkl",
+ "slab_gb": 4.0,
+ "sigma": [
+  1,
+  0
+ ],
+ "bond_dimensions": [
+  813,
+  839
+ ],
+ "numbers": 213755792,
+ "pool_used_GiB": 11.031285762786865,
+ "pool_total_GiB": 11.51495885848999,
+ "census_GiB": {
+  "layer0": 1.779378890991211,
+  "layer1": 1.7757568359375,
+  "shared": 7.476150035858154
+ },
+ "census_total_GiB": 11.031285762786865,
+ "largest": [
+  {
+   "name": "ex._slab",
+   "kind": "shared",
+   "GiB": 4.0
+  },
+  {
+   "name": "ex._work[l]",
+   "kind": "shared",
+   "GiB": 3.4671783447265625
+  },
+  {
+   "name": "ex.UAL[l]",
+   "kind": "layer",
+   "GiB": 1.7335891723632812
+  },
+  {
+   "name": "ex.ARs[l]",
+   "kind": "layer",
+   "GiB": 1.7335891723632812
+  },
+  {
+   "name": "ex.g._left[l][l]",
+   "kind": "layer",
+   "GiB": 0.0084381103515625
+  },
+  {
+   "name": "ex.g.GR[l]",
+   "kind": "layer",
+   "GiB": 0.008120536804199219
+  },
+  {
+   "name": "ex.GRs[l]",
+   "kind": "layer",
+   "GiB": 0.008120536804199219
+  },
+  {
+   "name": "ex.steps.LXb[l]",
+   "kind": "layer",
+   "GiB": 0.007090568542480469
+  },
+  {
+   "name": "ex.steps.RYb[l]",
+   "kind": "layer",
+   "GiB": 0.007090568542480469
+  },
+  {
+   "name": "ex.steps.outX[l]",
+   "kind": "layer",
+   "GiB": 0.007090568542480469
+  },
+  {
+   "name": "ex.steps.outy[l]",
+   "kind": "layer",
+   "GiB": 0.007090568542480469
+  },
+  {
+   "name": "ex.geo.tables.L[l][l]",
+   "kind": "shared",
+   "GiB": 0.005073070526123047
+  },
+  {
+   "name": "ex.tLs[l][l]",
+   "kind": "layer",
+   "GiB": 0.005073070526123047
+  },
+  {
+   "name": "ex.geo.tables.R[l][l]",
+   "kind": "shared",
+   "GiB": 0.0030074119567871094
+  },
+  {
+   "name": "ex.tRs[l][l]",
+   "kind": "layer",
+   "GiB": 0.0030074119567871094
+  },
+  {
+   "name": "ex.geo.tables.H[l][l]",
+   "kind": "layer",
+   "GiB": 0.0008492469787597656
+  },
+  {
+   "name": "ex.g.T[l].cst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].rst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].ul",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].mr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].cumc",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.g.T[l].cumr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].cst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].rst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].ul",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].mr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].cumc",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TS[l].cumr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TX[l].cst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TX[l].rst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TX[l].ul",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TX[l].mr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TX[l].cumc",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.TX[l].cumr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.HX[l].cst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.HX[l].rst",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.HX[l].ul",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.HX[l].mr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.HX[l].cumc",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  },
+  {
+   "name": "ex.HX[l].cumr",
+   "kind": "layer",
+   "GiB": 0.00079345703125
+  }
+ ]
+}

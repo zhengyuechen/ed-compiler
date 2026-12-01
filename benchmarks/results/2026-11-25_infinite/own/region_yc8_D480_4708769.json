@@ -1,0 +1,109 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p3_4708582/yc8_D480.pkl",
+ "c": 4,
+ "D": 503,
+ "bond_dimensions": [
+  503,
+  485,
+  501,
+  499
+ ],
+ "E_per_spin": -0.4381090797712816,
+ "E_per_spin_merged": -0.43810907977128116,
+ "merged_isometry_error": 4.551914400963142e-15,
+ "merged_gauge_error": 1.1105165126021875e-06,
+ "seconds_model": 47.2033264702186,
+ "seconds_merge": 13.528536391910166,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.1824902133450712,
+     0.192976688600693
+    ],
+    "numbers": 5650893,
+    "seconds": 70.9800999648869,
+    "seconds_setup": 0.9198900400660932,
+    "applications": 476,
+    "worst_residual": 9.96565149220834e-13,
+    "peak_device_gb": 6.755541801452637,
+    "eigen_residuals": [
+     9.041603665892499e-08,
+     9.457277064337842e-08
+    ],
+    "lanczos_cycle": 80,
+    "maxit": 900
+   },
+   "merged_pair": {
+    "levels": [
+     0.17599272576309524,
+     0.1858460894901152
+    ],
+    "numbers": 79235904,
+    "seconds": 1036.6076389900409,
+    "seconds_setup": 7.964182773139328,
+    "applications": 1800,
+    "worst_residual": 9.946082306153993e-13,
+    "peak_device_gb": 47.92236661911011,
+    "eigen_residuals": [
+     7.895751231425682e-05,
+     0.0012713413961715652
+    ],
+    "lanczos_cycle": 13,
+    "maxit": 900
+   },
+   "lowered_by": [
+    0.006497487581975964,
+    0.007130599110577812
+   ]
+  },
+  {
+   "Sz": 0,
+   "K": 2,
+   "p_over_pi": 1.0,
+   "one_layer": {
+    "levels": [
+     0.05946253665120082,
+     0.05954238368344279
+    ],
+    "numbers": 6286804,
+    "seconds": 98.8015797981061,
+    "seconds_setup": 0.9747859090566635,
+    "applications": 618,
+    "worst_residual": 9.988374305459521e-13,
+    "peak_device_gb": 8.18160629272461,
+    "eigen_residuals": [
+     9.849405332631021e-08,
+     9.632761950414555e-08
+    ],
+    "lanczos_cycle": 80,
+    "maxit": 900
+   },
+   "merged_pair": {
+    "levels": [
+     0.05352899865526993,
+     0.05358479565494307
+    ],
+    "numbers": 86345976,
+    "seconds": 1101.1487745321356,
+    "seconds_setup": 7.9172688610851765,
+    "applications": 1774,
+    "worst_residual": 9.98013880792611e-13,
+    "peak_device_gb": 49.23623323440552,
+    "eigen_residuals": [
+     5.680538715909819e-05,
+     9.630230878034471e-08
+    ],
+    "lanczos_cycle": 12,
+    "maxit": 900
+   },
+   "lowered_by": [
+    0.005933537995930889,
+    0.005957588028499723
+   ]
+  }
+ ]
+}

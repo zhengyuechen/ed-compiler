@@ -1,0 +1,1 @@
+{"lattice": "kagome", "N": 30, "model": "heisenberg", "device": "gpu", "engine": "sub", "nup": 15, "k_over_pi": [0.6, 0.8], "irrep": "X0", "flip": -1, "converged": true, "error_estimates": [4.714601531887046e-19, 7.318564463600087e-12], "dim": 7757513, "E": [-13.15431894847017, -13.132270318693216], "iterations": 280, "seconds": 3.0957339662127197}

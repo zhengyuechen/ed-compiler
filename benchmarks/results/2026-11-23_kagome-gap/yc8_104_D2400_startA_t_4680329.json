@@ -1,0 +1,543 @@
+{
+ "lattice": "kagome cylinder YC8, 9 rings",
+ "N": 104,
+ "c": 4,
+ "Lx": 9,
+ "D": 2400,
+ "version": "dmrg-gpu-v3r 015583d",
+ "start": "A",
+ "end_ring": 0.0,
+ "end_out": 0.0,
+ "layer_sizes": [
+  8,
+  4,
+  8,
+  4,
+  8,
+  4,
+  8,
+  4,
+  8,
+  4,
+  8,
+  4,
+  8,
+  4,
+  8,
+  4,
+  8
+ ],
+ "runs": [
+  {
+   "seed": 0,
+   "Sz": 1,
+   "K": 1,
+   "E": -45.82008852938175,
+   "closing_sweeps": 10,
+   "state_file": "${EDC_ROOT}/kagome_gap/states/yc8_104_D2400_startA_t_4680329_Sz1_K1_seed0.npz",
+   "seconds": 521.6231776643544,
+   "profile_seconds": 24.605194037780166,
+   "pool_gib": 0.0,
+   "sweep_E": [
+    -45.77922213451066,
+    -45.80321742275858,
+    -45.81317422574908,
+    -45.81742866782075,
+    -45.81877801806505,
+    -45.81937653844834,
+    -45.81965619425834,
+    -45.81985360096655,
+    -45.819947377160155,
+    -45.81999940054175,
+    -45.82003014026733,
+    -45.82004932417911,
+    -45.82006189161687,
+    -45.82007045012381,
+    -45.82007648753596,
+    -45.82008086290608,
+    -45.8200841125158,
+    -45.82008660332602,
+    -45.82008852938175
+   ],
+   "layer_sz": [
+    0.024469071213875537,
+    0.07981014512518492,
+    -0.015776649885298255,
+    0.3033724891675451,
+    0.017147273126044027,
+    0.062212295681590035,
+    0.08637506046174437,
+    0.1531789994443642,
+    0.0020062277815746654,
+    0.08283210928054885,
+    0.007596641411716121,
+    0.11182409604553811,
+    -0.02232819429411137,
+    0.07605637551284872,
+    0.0036920618036617725,
+    0.019873403745130247,
+    0.007658594378042949
+   ],
+   "left": [
+    0.0,
+    -2.741075088017729,
+    -4.554163342268946,
+    -8.805279321675032,
+    -9.614191183587026,
+    -13.43997695333831,
+    -15.003407778688048,
+    -18.75552057786356,
+    -20.200625048754464,
+    -23.812651844534244,
+    -25.484514615865947,
+    -29.105365194618408,
+    -30.709476431031103,
+    -33.91034736134252,
+    -36.108975952041966,
+    -39.32696962327845,
+    -41.253065178841666
+   ],
+   "right": [
+    -41.26592518711696,
+    -39.222371315296876,
+    -36.205897345794966,
+    -33.76186588466291,
+    -30.816680750694022,
+    -28.89788207749346,
+    -25.619463480627527,
+    -23.664423315802374,
+    -20.33557391351625,
+    -18.502404048622328,
+    -15.110612098351753,
+    -13.266057396831096,
+    -9.711112577366453,
+    -8.523211877757626,
+    -4.567023350540052,
+    -2.717669958592624,
+    0.0
+   ],
+   "energy_steps": [
+    -2.741075088017729,
+    -1.8130882542512166,
+    -4.251115979406086,
+    -0.8089118619119944,
+    -3.825785769751283,
+    -1.563430825349739,
+    -3.752112799175512,
+    -1.4451044708909038,
+    -3.61202679577978,
+    -1.6718627713317034,
+    -3.62085057875246,
+    -1.6041112364126953,
+    -3.200870930311414,
+    -2.1986285906994496,
+    -3.217993671236485,
+    -1.926095555563215,
+    -4.567023350540083
+   ],
+   "rows": [
+    {
+     "kind": "ring",
+     "ring": 0,
+     "x": 0.0,
+     "E": -2.741075088017729
+    },
+    {
+     "kind": "out",
+     "ring": 0,
+     "x": 0.5,
+     "E": -1.8130882542512166
+    },
+    {
+     "kind": "in",
+     "ring": 1,
+     "x": 1.5,
+     "E": -2.0435538718200874
+    },
+    {
+     "kind": "ring",
+     "ring": 1,
+     "x": 2.0,
+     "E": -2.207562107587957
+    },
+    {
+     "kind": "out",
+     "ring": 1,
+     "x": 2.5,
+     "E": -0.8089118619119944
+    },
+    {
+     "kind": "in",
+     "ring": 2,
+     "x": 3.5,
+     "E": -2.444031461132056
+    },
+    {
+     "kind": "ring",
+     "ring": 2,
+     "x": 4.0,
+     "E": -1.381754308619188
+    },
+    {
+     "kind": "out",
+     "ring": 2,
+     "x": 4.5,
+     "E": -1.563430825349739
+    },
+    {
+     "kind": "in",
+     "ring": 3,
+     "x": 5.5,
+     "E": -1.9187986732005626
+    },
+    {
+     "kind": "ring",
+     "ring": 3,
+     "x": 6.0,
+     "E": -1.8333141259749892
+    },
+    {
+     "kind": "out",
+     "ring": 3,
+     "x": 6.5,
+     "E": -1.4451044708909038
+    },
+    {
+     "kind": "in",
+     "ring": 4,
+     "x": 7.5,
+     "E": -1.955040164825153
+    },
+    {
+     "kind": "ring",
+     "ring": 4,
+     "x": 8.0,
+     "E": -1.656986630954524
+    },
+    {
+     "kind": "out",
+     "ring": 4,
+     "x": 8.5,
+     "E": -1.6718627713317034
+    },
+    {
+     "kind": "in",
+     "ring": 5,
+     "x": 9.5,
+     "E": -1.8331698648939216
+    },
+    {
+     "kind": "ring",
+     "ring": 5,
+     "x": 10.0,
+     "E": -1.787680713858209
+    },
+    {
+     "kind": "out",
+     "ring": 5,
+     "x": 10.5,
+     "E": -1.6041112364126953
+    },
+    {
+     "kind": "in",
+     "ring": 6,
+     "x": 11.5,
+     "E": -1.8445547015206571
+    },
+    {
+     "kind": "ring",
+     "ring": 6,
+     "x": 12.0,
+     "E": -1.3563162287779749
+    },
+    {
+     "kind": "out",
+     "ring": 6,
+     "x": 12.5,
+     "E": -2.1986285906994496
+    },
+    {
+     "kind": "in",
+     "ring": 7,
+     "x": 13.5,
+     "E": -1.1879006996088268
+    },
+    {
+     "kind": "ring",
+     "ring": 7,
+     "x": 14.0,
+     "E": -2.0300929716410088
+    },
+    {
+     "kind": "out",
+     "ring": 7,
+     "x": 14.5,
+     "E": -1.926095555563215
+    },
+    {
+     "kind": "in",
+     "ring": 8,
+     "x": 15.5,
+     "E": -1.849353391947428
+    },
+    {
+     "kind": "ring",
+     "ring": 8,
+     "x": 16.0,
+     "E": -2.717669958592624
+    }
+   ],
+   "ring_mismatch": 2.6701307831444865e-11,
+   "row_sum_minus_E": -2.0605739337042905e-12,
+   "solves": [
+    {
+     "sweep": 1,
+     "D": 2400,
+     "tolerance": 0.0013618238593261008,
+     "solves": 33,
+     "used_all": 17,
+     "above_tolerance": 17,
+     "largest_ratio": 20.987939048959145,
+     "largest_residual": 0.028754032087943998,
+     "largest_tensors": 7,
+     "largest_tensors_above_tolerance": 6,
+     "last_solve_ratio": 0.34301954486230696
+    },
+    {
+     "sweep": 2,
+     "D": 2400,
+     "tolerance": 0.00137337666403532,
+     "solves": 33,
+     "used_all": 21,
+     "above_tolerance": 21,
+     "largest_ratio": 12.700136578902171,
+     "largest_residual": 0.017447025493105735,
+     "largest_tensors": 12,
+     "largest_tensors_above_tolerance": 9,
+     "last_solve_ratio": 0.08970824600658873
+    },
+    {
+     "sweep": 3,
+     "D": 2400,
+     "tolerance": 0.0013740965226827573,
+     "solves": 33,
+     "used_all": 14,
+     "above_tolerance": 14,
+     "largest_ratio": 12.334228608471122,
+     "largest_residual": 0.01694921031926925,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 9,
+     "last_solve_ratio": 0.1421183760535491
+    },
+    {
+     "sweep": 4,
+     "D": 2400,
+     "tolerance": 0.0013743952267724724,
+     "solves": 33,
+     "used_all": 7,
+     "above_tolerance": 7,
+     "largest_ratio": 4.114830012486163,
+     "largest_residual": 0.005655551148392671,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 6,
+     "last_solve_ratio": 0.14138072397667678
+    },
+    {
+     "sweep": 5,
+     "D": 2400,
+     "tolerance": 0.0013745228600346225,
+     "solves": 33,
+     "used_all": 2,
+     "above_tolerance": 2,
+     "largest_ratio": 2.075716037044384,
+     "largest_residual": 0.0028531948068322554,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 2,
+     "last_solve_ratio": 0.10665597780425527
+    },
+    {
+     "sweep": 6,
+     "D": 2400,
+     "tolerance": 0.0013745633405419517,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.08056995885848672
+    },
+    {
+     "sweep": 7,
+     "D": 2400,
+     "tolerance": 0.0013745812961534502,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.0895270528817381
+    },
+    {
+     "sweep": 8,
+     "D": 2400,
+     "tolerance": 4.581965620650023e-05,
+     "solves": 33,
+     "used_all": 15,
+     "above_tolerance": 15,
+     "largest_ratio": 12.456318464474212,
+     "largest_residual": 0.0005707457243352749,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 10,
+     "last_solve_ratio": 0.11068545216756229
+    },
+    {
+     "sweep": 9,
+     "D": 2400,
+     "tolerance": 4.581985360096655e-05,
+     "solves": 33,
+     "used_all": 12,
+     "above_tolerance": 11,
+     "largest_ratio": 4.98905013699871,
+     "largest_residual": 0.00022859781419442153,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 9,
+     "last_solve_ratio": 0.09086723940586888
+    },
+    {
+     "sweep": 10,
+     "D": 2400,
+     "tolerance": 4.581994737716015e-05,
+     "solves": 33,
+     "used_all": 8,
+     "above_tolerance": 7,
+     "largest_ratio": 3.21326180113229,
+     "largest_residual": 0.00014723158071476653,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 7,
+     "last_solve_ratio": 0.06773686710295397
+    },
+    {
+     "sweep": 11,
+     "D": 2400,
+     "tolerance": 4.5819999400541744e-05,
+     "solves": 33,
+     "used_all": 6,
+     "above_tolerance": 6,
+     "largest_ratio": 2.104680967651696,
+     "largest_residual": 9.643651664011064e-05,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 6,
+     "last_solve_ratio": 0.06808305469353144
+    },
+    {
+     "sweep": 12,
+     "D": 2400,
+     "tolerance": 4.582003014026733e-05,
+     "solves": 33,
+     "used_all": 5,
+     "above_tolerance": 5,
+     "largest_ratio": 1.58823484831916,
+     "largest_residual": 7.27729853637269e-05,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 5,
+     "last_solve_ratio": 0.06245046828282398
+    },
+    {
+     "sweep": 13,
+     "D": 2400,
+     "tolerance": 4.5820049324179105e-05,
+     "solves": 33,
+     "used_all": 3,
+     "above_tolerance": 2,
+     "largest_ratio": 1.1432401310051958,
+     "largest_residual": 5.2383326097863064e-05,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 2,
+     "last_solve_ratio": 0.059209093986814974
+    },
+    {
+     "sweep": 14,
+     "D": 2400,
+     "tolerance": 4.5820061891616864e-05,
+     "solves": 33,
+     "used_all": 2,
+     "above_tolerance": 2,
+     "largest_ratio": 1.0634120784028653,
+     "largest_residual": 4.8725611577551194e-05,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 2,
+     "last_solve_ratio": 0.05560291555853252
+    },
+    {
+     "sweep": 15,
+     "D": 2400,
+     "tolerance": 4.582007045012381e-05,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.05541970825324369
+    },
+    {
+     "sweep": 16,
+     "D": 2400,
+     "tolerance": 4.5820076487535955e-05,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.05136547300319638
+    },
+    {
+     "sweep": 17,
+     "D": 2400,
+     "tolerance": 4.582008086290608e-05,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.0514933473877003
+    },
+    {
+     "sweep": 18,
+     "D": 2400,
+     "tolerance": 4.58200841125158e-05,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.052918185528875374
+    },
+    {
+     "sweep": 19,
+     "D": 2400,
+     "tolerance": 4.582008660332602e-05,
+     "solves": 33,
+     "used_all": 0,
+     "above_tolerance": 0,
+     "largest_ratio": 0.0,
+     "largest_residual": 0.0,
+     "largest_tensors": 14,
+     "largest_tensors_above_tolerance": 0,
+     "last_solve_ratio": 0.05086288476565865
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,2204 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8_4707867/yc8_D120.pkl",
+ "slab_gb": 0.02,
+ "cases": [
+  {
+   "case": "A",
+   "p": 0.0,
+   "k": 2,
+   "n": 366618,
+   "variants": {
+    "sep1": {
+     "seconds": 8.358078084886074,
+     "products": 272,
+     "products_returned": 274,
+     "products_without_refinement": 272,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 320406016,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07
+     ],
+     "residuals": [
+      3.339173073527708e-07,
+      8.597934081576096e-07
+     ],
+     "energies": [
+      0.21396597012829666,
+      0.21515544015825958
+     ],
+     "overlaps": {
+      "0-1": 5.591855103959098e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.33776477087645174,
+       0.16410571712214134,
+       0.3349743616380415,
+       0.1631551503633658
+      ],
+      "0": [
+       0.4028024966030368,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 270,
+      "products_checks_counted": 2,
+      "seconds_replay": 8.282504050061107,
+      "seconds_checks": 0.07522346079349518,
+      "stats": {}
+     }
+    },
+    "sep2": {
+     "seconds": 8.373475976288319,
+     "products": 272,
+     "products_returned": 274,
+     "products_without_refinement": 272,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 320406016,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07
+     ],
+     "residuals": [
+      3.339173073527708e-07,
+      8.597934081576096e-07
+     ],
+     "energies": [
+      0.21396597012829666,
+      0.21515544015825958
+     ],
+     "overlaps": {
+      "0-1": 5.591855103959098e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.33776477087645174,
+       0.16410571712214134,
+       0.3349743616380415,
+       0.1631551503633658
+      ],
+      "0": [
+       0.4028024966030368,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 270,
+      "products_checks_counted": 2,
+      "seconds_replay": 8.309185897931457,
+      "seconds_checks": 0.06396671198308468,
+      "stats": {}
+     }
+    },
+    "joint_device": {
+     "seconds": 4.211618047207594,
+     "products": 137,
+     "products_returned": 137,
+     "products_without_refinement": 137,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 323339264,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07
+     ],
+     "residuals": [
+      3.339173073527708e-07,
+      8.597934081576096e-07
+     ],
+     "energies": [
+      0.21396597012829666,
+      0.21515544015825958
+     ],
+     "overlaps": {
+      "0-1": 5.591855103959098e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.33776477087645174,
+       0.16410571712214134,
+       0.3349743616380415,
+       0.1631551503633658
+      ],
+      "0": [
+       0.4028024966030368,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 135,
+      "products_checks_counted": 2,
+      "seconds_replay": 4.138850059360266,
+      "seconds_checks": 0.07246168330311775,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.0,
+       "seconds_accumulate": 0.0,
+       "chunk_elements": 366618
+      }
+     }
+    },
+    "joint_host_overlap": {
+     "seconds": 4.242176512256265,
+     "products": 137,
+     "products_returned": 137,
+     "products_without_refinement": 137,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 317472768,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07
+     ],
+     "residuals": [
+      3.339173073468227e-07,
+      8.597934081563535e-07
+     ],
+     "energies": [
+      0.2139659701282967,
+      0.21515544015825966
+     ],
+     "overlaps": {
+      "0-1": 5.591839925128683e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3377647708764516,
+       0.16410571712214125,
+       0.33497436163804145,
+       0.16315515036336578
+      ],
+      "0": [
+       0.40280249660303685,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 135,
+      "products_checks_counted": 2,
+      "seconds_replay": 4.172505781054497,
+      "seconds_checks": 0.06937187537550926,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.012847144156694412,
+       "seconds_copy": 0.011702880032360552,
+       "seconds_accumulate": 0.12373002618551254,
+       "chunk_elements": 366618
+      }
+     }
+    },
+    "joint_host_sync": {
+     "seconds": 4.390009928494692,
+     "products": 137,
+     "products_returned": 137,
+     "products_without_refinement": 137,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 317472768,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07
+     ],
+     "residuals": [
+      3.339173073468227e-07,
+      8.597934081563535e-07
+     ],
+     "energies": [
+      0.2139659701282967,
+      0.21515544015825966
+     ],
+     "overlaps": {
+      "0-1": 5.591839925128683e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3377647708764516,
+       0.16410571712214125,
+       0.33497436163804145,
+       0.16315515036336578
+      ],
+      "0": [
+       0.40280249660303685,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": false,
+      "products_replay_counted": 135,
+      "products_checks_counted": 2,
+      "seconds_replay": 4.320761313661933,
+      "seconds_checks": 0.06894472800195217,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.010296736076474189,
+       "seconds_accumulate": 0.1125690657645464,
+       "chunk_elements": 366618
+      }
+     }
+    }
+   },
+   "levels": [
+    0.2139659701282981,
+    0.21515544015826177
+   ],
+   "steps": 136,
+   "seconds_solve": 3.9764434713870287,
+   "products_solve": 136,
+   "reproducibility_floor": 0.0,
+   "api_floor": 0.0
+  },
+  {
+   "case": "B",
+   "p": 0.0,
+   "k": 2,
+   "n": 5165230,
+   "variants": {
+    "sep1": {
+     "seconds": 65.85137327201664,
+     "products": 348,
+     "products_returned": 350,
+     "products_without_refinement": 348,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 562585600,
+     "estimates": [
+      4.5347292938306285e-07,
+      1.0624690316811466e-06
+     ],
+     "residuals": [
+      4.5347292935144237e-07,
+      1.0624690318025516e-06
+     ],
+     "energies": [
+      0.1993418721402787,
+      0.1994402622296772
+     ],
+     "overlaps": {
+      "0-1": 1.2788242687022944e-12
+     },
+     "layer_weights": {
+      "1": [
+       0.5033401728835246,
+       0.4966598271164756
+      ],
+      "0": [
+       0.5015634334452249,
+       0.4984365665547752
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 346,
+      "products_checks_counted": 2,
+      "seconds_replay": 65.4486376978457,
+      "seconds_checks": 0.39978789910674095,
+      "stats": {}
+     }
+    },
+    "sep2": {
+     "seconds": 65.8323913756758,
+     "products": 348,
+     "products_returned": 350,
+     "products_without_refinement": 348,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 562585600,
+     "estimates": [
+      4.5347292938306285e-07,
+      1.0624690316811466e-06
+     ],
+     "residuals": [
+      4.5347292935144237e-07,
+      1.0624690318025516e-06
+     ],
+     "energies": [
+      0.1993418721402787,
+      0.1994402622296772
+     ],
+     "overlaps": {
+      "0-1": 1.2788242687022944e-12
+     },
+     "layer_weights": {
+      "1": [
+       0.5033401728835246,
+       0.4966598271164756
+      ],
+      "0": [
+       0.5015634334452249,
+       0.4984365665547752
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 346,
+      "products_checks_counted": 2,
+      "seconds_replay": 65.4300945866853,
+      "seconds_checks": 0.3994804359972477,
+      "stats": {}
+     }
+    },
+    "joint_device": {
+     "seconds": 33.171911330893636,
+     "products": 175,
+     "products_returned": 175,
+     "products_without_refinement": 175,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 603907584,
+     "estimates": [
+      4.5347292938306285e-07,
+      1.0624690316811466e-06
+     ],
+     "residuals": [
+      4.5347292935144237e-07,
+      1.0624690318025516e-06
+     ],
+     "energies": [
+      0.1993418721402787,
+      0.1994402622296772
+     ],
+     "overlaps": {
+      "0-1": 1.2788242687022944e-12
+     },
+     "layer_weights": {
+      "1": [
+       0.5033401728835246,
+       0.4966598271164756
+      ],
+      "0": [
+       0.5015634334452249,
+       0.4984365665547752
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 32.722839092835784,
+      "seconds_checks": 0.44627044536173344,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.0,
+       "seconds_accumulate": 0.0,
+       "chunk_elements": 5165230
+      }
+     }
+    },
+    "joint_host_overlap": {
+     "seconds": 33.27785206772387,
+     "products": 175,
+     "products_returned": 175,
+     "products_without_refinement": 175,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 521263616,
+     "estimates": [
+      4.5347292938306285e-07,
+      1.0624690316811466e-06
+     ],
+     "residuals": [
+      4.5347292936156743e-07,
+      1.0624690317994587e-06
+     ],
+     "energies": [
+      0.19934187214027868,
+      0.19944026222967723
+     ],
+     "overlaps": {
+      "0-1": 1.2788277381492463e-12
+     },
+     "layer_weights": {
+      "1": [
+       0.5033401728835246,
+       0.4966598271164756
+      ],
+      "0": [
+       0.5015634334452249,
+       0.49843656655477514
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 32.85695436038077,
+      "seconds_checks": 0.4180921707302332,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.01606866531074047,
+       "seconds_copy": 0.15050355225801468,
+       "seconds_accumulate": 2.615576645359397,
+       "chunk_elements": 5165230
+      }
+     }
+    },
+    "joint_host_sync": {
+     "seconds": 36.24869984574616,
+     "products": 175,
+     "products_returned": 175,
+     "products_without_refinement": 175,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 521263616,
+     "estimates": [
+      4.5347292938306285e-07,
+      1.0624690316811466e-06
+     ],
+     "residuals": [
+      4.5347292936156743e-07,
+      1.0624690317994587e-06
+     ],
+     "energies": [
+      0.19934187214027868,
+      0.19944026222967723
+     ],
+     "overlaps": {
+      "0-1": 1.2788277381492463e-12
+     },
+     "layer_weights": {
+      "1": [
+       0.5033401728835246,
+       0.4966598271164756
+      ],
+      "0": [
+       0.5015634334452249,
+       0.49843656655477514
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": false,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 35.48395200073719,
+      "seconds_checks": 0.7619459945708513,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.1426722236275673,
+       "seconds_accumulate": 2.518152166157961,
+       "chunk_elements": 5165230
+      }
+     }
+    }
+   },
+   "slab_actual_gb": 0.0289689302444458,
+   "slab_ranges": [
+    16,
+    11,
+    15,
+    10,
+    16,
+    10,
+    11,
+    16,
+    10,
+    15,
+    10,
+    16
+   ],
+   "levels": [
+    0.19934187214027876,
+    0.19944026222967703
+   ],
+   "steps": 174,
+   "seconds_solve": 32.88410952500999,
+   "products_solve": 174,
+   "reproducibility_floor": 0.0
+  },
+  {
+   "case": "C",
+   "p": 1.5707963267948966,
+   "k": 2,
+   "n": 366618,
+   "variants": {
+    "sep1": {
+     "seconds": 55.35415830463171,
+     "products": 272,
+     "products_returned": 274,
+     "products_without_refinement": 272,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 420804096,
+     "estimates": [
+      3.0376851366972065e-08,
+      8.319073071049278e-07
+     ],
+     "residuals": [
+      3.037685123835517e-08,
+      8.319073069789547e-07
+     ],
+     "energies": [
+      0.21927470519507297,
+      0.23215326771717598
+     ],
+     "overlaps": {
+      "0-1": 5.272762429569e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3500742204075066,
+       0.14602969691590217,
+       0.3551270590402188,
+       0.14876902363637262
+      ],
+      "0": [
+       0.34073213091645427,
+       0.16208418336430833,
+       0.33680021447920394,
+       0.16038347124003327
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 270,
+      "products_checks_counted": 2,
+      "seconds_replay": 54.92252472229302,
+      "seconds_checks": 0.4310855846852064,
+      "stats": {}
+     }
+    },
+    "sep2": {
+     "seconds": 55.450469475239515,
+     "products": 272,
+     "products_returned": 274,
+     "products_without_refinement": 272,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 420804096,
+     "estimates": [
+      3.0376851366972065e-08,
+      8.319073071049278e-07
+     ],
+     "residuals": [
+      3.037685123835517e-08,
+      8.319073069789547e-07
+     ],
+     "energies": [
+      0.21927470519507297,
+      0.23215326771717598
+     ],
+     "overlaps": {
+      "0-1": 5.272762429569e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3500742204075066,
+       0.14602969691590217,
+       0.3551270590402188,
+       0.14876902363637262
+      ],
+      "0": [
+       0.34073213091645427,
+       0.16208418336430833,
+       0.33680021447920394,
+       0.16038347124003327
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 270,
+      "products_checks_counted": 2,
+      "seconds_replay": 55.03405203856528,
+      "seconds_checks": 0.415887501090765,
+      "stats": {}
+     }
+    },
+    "joint_device": {
+     "seconds": 27.968054071068764,
+     "products": 137,
+     "products_returned": 137,
+     "products_without_refinement": 137,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 426670080,
+     "estimates": [
+      3.0376851366972065e-08,
+      8.319073071049278e-07
+     ],
+     "residuals": [
+      3.037685123835517e-08,
+      8.319073069789547e-07
+     ],
+     "energies": [
+      0.21927470519507297,
+      0.23215326771717598
+     ],
+     "overlaps": {
+      "0-1": 5.272762429569e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3500742204075066,
+       0.14602969691590217,
+       0.3551270590402188,
+       0.14876902363637262
+      ],
+      "0": [
+       0.34073213091645427,
+       0.16208418336430833,
+       0.33680021447920394,
+       0.16038347124003327
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 135,
+      "products_checks_counted": 2,
+      "seconds_replay": 27.5396323017776,
+      "seconds_checks": 0.42791619151830673,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.0,
+       "seconds_accumulate": 0.0,
+       "chunk_elements": 366618
+      }
+     }
+    },
+    "joint_host_overlap": {
+     "seconds": 27.995773451402783,
+     "products": 137,
+     "products_returned": 137,
+     "products_without_refinement": 137,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 414938112,
+     "estimates": [
+      3.0376851366972065e-08,
+      8.319073071049278e-07
+     ],
+     "residuals": [
+      3.037685122388222e-08,
+      8.31907306985026e-07
+     ],
+     "energies": [
+      0.219274705195073,
+      0.23215326771717593
+     ],
+     "overlaps": {
+      "0-1": 5.272903997019989e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3500742204075066,
+       0.1460296969159022,
+       0.3551270590402188,
+       0.14876902363637262
+      ],
+      "0": [
+       0.3407321309164543,
+       0.16208418336430833,
+       0.33680021447920394,
+       0.1603834712400333
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 135,
+      "products_checks_counted": 2,
+      "seconds_replay": 27.57375017553568,
+      "seconds_checks": 0.42149594612419605,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.002557937055826187,
+       "seconds_copy": 0.023196032091975217,
+       "seconds_accumulate": 0.25270869582891464,
+       "chunk_elements": 366618
+      }
+     }
+    },
+    "joint_host_sync": {
+     "seconds": 28.271162439137697,
+     "products": 137,
+     "products_returned": 137,
+     "products_without_refinement": 137,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 414938112,
+     "estimates": [
+      3.0376851366972065e-08,
+      8.319073071049278e-07
+     ],
+     "residuals": [
+      3.037685122388222e-08,
+      8.31907306985026e-07
+     ],
+     "energies": [
+      0.219274705195073,
+      0.23215326771717593
+     ],
+     "overlaps": {
+      "0-1": 5.272903997019989e-13
+     },
+     "layer_weights": {
+      "1": [
+       0.3500742204075066,
+       0.1460296969159022,
+       0.3551270590402188,
+       0.14876902363637262
+      ],
+      "0": [
+       0.3407321309164543,
+       0.16208418336430833,
+       0.33680021447920394,
+       0.1603834712400333
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": false,
+      "products_replay_counted": 135,
+      "products_checks_counted": 2,
+      "seconds_replay": 27.849301850423217,
+      "seconds_checks": 0.42135013826191425,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.018136319890618334,
+       "seconds_accumulate": 0.24358302354812622,
+       "chunk_elements": 366618
+      }
+     }
+    }
+   },
+   "levels": [
+    0.21927470519507636,
+    0.23215326771717498
+   ],
+   "steps": 136,
+   "seconds_solve": 25.18487329594791,
+   "products_solve": 136,
+   "reproducibility_floor": 0.0
+  },
+  {
+   "case": "D",
+   "p": 0.0,
+   "k": 3,
+   "n": 366618,
+   "variants": {
+    "sep1": {
+     "seconds": 12.554858414456248,
+     "products": 408,
+     "products_returned": 411,
+     "products_without_refinement": 408,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 320406016,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07,
+      2.480911127850939e-07
+     ],
+     "residuals": [
+      3.339173073527708e-07,
+      8.597934081576096e-07,
+      2.4809111257106723e-07
+     ],
+     "energies": [
+      0.21396597012829666,
+      0.21515544015825958,
+      0.23336484545272226
+     ],
+     "overlaps": {
+      "1-2": 2.578492974691926e-14,
+      "0-1": 5.591855103959098e-13,
+      "0-2": 4.3076653355456074e-14
+     },
+     "layer_weights": {
+      "1": [
+       0.33776477087645174,
+       0.16410571712214134,
+       0.3349743616380415,
+       0.1631551503633658
+      ],
+      "2": [
+       0.35331276420548413,
+       0.1437465114038784,
+       0.3573579271413042,
+       0.14558279724933318
+      ],
+      "0": [
+       0.4028024966030368,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 405,
+      "products_checks_counted": 3,
+      "seconds_replay": 12.459425216540694,
+      "seconds_checks": 0.094999885186553,
+      "stats": {}
+     }
+    },
+    "sep2": {
+     "seconds": 12.582018040120602,
+     "products": 408,
+     "products_returned": 411,
+     "products_without_refinement": 408,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 320406016,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07,
+      2.480911127850939e-07
+     ],
+     "residuals": [
+      3.339173073527708e-07,
+      8.597934081576096e-07,
+      2.4809111257106723e-07
+     ],
+     "energies": [
+      0.21396597012829666,
+      0.21515544015825958,
+      0.23336484545272226
+     ],
+     "overlaps": {
+      "1-2": 2.578492974691926e-14,
+      "0-1": 5.591855103959098e-13,
+      "0-2": 4.3076653355456074e-14
+     },
+     "layer_weights": {
+      "1": [
+       0.33776477087645174,
+       0.16410571712214134,
+       0.3349743616380415,
+       0.1631551503633658
+      ],
+      "2": [
+       0.35331276420548413,
+       0.1437465114038784,
+       0.3573579271413042,
+       0.14558279724933318
+      ],
+      "0": [
+       0.4028024966030368,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "separate",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 405,
+      "products_checks_counted": 3,
+      "seconds_replay": 12.485703021287918,
+      "seconds_checks": 0.09587343968451023,
+      "stats": {}
+     }
+    },
+    "joint_device": {
+     "seconds": 4.265630701556802,
+     "products": 138,
+     "products_returned": 138,
+     "products_without_refinement": 138,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 326272512,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07,
+      2.480911127850939e-07
+     ],
+     "residuals": [
+      3.339173073527708e-07,
+      8.597934081576096e-07,
+      2.4809111257106723e-07
+     ],
+     "energies": [
+      0.21396597012829666,
+      0.21515544015825958,
+      0.23336484545272226
+     ],
+     "overlaps": {
+      "1-2": 2.578492974691926e-14,
+      "0-1": 5.591855103959098e-13,
+      "0-2": 4.3076653355456074e-14
+     },
+     "layer_weights": {
+      "1": [
+       0.33776477087645174,
+       0.16410571712214134,
+       0.3349743616380415,
+       0.1631551503633658
+      ],
+      "2": [
+       0.35331276420548413,
+       0.1437465114038784,
+       0.3573579271413042,
+       0.14558279724933318
+      ],
+      "0": [
+       0.4028024966030368,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": false,
+      "overlap": false,
+      "products_replay_counted": 135,
+      "products_checks_counted": 3,
+      "seconds_replay": 4.155914599075913,
+      "seconds_checks": 0.10929011553525925,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.0,
+       "seconds_accumulate": 0.0,
+       "chunk_elements": 366618
+      }
+     }
+    },
+    "joint_host_overlap": {
+     "seconds": 4.302429856732488,
+     "products": 138,
+     "products_returned": 138,
+     "products_without_refinement": 138,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 317472768,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07,
+      2.480911127850939e-07
+     ],
+     "residuals": [
+      3.339173073468227e-07,
+      8.597934081563535e-07,
+      2.4809111257409416e-07
+     ],
+     "energies": [
+      0.2139659701282967,
+      0.21515544015825966,
+      0.23336484545272224
+     ],
+     "overlaps": {
+      "1-2": 2.581268532253489e-14,
+      "0-1": 5.591839925128683e-13,
+      "0-2": 4.3076653355456074e-14
+     },
+     "layer_weights": {
+      "1": [
+       0.3377647708764516,
+       0.16410571712214125,
+       0.33497436163804145,
+       0.16315515036336578
+      ],
+      "2": [
+       0.35331276420548413,
+       0.1437465114038784,
+       0.35735792714130415,
+       0.14558279724933318
+      ],
+      "0": [
+       0.40280249660303685,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 135,
+      "products_checks_counted": 3,
+      "seconds_replay": 4.198125606402755,
+      "seconds_checks": 0.1038720291107893,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.002050936222076416,
+       "seconds_copy": 0.011553311966359614,
+       "seconds_accumulate": 0.18762078508734703,
+       "chunk_elements": 366618
+      }
+     }
+    },
+    "joint_host_sync": {
+     "seconds": 4.451137764379382,
+     "products": 138,
+     "products_returned": 138,
+     "products_without_refinement": 138,
+     "refinement_products": 0,
+     "run_changed": false,
+     "peak_in_use_bytes": 317472768,
+     "estimates": [
+      3.339173074572681e-07,
+      8.597934081407847e-07,
+      2.480911127850939e-07
+     ],
+     "residuals": [
+      3.339173073468227e-07,
+      8.597934081563535e-07,
+      2.4809111257409416e-07
+     ],
+     "energies": [
+      0.2139659701282967,
+      0.21515544015825966,
+      0.23336484545272224
+     ],
+     "overlaps": {
+      "1-2": 2.581268532253489e-14,
+      "0-1": 5.591839925128683e-13,
+      "0-2": 4.3076653355456074e-14
+     },
+     "layer_weights": {
+      "1": [
+       0.3377647708764516,
+       0.16410571712214125,
+       0.33497436163804145,
+       0.16315515036336578
+      ],
+      "2": [
+       0.35331276420548413,
+       0.1437465114038784,
+       0.35735792714130415,
+       0.14558279724933318
+      ],
+      "0": [
+       0.40280249660303685,
+       0.09740786686157152,
+       0.4002846715760239,
+       0.09950496495936782
+      ]
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": false,
+      "products_replay_counted": 135,
+      "products_checks_counted": 3,
+      "seconds_replay": 4.347365912050009,
+      "seconds_checks": 0.10334277153015137,
+      "stats": {
+       "steps": 136,
+       "seconds_wait": 0.0,
+       "seconds_copy": 0.010330304011702533,
+       "seconds_accumulate": 0.16915911994874477,
+       "chunk_elements": 366618
+      }
+     }
+    }
+   },
+   "levels": [
+    0.21396597012830154,
+    0.2151554401582632,
+    0.2333648454527275
+   ],
+   "steps": 136,
+   "seconds_solve": 3.958764512091875,
+   "products_solve": 136,
+   "reproducibility_floor": 0.0
+  }
+ ],
+ "checks": [
+  {
+   "name": "A sep1 counted products",
+   "passed": true,
+   "counted": 272,
+   "expected_without_refinement": 272,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "A sep1 replay count",
+   "passed": true
+  },
+  {
+   "name": "A sep2 counted products",
+   "passed": true,
+   "counted": 272,
+   "expected_without_refinement": 272,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "A sep2 replay count",
+   "passed": true
+  },
+  {
+   "name": "A joint_device counted products",
+   "passed": true,
+   "counted": 137,
+   "expected_without_refinement": 137,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "A joint_device replay count",
+   "passed": true
+  },
+  {
+   "name": "A joint_host_overlap counted products",
+   "passed": true,
+   "counted": 137,
+   "expected_without_refinement": 137,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "A joint_host_overlap replay count",
+   "passed": true
+  },
+  {
+   "name": "A joint_host_sync counted products",
+   "passed": true,
+   "counted": 137,
+   "expected_without_refinement": 137,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "A joint_host_sync replay count",
+   "passed": true
+  },
+  {
+   "name": "A joint_device vector 0",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "A joint_device residual 0",
+   "passed": true,
+   "residual": 3.339173073527708e-07,
+   "baseline": 3.339173073527708e-07
+  },
+  {
+   "name": "A joint_device Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.21396597012829666,
+   "baseline": 0.21396597012829666
+  },
+  {
+   "name": "A joint_device layer weights 0",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "A joint_device vector 1",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "A joint_device residual 1",
+   "passed": true,
+   "residual": 8.597934081576096e-07,
+   "baseline": 8.597934081576096e-07
+  },
+  {
+   "name": "A joint_device Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.21515544015825958,
+   "baseline": 0.21515544015825958
+  },
+  {
+   "name": "A joint_device layer weights 1",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "A joint_device overlaps",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "A joint_host_overlap vector 0",
+   "passed": true,
+   "relative": 1.9584759018681802e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "A joint_host_overlap residual 0",
+   "passed": true,
+   "residual": 3.339173073468227e-07,
+   "baseline": 3.339173073527708e-07
+  },
+  {
+   "name": "A joint_host_overlap Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.2139659701282967,
+   "baseline": 0.21396597012829666
+  },
+  {
+   "name": "A joint_host_overlap layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "A joint_host_overlap vector 1",
+   "passed": true,
+   "relative": 2.1926280009286476e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "A joint_host_overlap residual 1",
+   "passed": true,
+   "residual": 8.597934081563535e-07,
+   "baseline": 8.597934081576096e-07
+  },
+  {
+   "name": "A joint_host_overlap Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.21515544015825966,
+   "baseline": 0.21515544015825958
+  },
+  {
+   "name": "A joint_host_overlap layer weights 1",
+   "passed": true,
+   "max_difference": 1.1102230246251565e-16
+  },
+  {
+   "name": "A joint_host_overlap overlaps",
+   "passed": true,
+   "max_difference": 1.5178830414797062e-18
+  },
+  {
+   "name": "A joint_host_sync vector 0",
+   "passed": true,
+   "relative": 1.9584759018681802e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "A joint_host_sync residual 0",
+   "passed": true,
+   "residual": 3.339173073468227e-07,
+   "baseline": 3.339173073527708e-07
+  },
+  {
+   "name": "A joint_host_sync Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.2139659701282967,
+   "baseline": 0.21396597012829666
+  },
+  {
+   "name": "A joint_host_sync layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "A joint_host_sync vector 1",
+   "passed": true,
+   "relative": 2.1926280009286476e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "A joint_host_sync residual 1",
+   "passed": true,
+   "residual": 8.597934081563535e-07,
+   "baseline": 8.597934081576096e-07
+  },
+  {
+   "name": "A joint_host_sync Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.21515544015825966,
+   "baseline": 0.21515544015825958
+  },
+  {
+   "name": "A joint_host_sync layer weights 1",
+   "passed": true,
+   "max_difference": 1.1102230246251565e-16
+  },
+  {
+   "name": "A joint_host_sync overlaps",
+   "passed": true,
+   "max_difference": 1.5178830414797062e-18
+  },
+  {
+   "name": "A host overlap vs sync bitwise 0",
+   "passed": true
+  },
+  {
+   "name": "A host overlap vs sync bitwise 1",
+   "passed": true
+  },
+  {
+   "name": "A host device peak",
+   "passed": true,
+   "joint_host_bytes": 317472768,
+   "separate_bytes": 320406016
+  },
+  {
+   "name": "A API 1-D vs one-column device replay",
+   "passed": true,
+   "relative": 0.0
+  },
+  {
+   "name": "A API supplied lowest Ritz vector",
+   "passed": true,
+   "energy_supplied": 0.2139659701282967,
+   "energy_original": 0.21396597012829666,
+   "residual_supplied": 3.339173073067127e-07,
+   "residual_original": 3.339173073527708e-07,
+   "relative": 4.160092610375475e-13,
+   "bound": 1e-12,
+   "products_supplied": 1,
+   "products_original": 136
+  },
+  {
+   "name": "A API forced refinement",
+   "passed": true,
+   "products": 33,
+   "energy": 0.21396597012825833,
+   "residual": 1.6830349469803404e-07,
+   "estimate": 3.339173074572681e-07,
+   "limit": 3.3391730745726808e-06
+  },
+  {
+   "name": "A API worker exception and shutdown",
+   "passed": true,
+   "seconds": 0.006105352193117142,
+   "live_workers": [],
+   "error": "joint replay injected accumulation failure",
+   "type": "RuntimeError"
+  },
+  {
+   "name": "B uses several slab label ranges",
+   "passed": true
+  },
+  {
+   "name": "B sep1 counted products",
+   "passed": true,
+   "counted": 348,
+   "expected_without_refinement": 348,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "B sep1 replay count",
+   "passed": true
+  },
+  {
+   "name": "B sep2 counted products",
+   "passed": true,
+   "counted": 348,
+   "expected_without_refinement": 348,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "B sep2 replay count",
+   "passed": true
+  },
+  {
+   "name": "B joint_device counted products",
+   "passed": true,
+   "counted": 175,
+   "expected_without_refinement": 175,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "B joint_device replay count",
+   "passed": true
+  },
+  {
+   "name": "B joint_host_overlap counted products",
+   "passed": true,
+   "counted": 175,
+   "expected_without_refinement": 175,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "B joint_host_overlap replay count",
+   "passed": true
+  },
+  {
+   "name": "B joint_host_sync counted products",
+   "passed": true,
+   "counted": 175,
+   "expected_without_refinement": 175,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "B joint_host_sync replay count",
+   "passed": true
+  },
+  {
+   "name": "B joint_device vector 0",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "B joint_device residual 0",
+   "passed": true,
+   "residual": 4.5347292935144237e-07,
+   "baseline": 4.5347292935144237e-07
+  },
+  {
+   "name": "B joint_device Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.1993418721402787,
+   "baseline": 0.1993418721402787
+  },
+  {
+   "name": "B joint_device layer weights 0",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "B joint_device vector 1",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "B joint_device residual 1",
+   "passed": true,
+   "residual": 1.0624690318025516e-06,
+   "baseline": 1.0624690318025516e-06
+  },
+  {
+   "name": "B joint_device Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.1994402622296772,
+   "baseline": 0.1994402622296772
+  },
+  {
+   "name": "B joint_device layer weights 1",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "B joint_device overlaps",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "B joint_host_overlap vector 0",
+   "passed": true,
+   "relative": 1.821948270574854e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "B joint_host_overlap residual 0",
+   "passed": true,
+   "residual": 4.5347292936156743e-07,
+   "baseline": 4.5347292935144237e-07
+  },
+  {
+   "name": "B joint_host_overlap Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.19934187214027868,
+   "baseline": 0.1993418721402787
+  },
+  {
+   "name": "B joint_host_overlap layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "B joint_host_overlap vector 1",
+   "passed": true,
+   "relative": 1.6846749433046655e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "B joint_host_overlap residual 1",
+   "passed": true,
+   "residual": 1.0624690317994587e-06,
+   "baseline": 1.0624690318025516e-06
+  },
+  {
+   "name": "B joint_host_overlap Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.19944026222967723,
+   "baseline": 0.1994402622296772
+  },
+  {
+   "name": "B joint_host_overlap layer weights 1",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "B joint_host_overlap overlaps",
+   "passed": true,
+   "max_difference": 3.469446951953614e-18
+  },
+  {
+   "name": "B joint_host_sync vector 0",
+   "passed": true,
+   "relative": 1.821948270574854e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "B joint_host_sync residual 0",
+   "passed": true,
+   "residual": 4.5347292936156743e-07,
+   "baseline": 4.5347292935144237e-07
+  },
+  {
+   "name": "B joint_host_sync Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.19934187214027868,
+   "baseline": 0.1993418721402787
+  },
+  {
+   "name": "B joint_host_sync layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "B joint_host_sync vector 1",
+   "passed": true,
+   "relative": 1.6846749433046655e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "B joint_host_sync residual 1",
+   "passed": true,
+   "residual": 1.0624690317994587e-06,
+   "baseline": 1.0624690318025516e-06
+  },
+  {
+   "name": "B joint_host_sync Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.19944026222967723,
+   "baseline": 0.1994402622296772
+  },
+  {
+   "name": "B joint_host_sync layer weights 1",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "B joint_host_sync overlaps",
+   "passed": true,
+   "max_difference": 3.469446951953614e-18
+  },
+  {
+   "name": "B host overlap vs sync bitwise 0",
+   "passed": true
+  },
+  {
+   "name": "B host overlap vs sync bitwise 1",
+   "passed": true
+  },
+  {
+   "name": "B host device peak",
+   "passed": true,
+   "joint_host_bytes": 521263616,
+   "separate_bytes": 562585600
+  },
+  {
+   "name": "C sep1 counted products",
+   "passed": true,
+   "counted": 272,
+   "expected_without_refinement": 272,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "C sep1 replay count",
+   "passed": true
+  },
+  {
+   "name": "C sep2 counted products",
+   "passed": true,
+   "counted": 272,
+   "expected_without_refinement": 272,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "C sep2 replay count",
+   "passed": true
+  },
+  {
+   "name": "C joint_device counted products",
+   "passed": true,
+   "counted": 137,
+   "expected_without_refinement": 137,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "C joint_device replay count",
+   "passed": true
+  },
+  {
+   "name": "C joint_host_overlap counted products",
+   "passed": true,
+   "counted": 137,
+   "expected_without_refinement": 137,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "C joint_host_overlap replay count",
+   "passed": true
+  },
+  {
+   "name": "C joint_host_sync counted products",
+   "passed": true,
+   "counted": 137,
+   "expected_without_refinement": 137,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "C joint_host_sync replay count",
+   "passed": true
+  },
+  {
+   "name": "C joint_device vector 0",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "C joint_device residual 0",
+   "passed": true,
+   "residual": 3.037685123835517e-08,
+   "baseline": 3.037685123835517e-08
+  },
+  {
+   "name": "C joint_device Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.21927470519507297,
+   "baseline": 0.21927470519507297
+  },
+  {
+   "name": "C joint_device layer weights 0",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "C joint_device vector 1",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "C joint_device residual 1",
+   "passed": true,
+   "residual": 8.319073069789547e-07,
+   "baseline": 8.319073069789547e-07
+  },
+  {
+   "name": "C joint_device Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.23215326771717598,
+   "baseline": 0.23215326771717598
+  },
+  {
+   "name": "C joint_device layer weights 1",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "C joint_device overlaps",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "C joint_host_overlap vector 0",
+   "passed": true,
+   "relative": 1.7399626731933618e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "C joint_host_overlap residual 0",
+   "passed": true,
+   "residual": 3.037685122388222e-08,
+   "baseline": 3.037685123835517e-08
+  },
+  {
+   "name": "C joint_host_overlap Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.219274705195073,
+   "baseline": 0.21927470519507297
+  },
+  {
+   "name": "C joint_host_overlap layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "C joint_host_overlap vector 1",
+   "passed": true,
+   "relative": 1.8715376955703836e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "C joint_host_overlap residual 1",
+   "passed": true,
+   "residual": 8.31907306985026e-07,
+   "baseline": 8.319073069789547e-07
+  },
+  {
+   "name": "C joint_host_overlap Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.23215326771717593,
+   "baseline": 0.23215326771717598
+  },
+  {
+   "name": "C joint_host_overlap layer weights 1",
+   "passed": true,
+   "max_difference": 2.7755575615628914e-17
+  },
+  {
+   "name": "C joint_host_overlap overlaps",
+   "passed": true,
+   "max_difference": 1.4156745098891615e-17
+  },
+  {
+   "name": "C joint_host_sync vector 0",
+   "passed": true,
+   "relative": 1.7399626731933618e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "C joint_host_sync residual 0",
+   "passed": true,
+   "residual": 3.037685122388222e-08,
+   "baseline": 3.037685123835517e-08
+  },
+  {
+   "name": "C joint_host_sync Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.219274705195073,
+   "baseline": 0.21927470519507297
+  },
+  {
+   "name": "C joint_host_sync layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "C joint_host_sync vector 1",
+   "passed": true,
+   "relative": 1.8715376955703836e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "C joint_host_sync residual 1",
+   "passed": true,
+   "residual": 8.31907306985026e-07,
+   "baseline": 8.319073069789547e-07
+  },
+  {
+   "name": "C joint_host_sync Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.23215326771717593,
+   "baseline": 0.23215326771717598
+  },
+  {
+   "name": "C joint_host_sync layer weights 1",
+   "passed": true,
+   "max_difference": 2.7755575615628914e-17
+  },
+  {
+   "name": "C joint_host_sync overlaps",
+   "passed": true,
+   "max_difference": 1.4156745098891615e-17
+  },
+  {
+   "name": "C host overlap vs sync bitwise 0",
+   "passed": true
+  },
+  {
+   "name": "C host overlap vs sync bitwise 1",
+   "passed": true
+  },
+  {
+   "name": "C host device peak",
+   "passed": true,
+   "joint_host_bytes": 414938112,
+   "separate_bytes": 420804096
+  },
+  {
+   "name": "D sep1 counted products",
+   "passed": true,
+   "counted": 408,
+   "expected_without_refinement": 408,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "D sep1 replay count",
+   "passed": true
+  },
+  {
+   "name": "D sep2 counted products",
+   "passed": true,
+   "counted": 408,
+   "expected_without_refinement": 408,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "D sep2 replay count",
+   "passed": true
+  },
+  {
+   "name": "D joint_device counted products",
+   "passed": true,
+   "counted": 138,
+   "expected_without_refinement": 138,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "D joint_device replay count",
+   "passed": true
+  },
+  {
+   "name": "D joint_host_overlap counted products",
+   "passed": true,
+   "counted": 138,
+   "expected_without_refinement": 138,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "D joint_host_overlap replay count",
+   "passed": true
+  },
+  {
+   "name": "D joint_host_sync counted products",
+   "passed": true,
+   "counted": 138,
+   "expected_without_refinement": 138,
+   "refinement_products": 0,
+   "refinement_ran": false
+  },
+  {
+   "name": "D joint_host_sync replay count",
+   "passed": true
+  },
+  {
+   "name": "D joint_device vector 0",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "D joint_device residual 0",
+   "passed": true,
+   "residual": 3.339173073527708e-07,
+   "baseline": 3.339173073527708e-07
+  },
+  {
+   "name": "D joint_device Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.21396597012829666,
+   "baseline": 0.21396597012829666
+  },
+  {
+   "name": "D joint_device layer weights 0",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "D joint_device vector 1",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "D joint_device residual 1",
+   "passed": true,
+   "residual": 8.597934081576096e-07,
+   "baseline": 8.597934081576096e-07
+  },
+  {
+   "name": "D joint_device Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.21515544015825958,
+   "baseline": 0.21515544015825958
+  },
+  {
+   "name": "D joint_device layer weights 1",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "D joint_device vector 2",
+   "passed": true,
+   "relative": 0.0,
+   "bound": 1e-14,
+   "bitwise": true
+  },
+  {
+   "name": "D joint_device residual 2",
+   "passed": true,
+   "residual": 2.4809111257106723e-07,
+   "baseline": 2.4809111257106723e-07
+  },
+  {
+   "name": "D joint_device Rayleigh energy 2",
+   "passed": true,
+   "energy": 0.23336484545272226,
+   "baseline": 0.23336484545272226
+  },
+  {
+   "name": "D joint_device layer weights 2",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "D joint_device overlaps",
+   "passed": true,
+   "max_difference": 0.0
+  },
+  {
+   "name": "D joint_host_overlap vector 0",
+   "passed": true,
+   "relative": 1.9584759018681802e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "D joint_host_overlap residual 0",
+   "passed": true,
+   "residual": 3.339173073468227e-07,
+   "baseline": 3.339173073527708e-07
+  },
+  {
+   "name": "D joint_host_overlap Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.2139659701282967,
+   "baseline": 0.21396597012829666
+  },
+  {
+   "name": "D joint_host_overlap layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "D joint_host_overlap vector 1",
+   "passed": true,
+   "relative": 2.1926280009286476e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "D joint_host_overlap residual 1",
+   "passed": true,
+   "residual": 8.597934081563535e-07,
+   "baseline": 8.597934081576096e-07
+  },
+  {
+   "name": "D joint_host_overlap Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.21515544015825966,
+   "baseline": 0.21515544015825958
+  },
+  {
+   "name": "D joint_host_overlap layer weights 1",
+   "passed": true,
+   "max_difference": 1.1102230246251565e-16
+  },
+  {
+   "name": "D joint_host_overlap vector 2",
+   "passed": true,
+   "relative": 1.6457350676296089e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "D joint_host_overlap residual 2",
+   "passed": true,
+   "residual": 2.4809111257409416e-07,
+   "baseline": 2.4809111257106723e-07
+  },
+  {
+   "name": "D joint_host_overlap Rayleigh energy 2",
+   "passed": true,
+   "energy": 0.23336484545272224,
+   "baseline": 0.23336484545272226
+  },
+  {
+   "name": "D joint_host_overlap layer weights 2",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "D joint_host_overlap overlaps",
+   "passed": true,
+   "max_difference": 2.7755575615628914e-17
+  },
+  {
+   "name": "D joint_host_sync vector 0",
+   "passed": true,
+   "relative": 1.9584759018681802e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "D joint_host_sync residual 0",
+   "passed": true,
+   "residual": 3.339173073468227e-07,
+   "baseline": 3.339173073527708e-07
+  },
+  {
+   "name": "D joint_host_sync Rayleigh energy 0",
+   "passed": true,
+   "energy": 0.2139659701282967,
+   "baseline": 0.21396597012829666
+  },
+  {
+   "name": "D joint_host_sync layer weights 0",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "D joint_host_sync vector 1",
+   "passed": true,
+   "relative": 2.1926280009286476e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "D joint_host_sync residual 1",
+   "passed": true,
+   "residual": 8.597934081563535e-07,
+   "baseline": 8.597934081576096e-07
+  },
+  {
+   "name": "D joint_host_sync Rayleigh energy 1",
+   "passed": true,
+   "energy": 0.21515544015825966,
+   "baseline": 0.21515544015825958
+  },
+  {
+   "name": "D joint_host_sync layer weights 1",
+   "passed": true,
+   "max_difference": 1.1102230246251565e-16
+  },
+  {
+   "name": "D joint_host_sync vector 2",
+   "passed": true,
+   "relative": 1.6457350676296089e-16,
+   "bound": 1e-12,
+   "bitwise": false
+  },
+  {
+   "name": "D joint_host_sync residual 2",
+   "passed": true,
+   "residual": 2.4809111257409416e-07,
+   "baseline": 2.4809111257106723e-07
+  },
+  {
+   "name": "D joint_host_sync Rayleigh energy 2",
+   "passed": true,
+   "energy": 0.23336484545272224,
+   "baseline": 0.23336484545272226
+  },
+  {
+   "name": "D joint_host_sync layer weights 2",
+   "passed": true,
+   "max_difference": 5.551115123125783e-17
+  },
+  {
+   "name": "D joint_host_sync overlaps",
+   "passed": true,
+   "max_difference": 2.7755575615628914e-17
+  },
+  {
+   "name": "D host overlap vs sync bitwise 0",
+   "passed": true
+  },
+  {
+   "name": "D host overlap vs sync bitwise 1",
+   "passed": true
+  },
+  {
+   "name": "D host overlap vs sync bitwise 2",
+   "passed": true
+  },
+  {
+   "name": "D host device peak",
+   "passed": true,
+   "joint_host_bytes": 317472768,
+   "separate_bytes": 320406016
+  }
+ ],
+ "energy_per_spin": -0.43672009937192496,
+ "energy_per_spin_merged": -0.4367200993719247
+}

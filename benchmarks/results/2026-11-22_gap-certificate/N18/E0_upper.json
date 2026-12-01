@@ -1,0 +1,21 @@
+{
+ "problem": "N18_upper_S23_V123_j3.pkl",
+ "what": "energy",
+ "value": "+1",
+ "nseen": 3111,
+ "max_block": 148,
+ "gpu": true,
+ "status": "maxit",
+ "bound": -6.446203174695678,
+ "estimate": -6.446199431519819,
+ "iters": 149,
+ "pinf": 7.660480521056693e-09,
+ "dinf": 5.794963798496769e-16,
+ "solve_seconds": 32.886029958724976,
+ "cert": "${SCRATCH}/gapcert/results/N18/E0_upper.npz",
+ "float_bound": -6.444942307605683,
+ "float_slack": 0.0012608670964291643,
+ "total_seconds": 182.67790484428406,
+ "peak_rss_gb": 28.983484,
+ "gpu_peak_gb": 5.850297344
+}

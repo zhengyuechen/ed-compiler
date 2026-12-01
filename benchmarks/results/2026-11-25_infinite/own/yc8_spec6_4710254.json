@@ -1,0 +1,176 @@
+{
+ "lattice": "infinite kagome cylinder YC8",
+ "device": "NVIDIA H100 80GB HBM3",
+ "spins_per_cell": 24,
+ "rings_of_the_finite_cylinder": 7,
+ "stages": [
+  {
+   "D": 1200,
+   "converged": true,
+   "start": "grown",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.438280487971058,
+     "error": 1.2802310263590028e-07,
+     "iterations": 1500
+    }
+   ],
+   "bond_dimensions": [
+    1238,
+    1225,
+    1208,
+    1220
+   ],
+   "sectors": [
+    24,
+    20,
+    20,
+    20
+   ],
+   "E_per_spin": -0.438280487971058,
+   "E_per_spin_from_bonds": -0.43828048784626267,
+   "classes": {
+    "ring 0 / +": -0.21621764016847417,
+    "ring 0 / -": -0.21579753303111066,
+    "0 > layer": -0.22062591478776397,
+    "layer > 1": -0.2206143142005261,
+    "ring 1 / -": -0.2161988425626087,
+    "ring 1 / +": -0.21612475926271454,
+    "1 > layer": -0.22058574554413718,
+    "layer > 0": -0.2208461014939066
+   },
+   "iterations": 1500,
+   "error": 1.2802310263590028e-07,
+   "seconds_finite": 0.02362622134387493,
+   "seconds_vumps": 4459.0186603982,
+   "seconds_per_iteration": 2.79606951684008,
+   "seconds_classes": 31.521071054041386,
+   "finite_energy": null,
+   "peak_device_gb": 27.814076900482178,
+   "peak_rss_gb": 19.633769989013672,
+   "excitations": [
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.17025315268627553,
+      0.17757889011248626
+     ],
+     "numbers": 33382704,
+     "seconds": 96.72219561226666,
+     "seconds_setup": 1.1015910729765892,
+     "applications": 289,
+     "worst_residual": 9.994998324396413e-13,
+     "peak_device_gb": 22.84371852874756,
+     "eigen_residuals": [
+      4.791280073150856e-10,
+      9.023571920466852e-08
+     ],
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.1817528468391588,
+      0.18191338265479468
+     ],
+     "numbers": 33382704,
+     "seconds": 94.83926148153841,
+     "seconds_setup": 0.0,
+     "applications": 285,
+     "worst_residual": 9.120096092607456e-13,
+     "peak_device_gb": 22.84371852874756,
+     "eigen_residuals": [
+      9.964928204950655e-08,
+      9.277483780461833e-08
+     ],
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.20118042661005872,
+      0.203246031319341
+     ],
+     "numbers": 33369621,
+     "seconds": 126.55900555662811,
+     "seconds_setup": 1.1222161557525396,
+     "applications": 365,
+     "worst_residual": 9.983758060857863e-13,
+     "peak_device_gb": 33.19116449356079,
+     "eigen_residuals": [
+      4.074917459490603e-08,
+      9.374509025840627e-08
+     ],
+     "P_over_pi": 0.5,
+     "screw_momenta_over_pi": [
+      0.25,
+      1.25
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 2,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.20340858593557318,
+      0.203810680039997
+     ],
+     "numbers": 33382666,
+     "seconds": 128.27725588157773,
+     "seconds_setup": 1.1269126497209072,
+     "applications": 393,
+     "worst_residual": 9.9806924182676e-13,
+     "peak_device_gb": 43.655428886413574,
+     "eigen_residuals": [
+      9.627772471943334e-08,
+      7.556111890332991e-08
+     ],
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 0,
+     "K": 2,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.05134011523985755,
+      0.05134631457852185
+     ],
+     "numbers": 36866244,
+     "seconds": 118.40347105823457,
+     "seconds_setup": 1.1583028137683868,
+     "applications": 300,
+     "worst_residual": 9.939994455546079e-13,
+     "peak_device_gb": 55.239702224731445,
+     "eigen_residuals": [
+      9.728797823443624e-08,
+      6.166073910227795e-08
+     ],
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 *.so
 .DS_Store
+*.egg-info/
+build/
+ci.json
+ci.log
+regression.json
+regression.log

@@ -1,0 +1,3927 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8_4707867/yc8_D120.pkl",
+ "c": 4,
+ "theta_over_pi": 0.0,
+ "D": 130,
+ "bond_dimensions": [
+  130,
+  122,
+  129,
+  129
+ ],
+ "seconds_model": 57.796380776911974,
+ "seconds_merge": 5.016789684072137,
+ "merged_isometry_error": 2.4424906541753444e-15,
+ "merged_gauge_error": 4.185673009582391e-09,
+ "shared_device_bytes": 18264576,
+ "checks": [
+  {
+   "name": "SoloLink construction and background bitwise vs 8f91b8b",
+   "passed": true
+  },
+  {
+   "name": "SoloLink apply 0",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "SoloLink apply 1",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "SoloLink apply 2",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "SoloLink levels",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "SoloLink true residuals",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 owned construction/background bitwise",
+   "passed": true
+  },
+  {
+   "name": "sequential rank 0 sliced RNG bitwise",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 apply 0",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 environment-only messages 0",
+   "passed": true,
+   "count": 27,
+   "bytes": 516496,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "sequential rank 0 apply 1",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 environment-only messages 1",
+   "passed": true,
+   "count": 27,
+   "bytes": 516496,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "sequential rank 0 apply 2",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 environment-only messages 2",
+   "passed": true,
+   "count": 27,
+   "bytes": 516496,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "sequential rank 0 levels (distributed dots sum two partial dots: bitwise not expected; 1e-11 relative)",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 1.2175175918415351e-14,
+   "error": 1.2175175918415351e-14,
+   "tolerance": 1e-11,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 true residuals at most twice the single-card ones",
+   "passed": true,
+   "residuals": [
+    4.53727682848782e-07,
+    1.0630659037979426e-06
+   ],
+   "single": [
+    4.5347292936156743e-07,
+    1.0624690317994587e-06
+   ]
+  },
+  {
+   "name": "sequential rank 0 overlaps",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.3860530606597448,
+   "error": 3.051350838667588e-12,
+   "tolerance": 1e-08,
+   "criterion": "absolute"
+  },
+  {
+   "name": "sequential rank 0 layer weights",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.428416914738257e-13,
+   "error": 2.428416914738257e-13,
+   "tolerance": 1e-06,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 0 resident below solo",
+   "passed": true,
+   "resident": 524089344,
+   "solo": 580025344
+  },
+  {
+   "name": "sequential rank 1 owned construction/background bitwise",
+   "passed": true
+  },
+  {
+   "name": "sequential rank 1 sliced RNG bitwise",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 1 apply 0",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 1 environment-only messages 0",
+   "passed": true,
+   "count": 30,
+   "bytes": 538000,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "sequential rank 1 apply 1",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 1 environment-only messages 1",
+   "passed": true,
+   "count": 30,
+   "bytes": 538000,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "sequential rank 1 apply 2",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 1 environment-only messages 2",
+   "passed": true,
+   "count": 30,
+   "bytes": 538000,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "sequential rank 1 levels (distributed dots sum two partial dots: bitwise not expected; 1e-11 relative)",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 1.2175175918415351e-14,
+   "error": 1.2175175918415351e-14,
+   "tolerance": 1e-11,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 1 true residuals at most twice the single-card ones",
+   "passed": true,
+   "residuals": [
+    4.53727682848782e-07,
+    1.0630659037979426e-06
+   ],
+   "single": [
+    4.5347292936156743e-07,
+    1.0624690317994587e-06
+   ]
+  },
+  {
+   "name": "sequential rank 1 overlaps",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.3860530606597448,
+   "error": 3.051350838667588e-12,
+   "tolerance": 1e-08,
+   "criterion": "absolute"
+  },
+  {
+   "name": "sequential rank 1 layer weights",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.428416914738257e-13,
+   "error": 2.428416914738257e-13,
+   "tolerance": 1e-06,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank 1 resident below solo",
+   "passed": true,
+   "resident": 524120064,
+   "solo": 580025344
+  },
+  {
+   "name": "sequential message plan 0",
+   "passed": true,
+   "count": 57,
+   "expected": 57,
+   "transfer_calls": 18
+  },
+  {
+   "name": "sequential message plan 1",
+   "passed": true,
+   "count": 57,
+   "expected": 57,
+   "transfer_calls": 18
+  },
+  {
+   "name": "sequential message plan 2",
+   "passed": true,
+   "count": 57,
+   "expected": 57,
+   "transfer_calls": 18
+  },
+  {
+   "name": "sequential rank levels",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "sequential rank residuals",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 owned construction/background bitwise",
+   "passed": true
+  },
+  {
+   "name": "interleaved rank 0 sliced RNG bitwise",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 apply 0",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 environment-only messages 0",
+   "passed": true,
+   "count": 27,
+   "bytes": 516496,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "interleaved rank 0 apply 1",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 environment-only messages 1",
+   "passed": true,
+   "count": 27,
+   "bytes": 516496,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "interleaved rank 0 apply 2",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 environment-only messages 2",
+   "passed": true,
+   "count": 27,
+   "bytes": 516496,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "interleaved rank 0 levels (distributed dots sum two partial dots: bitwise not expected; 1e-11 relative)",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 1.2175175918415351e-14,
+   "error": 1.2175175918415351e-14,
+   "tolerance": 1e-11,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 true residuals at most twice the single-card ones",
+   "passed": true,
+   "residuals": [
+    4.53727682848782e-07,
+    1.0630659037979426e-06
+   ],
+   "single": [
+    4.5347292936156743e-07,
+    1.0624690317994587e-06
+   ]
+  },
+  {
+   "name": "interleaved rank 0 overlaps",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.3860530606597448,
+   "error": 3.051350838667588e-12,
+   "tolerance": 1e-08,
+   "criterion": "absolute"
+  },
+  {
+   "name": "interleaved rank 0 layer weights",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.428416914738257e-13,
+   "error": 2.428416914738257e-13,
+   "tolerance": 1e-06,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 0 resident below solo",
+   "passed": true,
+   "resident": 524089344,
+   "solo": 580025344
+  },
+  {
+   "name": "interleaved rank 1 owned construction/background bitwise",
+   "passed": true
+  },
+  {
+   "name": "interleaved rank 1 sliced RNG bitwise",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 1 apply 0",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 1 environment-only messages 0",
+   "passed": true,
+   "count": 30,
+   "bytes": 538000,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "interleaved rank 1 apply 1",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 1 environment-only messages 1",
+   "passed": true,
+   "count": 30,
+   "bytes": 538000,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "interleaved rank 1 apply 2",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 1e-14,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 1 environment-only messages 2",
+   "passed": true,
+   "count": 30,
+   "bytes": 538000,
+   "largest": 108960,
+   "environment_max": 108960
+  },
+  {
+   "name": "interleaved rank 1 levels (distributed dots sum two partial dots: bitwise not expected; 1e-11 relative)",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 1.2175175918415351e-14,
+   "error": 1.2175175918415351e-14,
+   "tolerance": 1e-11,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 1 true residuals at most twice the single-card ones",
+   "passed": true,
+   "residuals": [
+    4.53727682848782e-07,
+    1.0630659037979426e-06
+   ],
+   "single": [
+    4.5347292936156743e-07,
+    1.0624690317994587e-06
+   ]
+  },
+  {
+   "name": "interleaved rank 1 overlaps",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.3860530606597448,
+   "error": 3.051350838667588e-12,
+   "tolerance": 1e-08,
+   "criterion": "absolute"
+  },
+  {
+   "name": "interleaved rank 1 layer weights",
+   "passed": true,
+   "bitwise": false,
+   "relative_error": 2.428416914738257e-13,
+   "error": 2.428416914738257e-13,
+   "tolerance": 1e-06,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank 1 resident below solo",
+   "passed": true,
+   "resident": 524120064,
+   "solo": 580025344
+  },
+  {
+   "name": "interleaved message plan 0",
+   "passed": true,
+   "count": 57,
+   "expected": 57,
+   "transfer_calls": 18
+  },
+  {
+   "name": "interleaved message plan 1",
+   "passed": true,
+   "count": 57,
+   "expected": 57,
+   "transfer_calls": 18
+  },
+  {
+   "name": "interleaved message plan 2",
+   "passed": true,
+   "count": 57,
+   "expected": 57,
+   "transfer_calls": 18
+  },
+  {
+   "name": "interleaved rank levels",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  },
+  {
+   "name": "interleaved rank residuals",
+   "passed": true,
+   "bitwise": true,
+   "relative_error": 0.0,
+   "error": 0.0,
+   "tolerance": 0,
+   "criterion": "relative"
+  }
+ ],
+ "schedules": {
+  "sequential": [
+   {
+    "rank": 0,
+    "resident": 524089344,
+    "overlaps": {
+     "0-1": 4.330178576816834e-12
+    },
+    "info": {
+     "seconds": 43.47849893942475,
+     "applications": 349,
+     "levels": [
+      {
+       "level": 0,
+       "applications": 349,
+       "residual": 4.53727682848782e-07,
+       "residual_estimate": 4.537276828317745e-07,
+       "residual_true": 4.53727682848782e-07
+      },
+      {
+       "level": 1,
+       "applications": 0,
+       "residual": 1.0630659037979426e-06,
+       "residual_estimate": 1.06306590370925e-06,
+       "residual_true": 1.0630659037979426e-06
+      }
+     ],
+     "worst_linear_residual": 7.092547759708942e-14,
+     "peak_gb": 0.017010211944580078,
+     "parameters": 2582615,
+     "lanczos_cycle": 2,
+     "products_solve": 174,
+     "products_replay": 175,
+     "replay": "joint",
+     "replay_host": true,
+     "seconds_solve": 21.191054958850145,
+     "seconds_residuals": 22.287386767566204,
+     "products_counted": {
+      "solve": 174,
+      "residuals": 175
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 21.235847983509302,
+      "seconds_checks": 0.9696879684925079,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.008800305426120758,
+       "seconds_copy": 0.1088470079302787,
+       "seconds_accumulate": 1.5142967943102121,
+       "chunk_elements": 2582615
+      }
+     },
+     "overlaps": {
+      "0-1": 4.330178576816834e-12
+     }
+    },
+    "products": [
+     {
+      "messages": 27,
+      "bytes": 516496,
+      "messages_per_product": 27.0,
+      "bytes_per_product": 516496.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "left.transfer:in0": {
+        "messages": 6,
+        "bytes": 39936,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 39936.0
+       },
+       "left.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.store:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.overlap:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.transfer:out0": {
+        "messages": 12,
+        "bytes": 77568,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 77568.0
+       },
+       "right.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out1": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out2": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.affine:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.overlap:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:out0",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.affine:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out1",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out2",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       }
+      ]
+     },
+     {
+      "messages": 27,
+      "bytes": 516496,
+      "messages_per_product": 27.0,
+      "bytes_per_product": 516496.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "left.transfer:in0": {
+        "messages": 6,
+        "bytes": 39936,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 39936.0
+       },
+       "left.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.store:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.overlap:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.transfer:out0": {
+        "messages": 12,
+        "bytes": 77568,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 77568.0
+       },
+       "right.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out1": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out2": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.affine:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.overlap:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:out0",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.affine:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out1",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out2",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       }
+      ]
+     },
+     {
+      "messages": 27,
+      "bytes": 516496,
+      "messages_per_product": 27.0,
+      "bytes_per_product": 516496.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "left.transfer:in0": {
+        "messages": 6,
+        "bytes": 39936,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 39936.0
+       },
+       "left.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.store:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.overlap:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.transfer:out0": {
+        "messages": 12,
+        "bytes": 77568,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 77568.0
+       },
+       "right.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out1": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out2": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.affine:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.overlap:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:out0",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.affine:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out1",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out2",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       }
+      ]
+     }
+    ],
+    "envmax": 108960,
+    "peak_in_use": 668924416,
+    "peak_pool": 904140800,
+    "solve_messages": {
+     "messages": 9423,
+     "bytes": 180257104,
+     "messages_per_product": 27.0,
+     "bytes_per_product": 516496.0,
+     "largest_message": 108960,
+     "by_block": {
+      "left.affine:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "left.affine:in1": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      },
+      "left.transfer:in0": {
+       "messages": 2094,
+       "bytes": 13937664,
+       "messages_per_product": 6.0,
+       "bytes_per_product": 39936.0
+      },
+      "left.store:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "left.store:in1": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      },
+      "right.overlap:out0": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "right.transfer:out0": {
+       "messages": 4188,
+       "bytes": 27071232,
+       "messages_per_product": 12.0,
+       "bytes_per_product": 77568.0
+      },
+      "right.open:out0": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      },
+      "right.affine:out0": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "right.affine:out1": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "right.affine:out2": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      }
+     }
+    }
+   },
+   {
+    "rank": 1,
+    "resident": 524120064,
+    "overlaps": {
+     "0-1": 4.330178576816834e-12
+    },
+    "info": {
+     "seconds": 43.455879831686616,
+     "applications": 349,
+     "levels": [
+      {
+       "level": 0,
+       "applications": 349,
+       "residual": 4.53727682848782e-07,
+       "residual_estimate": 4.537276828317745e-07,
+       "residual_true": 4.53727682848782e-07
+      },
+      {
+       "level": 1,
+       "applications": 0,
+       "residual": 1.0630659037979426e-06,
+       "residual_estimate": 1.06306590370925e-06,
+       "residual_true": 1.0630659037979426e-06
+      }
+     ],
+     "worst_linear_residual": 7.092547759708942e-14,
+     "peak_gb": 0.017010211944580078,
+     "parameters": 2582615,
+     "lanczos_cycle": 2,
+     "products_solve": 174,
+     "products_replay": 175,
+     "replay": "joint",
+     "replay_host": true,
+     "seconds_solve": 21.272819358855486,
+     "seconds_residuals": 22.182999504730105,
+     "products_counted": {
+      "solve": 174,
+      "residuals": 175
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 21.234295651316643,
+      "seconds_checks": 0.8820873871445656,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.008951110765337944,
+       "seconds_copy": 0.12595132791996003,
+       "seconds_accumulate": 1.4126148391515017,
+       "chunk_elements": 2582615
+      }
+     },
+     "overlaps": {
+      "0-1": 4.330178576816834e-12
+     }
+    },
+    "products": [
+     {
+      "messages": 30,
+      "bytes": 538000,
+      "messages_per_product": 30.0,
+      "bytes_per_product": 538000.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.affine:out1": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.transfer:out0": {
+        "messages": 6,
+        "bytes": 38784,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 38784.0
+       },
+       "right.overlap:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.transfer:in0": {
+        "messages": 12,
+        "bytes": 79872,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 79872.0
+       },
+       "right.open:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.open:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.open:out0",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "left.affine:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.affine:out1",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.overlap:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in2",
+        "peer": 0,
+        "bytes": 74184
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in2",
+        "peer": 0,
+        "bytes": 74184
+       }
+      ]
+     },
+     {
+      "messages": 30,
+      "bytes": 538000,
+      "messages_per_product": 30.0,
+      "bytes_per_product": 538000.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.affine:out1": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.transfer:out0": {
+        "messages": 6,
+        "bytes": 38784,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 38784.0
+       },
+       "right.overlap:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.transfer:in0": {
+        "messages": 12,
+        "bytes": 79872,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 79872.0
+       },
+       "right.open:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.open:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.open:out0",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "left.affine:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.affine:out1",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.overlap:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in2",
+        "peer": 0,
+        "bytes": 74184
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in2",
+        "peer": 0,
+        "bytes": 74184
+       }
+      ]
+     },
+     {
+      "messages": 30,
+      "bytes": 538000,
+      "messages_per_product": 30.0,
+      "bytes_per_product": 538000.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.affine:out1": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.transfer:out0": {
+        "messages": 6,
+        "bytes": 38784,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 38784.0
+       },
+       "right.overlap:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.transfer:in0": {
+        "messages": 12,
+        "bytes": 79872,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 79872.0
+       },
+       "right.open:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.open:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.open:out0",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "left.affine:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.affine:out1",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.overlap:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in2",
+        "peer": 0,
+        "bytes": 74184
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in2",
+        "peer": 0,
+        "bytes": 74184
+       }
+      ]
+     }
+    ],
+    "envmax": 108960,
+    "peak_in_use": 669042688,
+    "peak_pool": 904664576,
+    "solve_messages": {
+     "messages": 10470,
+     "bytes": 187762000,
+     "messages_per_product": 30.0,
+     "bytes_per_product": 538000.0,
+     "largest_message": 108960,
+     "by_block": {
+      "left.open:out0": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      },
+      "left.affine:out0": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "left.affine:out1": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      },
+      "left.transfer:out0": {
+       "messages": 2094,
+       "bytes": 13535616,
+       "messages_per_product": 6.0,
+       "bytes_per_product": 38784.0
+      },
+      "right.overlap:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.transfer:in0": {
+       "messages": 4188,
+       "bytes": 27875328,
+       "messages_per_product": 12.0,
+       "bytes_per_product": 79872.0
+      },
+      "right.open:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.open:in1": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.affine:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.affine:in1": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.affine:in2": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      },
+      "right.store:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.store:in1": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.store:in2": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      }
+     }
+    }
+   }
+  ],
+  "interleaved": [
+   {
+    "rank": 0,
+    "resident": 524089344,
+    "overlaps": {
+     "0-1": 4.330178576816834e-12
+    },
+    "info": {
+     "seconds": 39.19365004450083,
+     "applications": 349,
+     "levels": [
+      {
+       "level": 0,
+       "applications": 349,
+       "residual": 4.53727682848782e-07,
+       "residual_estimate": 4.537276828317745e-07,
+       "residual_true": 4.53727682848782e-07
+      },
+      {
+       "level": 1,
+       "applications": 0,
+       "residual": 1.0630659037979426e-06,
+       "residual_estimate": 1.06306590370925e-06,
+       "residual_true": 1.0630659037979426e-06
+      }
+     ],
+     "worst_linear_residual": 7.092547759708942e-14,
+     "peak_gb": 0.017010211944580078,
+     "parameters": 2582615,
+     "lanczos_cycle": 2,
+     "products_solve": 174,
+     "products_replay": 175,
+     "replay": "joint",
+     "replay_host": true,
+     "seconds_solve": 19.345645578578115,
+     "seconds_residuals": 19.847954431548715,
+     "products_counted": {
+      "solve": 174,
+      "residuals": 175
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 19.516646498814225,
+      "seconds_checks": 0.3039806894958019,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.009047627449035645,
+       "seconds_copy": 0.12486790442466729,
+       "seconds_accumulate": 1.393199073150754,
+       "chunk_elements": 2582615
+      }
+     },
+     "overlaps": {
+      "0-1": 4.330178576816834e-12
+     }
+    },
+    "products": [
+     {
+      "messages": 27,
+      "bytes": 516496,
+      "messages_per_product": 27.0,
+      "bytes_per_product": 516496.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.overlap:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.transfer:in0": {
+        "messages": 6,
+        "bytes": 39936,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 39936.0
+       },
+       "right.transfer:out0": {
+        "messages": 12,
+        "bytes": 77568,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 77568.0
+       },
+       "right.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.store:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out1": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out2": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.affine:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.overlap:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:out0",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "left.store:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.affine:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out1",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out2",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       }
+      ]
+     },
+     {
+      "messages": 27,
+      "bytes": 516496,
+      "messages_per_product": 27.0,
+      "bytes_per_product": 516496.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.overlap:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.transfer:in0": {
+        "messages": 6,
+        "bytes": 39936,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 39936.0
+       },
+       "right.transfer:out0": {
+        "messages": 12,
+        "bytes": 77568,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 77568.0
+       },
+       "right.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.store:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out1": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out2": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.affine:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.overlap:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:out0",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "left.store:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.affine:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out1",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out2",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       }
+      ]
+     },
+     {
+      "messages": 27,
+      "bytes": 516496,
+      "messages_per_product": 27.0,
+      "bytes_per_product": 516496.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.overlap:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.transfer:in0": {
+        "messages": 6,
+        "bytes": 39936,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 39936.0
+       },
+       "right.transfer:out0": {
+        "messages": 12,
+        "bytes": 77568,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 77568.0
+       },
+       "right.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "left.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.store:in1": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out1": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "right.affine:out2": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.affine:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.overlap:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "left.transfer:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:out0",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "left.store:in0",
+        "peer": 1,
+        "bytes": 6656
+       },
+       {
+        "name": "left.store:in1",
+        "peer": 1,
+        "bytes": 74184
+       },
+       {
+        "name": "right.affine:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out1",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.affine:out2",
+        "peer": 1,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:out0",
+        "peer": 1,
+        "bytes": 6464
+       }
+      ]
+     }
+    ],
+    "envmax": 108960,
+    "peak_in_use": 668924416,
+    "peak_pool": 904140800,
+    "solve_messages": {
+     "messages": 9423,
+     "bytes": 180257104,
+     "messages_per_product": 27.0,
+     "bytes_per_product": 516496.0,
+     "largest_message": 108960,
+     "by_block": {
+      "left.affine:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "left.affine:in1": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      },
+      "right.overlap:out0": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "left.transfer:in0": {
+       "messages": 2094,
+       "bytes": 13937664,
+       "messages_per_product": 6.0,
+       "bytes_per_product": 39936.0
+      },
+      "right.transfer:out0": {
+       "messages": 4188,
+       "bytes": 27071232,
+       "messages_per_product": 12.0,
+       "bytes_per_product": 77568.0
+      },
+      "right.open:out0": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      },
+      "left.store:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "left.store:in1": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      },
+      "right.affine:out0": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "right.affine:out1": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "right.affine:out2": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      }
+     }
+    }
+   },
+   {
+    "rank": 1,
+    "resident": 524120064,
+    "overlaps": {
+     "0-1": 4.330178576816834e-12
+    },
+    "info": {
+     "seconds": 39.1698947083205,
+     "applications": 349,
+     "levels": [
+      {
+       "level": 0,
+       "applications": 349,
+       "residual": 4.53727682848782e-07,
+       "residual_estimate": 4.537276828317745e-07,
+       "residual_true": 4.53727682848782e-07
+      },
+      {
+       "level": 1,
+       "applications": 0,
+       "residual": 1.0630659037979426e-06,
+       "residual_estimate": 1.06306590370925e-06,
+       "residual_true": 1.0630659037979426e-06
+      }
+     ],
+     "worst_linear_residual": 7.092547759708942e-14,
+     "peak_gb": 0.017010211944580078,
+     "parameters": 2582615,
+     "lanczos_cycle": 2,
+     "products_solve": 174,
+     "products_replay": 175,
+     "replay": "joint",
+     "replay_host": true,
+     "seconds_solve": 19.403061140328646,
+     "seconds_residuals": 19.76678312383592,
+     "products_counted": {
+      "solve": 174,
+      "residuals": 175
+     },
+     "replay_info": {
+      "mode": "joint",
+      "host": true,
+      "overlap": true,
+      "products_replay_counted": 173,
+      "products_checks_counted": 2,
+      "seconds_replay": 19.518407171592116,
+      "seconds_checks": 0.2372117079794407,
+      "stats": {
+       "steps": 174,
+       "seconds_wait": 0.008738040924072266,
+       "seconds_copy": 0.10766195213794712,
+       "seconds_accumulate": 1.5387852434068918,
+       "chunk_elements": 2582615
+      }
+     },
+     "overlaps": {
+      "0-1": 4.330178576816834e-12
+     }
+    },
+    "products": [
+     {
+      "messages": 30,
+      "bytes": 538000,
+      "messages_per_product": 30.0,
+      "bytes_per_product": 538000.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.overlap:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.affine:out1": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.transfer:in0": {
+        "messages": 12,
+        "bytes": 79872,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 79872.0
+       },
+       "left.transfer:out0": {
+        "messages": 6,
+        "bytes": 38784,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 38784.0
+       },
+       "right.open:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.open:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.open:out0",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "right.overlap:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.affine:out1",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in2",
+        "peer": 0,
+        "bytes": 74184
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in2",
+        "peer": 0,
+        "bytes": 74184
+       }
+      ]
+     },
+     {
+      "messages": 30,
+      "bytes": 538000,
+      "messages_per_product": 30.0,
+      "bytes_per_product": 538000.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.overlap:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.affine:out1": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.transfer:in0": {
+        "messages": 12,
+        "bytes": 79872,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 79872.0
+       },
+       "left.transfer:out0": {
+        "messages": 6,
+        "bytes": 38784,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 38784.0
+       },
+       "right.open:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.open:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.open:out0",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "right.overlap:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.affine:out1",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in2",
+        "peer": 0,
+        "bytes": 74184
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in2",
+        "peer": 0,
+        "bytes": 74184
+       }
+      ]
+     },
+     {
+      "messages": 30,
+      "bytes": 538000,
+      "messages_per_product": 30.0,
+      "bytes_per_product": 538000.0,
+      "largest_message": 108960,
+      "by_block": {
+       "left.open:out0": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.overlap:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "left.affine:out0": {
+        "messages": 1,
+        "bytes": 6464,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6464.0
+       },
+       "left.affine:out1": {
+        "messages": 1,
+        "bytes": 108960,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 108960.0
+       },
+       "right.transfer:in0": {
+        "messages": 12,
+        "bytes": 79872,
+        "messages_per_product": 12.0,
+        "bytes_per_product": 79872.0
+       },
+       "left.transfer:out0": {
+        "messages": 6,
+        "bytes": 38784,
+        "messages_per_product": 6.0,
+        "bytes_per_product": 38784.0
+       },
+       "right.open:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.open:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.affine:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       },
+       "right.store:in0": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in1": {
+        "messages": 1,
+        "bytes": 6656,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 6656.0
+       },
+       "right.store:in2": {
+        "messages": 1,
+        "bytes": 74184,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 74184.0
+       }
+      },
+      "list": [
+       {
+        "name": "left.open:out0",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "right.overlap:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.affine:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "left.affine:out1",
+        "peer": 0,
+        "bytes": 108960
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "left.transfer:out0",
+        "peer": 0,
+        "bytes": 6464
+       },
+       {
+        "name": "right.open:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.open:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.affine:in2",
+        "peer": 0,
+        "bytes": 74184
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.transfer:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in0",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in1",
+        "peer": 0,
+        "bytes": 6656
+       },
+       {
+        "name": "right.store:in2",
+        "peer": 0,
+        "bytes": 74184
+       }
+      ]
+     }
+    ],
+    "envmax": 108960,
+    "peak_in_use": 669036032,
+    "peak_pool": 904664576,
+    "solve_messages": {
+     "messages": 10470,
+     "bytes": 187762000,
+     "messages_per_product": 30.0,
+     "bytes_per_product": 538000.0,
+     "largest_message": 108960,
+     "by_block": {
+      "left.open:out0": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      },
+      "right.overlap:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "left.affine:out0": {
+       "messages": 349,
+       "bytes": 2255936,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6464.0
+      },
+      "left.affine:out1": {
+       "messages": 349,
+       "bytes": 38027040,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 108960.0
+      },
+      "right.transfer:in0": {
+       "messages": 4188,
+       "bytes": 27875328,
+       "messages_per_product": 12.0,
+       "bytes_per_product": 79872.0
+      },
+      "left.transfer:out0": {
+       "messages": 2094,
+       "bytes": 13535616,
+       "messages_per_product": 6.0,
+       "bytes_per_product": 38784.0
+      },
+      "right.open:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.open:in1": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.affine:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.affine:in1": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.affine:in2": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      },
+      "right.store:in0": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.store:in1": {
+       "messages": 349,
+       "bytes": 2322944,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 6656.0
+      },
+      "right.store:in2": {
+       "messages": 349,
+       "bytes": 25890216,
+       "messages_per_product": 1.0,
+       "bytes_per_product": 74184.0
+      }
+     }
+    }
+   }
+  ]
+ },
+ "passed": true
+}

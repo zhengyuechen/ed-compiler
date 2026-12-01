@@ -1,0 +1,1 @@
+base: ed-compiler HEAD 5af17cc (git archive of *.py, bench/, pyproject.toml, README.md); patched = base + ed-compiler-gpu3e.patch (patch -p1)

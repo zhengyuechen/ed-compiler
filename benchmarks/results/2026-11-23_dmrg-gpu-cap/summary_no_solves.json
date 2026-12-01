@@ -1,0 +1,3745 @@
+{
+ "YC6_L7_D2400_nup30": {
+  "lattice": "kagome cylinder YC6, 7 rings",
+  "N": 60,
+  "D": 2400,
+  "nup": 30,
+  "K": 0,
+  "E": -26.64454775153355,
+  "total_seconds": 58.759163338690996,
+  "pool_peak_GiB": 77.12522459030151,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 6.185715952767468e-05,
+    "solves": 25,
+    "used_all": 19,
+    "above_tolerance": 18,
+    "largest_ratio": 700.1947549823989,
+    "largest_residual": 0.17969367452960927,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.8687378312188442
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.0007899861737437393,
+    "solves": 25,
+    "used_all": 15,
+    "above_tolerance": 15,
+    "largest_ratio": 46.338673764000006,
+    "largest_residual": 0.03694361913630785,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.35265447373968517
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.000798093804070114,
+    "solves": 25,
+    "used_all": 15,
+    "above_tolerance": 15,
+    "largest_ratio": 20.512108632340116,
+    "largest_residual": 0.016380744953399827,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.12756610328285173
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0007991723707092358,
+    "solves": 25,
+    "used_all": 12,
+    "above_tolerance": 12,
+    "largest_ratio": 10.374708259608665,
+    "largest_residual": 0.008292080414851374,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.08999120004982152
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.0007993048764239059,
+    "solves": 25,
+    "used_all": 11,
+    "above_tolerance": 11,
+    "largest_ratio": 7.86339947813102,
+    "largest_residual": 0.006285415651134752,
+    "largest_tensors": 4,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.0899088031112209
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.0007993337612022241,
+    "solves": 25,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 1.9908791686524485,
+    "largest_residual": 0.0015913779043899494,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.051406326945092104
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0007993355115049878,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.12810960816243427
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0007993360874737269,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.08107948203345136
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.0007993362427419279,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.07454761492488654
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 2.6644542509278184e-05,
+    "solves": 25,
+    "used_all": 10,
+    "above_tolerance": 10,
+    "largest_ratio": 15.162203945160403,
+    "largest_residual": 0.0004039900427895437,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 5,
+    "last_solve_ratio": 0.06905881921073392
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 2.6644547582622493e-05,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.043943116700414876
+   }
+  ],
+  "sweep_energies": [
+   -26.33287242231432,
+   -26.603126802337133,
+   -26.63907902364119,
+   -26.643495880796863,
+   -26.644458706740803,
+   -26.644517050166257,
+   -26.64453624912423,
+   -26.644541424730928,
+   -26.64454250827788,
+   -26.644547582622494,
+   -26.64454775153355
+  ],
+  "sweep_elapsed": [
+   4.92255269177258,
+   9.998181352391839,
+   16.628781052306294,
+   23.131986739113927,
+   30.55577189102769,
+   35.42116376757622,
+   38.91596740297973,
+   42.34730086661875,
+   45.82698030397296,
+   54.248686242848635,
+   57.79467852599919
+  ]
+ },
+ "YC6_L7_D2400_nup31": {
+  "lattice": "kagome cylinder YC6, 7 rings",
+  "N": 60,
+  "D": 2400,
+  "nup": 31,
+  "K": 0,
+  "E": -26.508859514439415,
+  "total_seconds": 64.08208123594522,
+  "pool_peak_GiB": 72.90316677093506,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 6.297848630272187e-05,
+    "solves": 25,
+    "used_all": 20,
+    "above_tolerance": 20,
+    "largest_ratio": 679.5549699586147,
+    "largest_residual": 0.17666829563977096,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.8436087099241883
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.0007880654654056829,
+    "solves": 25,
+    "used_all": 16,
+    "above_tolerance": 15,
+    "largest_ratio": 83.03345313804948,
+    "largest_residual": 0.06565557174096893,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.3948344064317808
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.0007934387935810827,
+    "solves": 25,
+    "used_all": 17,
+    "above_tolerance": 17,
+    "largest_ratio": 32.96274855787626,
+    "largest_residual": 0.026158581410838738,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.335738592292436
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0007947643237088158,
+    "solves": 25,
+    "used_all": 14,
+    "above_tolerance": 14,
+    "largest_ratio": 18.804870775141797,
+    "largest_residual": 0.014947636156037591,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.15268656266196617
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.0007951569610534225,
+    "solves": 25,
+    "used_all": 12,
+    "above_tolerance": 12,
+    "largest_ratio": 11.089393347616873,
+    "largest_residual": 0.008818428117233212,
+    "largest_tensors": 4,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.15801948517849573
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.0007952502328333693,
+    "solves": 25,
+    "used_all": 7,
+    "above_tolerance": 7,
+    "largest_ratio": 2.409932823161054,
+    "largest_residual": 0.001916523805418433,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 5,
+    "last_solve_ratio": 0.1187069965696503
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0007952627263306076,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1273588095942904
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0007952651895915335,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.10867951796125545
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.0007952655533363423,
+    "solves": 25,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.11271390590221536
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 2.6508854470878745e-05,
+    "solves": 25,
+    "used_all": 10,
+    "above_tolerance": 10,
+    "largest_ratio": 10.54541068997068,
+    "largest_residual": 0.0002795467726483579,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 5,
+    "last_solve_ratio": 0.08010182559577678
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 2.6508858960361156e-05,
+    "solves": 25,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 1.0217347963893,
+    "largest_residual": 2.7085023766937615e-05,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.06021353594234113
+   }
+  ],
+  "sweep_energies": [
+   -26.268848864470467,
+   -26.44795978603609,
+   -26.492144123627195,
+   -26.505232035114084,
+   -26.508341094445644,
+   -26.508757544353585,
+   -26.508839653051115,
+   -26.50885177787808,
+   -26.508854462175826,
+   -26.508858960361156,
+   -26.508859514439415
+  ],
+  "sweep_elapsed": [
+   4.946256207302213,
+   10.118565013632178,
+   16.79761372692883,
+   23.55861719697714,
+   31.191075578331947,
+   38.93651204369962,
+   43.49175616912544,
+   47.00582997314632,
+   50.292413741350174,
+   58.45992516167462,
+   62.95683507248759
+  ]
+ },
+ "YC8_L3_D1200_nup16_K0": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 1200,
+  "nup": 16,
+  "K": 0,
+  "E": -14.396840089637564,
+  "total_seconds": 11.54971918836236,
+  "pool_peak_GiB": 37.470022678375244,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 300,
+    "tolerance": 0.00011247544349296903,
+    "solves": 9,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 77.31193009980242,
+    "largest_residual": 0.011241837405113303,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.7758413842928418
+   },
+   {
+    "sweep": 2,
+    "D": 600,
+    "tolerance": 0.0004296354643403515,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 52.733821983904136,
+    "largest_residual": 0.022726630412072932,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.4509886225364285
+   },
+   {
+    "sweep": 3,
+    "D": 1200,
+    "tolerance": 0.0004310283968466076,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 171.94254534794504,
+    "largest_residual": 0.07413706641913313,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3751651681242426
+   },
+   {
+    "sweep": 4,
+    "D": 1200,
+    "tolerance": 0.00043189373805104355,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 3.8919949417507924,
+    "largest_residual": 0.001680963956724255,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3210982767976241
+   },
+   {
+    "sweep": 5,
+    "D": 1200,
+    "tolerance": 0.00043190469127084665,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.23967176143900745
+   },
+   {
+    "sweep": 6,
+    "D": 1200,
+    "tolerance": 0.00043190490901564974,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.17654880196473108
+   },
+   {
+    "sweep": 7,
+    "D": 1200,
+    "tolerance": 0.00043190498933796647,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1542577329922833
+   },
+   {
+    "sweep": 8,
+    "D": 1200,
+    "tolerance": 0.00043190515715263016,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1375713721434304
+   },
+   {
+    "sweep": 9,
+    "D": 1200,
+    "tolerance": 0.00043190518283415787,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1111289963661965
+   },
+   {
+    "sweep": 10,
+    "D": 1200,
+    "tolerance": 1.4396839747173557e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.18154192376018297
+   },
+   {
+    "sweep": 11,
+    "D": 1200,
+    "tolerance": 1.4396840011563575e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1322356905584853
+   }
+  ],
+  "sweep_energies": [
+   -14.321182132395233,
+   -14.367613228220254,
+   -14.396457935034784,
+   -14.396823042361557,
+   -14.396830300521657,
+   -14.396832977932215,
+   -14.396838571754339,
+   -14.396839427805261,
+   -14.396839744629899,
+   -14.396840011563576,
+   -14.396840089637564
+  ],
+  "sweep_elapsed": [
+   1.7193183805793524,
+   2.843990948051214,
+   4.509290995076299,
+   5.956997137516737,
+   6.594375219196081,
+   7.179706959053874,
+   7.781140128150582,
+   8.336617641150951,
+   8.889473604038358,
+   9.85656388103962,
+   10.365732772275805
+  ]
+ },
+ "YC8_L3_D1200_nup16_K1": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 1200,
+  "nup": 16,
+  "K": 1,
+  "E": -14.363654002712146,
+  "total_seconds": 9.74467284232378,
+  "pool_peak_GiB": 49.8820743560791,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 300,
+    "tolerance": 0.00011516778822319132,
+    "solves": 9,
+    "used_all": 5,
+    "above_tolerance": 5,
+    "largest_ratio": 336.19533267028993,
+    "largest_residual": 0.14232911342109106,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.7507405767481389
+   },
+   {
+    "sweep": 2,
+    "D": 600,
+    "tolerance": 0.00042784052470970225,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 1,
+    "largest_ratio": 1.6307769869307356,
+    "largest_residual": 0.0006992135841020518,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.4178130318772078
+   },
+   {
+    "sweep": 3,
+    "D": 1200,
+    "tolerance": 0.0004308847084196599,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3750035289939964
+   },
+   {
+    "sweep": 4,
+    "D": 1200,
+    "tolerance": 0.0004309081123075653,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.319300722909716
+   },
+   {
+    "sweep": 5,
+    "D": 1200,
+    "tolerance": 0.00043090906734633455,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2933940132228508
+   },
+   {
+    "sweep": 6,
+    "D": 1200,
+    "tolerance": 0.0004309093025324277,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.21887092170619948
+   },
+   {
+    "sweep": 7,
+    "D": 1200,
+    "tolerance": 0.00043090939085341126,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.19684016524829612
+   },
+   {
+    "sweep": 8,
+    "D": 1200,
+    "tolerance": 0.0004309095775379088,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1640368423818298
+   },
+   {
+    "sweep": 9,
+    "D": 1200,
+    "tolerance": 0.0004309096049609282,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.13748760330354615
+   },
+   {
+    "sweep": 10,
+    "D": 1200,
+    "tolerance": 1.436365378140577e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.13748060625127384
+   },
+   {
+    "sweep": 11,
+    "D": 1200,
+    "tolerance": 1.4363653954382829e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.09530090153242939
+   }
+  ],
+  "sweep_energies": [
+   -14.261350828179696,
+   -14.362823613988663,
+   -14.363603743585509,
+   -14.363635578211152,
+   -14.36364341774759,
+   -14.363646361780376,
+   -14.36365258459696,
+   -14.363653498697605,
+   -14.363653776664604,
+   -14.36365395438283,
+   -14.363654002712146
+  ],
+  "sweep_elapsed": [
+   1.431569466367364,
+   2.5480419602245092,
+   3.59715623781085,
+   4.366878600791097,
+   5.035911168903112,
+   5.667977241799235,
+   6.310288339853287,
+   6.9002147894352674,
+   7.477656165137887,
+   8.335542084649205,
+   8.840239340439439
+  ]
+ },
+ "YC8_L3_D1200_nup16_K2": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 1200,
+  "nup": 16,
+  "K": 2,
+  "E": -14.335009933997497,
+  "total_seconds": 9.582788007333875,
+  "pool_peak_GiB": 46.02924823760986,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 300,
+    "tolerance": 0.00011555893482300039,
+    "solves": 9,
+    "used_all": 4,
+    "above_tolerance": 3,
+    "largest_ratio": 17.118246650568373,
+    "largest_residual": 0.00501664743905021,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.6374754615672117
+   },
+   {
+    "sweep": 2,
+    "D": 600,
+    "tolerance": 0.00042895898234274107,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.43063220926569645
+   },
+   {
+    "sweep": 3,
+    "D": 1200,
+    "tolerance": 0.00043002366233849755,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3448156251314739
+   },
+   {
+    "sweep": 4,
+    "D": 1200,
+    "tolerance": 0.0004300495587695699,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3805203577175296
+   },
+   {
+    "sweep": 5,
+    "D": 1200,
+    "tolerance": 0.0004300499893879513,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.29519480648066276
+   },
+   {
+    "sweep": 6,
+    "D": 1200,
+    "tolerance": 0.0004300500639161466,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.240101273756532
+   },
+   {
+    "sweep": 7,
+    "D": 1200,
+    "tolerance": 0.000430050097186075,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2313239842609406
+   },
+   {
+    "sweep": 8,
+    "D": 1200,
+    "tolerance": 0.00043005026084998985,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.19162787525093952
+   },
+   {
+    "sweep": 9,
+    "D": 1200,
+    "tolerance": 0.0004300502856170104,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1557021855753976
+   },
+   {
+    "sweep": 10,
+    "D": 1200,
+    "tolerance": 1.4335009757401366e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.23591140600305238
+   },
+   {
+    "sweep": 11,
+    "D": 1200,
+    "tolerance": 1.4335009883139433e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.21092470420433665
+   }
+  ],
+  "sweep_energies": [
+   -14.298632762213563,
+   -14.334122077949917,
+   -14.334985292318995,
+   -14.334999646265043,
+   -14.33500213053822,
+   -14.335003239535833,
+   -14.335008694999662,
+   -14.335009520567013,
+   -14.335009753905307,
+   -14.335009883139435,
+   -14.335009933997497
+  ],
+  "sweep_elapsed": [
+   1.4369614087045193,
+   2.4993896447122097,
+   3.5591295287013054,
+   4.282938942313194,
+   4.914911653846502,
+   5.525940394029021,
+   6.151883594691753,
+   6.7464587818831205,
+   7.327434116974473,
+   8.00502092204988,
+   8.50950768776238
+  ]
+ },
+ "YC8_L3_D1200_nup17_K0": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 1200,
+  "nup": 17,
+  "K": 0,
+  "E": -14.239719824971793,
+  "total_seconds": 8.770174408331513,
+  "pool_peak_GiB": 46.2890887260437,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 300,
+    "tolerance": 0.00010463760314655727,
+    "solves": 9,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 162.8046067328875,
+    "largest_residual": 0.05382479658725337,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.8040872523602084
+   },
+   {
+    "sweep": 2,
+    "D": 600,
+    "tolerance": 0.0004247501422312712,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 1.7775511852049324,
+    "largest_residual": 0.0007564253340091067,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.4373834765381334
+   },
+   {
+    "sweep": 3,
+    "D": 1200,
+    "tolerance": 0.0004271486280431846,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.35714866170747334
+   },
+   {
+    "sweep": 4,
+    "D": 1200,
+    "tolerance": 0.00042719018028534897,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.31767504890748405
+   },
+   {
+    "sweep": 5,
+    "D": 1200,
+    "tolerance": 0.0004271910587967985,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2076033582953644
+   },
+   {
+    "sweep": 6,
+    "D": 1200,
+    "tolerance": 0.0004271912687454285,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1502612923542306
+   },
+   {
+    "sweep": 7,
+    "D": 1200,
+    "tolerance": 0.00042719135510278387,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.14444239399990577
+   },
+   {
+    "sweep": 8,
+    "D": 1200,
+    "tolerance": 0.0004271915493971595,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.12222810804853264
+   },
+   {
+    "sweep": 9,
+    "D": 1200,
+    "tolerance": 0.0004271915785401145,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.0952896402271151
+   },
+   {
+    "sweep": 10,
+    "D": 1200,
+    "tolerance": 1.4239719591960392e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.10577454921589778
+   },
+   {
+    "sweep": 11,
+    "D": 1200,
+    "tolerance": 1.4239719757515474e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.07787149369566934
+   }
+  ],
+  "sweep_energies": [
+   -14.158338087303493,
+   -14.238287601439486,
+   -14.239672676178298,
+   -14.239701959893281,
+   -14.23970895818095,
+   -14.239711836759462,
+   -14.23971831323865,
+   -14.239719284670484,
+   -14.23971959050278,
+   -14.239719757515473,
+   -14.239719824971793
+  ],
+  "sweep_elapsed": [
+   1.4352070968598127,
+   2.5733011290431023,
+   3.490034431219101,
+   4.168863898143172,
+   4.666908973827958,
+   5.134849935770035,
+   5.609116714447737,
+   6.032476909458637,
+   6.449525749310851,
+   7.296598689630628,
+   7.847117004916072
+  ]
+ },
+ "YC8_L3_D1200_nup17_K1": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 1200,
+  "nup": 17,
+  "K": 1,
+  "E": -14.231348613311276,
+  "total_seconds": 8.966574037447572,
+  "pool_peak_GiB": 41.697925090789795,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 300,
+    "tolerance": 0.00010852689413442066,
+    "solves": 9,
+    "used_all": 7,
+    "above_tolerance": 6,
+    "largest_ratio": 157.05677547611984,
+    "largest_residual": 0.06569576176751678,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.7408858917475247
+   },
+   {
+    "sweep": 2,
+    "D": 600,
+    "tolerance": 0.00042370956525845455,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 8.179751337381504,
+    "largest_residual": 0.0034723522164359076,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.4768541468475277
+   },
+   {
+    "sweep": 3,
+    "D": 1200,
+    "tolerance": 0.0004269049360998375,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.37583576017191583
+   },
+   {
+    "sweep": 4,
+    "D": 1200,
+    "tolerance": 0.0004269393252666536,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.34019221566120883
+   },
+   {
+    "sweep": 5,
+    "D": 1200,
+    "tolerance": 0.0004269400084342157,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.26167017487612293
+   },
+   {
+    "sweep": 6,
+    "D": 1200,
+    "tolerance": 0.0004269401719925145,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2073882544447962
+   },
+   {
+    "sweep": 7,
+    "D": 1200,
+    "tolerance": 0.00042694024023536643,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.19119321346618404
+   },
+   {
+    "sweep": 8,
+    "D": 1200,
+    "tolerance": 0.0004269404170567366,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.16928303145017046
+   },
+   {
+    "sweep": 9,
+    "D": 1200,
+    "tolerance": 0.00042694044288936147,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.14209898692162148
+   },
+   {
+    "sweep": 10,
+    "D": 1200,
+    "tolerance": 1.4231348385602876e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.17142876576098862
+   },
+   {
+    "sweep": 11,
+    "D": 1200,
+    "tolerance": 1.4231348560017005e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.12131129445232164
+   }
+  ],
+  "sweep_energies": [
+   -14.123652190660414,
+   -14.230164536661249,
+   -14.231310842221786,
+   -14.231333614473856,
+   -14.231339066417151,
+   -14.231341341178881,
+   -14.231347235224552,
+   -14.231348096312049,
+   -14.231348381313126,
+   -14.231348560017006,
+   -14.231348613311276
+  ],
+  "sweep_elapsed": [
+   1.5074783023446798,
+   2.687376454472542,
+   3.775404302403331,
+   4.3778515718877316,
+   4.867262339219451,
+   5.33593506924808,
+   5.8118419870734215,
+   6.2359466925263405,
+   6.647337514907122,
+   7.554158702492714,
+   8.074800519272685
+  ]
+ },
+ "YC8_L3_D1200_nup17_K2": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 1200,
+  "nup": 17,
+  "K": 2,
+  "E": -14.198099704050726,
+  "total_seconds": 9.987555347383022,
+  "pool_peak_GiB": 41.692248821258545,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 300,
+    "tolerance": 0.00010943951417886253,
+    "solves": 9,
+    "used_all": 6,
+    "above_tolerance": 6,
+    "largest_ratio": 376.28929434606357,
+    "largest_residual": 0.10702227310507194,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.7178157696731052
+   },
+   {
+    "sweep": 2,
+    "D": 600,
+    "tolerance": 0.00042182532336759845,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 20.660865755311715,
+    "largest_residual": 0.008797704787878951,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.39683710376953807
+   },
+   {
+    "sweep": 3,
+    "D": 1200,
+    "tolerance": 0.0004258910575692324,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 1.8223625659605347,
+    "largest_residual": 0.000776170668540113,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3300670072157805
+   },
+   {
+    "sweep": 4,
+    "D": 1200,
+    "tolerance": 0.0004259416315561612,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.4306696910876604
+   },
+   {
+    "sweep": 5,
+    "D": 1200,
+    "tolerance": 0.0004259424705278051,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2796305800464569
+   },
+   {
+    "sweep": 6,
+    "D": 1200,
+    "tolerance": 0.00042594268250074766,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.24797999588806038
+   },
+   {
+    "sweep": 7,
+    "D": 1200,
+    "tolerance": 0.00042594276353028675,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.24091035846784625
+   },
+   {
+    "sweep": 8,
+    "D": 1200,
+    "tolerance": 0.0004259429473978526,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.21782205078473602
+   },
+   {
+    "sweep": 9,
+    "D": 1200,
+    "tolerance": 0.00042594297469310895,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.19163206634373794
+   },
+   {
+    "sweep": 10,
+    "D": 1200,
+    "tolerance": 1.419809942831668e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.22218881790756848
+   },
+   {
+    "sweep": 11,
+    "D": 1200,
+    "tolerance": 1.41980996507931e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1721923699764502
+   }
+  ],
+  "sweep_energies": [
+   -14.060844119595522,
+   -14.196368585641078,
+   -14.198054385205372,
+   -14.198082350926835,
+   -14.198089416691587,
+   -14.198092117676225,
+   -14.198098246595087,
+   -14.198099156436964,
+   -14.198099419426029,
+   -14.1980996507931,
+   -14.198099704050726
+  ],
+  "sweep_elapsed": [
+   1.5115509033203125,
+   2.7262694127857685,
+   3.9400994535535574,
+   4.574123978614807,
+   5.106130642816424,
+   5.599517859518528,
+   6.078512175008655,
+   6.510330218821764,
+   6.92510087415576,
+   8.050735665485263,
+   8.638906363397837
+  ]
+ },
+ "YC8_L3_D2400_nup16_K0": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 2400,
+  "nup": 16,
+  "K": 0,
+  "E": -14.396846323482587,
+  "total_seconds": 19.812136683613062,
+  "pool_peak_GiB": 74.55861330032349,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 0.00011247544349296903,
+    "solves": 9,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 77.31193009980242,
+    "largest_residual": 0.011241837405113303,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.8334481826332264
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.00042967656159630926,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 45.492716423730464,
+    "largest_residual": 0.019606228435515915,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3861891049207932
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.0004310354590079988,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 50.057699391142464,
+    "largest_residual": 0.02161910703861084,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3808180246065419
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0004318938187339882,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 2.0604520473172743,
+    "largest_residual": 0.0008899185034781322,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.33447742859620905
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.0004319053706066141,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1964812765332531
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.00043190537566184604,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1606255944663894
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.000431905376207247,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.12054124561997248
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.00043190538198060427,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.09797580724718279
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.0004319053868229379,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.0972775438385113
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 1.4396846228719389e-05,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 1.3476465401533173,
+    "largest_residual": 1.9401860115291994e-05,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.11025887181334514
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 1.4396846319244272e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.09326409300535748
+   }
+  ],
+  "sweep_energies": [
+   -14.322552069302489,
+   -14.367848633599959,
+   -14.396460624466272,
+   -14.396845686887136,
+   -14.396845855394867,
+   -14.3968458735749,
+   -14.396846066020142,
+   -14.396846227431263,
+   -14.396846227431283,
+   -14.396846319244272,
+   -14.396846323482587
+  ],
+  "sweep_elapsed": [
+   1.4706835839897394,
+   2.833382735028863,
+   6.146525043994188,
+   9.825010847300291,
+   10.888802643865347,
+   11.932460961863399,
+   12.89176712371409,
+   13.941281484439969,
+   14.784933496266603,
+   17.95644811540842,
+   18.803702995181084
+  ]
+ },
+ "YC8_L3_D2400_nup16_K1": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 2400,
+  "nup": 16,
+  "K": 1,
+  "E": -14.363660154598954,
+  "total_seconds": 14.838832292705774,
+  "pool_peak_GiB": 74.55475521087646,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 0.00011516778822319132,
+    "solves": 9,
+    "used_all": 5,
+    "above_tolerance": 5,
+    "largest_ratio": 407.93409820491013,
+    "largest_residual": 0.17266985467692825,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.9868403104485971
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.00042778003642141173,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 2.4536743370964236,
+    "largest_residual": 0.0010522564846092313,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.42018802394979005
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.00043088498451609265,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.28920617203104976
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.00043090633686747966,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2629944731260393
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.00043090978511881316,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.22570579403275207
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.00043090978943695997,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.20032739550107817
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0004309097899956877,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.16569340034466454
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0004309097971295064,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1458437629683866
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.00043090980225006466,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.14536843486293533
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 1.4363660080330558e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.13980816709048074
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 1.4363660150117128e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.11542450127545571
+   }
+  ],
+  "sweep_energies": [
+   -14.259334542962797,
+   -14.362832817203088,
+   -14.363544562249322,
+   -14.363659503960438,
+   -14.363659647898665,
+   -14.363659666522924,
+   -14.36365990431688,
+   -14.363660075002155,
+   -14.363660075002159,
+   -14.363660150117129,
+   -14.363660154598954
+  ],
+  "sweep_elapsed": [
+   1.4558417480438948,
+   2.8254092186689377,
+   4.503639090806246,
+   6.097720295190811,
+   7.1654170751571655,
+   8.201535625383258,
+   9.147951090708375,
+   10.193380070850253,
+   11.026283111423254,
+   13.053257919847965,
+   13.895889911800623
+  ]
+ },
+ "YC8_L3_D2400_nup16_K2": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 2400,
+  "nup": 16,
+  "K": 2,
+  "E": -14.335013747180469,
+  "total_seconds": 14.633734241127968,
+  "pool_peak_GiB": 73.96671056747437,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 0.00011555893482300039,
+    "solves": 9,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 17.118246650568373,
+    "largest_residual": 0.00501664743905021,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.6435795736022037
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.00042901358700913434,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.38962190359294524
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.00043003149106543646,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3849314114963026
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0004300471711951548,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3726860642943628
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.000430050399860767,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2994242255747133
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.00043005040331033675,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2535099351974781
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0004300504038039074,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.197026981254614
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0004300504073232067,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.17199515318161443
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.0004300504106264502,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.16467388939551925
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 1.4335013712429122e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.23466040173571764
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 1.4335013745405834e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2086567979795802
+   }
+  ],
+  "sweep_energies": [
+   -14.300452923059641,
+   -14.334383035514549,
+   -14.33490570650516,
+   -14.335013328692234,
+   -14.33501344367789,
+   -14.335013460130245,
+   -14.335013577440224,
+   -14.335013687548338,
+   -14.335013708338968,
+   -14.335013745405835,
+   -14.335013747180469
+  ],
+  "sweep_elapsed": [
+   1.4779496602714062,
+   2.7899695243686438,
+   4.679523115977645,
+   6.221607515588403,
+   7.28656654804945,
+   8.320342345163226,
+   9.269643019884825,
+   10.271174892783165,
+   11.264290273189545,
+   12.824211174622178,
+   13.619424505159259
+  ]
+ },
+ "YC8_L3_D2400_nup17_K0": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 2400,
+  "nup": 17,
+  "K": 0,
+  "E": -14.239725981367807,
+  "total_seconds": 15.551106255501509,
+  "pool_peak_GiB": 73.36517095565796,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 0.00010463760314655727,
+    "solves": 9,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 162.8046067328875,
+    "largest_residual": 0.06565875615537518,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.9191992709433168
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.00042482220944120656,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 2.4463209605625953,
+    "largest_residual": 0.0010412932268074131,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.4378550729625641
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.00042715970039327043,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.37163345205492504
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0004271883164119823,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.21793996439227062
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.00042719176306895096,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1717974785497596
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.00042719176697823293,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.14492093851094773
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.00042719176741491335,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.10177326393729685
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.00042719177361121583,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.08343033021714936
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.0004271917780375283,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.08320181132245359
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 1.4239725936164298e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.09521987480131318
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 1.4239725977437078e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.0805653114169135
+   }
+  ],
+  "sweep_energies": [
+   -14.160740314294152,
+   -14.23865667977568,
+   -14.239610547066075,
+   -14.239725435631698,
+   -14.239725565941097,
+   -14.239725580497115,
+   -14.239725787040527,
+   -14.239725934584275,
+   -14.239725934584309,
+   -14.239725977437079,
+   -14.239725981367807
+  ],
+  "sweep_elapsed": [
+   1.4704021364450455,
+   2.796639312058687,
+   4.638915788382292,
+   6.2036619279533625,
+   7.3934257831424475,
+   8.520682396367192,
+   9.559293923899531,
+   10.695196008309722,
+   11.61968420818448,
+   13.534263987094164,
+   14.549158290028572
+  ]
+ },
+ "YC8_L3_D2400_nup17_K1": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 2400,
+  "nup": 17,
+  "K": 1,
+  "E": -14.231354011485186,
+  "total_seconds": 16.49137231707573,
+  "pool_peak_GiB": 73.45063066482544,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 0.00010852689413442066,
+    "solves": 9,
+    "used_all": 7,
+    "above_tolerance": 6,
+    "largest_ratio": 165.09163179383987,
+    "largest_residual": 0.06908173881126271,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.7416697191839003
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.00042383674580580706,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 5.526260758959098,
+    "largest_residual": 0.002346702529959554,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.379768321174968
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.00042691366220274995,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3097754439858949
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.00042693731070160383,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.27535744261970746
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.0004269406039079546,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.23298112158426187
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.0004269406077271065,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.20704625160484277
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0004269406082311447,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.16404634552423059
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0004269406138810311,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.13899774520496527
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.00042694061828311747,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.13989913147794727
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 1.4231353947043066e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.13300957002044733
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 1.423135400820456e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.11491076976195808
+   }
+  ],
+  "sweep_energies": [
+   -14.12789152396541,
+   -14.230455406758331,
+   -14.23124369005346,
+   -14.231353463598488,
+   -14.231353590903549,
+   -14.231353607704824,
+   -14.23135379603437,
+   -14.231353942770578,
+   -14.231353942770632,
+   -14.231354008204562,
+   -14.231354011485186
+  ],
+  "sweep_elapsed": [
+   1.5685000251978636,
+   3.018583105877042,
+   5.214702917262912,
+   6.727326471358538,
+   7.8994125649333,
+   9.056886609643698,
+   10.130101939663291,
+   11.291196158155799,
+   12.350415429100394,
+   14.623635126277804,
+   15.599377220496535
+  ]
+ },
+ "YC8_L3_D2400_nup17_K2": {
+  "lattice": "kagome cylinder YC8, 3 rings",
+  "N": 32,
+  "D": 2400,
+  "nup": 17,
+  "K": 2,
+  "E": -14.19810583224649,
+  "total_seconds": 17.570527493953705,
+  "pool_peak_GiB": 73.29952049255371,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 0.00010943951417886253,
+    "solves": 9,
+    "used_all": 6,
+    "above_tolerance": 6,
+    "largest_ratio": 376.28929434606357,
+    "largest_residual": 0.10702227310507194,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.8569057658586472
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.0004218520892344025,
+    "solves": 9,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 22.651779774280513,
+    "largest_residual": 0.009645672937587791,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.46460229477541615
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.0004259010173802361,
+    "solves": 9,
+    "used_all": 1,
+    "above_tolerance": 1,
+    "largest_ratio": 1.9594230526518595,
+    "largest_residual": 0.0008345582566392366,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.3327100412426885
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.00042593933455066773,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.41115936777316525
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.00042594315335871513,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.2744059933324741
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.0004259431588597652,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.23949193028887825
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.00042594315950647413,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.20232743930259023
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.00042594316576247766,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.18033652716577872
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.00042594317047013115,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.17980796777369132
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 1.419810569026544e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.16088258334587532
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 1.4198105828164507e-05,
+    "solves": 9,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.1390562302415793
+   }
+  ],
+  "sweep_energies": [
+   -14.061736297138564,
+   -14.196700579341202,
+   -14.197977818355591,
+   -14.19810511195717,
+   -14.198105295325506,
+   -14.19810531688247,
+   -14.198105525415922,
+   -14.198105682337705,
+   -14.198105682337722,
+   -14.198105828164508,
+   -14.19810583224649
+  ],
+  "sweep_elapsed": [
+   1.5493536740541458,
+   3.0029807593673468,
+   5.580899380147457,
+   7.172345396131277,
+   8.371813217177987,
+   9.534938376396894,
+   10.603906393051147,
+   11.772903695702553,
+   12.736133597791195,
+   15.696565510705113,
+   16.686987224966288
+  ]
+ },
+ "YC8_L5_D2400_nup28": {
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "D": 2400,
+  "nup": 28,
+  "K": 0,
+  "E": -24.934782494211653,
+  "total_seconds": 107.14505324885249,
+  "pool_peak_GiB": 75.65612745285034,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 9.369796070834894e-05,
+    "solves": 17,
+    "used_all": 10,
+    "above_tolerance": 10,
+    "largest_ratio": 302.90867505711924,
+    "largest_residual": 0.13274868479612287,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.9667153710475132
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.000742929439547244,
+    "solves": 17,
+    "used_all": 4,
+    "above_tolerance": 3,
+    "largest_ratio": 6.2619922659667875,
+    "largest_residual": 0.0046593077998492586,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3913338109636404
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.0007455795313879602,
+    "solves": 17,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 256.83181403163536,
+    "largest_residual": 0.19170954661788575,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3204348618879275
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0007474415092355644,
+    "solves": 17,
+    "used_all": 6,
+    "above_tolerance": 6,
+    "largest_ratio": 10.438201763621555,
+    "largest_residual": 0.007807352012727229,
+    "largest_tensors": 4,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.31793814385996666
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.0007479994409863391,
+    "solves": 17,
+    "used_all": 6,
+    "above_tolerance": 6,
+    "largest_ratio": 8.69500363598167,
+    "largest_residual": 0.006504034772186389,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.16976325815681292
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.000748023945552763,
+    "solves": 17,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 7.299186585395311,
+    "largest_residual": 0.005460035192022703,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.13609976831466913
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0007480347534233685,
+    "solves": 17,
+    "used_all": 3,
+    "above_tolerance": 3,
+    "largest_ratio": 4.703574059240672,
+    "largest_residual": 0.003518463042225059,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.10278499751337462
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0007480410858925884,
+    "solves": 17,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 2.77773290324106,
+    "largest_residual": 0.0020778623257895774,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.11579119378602046
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.000748042670022758,
+    "solves": 17,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 1.784370442536971,
+    "largest_residual": 0.001334785598889573,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.08007648904812974
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 2.4934770761501978e-05,
+    "solves": 17,
+    "used_all": 9,
+    "above_tolerance": 9,
+    "largest_ratio": 35.600708828552705,
+    "largest_residual": 0.0008876956566787476,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 5,
+    "last_solve_ratio": 0.1479219893028532
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 2.4934779588728955e-05,
+    "solves": 17,
+    "used_all": 7,
+    "above_tolerance": 7,
+    "largest_ratio": 19.570584260719265,
+    "largest_residual": 0.00048798822718514745,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.08332383733988978
+   }
+  ],
+  "sweep_energies": [
+   -24.764314569657255,
+   -24.85265104626534,
+   -24.91471697451881,
+   -24.933314699544628,
+   -24.93413151842543,
+   -24.93449178077895,
+   -24.93470286308628,
+   -24.934755667425264,
+   -24.934770759107323,
+   -24.934779588728958,
+   -24.934782494211653
+  ],
+  "sweep_elapsed": [
+   4.190701212733984,
+   8.939367230981588,
+   17.540312198922038,
+   30.1518859192729,
+   43.43877906166017,
+   53.01787691563368,
+   61.75725547969341,
+   69.75309696793556,
+   77.08207811973989,
+   92.70440300926566,
+   106.08249947056174
+  ]
+ },
+ "YC8_L5_D2400_nup29": {
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "D": 2400,
+  "nup": 29,
+  "K": 0,
+  "E": -24.785970511642304,
+  "total_seconds": 106.54934292845428,
+  "pool_peak_GiB": 76.7675108909607,
+  "per_sweep": [
+   {
+    "sweep": 1,
+    "D": 600,
+    "tolerance": 9.221714735938147e-05,
+    "solves": 17,
+    "used_all": 11,
+    "above_tolerance": 11,
+    "largest_ratio": 402.8717508102573,
+    "largest_residual": 0.1966401389232175,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.7369605960057878
+   },
+   {
+    "sweep": 2,
+    "D": 1200,
+    "tolerance": 0.0007385188320622056,
+    "solves": 17,
+    "used_all": 5,
+    "above_tolerance": 5,
+    "largest_ratio": 8.112836570873034,
+    "largest_residual": 0.006007620716665999,
+    "largest_tensors": 1,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.3863880948911292
+   },
+   {
+    "sweep": 3,
+    "D": 2400,
+    "tolerance": 0.0007425328753880724,
+    "solves": 17,
+    "used_all": 5,
+    "above_tolerance": 4,
+    "largest_ratio": 21.814266467864233,
+    "largest_residual": 0.016210123527457376,
+    "largest_tensors": 2,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.35643961163372717
+   },
+   {
+    "sweep": 4,
+    "D": 2400,
+    "tolerance": 0.0007431178623552651,
+    "solves": 17,
+    "used_all": 6,
+    "above_tolerance": 6,
+    "largest_ratio": 18.084386529817724,
+    "largest_residual": 0.013442848619563406,
+    "largest_tensors": 3,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.23859848589492172
+   },
+   {
+    "sweep": 5,
+    "D": 2400,
+    "tolerance": 0.0007434522086707032,
+    "solves": 17,
+    "used_all": 7,
+    "above_tolerance": 7,
+    "largest_ratio": 5.543948102854627,
+    "largest_residual": 0.004121966314166406,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.14851098930812504
+   },
+   {
+    "sweep": 6,
+    "D": 2400,
+    "tolerance": 0.0007435171591090547,
+    "solves": 17,
+    "used_all": 7,
+    "above_tolerance": 7,
+    "largest_ratio": 8.51634883708081,
+    "largest_residual": 0.006332128556796827,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 4,
+    "last_solve_ratio": 0.18775401085170795
+   },
+   {
+    "sweep": 7,
+    "D": 2400,
+    "tolerance": 0.0007435600150714487,
+    "solves": 17,
+    "used_all": 6,
+    "above_tolerance": 6,
+    "largest_ratio": 5.709610422051987,
+    "largest_residual": 0.004245477637983112,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 3,
+    "last_solve_ratio": 0.10455851583959544
+   },
+   {
+    "sweep": 8,
+    "D": 2400,
+    "tolerance": 0.0007435758927058008,
+    "solves": 17,
+    "used_all": 2,
+    "above_tolerance": 2,
+    "largest_ratio": 2.414866583989922,
+    "largest_residual": 0.0017956387204490101,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 1,
+    "last_solve_ratio": 0.09612405868859825
+   },
+   {
+    "sweep": 9,
+    "D": 2400,
+    "tolerance": 0.000743578145317108,
+    "solves": 17,
+    "used_all": 0,
+    "above_tolerance": 0,
+    "largest_ratio": 0.0,
+    "largest_residual": 0.0,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 0,
+    "last_solve_ratio": 0.11000913632541874
+   },
+   {
+    "sweep": 10,
+    "D": 2400,
+    "tolerance": 2.478595302577372e-05,
+    "solves": 17,
+    "used_all": 9,
+    "above_tolerance": 9,
+    "largest_ratio": 20.837588040131504,
+    "largest_residual": 0.0005164796370489097,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 6,
+    "last_solve_ratio": 0.09263757597251993
+   },
+   {
+    "sweep": 11,
+    "D": 2400,
+    "tolerance": 2.478596695828731e-05,
+    "solves": 17,
+    "used_all": 4,
+    "above_tolerance": 4,
+    "largest_ratio": 5.167531350779954,
+    "largest_residual": 0.0001280822669339276,
+    "largest_tensors": 6,
+    "largest_tensors_above_tolerance": 2,
+    "last_solve_ratio": 0.0727461167210067
+   }
+  ],
+  "sweep_energies": [
+   -24.617294409486245,
+   -24.75109584626908,
+   -24.77059541184217,
+   -24.78174028902344,
+   -24.783905303635155,
+   -24.785333835714958,
+   -24.78586309019336,
+   -24.785938177236932,
+   -24.785953021420585,
+   -24.78596695828731,
+   -24.785970511642304
+  ],
+  "sweep_elapsed": [
+   4.296994039788842,
+   9.246618181467056,
+   17.144808892160654,
+   29.324460074305534,
+   42.36724043264985,
+   56.16371934860945,
+   68.68361502885818,
+   75.61989743635058,
+   78.99262057617307,
+   95.91876484453678,
+   105.39797784015536
+  ]
+ },
+ "mem_YC8_L5_D2400_nup29": {
+  "lattice": "kagome cylinder YC8, 5 rings",
+  "N": 56,
+  "layers": 9,
+  "D": 2400,
+  "nup": 29,
+  "sweeps_at_D": 9,
+  "E": -24.785970511642304,
+  "largest_bond": 2400,
+  "bonds": [
+   1,
+   256,
+   2400,
+   2400,
+   2400,
+   2400,
+   2400,
+   2400,
+   256,
+   1
+  ],
+  "largest_tensor_numbers": 59691361,
+  "resident_end_GiB": 1.6925082206726074,
+  "families_GiB": {
+   "tensors": 1.3823760077357292,
+   "LH": 0.01256861537694931,
+   "RH": 0.01256861537694931,
+   "GL": 0.1397850438952446,
+   "GR": 0.1397850438952446
+  },
+  "pool_peak_GiB": 77.8871169090271,
+  "by_D": {
+   "600": {
+    "solve": {
+     "peak": 0.5174422264099121,
+     "above_start": 0.4901432991027832,
+     "resident_at_start": 0.027298927307128906,
+     "krylov_at_peak": 40,
+     "tensor_at_peak": 903568
+    },
+    "grow": {
+     "peak": 0.29337406158447266,
+     "above_start": 0.2536735534667969,
+     "resident_at_start": 0.03970050811767578
+    },
+    "move": {
+     "peak": 0.29337406158447266,
+     "above_start": 0.12990665435791016,
+     "resident_at_start": 0.15177249908447266
+    }
+   },
+   "1200": {
+    "solve": {
+     "peak": 3.9861559867858887,
+     "above_start": 3.83903169631958,
+     "resident_at_start": 0.1471242904663086,
+     "krylov_at_peak": 40,
+     "tensor_at_peak": 7085501
+    },
+    "grow": {
+     "peak": 1.959489345550537,
+     "above_start": 1.6855506896972656,
+     "resident_at_start": 0.2739386558532715
+    },
+    "move": {
+     "peak": 1.959489345550537,
+     "above_start": 0.5497598648071289,
+     "resident_at_start": 0.6233243942260742
+    }
+   },
+   "2400": {
+    "solve": {
+     "peak": 33.164414405822754,
+     "above_start": 31.46642303466797,
+     "resident_at_start": 1.6919608116149902,
+     "krylov_at_peak": 5,
+     "tensor_at_peak": 59691361
+    },
+    "grow": {
+     "peak": 13.704112529754639,
+     "above_start": 11.48194932937622,
+     "resident_at_start": 2.1898465156555176
+    },
+    "move": {
+     "peak": 16.06202745437622,
+     "above_start": 3.292675495147705,
+     "resident_at_start": 4.069387912750244
+    }
+   }
+  },
+  "krylov": {
+   "600": [
+    [
+     512,
+     32
+    ],
+    [
+     4416,
+     40
+    ],
+    [
+     123904,
+     40
+    ],
+    [
+     14400,
+     40
+    ],
+    [
+     267452,
+     40
+    ],
+    [
+     14782,
+     40
+    ],
+    [
+     138238,
+     40
+    ],
+    [
+     5566,
+     40
+    ],
+    [
+     1534,
+     33
+    ],
+    [
+     20926,
+     40
+    ],
+    [
+     703486,
+     40
+    ],
+    [
+     57598,
+     35
+    ],
+    [
+     903568,
+     40
+    ],
+    [
+     49393,
+     31
+    ],
+    [
+     584972,
+     40
+    ],
+    [
+     26362,
+     26
+    ],
+    [
+     2962,
+     17
+    ]
+   ],
+   "1200": [
+    [
+     2962,
+     9
+    ],
+    [
+     49018,
+     22
+    ],
+    [
+     2095520,
+     38
+    ],
+    [
+     137397,
+     22
+    ],
+    [
+     2184382,
+     40
+    ],
+    [
+     155552,
+     36
+    ],
+    [
+     2518946,
+     40
+    ],
+    [
+     83266,
+     34
+    ],
+    [
+     5274,
+     18
+    ],
+    [
+     97858,
+     20
+    ],
+    [
+     7085501,
+     40
+    ],
+    [
+     332550,
+     40
+    ],
+    [
+     4641102,
+     40
+    ],
+    [
+     330709,
+     26
+    ],
+    [
+     5054751,
+     28
+    ],
+    [
+     158868,
+     19
+    ],
+    [
+     6514,
+     1
+    ]
+   ],
+   "2400": [
+    [
+     6514,
+     1
+    ],
+    [
+     158868,
+     1
+    ],
+    [
+     14765960,
+     19
+    ],
+    [
+     796771,
+     22
+    ],
+    [
+     11547266,
+     40
+    ],
+    [
+     798553,
+     40
+    ],
+    [
+     16746849,
+     40
+    ],
+    [
+     353848,
+     20
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     353848,
+     1
+    ],
+    [
+     33984725,
+     30
+    ],
+    [
+     1705214,
+     40
+    ],
+    [
+     25531122,
+     40
+    ],
+    [
+     1806399,
+     27
+    ],
+    [
+     33757659,
+     28
+    ],
+    [
+     363191,
+     7
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     363191,
+     1
+    ],
+    [
+     40925436,
+     12
+    ],
+    [
+     2362525,
+     28
+    ],
+    [
+     32617306,
+     40
+    ],
+    [
+     2129463,
+     40
+    ],
+    [
+     43287256,
+     40
+    ],
+    [
+     404120,
+     24
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     404120,
+     1
+    ],
+    [
+     44545068,
+     40
+    ],
+    [
+     2557336,
+     40
+    ],
+    [
+     41909524,
+     40
+    ],
+    [
+     3113891,
+     33
+    ],
+    [
+     52535171,
+     32
+    ],
+    [
+     418511,
+     4
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     418511,
+     1
+    ],
+    [
+     54120588,
+     2
+    ],
+    [
+     3503143,
+     22
+    ],
+    [
+     48357880,
+     40
+    ],
+    [
+     3175776,
+     40
+    ],
+    [
+     53484267,
+     40
+    ],
+    [
+     420251,
+     3
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     420251,
+     1
+    ],
+    [
+     53946902,
+     18
+    ],
+    [
+     3540003,
+     40
+    ],
+    [
+     54673742,
+     40
+    ],
+    [
+     3782706,
+     40
+    ],
+    [
+     55872764,
+     40
+    ],
+    [
+     422624,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     422624,
+     1
+    ],
+    [
+     56153604,
+     2
+    ],
+    [
+     3887075,
+     32
+    ],
+    [
+     56083344,
+     40
+    ],
+    [
+     3814824,
+     40
+    ],
+    [
+     56511710,
+     40
+    ],
+    [
+     423103,
+     2
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     423103,
+     1
+    ],
+    [
+     56622473,
+     19
+    ],
+    [
+     3938925,
+     40
+    ],
+    [
+     57785404,
+     40
+    ],
+    [
+     3989698,
+     40
+    ],
+    [
+     57451124,
+     40
+    ],
+    [
+     423373,
+     3
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     423373,
+     1
+    ],
+    [
+     57492476,
+     19
+    ],
+    [
+     4082534,
+     40
+    ],
+    [
+     59134386,
+     40
+    ],
+    [
+     3949866,
+     40
+    ],
+    [
+     57917084,
+     40
+    ],
+    [
+     430235,
+     3
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     430235,
+     1
+    ],
+    [
+     57729871,
+     3
+    ],
+    [
+     3966162,
+     31
+    ],
+    [
+     59185698,
+     40
+    ],
+    [
+     4088954,
+     40
+    ],
+    [
+     58237997,
+     16
+    ],
+    [
+     432866,
+     2
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     432866,
+     1
+    ],
+    [
+     58768885,
+     3
+    ],
+    [
+     4088962,
+     5
+    ],
+    [
+     59283059,
+     40
+    ],
+    [
+     3990313,
+     40
+    ],
+    [
+     57998189,
+     7
+    ],
+    [
+     425341,
+     2
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     425341,
+     1
+    ],
+    [
+     58062620,
+     2
+    ],
+    [
+     3992365,
+     5
+    ],
+    [
+     59644822,
+     20
+    ],
+    [
+     4091718,
+     5
+    ],
+    [
+     58771246,
+     5
+    ],
+    [
+     431385,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     431385,
+     1
+    ],
+    [
+     58784266,
+     1
+    ],
+    [
+     4091729,
+     4
+    ],
+    [
+     59691361,
+     5
+    ],
+    [
+     3992365,
+     5
+    ],
+    [
+     58062620,
+     3
+    ],
+    [
+     425144,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     425144,
+     1
+    ],
+    [
+     58062620,
+     1
+    ],
+    [
+     3992365,
+     3
+    ],
+    [
+     59691361,
+     5
+    ],
+    [
+     4091729,
+     5
+    ],
+    [
+     58783471,
+     3
+    ],
+    [
+     430608,
+     1
+    ],
+    [
+     6514,
+     1
+    ],
+    [
+     6514,
+     5
+    ],
+    [
+     430608,
+     19
+    ],
+    [
+     58839058,
+     40
+    ],
+    [
+     4091735,
+     40
+    ],
+    [
+     59691361,
+     40
+    ],
+    [
+     3992365,
+     40
+    ],
+    [
+     58062620,
+     40
+    ],
+    [
+     425144,
+     5
+    ],
+    [
+     3238,
+     1
+    ],
+    [
+     425144,
+     1
+    ],
+    [
+     58062620,
+     40
+    ],
+    [
+     3992365,
+     36
+    ],
+    [
+     59691361,
+     40
+    ],
+    [
+     4091735,
+     40
+    ],
+    [
+     58839058,
+     40
+    ],
+    [
+     430608,
+     3
+    ],
+    [
+     3238,
+     1
+    ],
+    [
+     3238,
+     1
+    ],
+    [
+     430608,
+     1
+    ],
+    [
+     58839058,
+     4
+    ],
+    [
+     4091735,
+     15
+    ],
+    [
+     59691361,
+     40
+    ],
+    [
+     3992365,
+     40
+    ],
+    [
+     58062620,
+     26
+    ],
+    [
+     425144,
+     3
+    ],
+    [
+     3238,
+     1
+    ],
+    [
+     425144,
+     1
+    ],
+    [
+     58062620,
+     3
+    ],
+    [
+     3992365,
+     9
+    ],
+    [
+     59691361,
+     40
+    ],
+    [
+     4091735,
+     40
+    ],
+    [
+     58839058,
+     9
+    ],
+    [
+     430608,
+     2
+    ],
+    [
+     3238,
+     1
+    ]
+   ]
+  }
+ }
+}

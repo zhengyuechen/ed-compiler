@@ -1,0 +1,203 @@
+{
+ "model": "heis1",
+ "chi": 400,
+ "L": 100,
+ "tenpy": "1.0.6",
+ "compiled_helper": true,
+ "veclib_threads": "8",
+ "rampup_seconds": 25.796678066253662,
+ "energy_after_ramp": -138.94008614353203,
+ "chi_reached": 398,
+ "sweep_seconds_profiled": 5.638551166979596,
+ "profile_top_cumulative": [
+  [
+   "dmrg.py:sweep",
+   5.639
+  ],
+  [
+   "mps_common.py:sweep",
+   5.639
+  ],
+  [
+   "dmrg.py:update_local",
+   3.196
+  ],
+  [
+   "dmrg_profile.py:_recording_tensordot",
+   3.134
+  ],
+  [
+   "np_conserved.py:tensordot",
+   3.131
+  ],
+  [
+   "mps_common.py:prepare_update_local",
+   2.251
+  ],
+  [
+   "mps_common.py:make_eff_H",
+   2.156
+  ],
+  [
+   "mps_common.py:__init__",
+   2.156
+  ],
+  [
+   "mps_common.py:combine_Heff",
+   2.151
+  ],
+  [
+   "dmrg.py:mixed_svd",
+   2.131
+  ],
+  [
+   "truncation.py:svd_theta",
+   2.13
+  ],
+  [
+   "np_conserved.py:svd",
+   2.063
+  ],
+  [
+   "np_conserved.py:_svd_worker",
+   2.061
+  ],
+  [
+   "mpo.py:_contract_LHeff",
+   2.03
+  ],
+  [
+   "svd_robust.py:svd",
+   2.014
+  ],
+  [
+   "_decomp_svd.py:svd",
+   2.014
+  ],
+  [
+   "~:<built-in method scipy.linalg._batched_linalg._svd>",
+   1.994
+  ],
+  [
+   "dmrg.py:diag",
+   1.03
+  ],
+  [
+   "krylov_based.py:run",
+   1.011
+  ],
+  [
+   "krylov_based.py:_build_krylov",
+   0.992
+  ],
+  [
+   "mps_common.py:matvec",
+   0.937
+  ],
+  [
+   "mps_common.py:update_env",
+   0.181
+  ],
+  [
+   "np_conserved.py:combine_legs",
+   0.17
+  ],
+  [
+   "mpo.py:_contract_RHeff",
+   0.12
+  ],
+  [
+   "mps_common.py:update_RP",
+   0.091
+  ],
+  [
+   "mps_common.py:update_LP",
+   0.089
+  ],
+  [
+   "np_conserved.py:__init__",
+   0.075
+  ],
+  [
+   "np_conserved.py:test_sanity",
+   0.068
+  ]
+ ],
+ "sweep_seconds": 5.470819041831419,
+ "energy": -138.94008614353095,
+ "dtype": "float64",
+ "theta_blocks": 8,
+ "theta_block_shapes": [
+  [
+   263,
+   263
+  ],
+  [
+   263,
+   262
+  ],
+  [
+   194,
+   194
+  ],
+  [
+   194,
+   194
+  ],
+  [
+   102,
+   102
+  ],
+  [
+   102,
+   102
+  ],
+  [
+   35,
+   36
+  ],
+  [
+   35,
+   35
+  ]
+ ],
+ "theta_dense_shape": [
+  1200,
+  1200
+ ],
+ "mpo_bond_dimension": 5,
+ "matvec_seconds": 0.0026054569287225606,
+ "tensordot_calls_per_matvec": 2,
+ "tensordot_seconds_per_matvec": 0.0025827910285443068,
+ "gemm_count_per_matvec": 80,
+ "gemm_flops_per_matvec": 1019319090.0,
+ "gemm_maxdim_percentiles_10_50_90_100": [
+  35,
+  194,
+  263,
+  263
+ ],
+ "gemm_fraction_all_dims_le_16": 0.0,
+ "gemm_fraction_all_dims_le_64": 0.2,
+ "flop_share_of_largest_10pct_gemms": 0.28541093446999016,
+ "gemm_replay_seconds": 0.0022034470229123407,
+ "peak_gemm_gflops": 559.0274688131017,
+ "flop_limited_seconds": 0.0018233792556994843,
+ "achieved_gflops_in_matvec": 391.2246941267864,
+ "dense_shapes": [
+  [
+   1200,
+   5,
+   1200
+  ],
+  [
+   1200,
+   1200
+  ],
+  [
+   5,
+   1200,
+   1200
+  ]
+ ]
+}

@@ -1,0 +1,100 @@
+{
+  "configurations": [
+    {
+      "route": "native",
+      "D": 112,
+      "status": [
+        "FAIL_ACCURACY",
+        "FAIL_ACCURACY",
+        "FAIL_ACCURACY"
+      ],
+      "complete": true,
+      "accurate": false,
+      "median_full_process_wall_s": 25.811657972168177,
+      "max_host_peak_rss_KiB": 614604,
+      "max_sampled_gpu_MiB": 704.0,
+      "gpu_UUIDs": [
+        "GPU-e04d024e-009d-e3ca-2802-6540f778fce9"
+      ],
+      "all_runs_verified_H100": true,
+      "tolerances": {
+        "energy_tol": 0.0001,
+        "gap_tol": 0.0001,
+        "spin_tol": 0.001
+      }
+    },
+    {
+      "route": "native",
+      "D": 120,
+      "status": [
+        "FAIL_ACCURACY",
+        "FAIL_ACCURACY",
+        "FAIL_ACCURACY"
+      ],
+      "complete": true,
+      "accurate": false,
+      "median_full_process_wall_s": 26.840196589939296,
+      "max_host_peak_rss_KiB": 621440,
+      "max_sampled_gpu_MiB": 696.0,
+      "gpu_UUIDs": [
+        "GPU-e04d024e-009d-e3ca-2802-6540f778fce9"
+      ],
+      "all_runs_verified_H100": true,
+      "tolerances": {
+        "energy_tol": 0.0001,
+        "gap_tol": 0.0001,
+        "spin_tol": 0.001
+      }
+    },
+    {
+      "route": "native",
+      "D": 128,
+      "status": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "complete": true,
+      "accurate": true,
+      "median_full_process_wall_s": 26.62166373198852,
+      "max_host_peak_rss_KiB": 622884,
+      "max_sampled_gpu_MiB": 724.0,
+      "gpu_UUIDs": [
+        "GPU-e04d024e-009d-e3ca-2802-6540f778fce9"
+      ],
+      "all_runs_verified_H100": true,
+      "tolerances": {
+        "energy_tol": 0.0001,
+        "gap_tol": 0.0001,
+        "spin_tol": 0.001
+      }
+    }
+  ],
+  "fastest_validated_config_per_route": {
+    "native": {
+      "route": "native",
+      "D": 128,
+      "status": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "complete": true,
+      "accurate": true,
+      "median_full_process_wall_s": 26.62166373198852,
+      "max_host_peak_rss_KiB": 622884,
+      "max_sampled_gpu_MiB": 724.0,
+      "gpu_UUIDs": [
+        "GPU-e04d024e-009d-e3ca-2802-6540f778fce9"
+      ],
+      "all_runs_verified_H100": true,
+      "tolerances": {
+        "energy_tol": 0.0001,
+        "gap_tol": 0.0001,
+        "spin_tol": 0.001
+      }
+    }
+  },
+  "all_requested_routes_validated": true,
+  "same_H100_verified_for_selected": true
+}

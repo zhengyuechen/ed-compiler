@@ -1,0 +1,3 @@
+{"4x12": {"group": 192, "singlets_trivial": 6720912026, "bit_flip_even": 84015159257, "quoted": [6720912026, 84015159257]}, "50_full": {"group": 400, "singlets_trivial": 12154375368, "quoted": 12154375368}, "50_K": {"group": 200, "singlets_trivial": 24308916368, "bit_flip_even": 316032108742, "quoted": [24308916368, 316026068934]}}
+{"group": 144, "bonds": 72, "singlets_trivial": 3319551, "bit_flip_even": 31527894, "quoted": [3319551, 31527894], "two_TrH": -10242382, "quoted_TrH": -5121191}
+{"four_TrH2": 209356756, "quoted_TrH2": 52339189, "seconds": 4.056116104125977}

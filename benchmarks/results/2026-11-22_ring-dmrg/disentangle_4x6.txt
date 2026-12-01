@@ -1,0 +1,15 @@
+square 4x6 J2=0.0: E = -15.02537097; no gates: entropy 1.5339, states [164, 605, 1462]
+  facing pairs, sign +: lowest entropy over the scan 1.5373 at theta = 0.010 pi (states [161, 587, 1424]); at 0.01 pi: 1.5373
+  facing pairs, sign -: lowest entropy over the scan 3.4124 at theta = 0.500 pi (states [2230, 3820, 4082]); at 0.01 pi: 3.5772
+  diagonal pairs, sign +: lowest entropy over the scan 1.5374 at theta = 0.010 pi (states [164, 603, 1461]); at 0.01 pi: 1.5374
+  diagonal pairs, sign -: lowest entropy over the scan 3.4124 at theta = 0.500 pi (states [2230, 3820, 4082]); at 0.01 pi: 3.5135
+square 4x6 J2=0.5: E = -11.82272002; no gates: entropy 1.1538, states [213, 907, 1920]
+  facing pairs, sign +: lowest entropy over the scan 1.1632 at theta = 0.010 pi (states [211, 898, 1889]); at 0.01 pi: 1.1632
+  facing pairs, sign -: lowest entropy over the scan 2.7925 at theta = 0.010 pi (states [708, 1871, 3049]); at 0.01 pi: 2.7925
+  diagonal pairs, sign +: lowest entropy over the scan 1.1641 at theta = 0.010 pi (states [213, 906, 1919]); at 0.01 pi: 1.1641
+  diagonal pairs, sign -: lowest entropy over the scan 3.0054 at theta = 0.010 pi (states [572, 1466, 2509]); at 0.01 pi: 3.0054
+triangular 4x6 J2=0.0: E = -12.18357748; no gates: entropy 2.9557, states [345, 1070, 2028]
+  facing pairs, sign +: lowest entropy over the scan 2.9643 at theta = 0.010 pi (states [351, 1083, 2054]); at 0.01 pi: 2.9643
+  facing pairs, sign -: lowest entropy over the scan 3.9565 at theta = 0.010 pi (states [962, 2059, 3058]); at 0.01 pi: 3.9565
+  diagonal pairs, sign +: lowest entropy over the scan 2.9643 at theta = 0.010 pi (states [351, 1083, 2054]); at 0.01 pi: 2.9643
+  diagonal pairs, sign -: lowest entropy over the scan 3.9565 at theta = 0.010 pi (states [962, 2059, 3058]); at 0.01 pi: 3.9565

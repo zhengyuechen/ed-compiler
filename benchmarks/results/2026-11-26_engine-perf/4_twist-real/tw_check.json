@@ -1,0 +1,4530 @@
+{
+ "rows": [
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 472,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3776,
+    7552
+   ],
+   "real": {
+    "energies": [
+     -5.444875216971846,
+     -5.328392404516203
+    ],
+    "iterations": 472,
+    "seconds": 0.024074073880910873,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "float64",
+    "vector_bytes": 3776
+   },
+   "complex": {
+    "energies": [
+     -5.444875216971844,
+     -5.328392404516191
+    ],
+    "iterations": 472,
+    "seconds": 0.054147204384207726,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7552
+   },
+   "relative_differences": [
+    4.893657160029924e-16,
+    2.16694240580241e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim": 452,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3616,
+    7232
+   ],
+   "real": {
+    "energies": [
+     -5.165293465458287,
+     -5.062206850847257
+    ],
+    "iterations": 452,
+    "seconds": 0.02174365147948265,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3616
+   },
+   "complex": {
+    "energies": [
+     -5.1652934654582685,
+     -5.0622068508472555
+    ],
+    "iterations": 452,
+    "seconds": 0.03863341920077801,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7232
+   },
+   "relative_differences": [
+    3.610975240503158e-15,
+    3.5090562115274747e-16
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "g": 2,
+   "K_min": 0,
+   "E_lean2": -5.444875216971846,
+   "E_scipy": -5.4448752169718775,
+   "diff": 3.108624468950438e-14,
+   "vectors": "float64",
+   "vector_bytes": 3776
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -5.062206850847251,
+     -4.969158663167574
+    ],
+    "iterations": 396,
+    "seconds": 0.018503088504076004,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -5.062206850847228,
+     -4.969158663167586
+    ],
+    "iterations": 396,
+    "seconds": 0.031809886917471886,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    4.561773074985723e-15,
+    2.323596455409101e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -5.062206850847258,
+     -4.902342995313088
+    ],
+    "iterations": 396,
+    "seconds": 0.018164752051234245,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -5.062206850847269,
+     -4.902342995313082
+    ],
+    "iterations": 396,
+    "seconds": 0.03163187950849533,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    2.10543372691648e-15,
+    1.2682198989024047e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "g": 2,
+   "K_min": 1,
+   "E_lean2": -5.062206850847258,
+   "E_scipy": -5.062206850847266,
+   "diff": 7.993605777301127e-15,
+   "vectors": "float64",
+   "vector_bytes": 3168
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 472,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3776,
+    7552
+   ],
+   "real": {
+    "energies": [
+     -5.394373960142886,
+     -5.356362628653372
+    ],
+    "iterations": 472,
+    "seconds": 0.023807726800441742,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "float64",
+    "vector_bytes": 3776
+   },
+   "complex": {
+    "energies": [
+     -5.394373960142893,
+     -5.356362628653389
+    ],
+    "iterations": 472,
+    "seconds": 0.04135206155478954,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7552
+   },
+   "relative_differences": [
+    1.3171922099024785e-15,
+    3.150531646985395e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim": 452,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3616,
+    7232
+   ],
+   "real": {
+    "energies": [
+     -5.153572146317996,
+     -4.9722764717029175
+    ],
+    "iterations": 452,
+    "seconds": 0.021793507039546967,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3616
+   },
+   "complex": {
+    "energies": [
+     -5.153572146317959,
+     -4.972276471702916
+    ],
+    "iterations": 452,
+    "seconds": 0.03779424913227558,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7232
+   },
+   "relative_differences": [
+    7.23837613373803e-15,
+    3.5725222632117224e-16
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "g": 2,
+   "K_min": 0,
+   "E_lean2": -5.394373960142886,
+   "E_scipy": -5.394373960142871,
+   "diff": -1.509903313490213e-14,
+   "vectors": "float64",
+   "vector_bytes": 3776
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -4.917801967767497,
+     -4.908947929756408
+    ],
+    "iterations": 396,
+    "seconds": 0.01812424138188362,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -4.917801967767478,
+     -4.908947929756398
+    ],
+    "iterations": 396,
+    "seconds": 0.031520240008831024,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    3.973304610773738e-15,
+    2.1711660398341973e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -5.056809249117788,
+     -4.8872796248279915
+    ],
+    "iterations": 396,
+    "seconds": 0.01809498853981495,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -5.056809249117785,
+     -4.887279624828018
+    ],
+    "iterations": 396,
+    "seconds": 0.031822387129068375,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    5.26920262923746e-16,
+    5.451980372811469e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "g": 2,
+   "K_min": 1,
+   "E_lean2": -5.056809249117788,
+   "E_scipy": -5.056809249117791,
+   "diff": 2.6645352591003757e-15,
+   "vectors": "float64",
+   "vector_bytes": 3168
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 472,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3776,
+    7552
+   ],
+   "real": {
+    "energies": [
+     -5.394373960142892,
+     -5.356362628653379
+    ],
+    "iterations": 472,
+    "seconds": 0.02397027797996998,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "float64",
+    "vector_bytes": 3776
+   },
+   "complex": {
+    "energies": [
+     -5.394373960142896,
+     -5.356362628653377
+    ],
+    "iterations": 472,
+    "seconds": 0.041226236149668694,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7552
+   },
+   "relative_differences": [
+    6.585961049512389e-16,
+    3.3163491020898955e-16
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim": 452,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3616,
+    7232
+   ],
+   "real": {
+    "energies": [
+     -5.153572146317972,
+     -4.972276471702921
+    ],
+    "iterations": 452,
+    "seconds": 0.02186667174100876,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3616
+   },
+   "complex": {
+    "energies": [
+     -5.1535721463179796,
+     -4.972276471702903
+    ],
+    "iterations": 452,
+    "seconds": 0.0380429495126009,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7232
+   },
+   "relative_differences": [
+    1.5510806000867258e-15,
+    3.57252226321172e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "g": 2,
+   "K_min": 0,
+   "E_lean2": -5.394373960142892,
+   "E_scipy": -5.394373960142867,
+   "diff": -2.4868995751603507e-14,
+   "vectors": "float64",
+   "vector_bytes": 3776
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -4.917801967767515,
+     -4.908947929756407
+    ],
+    "iterations": 396,
+    "seconds": 0.018365291878581047,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -4.91780196776752,
+     -4.9089479297563905
+    ],
+    "iterations": 396,
+    "seconds": 0.0317937433719635,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    1.0836285302110143e-15,
+    3.437679563070813e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -5.056809249117794,
+     -4.887279624828002
+    ],
+    "iterations": 396,
+    "seconds": 0.018286291509866714,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -5.056809249117807,
+     -4.887279624828015
+    ],
+    "iterations": 396,
+    "seconds": 0.031704604625701904,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    2.4589612269774725e-15,
+    2.544257507312021e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "g": 2,
+   "K_min": 1,
+   "E_lean2": -5.056809249117794,
+   "E_scipy": -5.056809249117805,
+   "diff": 1.0658141036401503e-14,
+   "vectors": "float64",
+   "vector_bytes": 3168
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 472,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3776,
+    7552
+   ],
+   "real": {
+    "energies": [
+     -5.394373960142917,
+     -5.3563626286534
+    ],
+    "iterations": 472,
+    "seconds": 0.024075960740447044,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "float64",
+    "vector_bytes": 3776
+   },
+   "complex": {
+    "energies": [
+     -5.3943739601429,
+     -5.356362628653395
+    ],
+    "iterations": 472,
+    "seconds": 0.041948841884732246,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.1102230246251565e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7552
+   },
+   "relative_differences": [
+    3.1283314985183727e-15,
+    9.949047306269646e-16
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim": 452,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3616,
+    7232
+   ],
+   "real": {
+    "energies": [
+     -5.153572146317974,
+     -4.972276471702915
+    ],
+    "iterations": 452,
+    "seconds": 0.022211778908967972,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3616
+   },
+   "complex": {
+    "energies": [
+     -5.153572146317983,
+     -4.972276471702913
+    ],
+    "iterations": 452,
+    "seconds": 0.0374740157276392,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 7232
+   },
+   "relative_differences": [
+    1.7234228889852497e-15,
+    3.5725222632117244e-16
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "g": 2,
+   "K_min": 0,
+   "E_lean2": -5.394373960142917,
+   "E_scipy": -5.394373960142877,
+   "diff": -3.9968028886505635e-14,
+   "vectors": "float64",
+   "vector_bytes": 3776
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -4.917801967767521,
+     -4.908947929756407
+    ],
+    "iterations": 396,
+    "seconds": 0.01820751093327999,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -4.917801967767508,
+     -4.908947929756397
+    ],
+    "iterations": 396,
+    "seconds": 0.031178858131170273,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    2.709071325527535e-15,
+    2.1711660398341977e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim": 396,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    3168,
+    6336
+   ],
+   "real": {
+    "energies": [
+     -5.056809249117786,
+     -4.887279624828001
+    ],
+    "iterations": 396,
+    "seconds": 0.018147986382246017,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 0.0,
+    "vectors": "float64",
+    "vector_bytes": 3168
+   },
+   "complex": {
+    "energies": [
+     -5.056809249117798,
+     -4.887279624827988
+    ],
+    "iterations": 396,
+    "seconds": 0.0381972249597311,
+    "converged": true,
+    "method": "dense",
+    "hermiticity": 1.2246467991473532e-16,
+    "vectors": "complex128",
+    "vector_bytes": 6336
+   },
+   "relative_differences": [
+    2.2833211393362284e-15,
+    2.725990186405744e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "12",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "g": 2,
+   "K_min": 1,
+   "E_lean2": -5.056809249117786,
+   "E_scipy": -5.056809249117796,
+   "diff": 9.769962616701378e-15,
+   "vectors": "float64",
+   "vector_bytes": 3168
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 8110,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    64880,
+    129760
+   ],
+   "real": {
+    "energies": [
+     -8.008312742751228,
+     -7.7814959017115735
+    ],
+    "iterations": 129,
+    "seconds": 0.04208087734878063,
+    "lanczos_seconds": 0.04168604873120785,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 64880
+   },
+   "complex": {
+    "energies": [
+     -8.008312742751228,
+     -7.7814959017117316
+    ],
+    "iterations": 131,
+    "seconds": 0.3558243401348591,
+    "lanczos_seconds": 0.3307843152433634,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 129760
+   },
+   "relative_differences": [
+    0.0,
+    2.0316885172662654e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim": 8110,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    64880,
+    129760
+   ],
+   "real": {
+    "energies": [
+     -8.04827077354121,
+     -7.969275314330258
+    ],
+    "iterations": 94,
+    "seconds": 0.02639014832675457,
+    "lanczos_seconds": 0.026027003303170204,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 64880
+   },
+   "complex": {
+    "energies": [
+     -8.04827077354121,
+     -7.969275314330218
+    ],
+    "iterations": 96,
+    "seconds": 0.025528348982334137,
+    "lanczos_seconds": 0.024906223639845848,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 129760
+   },
+   "relative_differences": [
+    0.0,
+    5.015265166537237e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "g": 6,
+   "K_min": 3,
+   "E_lean2": -8.048270773541049,
+   "E_scipy": -8.048270773541194,
+   "diff": 1.4566126083082054e-13,
+   "vectors": "float64",
+   "vector_bytes": 64880
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 7314,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    58512,
+    117024
+   ],
+   "real": {
+    "energies": [
+     -7.763703595898818,
+     -7.721265649923369
+    ],
+    "iterations": 117,
+    "seconds": 0.036274608224630356,
+    "lanczos_seconds": 0.03590099699795246,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 58512
+   },
+   "complex": {
+    "energies": [
+     -7.763703595898818,
+     -7.72126564992336
+    ],
+    "iterations": 118,
+    "seconds": 0.03415251523256302,
+    "lanczos_seconds": 0.03370647504925728,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 117024
+   },
+   "relative_differences": [
+    0.0,
+    1.1503015955796574e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim": 7272,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    58176,
+    116352
+   ],
+   "real": {
+    "energies": [
+     -7.676110617113424,
+     -7.666768077341458
+    ],
+    "iterations": 113,
+    "seconds": 0.03426963649690151,
+    "lanczos_seconds": 0.033909011632204056,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 58176
+   },
+   "complex": {
+    "energies": [
+     -7.676110617113339,
+     -7.666768077341414
+    ],
+    "iterations": 111,
+    "seconds": 0.030962452292442322,
+    "lanczos_seconds": 0.030521884560585022,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 116352
+   },
+   "relative_differences": [
+    1.1107855598265947e-14,
+    5.676543509112834e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "g": 6,
+   "K_min": 0,
+   "E_lean2": -7.763703595898548,
+   "E_scipy": -7.763703595898823,
+   "diff": 2.753353101070388e-13,
+   "vectors": "float64",
+   "vector_bytes": 58512
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 16220,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    129760,
+    259520
+   ],
+   "real": {
+    "energies": [
+     -7.88419735014102,
+     -7.882954392673753
+    ],
+    "iterations": 117,
+    "seconds": 0.03585747256875038,
+    "lanczos_seconds": 0.035499997437000275,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 129760
+   },
+   "complex": {
+    "energies": [
+     -7.884197350140994,
+     -7.882954392673714
+    ],
+    "iterations": 116,
+    "seconds": 0.03301725722849369,
+    "lanczos_seconds": 0.03256991505622864,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 259520
+   },
+   "relative_differences": [
+    3.266936763175129e-15,
+    4.957513201284721e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "g": 3,
+   "K_min": 0,
+   "E_lean2": -7.884197350140812,
+   "E_scipy": -7.8841973501409965,
+   "diff": 1.8474111129762605e-13,
+   "vectors": "float64",
+   "vector_bytes": 129760
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 14586,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    116688,
+    233376
+   ],
+   "real": {
+    "energies": [
+     -7.700543563868703,
+     -7.677531030793801
+    ],
+    "iterations": 142,
+    "seconds": 0.04853769205510616,
+    "lanczos_seconds": 0.04817568138241768,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 116688
+   },
+   "complex": {
+    "energies": [
+     -7.700543563868703,
+     -7.677531030793738
+    ],
+    "iterations": 141,
+    "seconds": 0.044723231345415115,
+    "lanczos_seconds": 0.04426907189190388,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 233376
+   },
+   "relative_differences": [
+    0.0,
+    8.213664984977452e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "g": 3,
+   "K_min": 1,
+   "E_lean2": -7.713173648555047,
+   "E_scipy": -7.71317364855565,
+   "diff": 6.03073146976385e-13,
+   "vectors": "complex128",
+   "vector_bytes": 233376
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 8110,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    64880,
+    129760
+   ],
+   "real": {
+    "energies": [
+     -8.041737370672925,
+     -7.969682222454254
+    ],
+    "iterations": 92,
+    "seconds": 0.02574949711561203,
+    "lanczos_seconds": 0.02536984719336033,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 64880
+   },
+   "complex": {
+    "energies": [
+     -8.041737370672928,
+     -7.969682222454125
+    ],
+    "iterations": 92,
+    "seconds": 0.023555245250463486,
+    "lanczos_seconds": 0.023081248626112938,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 129760
+   },
+   "relative_differences": [
+    4.4178434522827644e-16,
+    1.615947377345476e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim": 8110,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    64880,
+    129760
+   ],
+   "real": {
+    "energies": [
+     -8.016537554007177,
+     -7.775187898128961
+    ],
+    "iterations": 119,
+    "seconds": 0.037347862496972084,
+    "lanczos_seconds": 0.036982808262109756,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 64880
+   },
+   "complex": {
+    "energies": [
+     -8.016537554007177,
+     -7.77518789812968
+    ],
+    "iterations": 124,
+    "seconds": 0.03683922253549099,
+    "lanczos_seconds": 0.03638729825615883,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 129760
+   },
+   "relative_differences": [
+    0.0,
+    9.241401634939846e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "g": 6,
+   "K_min": 0,
+   "E_lean2": -8.041737370672832,
+   "E_scipy": -8.04173737067293,
+   "diff": 9.769962616701378e-14,
+   "vectors": "float64",
+   "vector_bytes": 64880
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 7314,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    58512,
+    117024
+   ],
+   "real": {
+    "energies": [
+     -7.763550915623787,
+     -7.698045102576987
+    ],
+    "iterations": 111,
+    "seconds": 0.033746931701898575,
+    "lanczos_seconds": 0.03338910453021526,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 58512
+   },
+   "complex": {
+    "energies": [
+     -7.763550915623788,
+     -7.698045102576974
+    ],
+    "iterations": 112,
+    "seconds": 0.0314102191478014,
+    "lanczos_seconds": 0.03097289428114891,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 117024
+   },
+   "relative_differences": [
+    1.1440363170836004e-16,
+    1.7306570847502564e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim": 7272,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    58176,
+    116352
+   ],
+   "real": {
+    "energies": [
+     -7.717185438077532,
+     -7.682232460101781
+    ],
+    "iterations": 91,
+    "seconds": 0.02494923211634159,
+    "lanczos_seconds": 0.024590453132987022,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 58176
+   },
+   "complex": {
+    "energies": [
+     -7.717185438077714,
+     -7.682232460101904
+    ],
+    "iterations": 97,
+    "seconds": 0.02532036602497101,
+    "lanczos_seconds": 0.024880843237042427,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 116352
+   },
+   "relative_differences": [
+    2.359365049596105e-14,
+    1.6070432778426985e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "g": 6,
+   "K_min": 4,
+   "E_lean2": -7.763550915623625,
+   "E_scipy": -7.763550915623789,
+   "diff": 1.6342482922482304e-13,
+   "vectors": "complex128",
+   "vector_bytes": 117024
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 16220,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    129760,
+    259520
+   ],
+   "real": {
+    "energies": [
+     -7.904711516115144,
+     -7.8829776756197125
+    ],
+    "iterations": 106,
+    "seconds": 0.031122464686632156,
+    "lanczos_seconds": 0.030760616064071655,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 129760
+   },
+   "complex": {
+    "energies": [
+     -7.904711516115146,
+     -7.88297767561968
+    ],
+    "iterations": 104,
+    "seconds": 0.028079567477107048,
+    "lanczos_seconds": 0.027641599997878075,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 259520
+   },
+   "relative_differences": [
+    2.247212736073713e-16,
+    4.168805606356252e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "g": 3,
+   "K_min": 0,
+   "E_lean2": -7.90471151611501,
+   "E_scipy": -7.904711516115134,
+   "diff": 1.234568003383174e-13,
+   "vectors": "float64",
+   "vector_bytes": 129760
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 14586,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    116688,
+    233376
+   ],
+   "real": {
+    "energies": [
+     -7.714581519678953,
+     -7.659791593284998
+    ],
+    "iterations": 121,
+    "seconds": 0.037948161363601685,
+    "lanczos_seconds": 0.0375867560505867,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 116688
+   },
+   "complex": {
+    "energies": [
+     -7.714581519678954,
+     -7.659791593284841
+    ],
+    "iterations": 126,
+    "seconds": 0.03759938105940819,
+    "lanczos_seconds": 0.037168046459555626,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 233376
+   },
+   "relative_differences": [
+    1.151298249210914e-16,
+    2.0523741197441862e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "g": 3,
+   "K_min": 0,
+   "E_lean2": -7.71458151967864,
+   "E_scipy": -7.714581519678955,
+   "diff": 3.1530333899354446e-13,
+   "vectors": "float64",
+   "vector_bytes": 116688
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 338140,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2705120,
+    5410240
+   ],
+   "real": {
+    "energies": [
+     -10.589965547014812,
+     -10.529144209689244
+    ],
+    "iterations": 152,
+    "seconds": 0.06250005215406418,
+    "lanczos_seconds": 0.06187943182885647,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2705120
+   },
+   "complex": {
+    "energies": [
+     -10.589965547014812,
+     -10.529144209688935
+    ],
+    "iterations": 152,
+    "seconds": 0.06405076012015343,
+    "lanczos_seconds": 0.06291434355080128,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 5410240
+   },
+   "relative_differences": [
+    0.0,
+    2.935529079098499e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim": 338140,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2705120,
+    5410240
+   ],
+   "real": {
+    "energies": [
+     -10.52091746011809,
+     -10.504786816530805
+    ],
+    "iterations": 164,
+    "seconds": 0.07003542594611645,
+    "lanczos_seconds": 0.06940173543989658,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2705120
+   },
+   "complex": {
+    "energies": [
+     -10.520917460118085,
+     -10.504786816530684
+    ],
+    "iterations": 164,
+    "seconds": 0.07108036801218987,
+    "lanczos_seconds": 0.07018159702420235,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 5410240
+   },
+   "relative_differences": [
+    5.065214643496439e-16,
+    1.149878309659106e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "g": 8,
+   "K_min": 0,
+   "E_lean2": -10.58996554701425,
+   "E_scipy": -10.58996554701482,
+   "diff": 5.702105454474804e-13,
+   "vectors": "float64",
+   "vector_bytes": 2705120
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 312018,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2496144,
+    4992288
+   ],
+   "real": {
+    "energies": [
+     -10.38213680493452,
+     -10.355222177930267
+    ],
+    "iterations": 164,
+    "seconds": 0.06947021745145321,
+    "lanczos_seconds": 0.06885110028088093,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2496144
+   },
+   "complex": {
+    "energies": [
+     -10.38213680493452,
+     -10.355222177930614
+    ],
+    "iterations": 166,
+    "seconds": 0.07147108763456345,
+    "lanczos_seconds": 0.07061048224568367,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 4992288
+   },
+   "relative_differences": [
+    0.0,
+    3.345071479212542e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim": 312018,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2496144,
+    4992288
+   ],
+   "real": {
+    "energies": [
+     -10.355222177930765,
+     -10.354316459885881
+    ],
+    "iterations": 171,
+    "seconds": 0.07382254675030708,
+    "lanczos_seconds": 0.07318643853068352,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2496144
+   },
+   "complex": {
+    "energies": [
+     -10.355222177931156,
+     -10.35431645988527
+    ],
+    "iterations": 171,
+    "seconds": 0.07472865842282772,
+    "lanczos_seconds": 0.0738291759043932,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 4992288
+   },
+   "relative_differences": [
+    3.773926797060107e-14,
+    5.901565353165002e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "g": 8,
+   "K_min": 0,
+   "E_lean2": -10.38213680493289,
+   "E_scipy": -10.382136804934486,
+   "diff": 1.5969447986208252e-12,
+   "vectors": "float64",
+   "vector_bytes": 2496144
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 2704156,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    21633248,
+    43266496
+   ],
+   "real": {
+    "energies": [
+     -10.525486180031459,
+     -10.499123115126496
+    ],
+    "iterations": 330,
+    "seconds": 0.2787612024694681,
+    "lanczos_seconds": 0.2780539318919182,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 21633248
+   },
+   "complex": {
+    "energies": [
+     -10.525486180031459,
+     -10.499123115126599
+    ],
+    "iterations": 331,
+    "seconds": 0.32094682194292545,
+    "lanczos_seconds": 0.3199414201080799,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 43266496
+   },
+   "relative_differences": [
+    0.0,
+    9.813076345087911e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "g": 1,
+   "K_min": 0,
+   "E_lean2": -10.525486180027219,
+   "E_scipy": -10.525486180031454,
+   "diff": 4.234834705130197e-12,
+   "vectors": "float64",
+   "vector_bytes": 21633248
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 2496144,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    19969152,
+    39938304
+   ],
+   "real": {
+    "energies": [
+     -10.346046879048247,
+     -10.34273198769401
+    ],
+    "iterations": 395,
+    "seconds": 0.3590544629842043,
+    "lanczos_seconds": 0.3583144675940275,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 19969152
+   },
+   "complex": {
+    "energies": [
+     -10.346046879048254,
+     -10.342731987693965
+    ],
+    "iterations": 399,
+    "seconds": 0.4082550071179867,
+    "lanczos_seconds": 0.4072047248482704,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 39938304
+   },
+   "relative_differences": [
+    6.867770309440778e-16,
+    4.465481449133428e-15
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "g": 1,
+   "K_min": 0,
+   "E_lean2": -10.346046879044943,
+   "E_scipy": -10.34604687904827,
+   "diff": 3.327116360196669e-12,
+   "vectors": "float64",
+   "vector_bytes": 19969152
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 2704156,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    21633248,
+    43266496
+   ],
+   "real": {
+    "energies": [
+     -10.525486180031457,
+     -10.499123115126606
+    ],
+    "iterations": 331,
+    "seconds": 0.27939811162650585,
+    "lanczos_seconds": 0.2786887362599373,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 21633248
+   },
+   "complex": {
+    "energies": [
+     -10.525486180031459,
+     -10.499123115126073
+    ],
+    "iterations": 329,
+    "seconds": 0.31916529312729836,
+    "lanczos_seconds": 0.3181146513670683,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 43266496
+   },
+   "relative_differences": [
+    1.687672007750374e-16,
+    5.075729144010985e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "g": 1,
+   "K_min": 0,
+   "E_lean2": -10.525486180027615,
+   "E_scipy": -10.525486180031454,
+   "diff": 3.838707129943941e-12,
+   "vectors": "float64",
+   "vector_bytes": 21633248
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 2496144,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    19969152,
+    39938304
+   ],
+   "real": {
+    "energies": [
+     -10.34604687904825,
+     -10.342731987693815
+    ],
+    "iterations": 399,
+    "seconds": 0.3640852440148592,
+    "lanczos_seconds": 0.36336464062333107,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 19969152
+   },
+   "complex": {
+    "energies": [
+     -10.346046879048261,
+     -10.342731987694476
+    ],
+    "iterations": 403,
+    "seconds": 0.41351789236068726,
+    "lanczos_seconds": 0.41243285313248634,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 39938304
+   },
+   "relative_differences": [
+    1.030165546416116e-15,
+    6.389073457990618e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "g": 1,
+   "K_min": 0,
+   "E_lean2": -10.346046879044795,
+   "E_scipy": -10.346046879048247,
+   "diff": 3.4514613389546867e-12,
+   "vectors": "float64",
+   "vector_bytes": 19969152
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim": 338140,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2705120,
+    5410240
+   ],
+   "real": {
+    "energies": [
+     -10.493042498661707,
+     -10.491006153380885
+    ],
+    "iterations": 186,
+    "seconds": 0.08410425297915936,
+    "lanczos_seconds": 0.08346865884959698,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2705120
+   },
+   "complex": {
+    "energies": [
+     -10.493042498661625,
+     -10.491006153380882
+    ],
+    "iterations": 188,
+    "seconds": 0.08791840076446533,
+    "lanczos_seconds": 0.08695668168365955,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 5410240
+   },
+   "relative_differences": [
+    7.787294735805483e-15,
+    3.38643751310315e-16
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim": 338140,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2705120,
+    5410240
+   ],
+   "real": {
+    "energies": [
+     -10.564266352401953,
+     -10.485334008440928
+    ],
+    "iterations": 180,
+    "seconds": 0.08038971945643425,
+    "lanczos_seconds": 0.07975639030337334,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2705120
+   },
+   "complex": {
+    "energies": [
+     -10.564266352401953,
+     -10.485334008439972
+    ],
+    "iterations": 182,
+    "seconds": 0.08361506648361683,
+    "lanczos_seconds": 0.08272169157862663,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 5410240
+   },
+   "relative_differences": [
+    0.0,
+    9.114444793346507e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "g": 8,
+   "K_min": 4,
+   "E_lean2": -10.564266352400901,
+   "E_scipy": -10.564266352401974,
+   "diff": 1.0729195309977513e-12,
+   "vectors": "float64",
+   "vector_bytes": 2705120
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim": 312018,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2496144,
+    4992288
+   ],
+   "real": {
+    "energies": [
+     -10.35915949526724,
+     -10.329983067131773
+    ],
+    "iterations": 191,
+    "seconds": 0.08734998852014542,
+    "lanczos_seconds": 0.08671391196548939,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2496144
+   },
+   "complex": {
+    "energies": [
+     -10.359159495267242,
+     -10.329983067131435
+    ],
+    "iterations": 194,
+    "seconds": 0.09167625941336155,
+    "lanczos_seconds": 0.09071402996778488,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 4992288
+   },
+   "relative_differences": [
+    1.7147692727501775e-16,
+    3.267263821176429e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim": 312018,
+   "comparison": "real_vs_complex",
+   "vectors": [
+    "float64",
+    "complex128"
+   ],
+   "vector_bytes": [
+    2496144,
+    4992288
+   ],
+   "real": {
+    "energies": [
+     -10.359159495267244,
+     -10.329983067132135
+    ],
+    "iterations": 187,
+    "seconds": 0.08475410006940365,
+    "lanczos_seconds": 0.08412037789821625,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "float64",
+    "vector_bytes": 2496144
+   },
+   "complex": {
+    "energies": [
+     -10.35915949526724,
+     -10.32998306713174
+    ],
+    "iterations": 183,
+    "seconds": 0.08383907563984394,
+    "lanczos_seconds": 0.08298397436738014,
+    "converged": true,
+    "method": "lanczos2",
+    "seed": 7,
+    "vectors": "complex128",
+    "vector_bytes": 4992288
+   },
+   "relative_differences": [
+    3.4295385455003544e-16,
+    3.817539833163904e-14
+   ],
+   "passed": true
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "g": 8,
+   "K_min": 0,
+   "E_lean2": -10.359159495266233,
+   "E_scipy": -10.359159495267201,
+   "diff": 9.681144774731365e-13,
+   "vectors": "float64",
+   "vector_bytes": 2496144
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 8110,
+   "dim_full": 8110,
+   "E_lean2": -8.00831274275087,
+   "E_full": -8.008312742750716,
+   "diff": -1.545430450278218e-13,
+   "vectors": "float64",
+   "vector_bytes": 64880
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -8.014693037852348,
+   "E_full": -8.014693037852433,
+   "diff": 8.526512829121202e-14,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -7.781495901711733,
+   "E_full": -7.781495901711521,
+   "diff": -2.1227464230832993e-13,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 8110,
+   "dim_full": 8110,
+   "E_lean2": -8.048270773541049,
+   "E_full": -8.04827077354098,
+   "diff": -6.927791673660977e-14,
+   "vectors": "float64",
+   "vector_bytes": 64880
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -7.781495901711691,
+   "E_full": -7.781495901711413,
+   "diff": -2.779998453661392e-13,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 5,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -8.014693037852387,
+   "E_full": -8.01469303785242,
+   "diff": 3.197442310920451e-14,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 7314,
+   "dim_full": 7314,
+   "E_lean2": -7.763703595898548,
+   "E_full": -7.763703595898657,
+   "diff": 1.092459456231154e-13,
+   "vectors": "float64",
+   "vector_bytes": 58512
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 7272,
+   "dim_full": 7272,
+   "E_lean2": -7.703746881270147,
+   "E_full": -7.70374688127025,
+   "diff": 1.0302869668521453e-13,
+   "vectors": "complex128",
+   "vector_bytes": 116352
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 7314,
+   "dim_full": 7314,
+   "E_lean2": -7.763703595898353,
+   "E_full": -7.7637035958984315,
+   "diff": 7.815970093361102e-14,
+   "vectors": "complex128",
+   "vector_bytes": 117024
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 7272,
+   "dim_full": 7272,
+   "E_lean2": -7.676110617113246,
+   "E_full": -7.6761106171132605,
+   "diff": 1.4210854715202004e-14,
+   "vectors": "float64",
+   "vector_bytes": 58176
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 7314,
+   "dim_full": 7314,
+   "E_lean2": -7.763703595898369,
+   "E_full": -7.763703595898648,
+   "diff": 2.788880237858393e-13,
+   "vectors": "complex128",
+   "vector_bytes": 117024
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 5,
+   "dim_lean2": 7272,
+   "dim_full": 7272,
+   "E_lean2": -7.703746881270185,
+   "E_full": -7.703746881270207,
+   "diff": 2.220446049250313e-14,
+   "vectors": "complex128",
+   "vector_bytes": 116352
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 16220,
+   "dim_full": 16220,
+   "E_lean2": -7.884197350140812,
+   "E_full": -7.884197350140876,
+   "diff": 6.394884621840902e-14,
+   "vectors": "float64",
+   "vector_bytes": 129760
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 16200,
+   "dim_full": 16200,
+   "E_lean2": -7.84935395131006,
+   "E_full": -7.849353951310051,
+   "diff": -8.881784197001252e-15,
+   "vectors": "complex128",
+   "vector_bytes": 259200
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 16200,
+   "dim_full": 16200,
+   "E_lean2": -7.849353951310011,
+   "E_full": -7.849353951310091,
+   "diff": 7.993605777301127e-14,
+   "vectors": "complex128",
+   "vector_bytes": 259200
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 14586,
+   "dim_full": 14586,
+   "E_lean2": -7.700543563868229,
+   "E_full": -7.700543563868136,
+   "diff": -9.325873406851315e-14,
+   "vectors": "float64",
+   "vector_bytes": 116688
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 14586,
+   "dim_full": 14586,
+   "E_lean2": -7.713173648555047,
+   "E_full": -7.713173648554897,
+   "diff": -1.5010215292932116e-13,
+   "vectors": "complex128",
+   "vector_bytes": 233376
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 14586,
+   "dim_full": 14586,
+   "E_lean2": -7.7131736485549895,
+   "E_full": -7.713173648554673,
+   "diff": -3.161915174132446e-13,
+   "vectors": "complex128",
+   "vector_bytes": 233376
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 8110,
+   "dim_full": 8110,
+   "E_lean2": -8.041737370672832,
+   "E_full": -8.04173737067273,
+   "diff": -1.0302869668521453e-13,
+   "vectors": "float64",
+   "vector_bytes": 64880
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -7.775187898129777,
+   "E_full": -7.775187898129646,
+   "diff": -1.305622276959184e-13,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -8.007150750546428,
+   "E_full": -8.00715075054641,
+   "diff": -1.7763568394002505e-14,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 8110,
+   "dim_full": 8110,
+   "E_lean2": -8.01653755400689,
+   "E_full": -8.016537554006804,
+   "diff": -8.526512829121202e-14,
+   "vectors": "float64",
+   "vector_bytes": 64880
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -8.007150750546385,
+   "E_full": -8.007150750546382,
+   "diff": -3.552713678800501e-15,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 5,
+   "dim_lean2": 8100,
+   "dim_full": 8100,
+   "E_lean2": -7.775187898129021,
+   "E_full": -7.775187898129693,
+   "diff": 6.723510637129948e-13,
+   "vectors": "complex128",
+   "vector_bytes": 129600
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 7314,
+   "dim_full": 7314,
+   "E_lean2": -7.763550915623624,
+   "E_full": -7.7635509156236475,
+   "diff": 2.3092638912203256e-14,
+   "vectors": "float64",
+   "vector_bytes": 58512
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 7272,
+   "dim_full": 7272,
+   "E_lean2": -7.686917745470214,
+   "E_full": -7.686917745470111,
+   "diff": -1.0302869668521453e-13,
+   "vectors": "complex128",
+   "vector_bytes": 116352
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 7314,
+   "dim_full": 7314,
+   "E_lean2": -7.763550915623167,
+   "E_full": -7.7635509156233145,
+   "diff": 1.474376176702208e-13,
+   "vectors": "complex128",
+   "vector_bytes": 117024
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 7272,
+   "dim_full": 7272,
+   "E_lean2": -7.717185438077531,
+   "E_full": -7.717185438077665,
+   "diff": 1.341149413747189e-13,
+   "vectors": "float64",
+   "vector_bytes": 58176
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 7314,
+   "dim_full": 7314,
+   "E_lean2": -7.763550915623625,
+   "E_full": -7.763550915623628,
+   "diff": 2.6645352591003757e-15,
+   "vectors": "complex128",
+   "vector_bytes": 117024
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 5,
+   "dim_lean2": 7272,
+   "dim_full": 7272,
+   "E_lean2": -7.686917745470151,
+   "E_full": -7.686917745470183,
+   "diff": 3.197442310920451e-14,
+   "vectors": "complex128",
+   "vector_bytes": 116352
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 16220,
+   "dim_full": 16220,
+   "E_lean2": -7.90471151611501,
+   "E_full": -7.904711516115021,
+   "diff": 1.0658141036401503e-14,
+   "vectors": "float64",
+   "vector_bytes": 129760
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 16200,
+   "dim_full": 16200,
+   "E_lean2": -7.837808131702389,
+   "E_full": -7.83780813170237,
+   "diff": -1.9539925233402755e-14,
+   "vectors": "complex128",
+   "vector_bytes": 259200
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 16200,
+   "dim_full": 16200,
+   "E_lean2": -7.837808131702324,
+   "E_full": -7.8378081317024035,
+   "diff": 7.993605777301127e-14,
+   "vectors": "complex128",
+   "vector_bytes": 259200
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 14586,
+   "dim_full": 14586,
+   "E_lean2": -7.71458151967864,
+   "E_full": -7.7145815196784,
+   "diff": -2.398081733190338e-13,
+   "vectors": "float64",
+   "vector_bytes": 116688
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 14586,
+   "dim_full": 14586,
+   "E_lean2": -7.703268601731767,
+   "E_full": -7.703268601731675,
+   "diff": -9.237055564881302e-14,
+   "vectors": "complex128",
+   "vector_bytes": 233376
+  },
+  {
+   "cluster": "18b",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 14586,
+   "dim_full": 14586,
+   "E_lean2": -7.703268601731469,
+   "E_full": -7.70326860173145,
+   "diff": -1.865174681370263e-14,
+   "vectors": "complex128",
+   "vector_bytes": 233376
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 338140,
+   "dim_full": 338140,
+   "E_lean2": -10.58996554701425,
+   "E_full": -10.589965547014133,
+   "diff": -1.1723955140041653e-13,
+   "vectors": "float64",
+   "vector_bytes": 2705120
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.517572897226396,
+   "E_full": -10.517572897226268,
+   "diff": -1.2789769243681803e-13,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 338130,
+   "dim_full": 338130,
+   "E_lean2": -10.529144209688868,
+   "E_full": -10.529144209689042,
+   "diff": 1.7408297026122455e-13,
+   "vectors": "complex128",
+   "vector_bytes": 5410080
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.517572897226247,
+   "E_full": -10.517572897226334,
+   "diff": 8.704148513061227e-14,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 338140,
+   "dim_full": 338140,
+   "E_lean2": -10.520917460117243,
+   "E_full": -10.520917460117158,
+   "diff": -8.526512829121202e-14,
+   "vectors": "float64",
+   "vector_bytes": 2705120
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 5,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.517572897226186,
+   "E_full": -10.517572897226104,
+   "diff": -8.171241461241152e-14,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 6,
+   "dim_lean2": 338130,
+   "dim_full": 338130,
+   "E_lean2": -10.529144209689031,
+   "E_full": -10.529144209688944,
+   "diff": -8.704148513061227e-14,
+   "vectors": "complex128",
+   "vector_bytes": 5410080
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 7,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.517572897226026,
+   "E_full": -10.517572897226346,
+   "diff": 3.197442310920451e-13,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.38213680493289,
+   "E_full": -10.382136804933408,
+   "diff": 5.186961971048731e-13,
+   "vectors": "float64",
+   "vector_bytes": 2496144
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.318983158615564,
+   "E_full": -10.318983158616009,
+   "diff": 4.440892098500626e-13,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.35431645988516,
+   "E_full": -10.354316459885398,
+   "diff": 2.3803181647963356e-13,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.318983158616444,
+   "E_full": -10.318983158613792,
+   "diff": -2.652100761224574e-12,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.355222177930765,
+   "E_full": -10.35522217793091,
+   "diff": 1.4566126083082054e-13,
+   "vectors": "float64",
+   "vector_bytes": 2496144
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 5,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.318983158616712,
+   "E_full": -10.318983158615273,
+   "diff": -1.4388490399142029e-12,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 6,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.354316459885045,
+   "E_full": -10.354316459884222,
+   "diff": -8.22453216642316e-13,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 7,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.318983158614879,
+   "E_full": -10.318983158616765,
+   "diff": 1.886490963443066e-12,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 2704156,
+   "dim_full": 2704156,
+   "E_lean2": -10.525486180027219,
+   "E_full": -10.525486180025256,
+   "diff": -1.9628743075372768e-12,
+   "vectors": "float64",
+   "vector_bytes": 21633248
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 2496144,
+   "dim_full": 2496144,
+   "E_lean2": -10.346046879044943,
+   "E_full": -10.346046879045621,
+   "diff": 6.785683126508957e-13,
+   "vectors": "float64",
+   "vector_bytes": 19969152
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 2704156,
+   "dim_full": 2704156,
+   "E_lean2": -10.525486180027615,
+   "E_full": -10.525486180027643,
+   "diff": 2.842170943040401e-14,
+   "vectors": "float64",
+   "vector_bytes": 21633248
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 2496144,
+   "dim_full": 2496144,
+   "E_lean2": -10.346046879044795,
+   "E_full": -10.346046879045,
+   "diff": 2.042810365310288e-13,
+   "vectors": "float64",
+   "vector_bytes": 19969152
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 338140,
+   "dim_full": 338140,
+   "E_lean2": -10.493042498661707,
+   "E_full": -10.49304249866192,
+   "diff": 2.1316282072803006e-13,
+   "vectors": "float64",
+   "vector_bytes": 2705120
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.476678684982017,
+   "E_full": -10.476678684983339,
+   "diff": 1.3216094885137863e-12,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 338130,
+   "dim_full": 338130,
+   "E_lean2": -10.484074761204772,
+   "E_full": -10.48407476120632,
+   "diff": 1.5489831639570184e-12,
+   "vectors": "complex128",
+   "vector_bytes": 5410080
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.476678684982819,
+   "E_full": -10.476678684982845,
+   "diff": 2.6645352591003757e-14,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 338140,
+   "dim_full": 338140,
+   "E_lean2": -10.564266352400901,
+   "E_full": -10.56426635240036,
+   "diff": -5.417888360170764e-13,
+   "vectors": "float64",
+   "vector_bytes": 2705120
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 5,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.476678684983487,
+   "E_full": -10.476678684982842,
+   "diff": -6.448175327022909e-13,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 6,
+   "dim_lean2": 338130,
+   "dim_full": 338130,
+   "E_lean2": -10.48407476120659,
+   "E_full": -10.484074761206156,
+   "diff": -4.3520742565306136e-13,
+   "vectors": "complex128",
+   "vector_bytes": 5410080
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 7,
+   "dim_lean2": 337904,
+   "dim_full": 337904,
+   "E_lean2": -10.476678684982842,
+   "E_full": -10.47667868498373,
+   "diff": 8.881784197001252e-13,
+   "vectors": "complex128",
+   "vector_bytes": 5406464
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.359159495266233,
+   "E_full": -10.359159495265525,
+   "diff": -7.087663789206999e-13,
+   "vectors": "float64",
+   "vector_bytes": 2496144
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.32214300536481,
+   "E_full": -10.322143005364584,
+   "diff": -2.255973186038318e-13,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.331285171134128,
+   "E_full": -10.33128517113307,
+   "diff": -1.0587086762825493e-12,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.349330795237568,
+   "E_full": -10.349330795238439,
+   "diff": 8.704148513061227e-13,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.35915949526577,
+   "E_full": -10.359159495266605,
+   "diff": 8.348877145181177e-13,
+   "vectors": "float64",
+   "vector_bytes": 2496144
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 5,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.349330795238734,
+   "E_full": -10.349330795236872,
+   "diff": -1.8616219676914625e-12,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 6,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.331285171133358,
+   "E_full": -10.331285171134073,
+   "diff": 7.158718062783009e-13,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "24",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 7,
+   "dim_lean2": 312018,
+   "dim_full": 312018,
+   "E_lean2": -10.322143005365215,
+   "E_full": -10.322143005365229,
+   "diff": 1.4210854715202004e-14,
+   "vectors": "complex128",
+   "vector_bytes": 4992288
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 15511760,
+   "dim_full": 15511760,
+   "E_lean2": -13.151426261063442,
+   "E_full": -13.151426261066202,
+   "diff": 2.7604585284279892e-12,
+   "vectors": "float64",
+   "vector_bytes": 124094080
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.151294442843016,
+   "E_full": -13.151294442842717,
+   "diff": -2.984279490192421e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.149526478466573,
+   "E_full": -13.149526478466175,
+   "diff": -3.979039320256561e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.154318948467754,
+   "E_full": -13.15431894846765,
+   "diff": -1.0480505352461478e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.146586127184193,
+   "E_full": -13.14658612718451,
+   "diff": 3.161915174132446e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 5,
+   "dim_lean2": 15511760,
+   "dim_full": 15511760,
+   "E_lean2": -13.147474110152473,
+   "E_full": -13.147474110152368,
+   "diff": -1.0480505352461478e-13,
+   "vectors": "float64",
+   "vector_bytes": 124094080
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 6,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.146586127183792,
+   "E_full": -13.146586127184705,
+   "diff": 9.130474154517287e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 7,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.154318948468058,
+   "E_full": -13.154318948468749,
+   "diff": 6.910028105266974e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 8,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.149526478466445,
+   "E_full": -13.149526478466568,
+   "diff": 1.2256862191861728e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 0,
+   "K": 9,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.151294442844112,
+   "E_full": -13.151294442842909,
+   "diff": -1.2025935802739696e-12,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -13.001463412041282,
+   "E_full": -13.001463412042796,
+   "diff": 1.5134560271690134e-12,
+   "vectors": "float64",
+   "vector_bytes": 116343288
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.963236219256826,
+   "E_full": -12.963236219257844,
+   "diff": 1.0178524689763435e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.98481959787815,
+   "E_full": -12.984819597877072,
+   "diff": -1.078248601515952e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.981430596058145,
+   "E_full": -12.981430596057608,
+   "diff": -5.364597654988756e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.98636812019891,
+   "E_full": -12.986368120198723,
+   "diff": -1.865174681370263e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 5,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.964247757461793,
+   "E_full": -12.964247757461948,
+   "diff": 1.545430450278218e-13,
+   "vectors": "float64",
+   "vector_bytes": 116332992
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 6,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.986368120199849,
+   "E_full": -12.986368120199954,
+   "diff": 1.0480505352461478e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 7,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.981430596056553,
+   "E_full": -12.981430596057859,
+   "diff": 1.305622276959184e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 8,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.984819597875997,
+   "E_full": -12.984819597876214,
+   "diff": 2.1671553440683056e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    0
+   ],
+   "Sz": 1,
+   "K": 9,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.963236219257682,
+   "E_full": -12.963236219256485,
+   "diff": -1.1972645097557688e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 15511760,
+   "dim_full": 15511760,
+   "E_lean2": -13.139273145708087,
+   "E_full": -13.139273145707401,
+   "diff": -6.856737400084967e-13,
+   "vectors": "float64",
+   "vector_bytes": 124094080
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.099960914598839,
+   "E_full": -13.099960914599006,
+   "diff": 1.6697754290362354e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.091298340251926,
+   "E_full": -13.091298340252013,
+   "diff": 8.704148513061227e-14,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.09764561129532,
+   "E_full": -13.097645611294688,
+   "diff": -6.323830348264892e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.119142068848015,
+   "E_full": -13.119142068848777,
+   "diff": 7.620570841027074e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 5,
+   "dim_lean2": 15511760,
+   "dim_full": 15511760,
+   "E_lean2": -13.139246518368909,
+   "E_full": -13.139246518368378,
+   "diff": -5.311306949806749e-13,
+   "vectors": "float64",
+   "vector_bytes": 124094080
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 6,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.119142068847783,
+   "E_full": -13.119142068848188,
+   "diff": 4.050093593832571e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 7,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.097645611294208,
+   "E_full": -13.097645611295098,
+   "diff": 8.899547765395255e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 8,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.091298340252099,
+   "E_full": -13.091298340252221,
+   "diff": 1.2256862191861728e-13,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 0,
+   "K": 9,
+   "dim_lean2": 15511750,
+   "dim_full": 15511750,
+   "E_lean2": -13.099960914596403,
+   "E_full": -13.099960914599597,
+   "diff": 3.1938895972416503e-12,
+   "vectors": "complex128",
+   "vector_bytes": 248188000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -13.009964238533026,
+   "E_full": -13.009964238533243,
+   "diff": 2.1671553440683056e-13,
+   "vectors": "float64",
+   "vector_bytes": 116343288
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.983141793046721,
+   "E_full": -12.983141793048263,
+   "diff": 1.5418777365994174e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.986620883585463,
+   "E_full": -12.986620883585656,
+   "diff": 1.936228954946273e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.971819450143403,
+   "E_full": -12.97181945014419,
+   "diff": 7.86926079854311e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.98458653395794,
+   "E_full": -12.984586533956634,
+   "diff": -1.305622276959184e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 5,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.992356866937838,
+   "E_full": -12.992356866937236,
+   "diff": -6.021849685566849e-13,
+   "vectors": "float64",
+   "vector_bytes": 116332992
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 6,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.984586533956984,
+   "E_full": -12.984586533956628,
+   "diff": -3.552713678800501e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 7,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.97181945014311,
+   "E_full": -12.971819450143538,
+   "diff": 4.2810199829546036e-13,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 8,
+   "dim_lean2": 14542911,
+   "dim_full": 14542911,
+   "E_lean2": -12.986620883583996,
+   "E_full": -12.986620883586104,
+   "diff": 2.1085355683680973e-12,
+   "vectors": "complex128",
+   "vector_bytes": 232686576
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    0
+   ],
+   "Sz": 1,
+   "K": 9,
+   "dim_lean2": 14541624,
+   "dim_full": 14541624,
+   "E_lean2": -12.98314179304835,
+   "E_full": -12.9831417930484,
+   "diff": 4.973799150320701e-14,
+   "vectors": "complex128",
+   "vector_bytes": 232665984
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 31023520,
+   "dim_full": 31023520,
+   "E_lean2": -13.135224131765243,
+   "E_full": -13.135224131762126,
+   "diff": -3.1175062531474396e-12,
+   "vectors": "float64",
+   "vector_bytes": 248188160
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.12708642024084,
+   "E_full": -13.127086420242112,
+   "diff": 1.2718714970105793e-12,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.112721344440311,
+   "E_full": -13.112721344442653,
+   "diff": 2.34123831432953e-12,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.112721344440379,
+   "E_full": -13.112721344440006,
+   "diff": -3.730349362740526e-13,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.127086420242017,
+   "E_full": -13.127086420241032,
+   "diff": -9.85878045867139e-13,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -13.007104664397398,
+   "E_full": -13.00710466439908,
+   "diff": 1.6822099269120372e-12,
+   "vectors": "float64",
+   "vector_bytes": 232676280
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -13.004572044728187,
+   "E_full": -13.004572044728128,
+   "diff": -5.861977570020827e-14,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.99628533505987,
+   "E_full": -12.996285335058861,
+   "diff": -1.0089706847793423e-12,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.996285335060492,
+   "E_full": -12.996285335061563,
+   "diff": 1.071143174158351e-12,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    0,
+    1
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -13.004572044728011,
+   "E_full": -13.004572044729072,
+   "diff": 1.0604850331219495e-12,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 0,
+   "dim_lean2": 31023520,
+   "dim_full": 31023520,
+   "E_lean2": -13.140432515117043,
+   "E_full": -13.140432515116693,
+   "diff": -3.4994229736184934e-13,
+   "vectors": "float64",
+   "vector_bytes": 248188160
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 1,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.104199591015368,
+   "E_full": -13.104199591014739,
+   "diff": -6.288303211476887e-13,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 2,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.096182287380161,
+   "E_full": -13.096182287380872,
+   "diff": 7.105427357601002e-13,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 3,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.096182287381431,
+   "E_full": -13.096182287380792,
+   "diff": -6.394884621840902e-13,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 0,
+   "K": 4,
+   "dim_lean2": 31023500,
+   "dim_full": 31023500,
+   "E_lean2": -13.104199591014755,
+   "E_full": -13.104199591015393,
+   "diff": 6.377121053446899e-13,
+   "vectors": "complex128",
+   "vector_bytes": 496376000
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 0,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.993152013500753,
+   "E_full": -12.993152013510162,
+   "diff": 9.409362178303127e-12,
+   "vectors": "float64",
+   "vector_bytes": 232676280
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 1,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.986594261562013,
+   "E_full": -12.986594261562002,
+   "diff": -1.0658141036401503e-14,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 2,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.996362295047213,
+   "E_full": -12.996362295042305,
+   "diff": -4.908073947262892e-12,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 3,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.996362295044863,
+   "E_full": -12.996362295041425,
+   "diff": -3.4372504842394846e-12,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  },
+  {
+   "cluster": "30",
+   "twist": [
+    1,
+    1
+   ],
+   "Sz": 1,
+   "K": 4,
+   "dim_lean2": 29084535,
+   "dim_full": 29084535,
+   "E_lean2": -12.986594261563825,
+   "E_full": -12.986594261562352,
+   "diff": -1.4725998198628076e-12,
+   "vectors": "complex128",
+   "vector_bytes": 465352560
+  }
+ ],
+ "summary": {
+  "max_abs_vs_scipy": 4.234834705130197e-12,
+  "max_abs_vs_GPUKEngine": 9.409362178303127e-12,
+  "max_scaled_difference_real_vs_complex": 9.241401634939846e-14,
+  "real_vs_complex_failed": false
+ }
+}

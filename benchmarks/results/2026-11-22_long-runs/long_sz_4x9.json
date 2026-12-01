@@ -1,0 +1,1 @@
+{"lattice": "rect", "N": 36, "model": "heisenberg", "device": "gpu", "engine": "sub", "nup": 18, "k_over_pi": [0.0, 0.0], "irrep": "A1", "flip": 1, "dim": 31649254, "E": -24.487131865894284, "iterations": 45, "steps": 100000, "solve_seconds_before_steps": null, "recursion_seconds": 816.1521764360368, "seconds": 820.0278444960713}

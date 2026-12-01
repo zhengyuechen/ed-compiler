@@ -1,0 +1,53 @@
+{
+ "tag": "N12_lower_S2_W1_X12_j3",
+ "N": 12,
+ "kind": "lower",
+ "args": [
+  "2",
+  "2",
+  "lower",
+  "2",
+  "1",
+  "12",
+  "3",
+  "/private/tmp/assistant-501/-Users-jeremy-Desktop-Research/86c1772c-57f2-49f1-a9cc-f2cbb3e1fbc5/scratchpad/lev"
+ ],
+ "nvar": 759,
+ "nfree": 307,
+ "nops": {
+  "P": 79,
+  "X": 78
+ },
+ "norbits": {
+  "P": 6,
+  "X": 5
+ },
+ "nseen": 105,
+ "max_block": 5,
+ "nblocks": 40,
+ "build_seconds": 2.029226064682007,
+ "ed_debug": {
+  "E0": -5.444875216971868,
+  "E1": -5.062206850847257,
+  "gap": 0.3826683661246104,
+  "true_state_eq_residual": 4.118454875660641e-13,
+  "true_state_min_block_eig": -4.32509682833458e-13,
+  "bound_with_exact_correlations": 0.12726723013727118
+ },
+ "E_min": -5.836431732699918,
+ "E_max": -1.272727044730996,
+ "E_status": [
+  "maxit",
+  "close"
+ ],
+ "E_seconds": 0.3119211196899414,
+ "gap_bracket": [
+  -0.58203125,
+  -0.578125
+ ],
+ "gap_bound": -0.58203125,
+ "gap_seconds": 0.3990447521209717,
+ "total_seconds": 3.4741291999816895,
+ "peak_rss_gb": 0.250904576,
+ "peak_rss_children_gb": 0.223215616
+}

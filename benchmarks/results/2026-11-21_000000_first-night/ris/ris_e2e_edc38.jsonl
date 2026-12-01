@@ -1,0 +1,1 @@
+{"code": "edc", "model": "ring:38:sym", "threads": 64, "stored": false, "dim": 930138522, "setup_seconds": 14.619917638599873, "compile_seconds": 0.2852225322276354, "stored_build_seconds": 0.0, "iterations": 67, "lanczos_seconds": 167.18539305776358, "seconds_per_iteration": 2.495304373996471, "E0": -16.744420923703455, "peak_rss_gib": 180.2485008239746}

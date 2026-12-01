@@ -1,0 +1,7 @@
+cylinder of 4 rings x 6: lowest level by momentum around the ring
+  k = 0: -15.0253709741
+  k = 1: -13.3079301550
+  k = 2: -13.3538042078
+  k = 3: -14.6385503476
+  k = 4: -13.3538042078
+  k = 5: -13.3079301550

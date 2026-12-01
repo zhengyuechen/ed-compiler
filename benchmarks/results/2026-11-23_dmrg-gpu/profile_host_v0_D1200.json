@@ -1,0 +1,31 @@
+{
+ "D": 1200,
+ "E": -26.64444741664099,
+ "total_seconds": 117.13871097611263,
+ "moves_seconds": 58.676639719866216,
+ "environment_seconds": 29.263016041833907,
+ "calls": {
+  "Plan": 0.29,
+  "Plan#": 553,
+  "lib.grow_left": 6.07,
+  "lib.grow_left#": 132,
+  "lib.grow_right": 5.52,
+  "lib.grow_right#": 132,
+  "lib.hr_u": 0.46,
+  "lib.hr_u#": 264,
+  "lib.left_half": 7.45,
+  "lib.left_half#": 132,
+  "lib.m2u": 1.35,
+  "lib.m2u#": 660,
+  "lib.right_half": 8.29,
+  "lib.right_half#": 132,
+  "lib.sl_apply": 2.83,
+  "lib.sl_apply#": 93,
+  "lib.sr_apply": 2.69,
+  "lib.sr_apply#": 93,
+  "lib.u2m": 0.99,
+  "lib.u2m#": 396,
+  "numpy.svd": 48.05,
+  "numpy.svd#": 11531
+ }
+}

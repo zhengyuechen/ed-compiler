@@ -1,0 +1,8 @@
+<node>
+triangular (2, 2) (-2, 4) N=12 nup=6 J=(1.0, 0.3) n1=6 rotmin=False:  32 sectors (16 real), max |E_gpu - E_cpu| 3.6e-14
+kagome     (2, 0) (0, 2) N=12 nup=6 J=(1.0,) n1=2 rotmin=False:  16 sectors (16 real), max |E_gpu - E_cpu| 7.1e-14
+kagome     (1, 1) (-1, 2) N= 9 nup=4 J=(1.0, 0.2) n1=3 rotmin=False:   8 sectors (4 real), max |E_gpu - E_cpu| 1.3e-15
+honeycomb  (2, 2) (-2, 4) N=24 nup=12 J=(1.0, 0.2) n1=6 rotmin=False:  32 sectors (16 real), max |E_gpu - E_cpu| 9.8e-13
+kagome     (3, 0) (0, 2) N=18 nup=9 J=(1.0,) n1=3 rotmin=False:   8 sectors (4 real), max |E_gpu - E_cpu| 1.3e-12
+triangular (1, 4) (-4, 5) N=21 nup=10 J=(1.0,) n1=21 rotmin=True:  30 sectors (2 real), max |E_gpu - E_cpu| 8.9e-13
+kagome     (3, 0) (0, 3) N=27 nup=13 J=(1.0,) n1=3 rotmin=False:  20 sectors (4 real), max |E_gpu - E_cpu| 1.7e-12

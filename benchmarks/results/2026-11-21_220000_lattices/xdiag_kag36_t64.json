@@ -1,0 +1,1 @@
+{"code": "xdiag", "spec": "kag36.spec", "threads": 64, "group_order": 144, "dim": 63044766, "setup_seconds": 258.2867431640625, "iterations": 135, "lanczos_seconds": 563.7893328666687, "seconds_per_iteration": 4.176217280493843, "E0": -15.781555118960249, "peak_rss_gib": 38.18046569824219}

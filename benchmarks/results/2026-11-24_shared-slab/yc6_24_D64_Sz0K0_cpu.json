@@ -1,0 +1,70 @@
+{
+ "lattice": "kagome cylinder YC6, 3 rings",
+ "N": 24,
+ "D": 64,
+ "Sz": 0,
+ "K": 0,
+ "products": [
+  {
+   "layer": 0,
+   "n": 326,
+   "SL": 1,
+   "SR": 2632,
+   "shared": 2632,
+   "shared_minus_separate": 0.0,
+   "shared_minus_host": 3.552713678800501e-15,
+   "norm_Hv": 115.2077438001884
+  },
+  {
+   "layer": 1,
+   "n": 2169,
+   "SL": 17610,
+   "SR": 17695,
+   "shared": 17695,
+   "shared_minus_separate": 0.0,
+   "shared_minus_host": 1.0658141036401503e-14,
+   "norm_Hv": 254.6178568342463
+  },
+  {
+   "layer": 2,
+   "n": 17662,
+   "SL": 146506,
+   "SR": 146506,
+   "shared": 146506,
+   "shared_minus_separate": 0.0,
+   "shared_minus_host": 1.4210854715202004e-14,
+   "norm_Hv": 599.9245251257605
+  },
+  {
+   "layer": 3,
+   "n": 2319,
+   "SL": 19083,
+   "SR": 18947,
+   "shared": 19083,
+   "shared_minus_separate": 0.0,
+   "shared_minus_host": 1.2434497875801753e-14,
+   "norm_Hv": 266.2604224648885
+  },
+  {
+   "layer": 4,
+   "n": 312,
+   "SL": 2508,
+   "SR": 1,
+   "shared": 2508,
+   "shared_minus_separate": 0.0,
+   "shared_minus_host": 7.105427357601002e-15,
+   "norm_Hv": 116.18391243506571
+  }
+ ],
+ "emulation": true,
+ "grouped": false,
+ "sweeps": 11,
+ "E": -10.866115220892764,
+ "products_total": 662,
+ "solves": 99,
+ "max_dE": 0.0,
+ "dims_equal": true,
+ "max_dM": 0.0,
+ "reslog_equal": true,
+ "products_equal": true
+}

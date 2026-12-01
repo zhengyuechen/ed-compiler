@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="382" viewBox="0 0 880 382" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<style>.t{fill:#6e7781;font-size:14px}.d{fill:#8c959f;font-size:11.5px}.v{fill:#6e7781;font-size:13px;font-weight:600}.g{stroke:#8c959f;stroke-opacity:.35}</style>
+<line class="g" x1="410.0" y1="16" x2="410.0" y2="338"/>
+<text class="d" x="410.0" y="354" text-anchor="middle">0×</text>
+<line class="g" x1="493.3" y1="16" x2="493.3" y2="338"/>
+<text class="d" x="493.3" y="354" text-anchor="middle">5×</text>
+<line class="g" x1="576.7" y1="16" x2="576.7" y2="338"/>
+<text class="d" x="576.7" y="354" text-anchor="middle">10×</text>
+<line class="g" x1="660.0" y1="16" x2="660.0" y2="338"/>
+<text class="d" x="660.0" y="354" text-anchor="middle">15×</text>
+<line class="g" x1="743.3" y1="16" x2="743.3" y2="338"/>
+<text class="d" x="743.3" y="354" text-anchor="middle">20×</text>
+<line x1="426.7" y1="12" x2="426.7" y2="340" stroke="#cf222e" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text class="t" x="398" y="35" text-anchor="end">TeNPy</text>
+<text class="d" x="398" y="51" text-anchor="end">DMRG to 1e-8, 24-spin kagome cylinder, same CPU node</text>
+<rect x="410.0" y="25" width="347.5" height="24" rx="3" fill="#2f81f7"/>
+<text class="v" x="765.5" y="42">20.8×</text>
+<text class="t" x="398" y="81" text-anchor="end">XDiag 0.6</text>
+<text class="d" x="398" y="97" text-anchor="end">ED Lanczos step, kagome 36, same 64-core node</text>
+<rect x="410.0" y="71" width="239.4" height="24" rx="3" fill="#2f81f7"/>
+<text class="v" x="657.4" y="88">14.4×</text>
+<text class="t" x="398" y="127" text-anchor="end">SciPy</text>
+<text class="d" x="398" y="143" text-anchor="end">ED, 24-spin kagome cylinder, one thread</text>
+<rect x="410.0" y="117" width="217.5" height="24" rx="3" fill="#2f81f7"/>
+<text class="v" x="635.5" y="134">13.1×</text>
+<text class="t" x="398" y="173" text-anchor="end">ITensor (CUDA)</text>
+<text class="d" x="398" y="189" text-anchor="end">DMRG D = 2400, 60-spin kagome cylinder, same H100</text>
+<rect x="410.0" y="163" width="190.3" height="24" rx="3" fill="#2f81f7"/>
+<text class="v" x="608.3" y="180">11.4×</text>
+<text class="t" x="398" y="219" text-anchor="end">GPU FTLM code</text>
+<text class="d" x="398" y="235" text-anchor="end">finite-T Lanczos, kagome 36, same H100</text>
+<rect x="410.0" y="209" width="114.1" height="24" rx="3" fill="#2f81f7"/>
+<text class="v" x="532.1" y="226">6.8×</text>
+<text class="t" x="398" y="265" text-anchor="end">block2, SU(2)</text>
+<text class="d" x="398" y="281" text-anchor="end">DMRG singlet to 1e-4, one core</text>
+<rect x="410.0" y="255" width="20.3" height="24" rx="3" fill="#2f81f7"/>
+<text class="v" x="438.3" y="272">1.2×</text>
+<text class="t" x="398" y="311" text-anchor="end">block2, SU(2)</text>
+<text class="d" x="398" y="327" text-anchor="end">DMRG singlet to 1e-4, 8 cores</text>
+<rect x="410.0" y="301" width="11.4" height="24" rx="3" fill="#8c959f"/>
+<text class="v" x="429.4" y="318">0.7×</text>
+<text class="d" x="440.0" y="376" text-anchor="middle">speed-up = their time / ed-compiler time (dashed line: equal; grey bar: the other package is faster)</text>
+</svg>

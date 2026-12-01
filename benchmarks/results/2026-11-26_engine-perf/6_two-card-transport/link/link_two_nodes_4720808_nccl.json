@@ -1,0 +1,207 @@
+{
+  "link_info": {
+    "backend": "nccl",
+    "reasons": [
+      "different hosts",
+      "peer cannot access this GPU"
+    ],
+    "local": {
+      "host": "<node>",
+      "pid": 368640,
+      "device": 0,
+      "pci_bus_id": "0000:68:00.0",
+      "streams": 1,
+      "capacity": 268435456,
+      "requested": "nccl"
+    },
+    "peer": {
+      "host": "<node>",
+      "pid": 1795255,
+      "device": 0,
+      "pci_bus_id": "0000:D2:00.0",
+      "streams": 1,
+      "capacity": 268435456,
+      "requested": "nccl"
+    },
+    "local_peer_check": {
+      "visible": false,
+      "peer_access": false
+    },
+    "peer_check": {
+      "visible": false,
+      "peer_access": false
+    },
+    "port": 48008,
+    "streams": 1,
+    "nccl_version": 23206
+  },
+  "latency": {
+    "8": {
+      "round_trip_median_seconds": 0.0005962643772363663,
+      "iterations": 1000
+    },
+    "1024": {
+      "round_trip_median_seconds": 0.0006056558340787888,
+      "iterations": 1000
+    }
+  },
+  "bandwidth": [
+    {
+      "bytes": 1048576,
+      "one_way": {
+        "best_seconds": 0.0006162207573652267,
+        "median_seconds": 0.0006500780582427979,
+        "best_GB_s": 1.7016239512660907,
+        "median_GB_s": 1.6130001416050979,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.0006616897881031036,
+        "median_seconds": 0.0006900671869516373,
+        "best_GB_s": 1.584694246235839,
+        "median_GB_s": 1.5195274022984206,
+        "repetitions": 5
+      }
+    },
+    {
+      "bytes": 4194304,
+      "one_way": {
+        "best_seconds": 0.0007854383438825607,
+        "median_seconds": 0.0008146092295646667,
+        "best_GB_s": 5.3400805202185735,
+        "median_GB_s": 5.148854012176449,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.0009307693690061569,
+        "median_seconds": 0.0009433124214410782,
+        "best_GB_s": 4.506276355525679,
+        "median_GB_s": 4.446357224462763,
+        "repetitions": 5
+      }
+    },
+    {
+      "bytes": 16777216,
+      "one_way": {
+        "best_seconds": 0.0014455411583185196,
+        "median_seconds": 0.001481691375374794,
+        "best_GB_s": 11.606183541335877,
+        "median_GB_s": 11.323016573377975,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.0018620733171701431,
+        "median_seconds": 0.001921098679304123,
+        "best_GB_s": 9.009965314092419,
+        "median_GB_s": 8.733135981373527,
+        "repetitions": 5
+      }
+    },
+    {
+      "bytes": 67108864,
+      "one_way": {
+        "best_seconds": 0.004008963704109192,
+        "median_seconds": 0.004019241780042648,
+        "best_GB_s": 16.739703562597324,
+        "median_GB_s": 16.69689649754982,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.005847403779625893,
+        "median_seconds": 0.005895620211958885,
+        "best_GB_s": 11.47669402168316,
+        "median_GB_s": 11.38283362688017,
+        "repetitions": 5
+      }
+    },
+    {
+      "bytes": 268435456,
+      "one_way": {
+        "best_seconds": 0.01428990438580513,
+        "median_seconds": 0.014322496950626373,
+        "best_GB_s": 18.78497215605237,
+        "median_GB_s": 18.742224692061143,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.021627767011523247,
+        "median_seconds": 0.02173522114753723,
+        "best_GB_s": 12.411612158434014,
+        "median_GB_s": 12.350251887380304,
+        "repetitions": 5
+      }
+    },
+    {
+      "bytes": 1073741824,
+      "one_way": {
+        "best_seconds": 0.05582297779619694,
+        "median_seconds": 0.055853696539998055,
+        "best_GB_s": 19.234764363880835,
+        "median_GB_s": 19.224185515296558,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.08523660711944103,
+        "median_seconds": 0.08552276343107224,
+        "best_GB_s": 12.597191046041738,
+        "median_GB_s": 12.555041265304657,
+        "repetitions": 5
+      }
+    },
+    {
+      "bytes": 6161772160,
+      "one_way": {
+        "best_seconds": 0.31811244785785675,
+        "median_seconds": 0.318240100517869,
+        "best_GB_s": 19.36979266763332,
+        "median_GB_s": 19.36202304477974,
+        "repetitions": 5
+      },
+      "sendrecv": {
+        "best_seconds": 0.48591467924416065,
+        "median_seconds": 0.487647607922554,
+        "best_GB_s": 12.680769738392396,
+        "median_GB_s": 12.635706727343539,
+        "repetitions": 5
+      }
+    }
+  ],
+  "split_a": {
+    "best_seconds": 0.010232361033558846,
+    "median_seconds": 0.010313957929611206,
+    "bytes_per_message": [
+      985661,
+      1000000,
+      985661,
+      1219014,
+      985661,
+      1485994,
+      985661,
+      1811447,
+      985661,
+      2208179,
+      985661,
+      2691800,
+      985661,
+      3281341,
+      985661,
+      4000000,
+      985661,
+      4876055,
+      985661,
+      5943977,
+      985661,
+      7245789,
+      985661,
+      8832716,
+      985661,
+      10767202,
+      985661,
+      13125366,
+      985661,
+      16000000
+    ],
+    "total_bytes": 99273795,
+    "repetitions": 5
+  }
+}

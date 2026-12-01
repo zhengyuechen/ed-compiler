@@ -1,0 +1,154 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p_4708127/yc8_D360.pkl",
+ "c": 4,
+ "D": 413,
+ "bond_dimensions": [
+  387,
+  392,
+  399,
+  413
+ ],
+ "E_per_spin": -0.43800717322455385,
+ "E_per_spin_merged": -0.43800717322455346,
+ "merged_isometry_error": 3.885780586188048e-15,
+ "merged_gauge_error": 5.573759526134297e-09,
+ "seconds_model": 48.44743041880429,
+ "seconds_merge": 9.423781340941787,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.18723101970436298,
+     0.19875198006293218
+    ],
+    "numbers": 3614090,
+    "seconds": 62.23442448768765,
+    "seconds_setup": 0.7013939656317234,
+    "applications": 419,
+    "worst_residual": 7.815729616402726e-13,
+    "peak_device_gb": 4.269486427307129,
+    "eigen_residuals": [
+     9.710044475830294e-08,
+     9.925650717619102e-08
+    ],
+    "lanczos_cycle": 80,
+    "maxit": 900
+   },
+   "merged_pair": {
+    "levels": [
+     0.17988271718659732,
+     0.1907181808563169
+    ],
+    "numbers": 48145304,
+    "seconds": 573.8907799012959,
+    "seconds_setup": 5.120420585386455,
+    "applications": 1575,
+    "worst_residual": 7.117595865254035e-13,
+    "peak_device_gb": 29.12888813018799,
+    "eigen_residuals": [
+     9.77380944581507e-08,
+     7.854629049116832e-06
+    ],
+    "lanczos_cycle": 22,
+    "maxit": 900
+   },
+   "lowered_by": [
+    0.007348302517765665,
+    0.008033799206615289
+   ]
+  },
+  {
+   "Sz": 0,
+   "K": 2,
+   "p_over_pi": 1.0,
+   "one_layer": {
+    "levels": [
+     0.06289486897803523,
+     0.06293036730960952
+    ],
+    "numbers": 4018362,
+    "seconds": 102.01374851632863,
+    "seconds_setup": 0.714150938205421,
+    "applications": 633,
+    "worst_residual": 9.991832423214028e-13,
+    "peak_device_gb": 5.18452262878418,
+    "eigen_residuals": [
+     7.776161488803859e-08,
+     9.299505343529268e-08
+    ],
+    "lanczos_cycle": 80,
+    "maxit": 900
+   },
+   "merged_pair": {
+    "levels": [
+     0.05596795355046065,
+     0.055969074320339644
+    ],
+    "numbers": 52361332,
+    "seconds": 552.1124335303903,
+    "seconds_setup": 4.8656762428581715,
+    "applications": 1375,
+    "worst_residual": 9.982794253375514e-13,
+    "peak_device_gb": 29.483376502990723,
+    "eigen_residuals": [
+     0.00011904748336005577,
+     9.882928583336523e-08
+    ],
+    "lanczos_cycle": 20,
+    "maxit": 900
+   },
+   "lowered_by": [
+    0.006926915427574579,
+    0.006961292989269875
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 2,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.239188568722374,
+     0.2396666409399333
+    ],
+    "numbers": 3614083,
+    "seconds": 115.69555170368403,
+    "seconds_setup": 0.7467755228281021,
+    "applications": 775,
+    "worst_residual": 9.993386788815383e-13,
+    "peak_device_gb": 5.044468879699707,
+    "eigen_residuals": [
+     9.714716617448481e-08,
+     9.822909164307898e-08
+    ],
+    "lanczos_cycle": 80,
+    "maxit": 900
+   },
+   "merged_pair": {
+    "levels": [
+     0.22843660038352775,
+     0.22865422785307682
+    ],
+    "numbers": 48145304,
+    "seconds": 513.6138905584812,
+    "seconds_setup": 4.886708567850292,
+    "applications": 1427,
+    "worst_residual": 9.92183305493684e-13,
+    "peak_device_gb": 29.2468523979187,
+    "eigen_residuals": [
+     0.0005817589954376241,
+     8.622635258261692e-08
+    ],
+    "lanczos_cycle": 22,
+    "maxit": 900
+   },
+   "lowered_by": [
+    0.010751968338846257,
+    0.011012413086856493
+   ]
+  }
+ ]
+}

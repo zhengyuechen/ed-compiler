@@ -1,0 +1,1 @@
+{"spmv": {"1": {"per_process_nnz_per_s": 1253371208.2137103, "total_nnz_per_s": 1253371208.2137103}, "8": {"per_process_nnz_per_s": 491149665.004103, "total_nnz_per_s": 3957463337.0365973}}}

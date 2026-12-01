@@ -1,0 +1,121 @@
+{
+ "engine": "tag dmrg-gpu-v3gy = commit 3870067: dmrg-gpu-v3gx with s4_orth.py recording layer S_z and row energies after every sweep and weight=0 as a free continuation; engine files as v3gu; frozen 2026-11-24",
+ "driver": "ladder_extra.py",
+ "lattice": "kagome torus (6,0),(2,2), 36 sites, layers in fold order",
+ "N": 36,
+ "nup": 18,
+ "sz": 0,
+ "K": 3,
+ "engine_class": "DMRGFar3",
+ "seed": 0,
+ "steps": [
+  {
+   "D": 1000,
+   "E": -15.455656719286592,
+   "last_change": -0.0002599347099092597,
+   "discarded_last": 2.1094237467877974e-15,
+   "closing": 8,
+   "seconds_per_closing_sweep": 1.2872120856773108,
+   "peak_pool_GiB": 1.5188899040222168,
+   "sweeps": [
+    {
+     "alpha": 0.01,
+     "E": -14.90142448245081,
+     "discarded": 2.9126318808914142e-05,
+     "seconds": 1.4596964716911316,
+     "largest_bond": 1000,
+     "pool": 1508460032
+    },
+    {
+     "alpha": 0.001,
+     "E": -15.26392998783598,
+     "discarded": 6.333999070795571e-07,
+     "seconds": 1.3463801071047783,
+     "largest_bond": 1000,
+     "pool": 1590800384
+    },
+    {
+     "alpha": 0.0001,
+     "E": -15.414130041716705,
+     "discarded": 4.574118861455645e-13,
+     "seconds": 1.2853635400533676,
+     "largest_bond": 1000,
+     "pool": 1602345984
+    },
+    {
+     "alpha": 1e-05,
+     "E": -15.441095750793574,
+     "discarded": 2.1094237467877974e-15,
+     "seconds": 1.2249305415898561,
+     "largest_bond": 1000,
+     "pool": 1604125184
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.448452800961448,
+     "discarded": 2.220446049250313e-16,
+     "seconds": 1.3583580311387777,
+     "largest_bond": 1000,
+     "pool": 1617832960
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.451487654256411,
+     "discarded": 9.992007221626409e-16,
+     "seconds": 1.3212113715708256,
+     "largest_bond": 1000,
+     "pool": 1604770304
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.45306335543789,
+     "discarded": 1.1102230246251565e-15,
+     "seconds": 1.2949234955012798,
+     "largest_bond": 1000,
+     "pool": 1618478080
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.453972875764398,
+     "discarded": 6.661338147750939e-16,
+     "seconds": 1.2737223394215107,
+     "largest_bond": 1000,
+     "pool": 1617832960
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.454577531962839,
+     "discarded": 1.1102230246251565e-15,
+     "seconds": 1.3864029571413994,
+     "largest_bond": 1000,
+     "pool": 1617832960
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.455050976049474,
+     "discarded": 1.5543122344752192e-15,
+     "seconds": 1.2368556521832943,
+     "largest_bond": 1000,
+     "pool": 1630895616
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.455396784576683,
+     "discarded": 8.881784197001252e-16,
+     "seconds": 1.2359212599694729,
+     "largest_bond": 1000,
+     "pool": 1617770496
+    },
+    {
+     "alpha": 0.0,
+     "E": -15.455656719286592,
+     "discarded": 9.992007221626409e-16,
+     "seconds": 1.1903015784919262,
+     "largest_bond": 1000,
+     "pool": 1591000064
+    }
+   ],
+   "elapsed": 22.16839740984142
+  }
+ ]
+}

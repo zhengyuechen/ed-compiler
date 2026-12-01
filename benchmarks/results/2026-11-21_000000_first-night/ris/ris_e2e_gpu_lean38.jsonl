@@ -1,0 +1,1 @@
+{"code": "edc-gpu-lean", "model": "ring:38:sym", "dim": 930138522, "full_dim": 35345263800, "setup_seconds": 2.1889733290299773, "device_gib": 13.108026791363955, "matvec_seconds": 0.7648333740234375, "iterations": 67, "lanczos_seconds": 53.95788861904293, "seconds_per_iteration": 0.8053416211797453, "E0": -16.744420923703455}

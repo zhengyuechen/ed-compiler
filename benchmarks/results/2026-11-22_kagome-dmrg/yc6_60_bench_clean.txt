@@ -1,0 +1,10 @@
+ours   kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 K=0 D=300: E = -26.64126806 | 25.7 s (products 23.6, SVD 1.7, env 0.5) | products 7226 | discarded 1.8e-15 | dense 5.13e+11
+ours   kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 K=0 D=600: E = -26.64391399 | 90.5 s (products 83.4, SVD 4.9, env 2.0) | products 6373 | discarded 1.8e-15 | dense 2.84e+12
+ours   kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 K=0 D=1200: E = -26.64444946 | 356.2 s (products 330.7, SVD 14.5, env 9.7) | products 6116 | discarded 3.9e-15 | dense 1.39e+13
+block2 S_z   kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 D=300: E = -26.63776778 | 12.0 s
+block2 S_z   kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 D=600: E = -26.64228222 | 54.9 s
+block2 S_z   kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 D=1200: E = -26.64414307 | 311.5 s
+block2 SU(2) kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 D=300: E = -26.64387642 | 15.8 s
+block2 SU(2) kagome cylinder YC6, 7 rings N=60 nup=30 Delta=1.0 D=600: E = -26.64446522 | 61.6 s
+8x6 D=512 threads=1 tol=1e-06: error 1.28e-04 | 9.2 s (products 6.7, SVD 1.7, env 0.7) | products 1529
+8x6 D=1024 threads=1 tol=1e-06: error 1.35e-05 | 26.9 s (products 19.2, SVD 4.9, env 2.8) | products 1388

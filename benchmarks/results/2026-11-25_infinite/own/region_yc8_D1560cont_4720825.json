@@ -1,0 +1,93 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p9_4718052/yc8_D1560_cont.pkl",
+ "c": 4,
+ "theta_over_pi": 0.0,
+ "D": 1582,
+ "bond_dimensions": [
+  1574,
+  1582,
+  1574,
+  1582
+ ],
+ "E_per_spin": -0.43830321466144423,
+ "E_per_spin_merged": -0.4383032146614439,
+ "merged_isometry_error": 5.551115123125783e-15,
+ "merged_gauge_error": 6.318926472090943e-09,
+ "seconds_model": 46.16426558420062,
+ "seconds_merge": 156.33650865778327,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.16752089832689057,
+     0.17345233182289074
+    ],
+    "numbers": 55984794,
+    "seconds": 336.7227710131556,
+    "seconds_setup": 1.457016984000802,
+    "applications": 746,
+    "worst_residual": 9.961558297550171e-13,
+    "peak_device_gb": 5.1857218742370605,
+    "eigen_residuals": [
+     5.857186035618049e-08,
+     1.4224582718686379e-06
+    ],
+    "eigen_residual_estimates": [
+     5.857186058418542e-08,
+     1.4224582715161942e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 8.363122477525464e-13
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 248,
+    "products_replay": 498,
+    "peaks_in_use_gb": {
+     "construction": 6.206939697265625,
+     "whole": 7.7610979080200195
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.16459184112121522,
+     0.16903990801640784
+    ],
+    "numbers": 770221520,
+    "seconds": 7646.235232638195,
+    "seconds_setup": 22.671909656375647,
+    "applications": 944,
+    "worst_residual": 9.992999462436011e-13,
+    "peak_device_gb": 30.509187698364258,
+    "eigen_residuals": [
+     2.4218664440894925e-08,
+     1.6406680839803053e-06
+    ],
+    "eigen_residual_estimates": [
+     2.4218663881748568e-08,
+     1.6406680838436177e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 9.783592208947867e-11
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 314,
+    "products_replay": 630,
+    "peaks_in_use_gb": {
+     "construction": 54.309688091278076,
+     "whole": 72.57857513427734
+    }
+   },
+   "lowered_by": [
+    0.0029290572056753506,
+    0.004412423806482907
+   ]
+  }
+ ]
+}

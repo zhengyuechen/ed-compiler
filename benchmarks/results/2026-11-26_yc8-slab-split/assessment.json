@@ -1,0 +1,78 @@
+{
+  "checks": {
+    "yc8_acceptance_input": true,
+    "production_gpu_path": true,
+    "same_energy_and_residual": true,
+    "same_sweep_trajectory": true,
+    "products": true,
+    "timing_window": false,
+    "split_reconciliation": true
+  },
+  "gate": {
+    "ring_share_gt_80_percent": true,
+    "all_six_ratios_ge_1p5": true
+  },
+  "eligible_for_lookup_experiment": false,
+  "slab_split_seconds": {
+    "slab_sl": 18.09009505994618,
+    "slab_sr": 19.634473776444793,
+    "slab_hr": 1.337065739557147
+  },
+  "slab_seconds": 39.06163457594812,
+  "ring_fraction": 0.9301619824309558,
+  "ring_layers": {
+    "2": {
+      "calls": 517,
+      "copy_bytes_per_s": 2612876185896.1206,
+      "slab_sl": {
+        "seconds": 4.312234187498689,
+        "outputs": 219734640483,
+        "seconds_per_output": 1.9624735444625123e-11,
+        "ratio_to_traffic_model": 1.6867435492688323
+      },
+      "slab_sr": {
+        "seconds": 4.901299297809601,
+        "outputs": 219779334659,
+        "seconds_per_output": 2.2301001617892065e-11,
+        "ratio_to_traffic_model": 1.9167682910862183
+      }
+    },
+    "4": {
+      "calls": 863,
+      "copy_bytes_per_s": 2681942222489.285,
+      "slab_sl": {
+        "seconds": 8.678703052923083,
+        "outputs": 423462175164,
+        "seconds_per_output": 2.049463579494901e-11,
+        "ratio_to_traffic_model": 1.8080733247701977
+      },
+      "slab_sr": {
+        "seconds": 9.190414091572165,
+        "outputs": 423465799475,
+        "seconds_per_output": 2.1702848501499203e-11,
+        "ratio_to_traffic_model": 1.9146640047519419
+      }
+    },
+    "6": {
+      "calls": 554,
+      "copy_bytes_per_s": 2595821771195.323,
+      "slab_sl": {
+        "seconds": 4.413685135543346,
+        "outputs": 220699898474,
+        "seconds_per_output": 1.9998582537016027e-11,
+        "ratio_to_traffic_model": 1.7076564454813423
+      },
+      "slab_sr": {
+        "seconds": 4.837311688810587,
+        "outputs": 220672997918,
+        "seconds_per_output": 2.1920723126297882e-11,
+        "ratio_to_traffic_model": 1.8717858661706859
+      }
+    }
+  },
+  "run_seconds": 99.99781115166843,
+  "pool_peak_GiB": 28.459124088287354,
+  "E": -24.934787711191632,
+  "true_residual_final": 2.411459343062181e-06,
+  "products": 3716
+}

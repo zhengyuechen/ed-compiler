@@ -1,0 +1,1 @@
+branch mgpu-dmrg 3460101; raw JSON from the cluster ${EDC_ROOT}/mgpu_dmrg_runs/{4788813,4790265,4790367,4793662,4794788,4798464}

@@ -1,0 +1,40 @@
+mux_client_request_session: session request failed: Session open refused by peer
+
+
+          ===========================================================
+          ooooooooo.   ooooo  .oooooo..o        .oooooo.     .oooo.   
+          `888   `Y88. `888' d8P'    `Y8       d8P'  `Y8b  .dP""Y88b  
+           888   .d88'  888  Y88bo.           888                ]8P' 
+           888ooo88P'   888   `"Y8888o.       888              .d8P'  
+           888`88b.     888       `"Y88b      888            .dP'     
+           888  `88b.   888  oo     .d8P      `88b    ooo  .oP     .o 
+          o888o  o888o o888o 8""88888P'        `Y8bood8P'  8888888888 
+          ===========================================================
+
+
+
+You are connecting to the cluster Compute services.
+Membership in a compute-* AD group is required.
+
+Users are responsible for acting in accordance with
+policies applicable to Washington University St. Louis.
+
+https://washu.atlassian.net/wiki/spaces/RUD/pages/2304737507/User+Agreements+and+Policies
+
+<user>@<login> Permission denied (publickey,gssapi-with-mic,keyboard-interactive).
+{"label": "sq32_G", "N": 32, "dim": 1184480, "real": true, "nnz": 78251988, "format": 6, "gib": 0.45712345093488693, "build_seconds": 3.315395651385188, "fp64_matvec": 0.0005344003438949585, "fp64_entries_per_second": 146429524033.72925, "fp32_matvec": 0.00048230215907096863, "fp32_entries_per_second": 162246812559.8533}
+{"label": "tri36_G", "N": 36, "dim": 10524036, "real": true, "nnz": 584536538, "format": 6, "gib": 3.4427753426134586, "build_seconds": 4.765322178602219, "fp64_matvec": 0.005651997402310371, "fp64_entries_per_second": 103421232600.18813, "fp32_matvec": 0.0044964514672756195, "fp32_entries_per_second": 129999521234.50098}
+{"label": "kag36_G", "N": 36, "dim": 31527894, "real": true, "nnz": 1167431954, "format": 6, "gib": 7.0520619079470634, "build_seconds": 3.764686146751046, "fp64_matvec": 0.011296046897768974, "fp64_entries_per_second": 103348716995.02007, "fp32_matvec": 0.008955631405115128, "fp32_entries_per_second": 130357302706.00526}
+{"label": "kag36_lowsym", "N": 36, "dim": 189067266, "real": false, "nnz": 7000432598, "format": 6, "gib": 42.28745249658823, "build_seconds": 1.8106475044041872, "fp64_matvec": 0.06819074414670467, "fp64_entries_per_second": 102659571846.57439, "fp32_matvec": 0.054802536964416504, "fp32_entries_per_second": 127739206718.57596}
+tail: option used in invalid context -- 2
+fp64 wall 203 s
+fp32 wall 1196 s
+fp64 30 blocks, stored 30 setup 47 lanczos 687 total 734
+fp32 30 blocks, stored 30 setup 13 lanczos 4310 total 4323
+fp64 lowest ritz -15.780478468242062 E/N at T=1 [-0.309429, -0.284296]
+fp32 lowest ritz -15.780430493945792 E/N at T=1 [-0.309429, -0.284296]
+JobID           Elapsed      State 
+------------ ---------- ---------- 
+4651092        00:26:38  COMPLETED 
+
+[exited with code 0]

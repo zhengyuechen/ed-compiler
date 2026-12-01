@@ -1,0 +1,231 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p9_4718052/yc8_D1560.pkl",
+ "c": 4,
+ "theta_over_pi": 0.0,
+ "D": 1582,
+ "bond_dimensions": [
+  1574,
+  1582,
+  1574,
+  1582
+ ],
+ "seconds_model": 41.14224164560437,
+ "seconds_merge": 156.92633243091404,
+ "merged_isometry_error": 3.552713678800501e-15,
+ "merged_gauge_error": 3.0261276612177324e-06,
+ "link": "edclink",
+ "schedule": "interleaved",
+ "shared_device_bytes": 286700032,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "levels": [
+    0.16459277659197175,
+    0.16904363347758464
+   ],
+   "ranks": [
+    {
+     "rank": 0,
+     "levels": [
+      0.16459277659197175,
+      0.16904363347758464
+     ],
+     "info": {
+      "seconds": 4241.692336760461,
+      "applications": 623,
+      "levels": [
+       {
+        "level": 0,
+        "applications": 623,
+        "residual": 5.074402079182754e-08,
+        "residual_estimate": 5.074402086608434e-08,
+        "residual_true": 5.074402079182754e-08
+       },
+       {
+        "level": 1,
+        "applications": 0,
+        "residual": 2.349843015525749e-06,
+        "residual_estimate": 2.34984301512931e-06,
+        "residual_true": 2.349843015525749e-06
+       }
+      ],
+      "worst_linear_residual": 9.960316664532473e-13,
+      "peak_gb": 0.2670102119445801,
+      "parameters": 385110760,
+      "lanczos_cycle": 2,
+      "products_solve": 311,
+      "products_replay": 312,
+      "replay": "joint",
+      "replay_host": true,
+      "seconds_solve": 2102.790325121954,
+      "seconds_residuals": 2138.84676845558,
+      "products_counted": {
+       "solve": 311,
+       "residuals": 312
+      },
+      "replay_info": {
+       "mode": "joint",
+       "host": true,
+       "overlap": true,
+       "products_replay_counted": 310,
+       "products_checks_counted": 2,
+       "seconds_replay": 2096.27668492496,
+       "seconds_checks": 36.992349000647664,
+       "stats": {
+        "steps": 311,
+        "seconds_wait": 1.057609660550952,
+        "seconds_copy": 25.970868863821057,
+        "seconds_accumulate": 348.5486323889345,
+        "chunk_elements": 8388608
+       }
+      },
+      "residuals": "true",
+      "level_tol": 1e-12,
+      "overlaps": {
+       "0-1": 9.000916591922481e-11
+      }
+     },
+     "parameters_local": 385110760,
+     "parameters_global": 770221520,
+     "seconds_setup": 23.59155233949423,
+     "seconds_solve": 2102.790325121954,
+     "seconds_residuals": 2138.84676845558,
+     "resident_bytes": 24807414784,
+     "peak_in_use_bytes": 46404037632,
+     "peak_pool_bytes": 50304849920,
+     "memory_hook": true,
+     "transport": {
+      "messages": 21482,
+      "bytes": 52905286736,
+      "messages_per_product": 34.481540930979136,
+      "bytes_per_product": 84920203.42857143,
+      "largest_message": 16370072,
+      "by_block": {
+       "left.affine:in0": {
+        "messages": 623,
+        "bytes": 619989664,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 995168.0
+       },
+       "left.affine:in1": {
+        "messages": 623,
+        "bytes": 6898942512,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 11073744.0
+       },
+       "right.overlap:out0": {
+        "messages": 623,
+        "bytes": 610849008,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 980496.0
+       },
+       "left.transfer:in0": {
+        "messages": 4934,
+        "bytes": 4910158912,
+        "messages_per_product": 7.919743178170145,
+        "bytes_per_product": 7881474.979133226
+       },
+       "right.transfer:out0": {
+        "messages": 10941,
+        "bytes": 10727606736,
+        "messages_per_product": 17.56179775280899,
+        "bytes_per_product": 17219272.449438203
+       },
+       "left.store:in0": {
+        "messages": 623,
+        "bytes": 619989664,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 995168.0
+       },
+       "left.store:in1": {
+        "messages": 623,
+        "bytes": 6898942512,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 11073744.0
+       },
+       "right.open:out0": {
+        "messages": 623,
+        "bytes": 10198554856,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 16370072.0
+       },
+       "right.affine:out0": {
+        "messages": 623,
+        "bytes": 610849008,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 980496.0
+       },
+       "right.affine:out1": {
+        "messages": 623,
+        "bytes": 610849008,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 980496.0
+       },
+       "right.affine:out2": {
+        "messages": 623,
+        "bytes": 10198554856,
+        "messages_per_product": 1.0,
+        "bytes_per_product": 16370072.0
+       }
+      }
+     },
+     "scalar_reductions": 26476,
+     "layer_weights": {
+      "1": [
+       0.4935221841154589,
+       0.5064778158845391
+      ],
+      "0": [
+       0.5042019119639577,
+       0.49579808803604264
+      ]
+     },
+     "link_seconds": {
+      "send": 1795.2020324151963,
+      "recv": 1746.8203075192869,
+      "reduce": 29.486215321347117,
+      "barrier": 0.00011250004172325134
+     },
+     "link_info": {
+      "backend": "ipc",
+      "reasons": [
+       "same host, mutual visibility and peer access"
+      ],
+      "local": {
+       "host": "<node>",
+       "pid": 1510353,
+       "device": 0,
+       "pci_bus_id": "0000:D2:00.0",
+       "streams": 1,
+       "capacity": 268435456,
+       "requested": "auto"
+      },
+      "peer": {
+       "host": "<node>",
+       "pid": 1510354,
+       "device": 1,
+       "pci_bus_id": "0000:E4:00.0",
+       "streams": 1,
+       "capacity": 268435456,
+       "requested": "auto"
+      },
+      "local_peer_check": {
+       "visible": true,
+       "peer_access": true
+      },
+      "peer_check": {
+       "visible": true,
+       "peer_access": true
+      },
+      "port": 47829,
+      "streams": 1,
+      "nccl_version": null
+     },
+     "device": 0
+    }
+   ]
+  }
+ ]
+}

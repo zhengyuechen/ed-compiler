@@ -2,19 +2,19 @@
 
 ## Find the implementation to extend
 
-Start with the [README](README.md) for the user entry point and the [changelog](CHANGELOG.md) for changes to existing behavior. Follow one real call from a CLI example or benchmark through the solver selection to the kernel. Read the matching test and the most recent change to that path. The host implementation gives a numerical reference; the production GPU implementation shows which work is cached, batched or kept on device.
+Start with the [README](README.md) for the user entry point, the [guide](docs/GUIDE.md) for the modules and the [changelog](CHANGELOG.md) for changes to existing behavior. Follow one real call from a CLI example or benchmark through the solver selection to the kernel. Read the matching test and the most recent change to that path. The host implementation gives a numerical reference; the production GPU implementation shows which work is cached, batched or kept on device.
 
 | If you are changing | Follow this path | Check against |
 |---|---|---|
-| Model syntax or dispatch | [examples](examples/) → [edc_cli.py](edc_cli.py) → the selected engine | [CLI tests](test_cli.py), [12-site quick start](test_quickstart.py) |
-| ED iteration or vector reconstruction | [Lanczos and replay](edc_hubbard_sym.py), their callers, and [the lean GPU engine](edc_gpu_lean.py) | [Replay tests](test_replay.py), [two-vector GPU checks](test_2v_gpu.py) |
-| Finite-cylinder DMRG or grouped products | [60-site driver](bench/dmrg_gpu/bench60.py) → [host DMRG](edc_dmrg.py) or [ProductG](edc_dmrg_gpu3g.py) | [Small-system checks](bench/dmrg_gpu/check_small.py), [saved-state tests](test_dmrg_states.py) |
+| Model syntax or dispatch | [examples](examples/) → [edc_cli.py](src/edc_cli.py) → the selected engine | [CLI tests](tests/test_cli.py), [12-site quick start](tests/test_quickstart.py) |
+| ED iteration or vector reconstruction | [Lanczos and replay](src/edc_hubbard_sym.py), their callers, and [the lean GPU engine](src/edc_gpu_lean.py) | [Replay tests](tests/test_replay.py), [two-vector GPU checks](tests/test_2v_gpu.py) |
+| Finite-cylinder DMRG or grouped products | [60-site driver](bench/dmrg_gpu/bench60.py) → [host DMRG](src/edc_dmrg.py) or [ProductG](src/edc_dmrg_grouped.py) | [Small-system checks](bench/dmrg_gpu/check_small.py), [saved-state tests](tests/test_dmrg_states.py) |
 
 For example, before changing a grouped product, find where the driver selects it, then find who constructs and reuses its plan:
 
 ```sh
-rg -n 'ProductG|DMRGGPU3g' edc_dmrg*.py bench/dmrg_gpu/
-git log -5 --oneline -- edc_dmrg_gpu3g.py
+rg -n 'ProductG|DMRGGPU3g' src/edc_dmrg*.py bench/dmrg_gpu/
+git log -5 --oneline -- src/edc_dmrg_grouped.py
 ```
 
 ## Make and check the change

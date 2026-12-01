@@ -1,0 +1,5 @@
+{"kind": "kagome", "N": 36, "dim": 31527894, "real": true, "fraction": 0.0, "rows_stored": 0, "stored_gib": 0.0, "matvec_seconds": 0.1392109734006226, "setup_seconds": 6.052077476866543, "check": 0.0}
+{"kind": "kagome", "N": 36, "dim": 31527894, "real": true, "fraction": 0.25, "rows_stored": 7658722, "stored_gib": 1.7630153596401215, "matvec_seconds": 0.1062764679081738, "setup_seconds": 6.22268810402602, "check": 0.0}
+{"kind": "kagome", "N": 36, "dim": 31527894, "real": true, "fraction": 0.5, "rows_stored": 15549856, "stored_gib": 3.5260307863354683, "matvec_seconds": 0.07341787312179804, "setup_seconds": 1.2117997128516436, "check": 0.0}
+{"kind": "kagome", "N": 36, "dim": 31527894, "real": true, "fraction": 0.75, "rows_stored": 23506309, "stored_gib": 5.289046274498105, "matvec_seconds": 0.04467809433117509, "setup_seconds": 1.0961224753409624, "check": 0.0}
+{"kind": "kagome", "N": 36, "dim": 31527894, "real": true, "fraction": 1.0, "rows_stored": 31527894, "stored_gib": 7.0520619079470634, "matvec_seconds": 0.011274016927927732, "setup_seconds": 0.7582153519615531, "check": 1.150045860951581e-16}

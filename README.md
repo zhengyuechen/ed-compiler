@@ -1,33 +1,93 @@
 # ed-compiler
 
-An operator compiler for exact diagonalisation. A model is written as terms on sites; the compiler finds the structure
-of the bond list (families of bonds that act as a few shift-and-mask operations on the bit string), of the symmetry
-group and of the Hilbert space, emits specialised C/OpenMP or CUDA code at run time, compiles it and drives a Lanczos
-iteration with it.
+**Exact diagonalization, finite-temperature Lanczos and DMRG for quantum lattice models, compiled for the model and the machine.**
 
-## Changing the engine
+[![tests](https://github.com/zhengyuechen/ed-compiler/actions/workflows/tests.yml/badge.svg)](https://github.com/zhengyuechen/ed-compiler/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![python](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 
-Read the [contributor guide](AGENTS.md) before modifying a solver. It maps the CLI and benchmark drivers to the existing CPU/GPU implementations and the checks used to verify them. The [changelog](CHANGELOG.md) records changes to solver behavior and defaults.
+ed-compiler treats a lattice Hamiltonian as a program to compile.
+
+1. **Bonds.** It groups the bonds into a few families. Each family acts as one shift-and-mask operation on the bit string of a basis state.
+2. **Symmetry.** It builds the symmetry group of the cluster: translations, point group, spin flip, and total spin where that pays.
+3. **Code.** It generates C/OpenMP or CUDA code specialised to that model and sector, compiles it at run time, and runs Lanczos, finite-temperature Lanczos or DMRG on it.
+
+A model is a few lines of text, and the same file runs on a laptop CPU or on an NVIDIA H100.
+
+<p align="center">
+  <img src="docs/figures/speedups.svg" width="860"
+       alt="Speed-up of ed-compiler over TeNPy (20.8x), XDiag (14.4x), SciPy (13.1x), ITensor CUDA (11.4x), a GPU FTLM code (6.8x) and block2 SU(2) (1.2x on one core, 0.7x on 8 cores), each on the same machine and problem">
+</p>
+
+## Highlights
+
+- **7–24× faster on the same machine and the same problem.** It beats XDiag, SciPy, TeNPy, ITensor (CUDA) and a published GPU finite-temperature Lanczos code, with equal ground-state energies. The one case where another code wins, block2 on eight cores, is in the [comparison](#comparison-with-other-packages).
+- **Large symmetry blocks on one GPU.**
+  - A 6.4 × 10⁹-state block (periodic chain, 42 sites) runs in single precision on one H100.
+  - A kagome 36 product costs 0.41 ns per basis state.
+  - The 2018 run of the 48-site kagome lattice cost 3.1 ns per state on 10,240 CPU cores.
+- **SU(2) and lattice momentum in one exact-diagonalization basis** ([`explore/su2ed`](explore/su2ed)).
+  - The basis: each kagome sublattice carries spin multiplets labelled by momentum, and the three sublattices are coupled to total spin S. Products are real grouped matrix multiplications.
+  - Result: in the singlet sector of the 36-site kagome torus at Γ (3.98 × 10⁷ coefficients), the Lanczos run takes 93 s on one H100. Its ground state, −15.781555118991, agrees with S_z diagonalization to 10⁻¹².
+  - Exact-diagonalization codes usually combine S_z with the lattice symmetries, or use SU(2) on chains and small clusters. Here both enter together on a two-dimensional torus.
+- **Several GPUs of one node.**
+  - S_z exact diagonalization: each product does two bulk transposes, and the work scales 3.65–3.84× on 4 H100s while the memory per card drops to a quarter.
+  - SU(2) × momentum product on 4 cards: 2.9–3.2×.
+  - Independent symmetry sectors in parallel: 2.05× on 2 cards.
+- **DMRG for two-dimensional cylinders and tori on the GPU.**
+  - Whole layers of spins are DMRG sites; products are grouped cuBLAS calls.
+  - Saved states, further states of one sector, and an SU(2) layer DMRG.
+  - Uniform MPS and plane-wave excitations on infinite cylinders.
+- **Thermodynamics, spectra and certificates.**
+  - Finite-temperature Lanczos over every symmetry block, in a field.
+  - Dynamical structure factors.
+  - Two-sided bounds on the singlet–triplet gap that never build a state vector ([`gapcert/`](gapcert)).
+
+## Comparison with other packages
+
+Every row is one problem, run on one machine by both codes. The two codes reach the same energy, except where the
+row gives both energies.
+
+| Package | Problem | Machine | Their time | ed-compiler | Speed-up |
+|---|---|---|---|---|---|
+| [XDiag](https://github.com/awietek/xdiag) 0.6 | one Lanczos step, same symmetry block: chain 36 / square 6×6 / triangular 36 / kagome 36 | 64-core Xeon Gold 6548Y+, 64 threads | 5.43 / 15.2 / 2.81 / 4.18 s | 0.635 / 1.567 / 0.115 / 0.291 s | 8.6 / 9.7 / 24 / 14× |
+| SciPy (`eigsh` on CSR) | ground state, 24-spin kagome cylinder, S_z = 0 | same node, one thread | 75.7 s | 5.8 s | 13× |
+| [TeNPy](https://github.com/tenpy/tenpy) | DMRG to 10⁻⁸, same cylinder (χ = 1200; ours D = 600) | same node, 8 threads | 95.9 s | 4.6 s | 21× |
+| [ITensorMPS.jl](https://github.com/ITensor/ITensorMPS.jl), CUDA | DMRG D = 2400, 60-spin kagome cylinder; E = −26.6445035 (theirs) vs −26.6445478 (ours) | one H100 | 646 s | 56.6 s | 11× |
+| GPU FTLM of Ghassemi Tabrizi & Kühne | their benchmark (arXiv:2607.17429): kagome 36, 30 blocks, R = 8, 60 steps | one H100 | 1616 s | 236 s (508 s without stored tables) | 6.8× |
+| [block2](https://github.com/block-hczhai/block2-preview), SU(2) | singlet of the 60-spin kagome cylinder to 10⁻⁴ J, SU(2) in both codes | one core / 8 cores | 113 / 173 s | 93 / 254 s | 1.2 / 0.68× |
+
+**Basis setup.** For the two 36-site 2D clusters, XDiag takes 258–652 s to set up the basis and ed-compiler 2.6–3.9 s.
+
+**Published runs on other hardware.** Against the published numbers for the periodic Heisenberg chain:
+- XDiag needs 7.60 s (36 sites) and 131 s (40 sites) per step on a 64-thread node.
+- [lattice-symmetries](https://github.com/twesterhout/lattice-symmetries) needs 124.6 s per product (40 sites, 128 cores).
+- One H100 takes 0.026 s, 1.03 s and 0.25 s for the same problems.
+
+The hardware differs, so these rows measure time for the same problem, not the method alone.
+
+**Where another code is the better choice.**
+- **Multi-core CPU singlets.** block2 parallelises its block loop over all cores, while ours is single-threaded Python. For SU(2) singlets on a multi-core CPU, block2 is faster.
+- **The largest clusters.** The record sizes (48–50 spins: Wietek & Läuchli 2018, Läuchli et al. 2019, Nakano & Sakai 2022) need terabytes per vector. They run on CPU supercomputers with distributed memory. ed-compiler works within one node; its multi-GPU paths are new.
+- **Broad model coverage.** QuSpin, XDiag, HΦ, ITensor and TeNPy cover many more models (bosons, multi-orbital fermions, generic operators) and have larger user communities.
+
+Problem sizes, versions, energies and the scripts that reproduce each row are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md); every individual measurement is in [benchmarks/](benchmarks/BENCHMARK.md).
 
 ## Quick start
 
-Python 3.9 or later and a C compiler with OpenMP: clang from the Command Line Tools on macOS (`xcode-select --install`;
-the OpenMP runtime comes with this package), gcc on Linux.
+Requirements: Python 3.9 or later and a C compiler with OpenMP.
+- **macOS:** clang from the Command Line Tools (`xcode-select --install`). The OpenMP runtime comes with this package.
+- **Linux:** gcc.
 
 ```bash
 git clone https://github.com/zhengyuechen/ed-compiler
 ```
 
 ```bash
-python -m pip install ./ed-compiler
+python -m pip install -e ./ed-compiler
 ```
 
-This installs the command `edc`, which works from any directory. `check_package.py` checks what a user gets rather than
-what is in the checkout — `py-modules` against the `edc*.py` files in both directions, then every declared module
-imported from a directory that holds nothing else, so a module that needs a sibling the manifest does not ship fails
-here. With `--installed` it does the same to the installed package. Twenty-four of the thirty-four modules import
-without CUDA; the other ten are the GPU engines and need the `[gpu]` extra below (their import raises
-`ModuleNotFoundError: cupy`, which the check reports as GPU-only rather than as a failure). A model is a few lines of text:
+This installs the modules and the command `edc`. A model is a few lines of text:
 
 ```bash
 cat > kagome12.edc <<'EOF'
@@ -42,8 +102,8 @@ EOF
 edc kagome12.edc
 ```
 
-It prints one JSON line. The first run compiles the kernel (6 s on an Apple M2 Pro); later runs take it from
-`~/.cache/edc` (0.3 s):
+It prints one JSON line. The first run compiles the kernel (6 s on an Apple M2 Pro). Later runs take the compiled
+kernel from `~/.cache/edc` (0.3 s):
 
 ```json
 {"lattice": "kagome", "N": 12, "model": "heisenberg", "device": "cpu", "engine": "sub", "nup": 6, "k_over_pi": [0.0, 0.0], "irrep": "X2", "flip": 1, "dim": 10, "E": -5.4448752169718535, "iterations": 10, "seconds": 0.23}
@@ -56,196 +116,67 @@ It prints one JSON line. The first run compiles the kernel (6 s on an Apple M2 P
 | Hamiltonian | H = J1 Σ S_i · S_j over the 24 nearest-neighbour bonds, spin 1/2, J1 = 1 |
 | Sector | S_z = 0, momentum (0, 0), irrep X2 (−1 under the sixfold rotation, +1 under the mirror S0), even under spin flip: 10 states |
 | Reference | E0 = −5.444 875 216 — Läuchli, Sudan, Sørensen, PRB 83, 212401 (2011), Table 1, N = 12 |
-| Tolerance | \|E − E0\| < 1e-9, one unit of the last published digit; `seconds` and the last digits of `E` vary |
 
-The same number comes out of a dense diagonalisation of the 924 states with S_z = 0 that uses none of this code:
-−5.444 875 216 972 (`test_quickstart.py`, agreement to 1e-10). With `sector Sz=0 all` in place of the sector line every
-symmetry block of S_z = 0 is solved; the lowest level is the same and the block sizes add up to 924.
+A dense diagonalization of the 924 states with S_z = 0, written without any of this code, gives the same number to
+10⁻¹⁰ (`tests/test_quickstart.py`).
 
-`edc --help` prints the model language; `examples/` holds more models (square J1-J2, scans, Hubbard, DMRG on cylinders).
+Replace the sector line with `sector Sz=0 all` to solve every symmetry block of S_z = 0. `edc --help` prints the model
+language, and [`examples/`](examples) holds more models: square J1–J2, parameter scans, Hubbard, DMRG on cylinders.
 
-## Triplet source measurement
+For the GPU engines, install the GPU extra on a CUDA 12 system: `python -m pip install -e './ed-compiler[gpu]'`.
 
-Measure a position-defined spin rule against the whole lowest triplet level on a kagome torus:
+## What it computes
 
-```bash
-python edc_triplet_source.py 2,0,0,2 explore/kagome_gap/torus/tsource/rules/site_up.json out=source12.json device=gpu
-```
-
-See [the triplet source guide](explore/kagome_gap/torus/tsource/README.md) for rules, independent checks, probe recovery and cluster jobs.
-
-### SU(2) state measurements
-
-On a GPU node, `python edc_su2_sym.py STATE.pkl out=sym.json device=gpu energy=1 ops=T,P`
-measures half-period translation, reflection, class weights and T-projected energies directly
-in the saved `(2j,k)` multiplet representation. See
-[`su2sym` checks and Slurm commands](explore/kagome_gap/torus/su2sym/README.md);
-run the 24-site reference checks before measuring production states.
-
-## Contents
-
-| File | What |
+| | |
 |---|---|
-| `edc.py` | spin-1/2 models (exchange, zz, field, any bonds), Sz sectors, site-permutation groups at momentum zero; matrix-free, row-blocked and stored kernels; autotune; C/OpenMP |
-| `edc_k.py` | translation symmetry at any momentum (complex), C/OpenMP |
-| `edc_gpu.py` | CUDA versions: table engine (setup on the GPU), any momentum, memory-lean engines (bitmap rank, representatives on the fly), rectangle space groups |
-| `edc_lattice.py` | square-lattice clusters with any periodic vectors (tilted included), point groups, momenta, 1D irreps, J1-J2 models |
-| `edc_gpu_lean.py` | memory-lean GPU engine for any cluster and sector (momentum, 1D irrep, spin flip), table-based representative search, two-vector Lanczos, compiled observables |
-| `edc_lattices.py` | triangular, honeycomb, kagome (and square) clusters; point groups C4v/C6v; all 1D irreps of any little group |
-| `edc_sub.py` | spin engine with sublattice-table representatives and a compact index; C/OpenMP and CUDA; several GPUs of one node; other symmetric operators on the same tables (`operator`) |
-| `edc_measure.py` | spin structure factor S(Q), M²(Q) of a sector's ground state on any lattice (Cartesian positions, star of Q) |
-| `edc_cli.py`, `examples/` | plain-text model description (`lattice`, `model`, `couplings`, `bond`, `sector [all]`, `solve`, `measure`) for all lattices and engines |
-| `edc_family.py` | H_A + λ H_B at many λ in one pass (parameter scans) |
-| `edc_layout3.py` | kagome, nearest-neighbour Heisenberg, sector k = 0 / trivial irrep / spin-flip even on clusters with inversion only: one product through three layouts of the vector (the spectator sublattice of each bond family is fixed first); `solve engine=layout3`; 2.3 times the on-the-fly sub engine on one H100 at 36 sites |
-| `edc_glayout.py` | spin-1/2 models on kagome, triangular and square clusters, any symmetry block (momentum, 1D irrep, spin flip, any S_z; XXZ, further-neighbour bonds): the product through layouts of the vector. The sites are split into parts that the group permutes (three sublattices, or the four sublattices of a 2 x 2 cell); the bonds of a pair of parts act as one operator on every column of the remaining (spectator) parts, and the result is folded back with one lookup per pair of the orbit. `solve engine=layout`; C/OpenMP and CUDA; same interface as `edc_sub.SubEngine`. One H100, 36 to 40 sites: 3 to 37 times the on-the-fly sub engine, as fast as its stored connectivity with a fifth of the memory; with less device memory it stores fewer tables (`fold=`, `expand=`) |
-| `edc_autolayout.py` | optional CPU partition discovery and selection; exact symbolic dimensions/layout counts, construction-memory screening, heuristic or measured selection, explicit tuning cost |
-| `edc_execution.py`, `edc_execution_cache.py` | opt-in joint layout and scalar-kernel selection for ordinary ED; explicit setup/pilot costs, memory admission, and validated cross-process JSON choice reuse |
-| `edc_glayout_native.py`, `edc_batch_plan.py` | opt-in native scalar/batch orchestration and measured native-versus-fused batch selection; explicit pilot/workspace budgets, live-retune-safe products |
-| `edc_layout_shards.py` | experimental single-process reference for spectator-column sharding; exact gather/reduce payload counts for a defined protocol, with work-balance tradeoffs |
-| `edc_dmrg_contract.py` | optional immutable DMRG plan cache and sparse slab schedules; `contraction=baseline`, `cached`, or `planned` |
-| `edc_dmrg.py` | cylinder DMRG; optional `vector_ops=streamed` avoids large temporary products in FP64 Krylov updates while retaining projection order and convergence controls |
-| `edc_hubbard.py`, `edc_hubbard_gpu.py` | Fermi-Hubbard with fixed N↑, N↓, species-product kernel |
-| `edc_hubbard_sym.py` | Fermi-Hubbard with translations, point group (1D irreps), any momentum and spin flip; representatives found species by species; one generated source for C/OpenMP and CUDA |
-| `test_*.py`, `check_dispersion.py` | correctness checks (exact values, dense diagonalisation, independent projected Lanczos) |
-| `bench/` | benchmark drivers (edc, XDiag, QuSpin), figure scripts |
-| `vendor/libomp` | OpenMP runtime used on macOS (Homebrew bottle 23.1.6) |
+| Models | spin 1/2 with exchange, Ising and field terms on any bonds (Heisenberg, XXZ, J1–J2–J3, …); Fermi–Hubbard |
+| Lattices | chain, square (any periodic vectors, tilted included), triangular, honeycomb, kagome; tori and cylinders; any bond list |
+| Symmetries | S_z; translations at any momentum; point groups with every one-dimensional irrep of the little group; spin flip; real forms of complex blocks; SU(2) in kagome ED and in DMRG |
+| Exact diagonalization | Lanczos with stored, on-the-fly and layout engines; double or single precision; one or several GPUs; all blocks of a sector; parameter families in one pass |
+| Finite temperature | finite-temperature Lanczos over every S_z sector and symmetry block: specific heat, entropy, susceptibility, magnetization in a field |
+| Spectra and observables | structure factors, dynamical structure factor, probe-started spectra, correlations of ground states |
+| DMRG | layers of spins as sites on cylinders and tori, CPU and GPU; saved and excited states; SU(2) layer DMRG; uniform MPS and plane-wave excitations on infinite cylinders |
+| Certificates | two-sided bounds on the singlet–triplet gap of kagome tori without state vectors |
+| Hardware | CPUs through C/OpenMP (macOS, Linux); NVIDIA GPUs through CuPy and CUDA 12 |
 
-## GPU DMRG on kagome cylinders
+## Repository
 
-Install the GPU dependencies with `python -m pip install '.[gpu]'` on a CUDA 12 system.
-From the repository root, run the fixed-rule GPU solver and its small-cylinder check:
+| Path | Content |
+|---|---|
+| [`src/`](src) | the library: one module per engine (`edc.py`, `edc_sub.py`, `edc_glayout.py`, `edc_dmrg*.py`, …) and the command-line front end `edc_cli.py` |
+| [`tests/`](tests) | correctness checks against exact values, dense diagonalization and independent references; `tests/data` holds their reference numbers |
+| [`bench/`](bench) | benchmark drivers (ed-compiler, XDiag, QuSpin, ITensor, TeNPy, block2), figure scripts and `bench/regression.py` |
+| [`examples/`](examples) | model files for `edc` |
+| [`explore/`](explore) | research drivers used by some modules: SU(2) × momentum ED (`su2ed`), SU(2) DMRG (`dmrg`), kagome tori and cylinders, infinite-cylinder references |
+| [`gapcert/`](gapcert) | the gap certificates |
+| [`research/`](research) | reports and raw measurements of the automatic layout and execution selection |
+| [`benchmarks/`](benchmarks) | every measurement behind the numbers on this page: [BENCHMARK.md](benchmarks/BENCHMARK.md) indexes the reports and the raw records |
+| [`docs/`](docs) | [guide](docs/GUIDE.md), [benchmarks](docs/BENCHMARKS.md), [engine versions](docs/VERSIONS.md) |
 
-```sh
-OPENBLAS_NUM_THREADS=1 python bench/dmrg_gpu/check_small.py check.json gpu3
-OPENBLAS_NUM_THREADS=1 python bench/dmrg_gpu/bench60.py 1200 gpu3 30 0 energy.json
-```
-
-Use `gpu3s` to benchmark the optional block factorisation selector. The `edc` model-file
-DMRG command uses the CPU backend. The following commands profile CuPy allocations and
-measure magnetisation and bond energies on a five-ring YC8 cylinder:
-
-```sh
-python bench/dmrg_gpu/mem_profile.py 5 4 2400 28 3 mem.json
-python bench/kagome_gap/kg_run.py . 5 4 800 yc8.json sz=0,1
-```
-
-Memory profiling changes execution time. Use a separate run for timing.
-
-### Saved states and further states of one sector
-
-`edc_dmrg_state` writes a DMRG state (every layer tensor with the labels and sector sizes of every bond) to one file
-and reads it back into the CPU engine or a GPU back end. `edc_dmrg_excited` finds further states of the same
-(S_z, momentum) sector as the lowest state of H + w sum |earlier state><earlier state|, with the earlier states taken
-from files or from engines in memory:
-
-```python
-import edc_dmrg as ed, edc_dmrg_state as st, edc_dmrg_excited as ex
-model = ed.Model(ed.kagome_cylinder(2, 3, tail=True))
-E0, eng, info = ed.ground_state(model, 256, nup=9, K=0)
-st.save_state(eng, "state0.npz", D=256)
-second = ex.excited(ed.DMRG)(model, 9, 0, seed=1)
-second.orthogonal_to("state0.npz", weight=4.0)
-for alpha in ed.ALPHAS:
-    second.sweep(256, alpha, 3e-5 if alpha > 0 else 1e-6)
-print(second.last["E"], second.last["overlaps"])      # <psi|H|psi> and the overlap with the stored state
-```
-
-The checks compare with exact diagonalisation on small cylinders: every state is written as a vector on the spins
-(`edc_dmrg_vector`) and measured with the Hamiltonian of the bond list. The first two run on a CPU; `gpu3r` selects the
-GPU back end with a record of every layer solve (`edc_dmrg_gpu3r`).
-
-```sh
-python test_dmrg_states.py
-python bench/dmrg_gpu/check_state.py host
-python bench/dmrg_gpu/check_excited.py 3 3 0 13 1 1000 3 4 host     # 24 spins, two lowest levels 0.00067 apart
-python bench/dmrg_gpu/check_excited.py 3 3 0 13 1 1000 3 4 gpu3r
-```
-Use `gpu3g` with `bench/dmrg_gpu/bench60.py` to run grouped cuBLAS products.
-`edc_dmrg_gpu3gr.DMRGGPU3gr` also records each local solve and releases unused CuPy pool blocks after each sweep.
-For orthogonal-state runs, `excited(base, host_stored=True)` keeps reference tensors on the host and transfers them one layer at a time.
-
-`edc_dmrg_mirror` exchanges the ends of compatible cylinders. `edc_dmrg_combine` builds the overlap and Hamiltonian matrices of saved states and computes the Ritz energies in their span. Run the CPU checks with
+## Tests
 
 ```bash
-python test_dmrg_mirror.py
-python test_dmrg_grouped_states.py
-python bench/dmrg_gpu/ritz_check.py host
-```
-
-The experimental total-spin and momentum implementation is in `bench/dmrg_su2/`. Run `python bench/dmrg_su2/su2_gemm_check.py` to check the chained BLAS contractions against exact energies.
-
-## Running
-
-macOS: Python 3.12 with numpy and scipy; clang from the Command Line Tools; the OpenMP runtime in `vendor/` is loaded
-automatically. Linux: gcc with `-fopenmp`; CuPy (`cupy-cuda12x[ctk]`) for the GPU engines. Compiled libraries are
-cached in `~/.cache/edc` (override with `EDC_CACHE`).
-
-```bash
-python test_edc.py
+python tests/test_quickstart.py
 ```
 
 ```bash
-python bench/e2e_edc.py square:4x8:sym 8
+python bench/regression.py out.json --quick
 ```
 
-```bash
-python edc_cli.py examples/square4x4_j1j2.edc
-```
+`bench/regression.py` runs every test script in its own process and writes a table and a JSON file. The GPU tests
+need CuPy and a CUDA device, and `test_sub_multi` needs four GPUs. The continuous-integration job runs the CPU tests.
 
-## Automatic layout and execution-planning exploration
+## Citing
 
-The [complete research report](research/automatic_layout/REPORT.md) records the implementation, CPU measurements,
-independent numerical checks, negative results, memory costs, and reproduction commands. Raw timing samples and
-exact communication counts are retained beside it. The existing layout-selection and DMRG defaults are unchanged.
+If ed-compiler is useful in your work, please cite it through [CITATION.cff](CITATION.cff); GitHub's "Cite this
+repository" button gives BibTeX.
 
-To try measured CPU layout selection:
+## License
 
-```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python edc_cli.py examples/kagome24_auto_layout.edc
-```
+MIT, see [LICENSE](LICENSE). `src/edc_vendor/libomp` is the LLVM OpenMP runtime under its own license
+(`src/edc_vendor/libomp/LICENSE.TXT`).
 
-Add `layout_policy=estimated` or `layout_policy=measured` to a supported `solve engine=layout device=cpu` command.
-`layout_memory_mib` screens construction plus reserved vectors; it is not a whole-job memory limit. Measured
-selection pays for candidate construction and timing, so reuse is important. The current selector supports CPU
-table/table layouts only. CPU `LayoutEngine.batched(R)` fuses mapping/transition work for multiple vectors and
-reports its additional workspace. The GPU batch implementation is unchanged; none of this exploration's new
-timings are GPU measurements.
+## Contributing
 
-For a fixed layout, `edc_batch_plan.choose_batched(engine, R)` can choose between fused execution and the
-native serial wrapper. The best strategy can change after changing the site partition. Its pilot cost and
-buffer budgets are explicit, and a retune invalidates the old timing evidence while preserving numerical
-correctness. `edc_glayout_native.native_matvec(engine)` provides the native wrapper for ordinary Lanczos.
-
-### Joint selection for ordinary ED, with optional choice reuse
-
-The [second-round report](research/joint_execution/REPORT.md) follows the ordinary scalar solver all the way
-through setup, selection and repeated solves. `edc_execution.choose_execution(...)` crosses each admitted
-layout with the original and native scalar implementations. It minimizes setup plus an expected number of
-products, while reporting all search and final-build costs separately. The existing solver defaults remain.
-
-```bash
-OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python edc_cli.py examples/kagome24_joint_execution.edc
-```
-
-The example uses `execution_policy=measured` and an explicit `execution_cache` path. On first use it measures
-the candidates; later matching invocations validate the cached decision and build one fresh engine. The
-JSON stores a choice and historical timings, not basis arrays or executable code. Exact couplings, sector,
-symmetry, selection options, relevant sources, compiler/CPU identity, affinity and declared thread settings
-are part of the key. A cache hit is labelled as historical calibration, and all current memory/index checks
-still run. One file holds one choice; use distinct paths to retain multiple sectors. This choice cache is
-separate from the existing compiled-library cache controlled by `EDC_CACHE`.
-
-`execution_policy` is mutually exclusive with `layout_policy`. Joint selection currently supports CPU
-table/table layouts. `expected_products` is a work estimate, and `layout_memory_mib` is a construction and
-reserved-workspace screen, not an operating-system memory cap. Supported symmetry-preserving retunes remain
-valid but make the old timing and construction admission stale. The new installed dispatch rejects retunes
-that break the selected symmetry group before changing the engine.
-
-Measured search can cost more than it saves: in the tested eight-solve workload, the simpler estimated-layout
-policy still won on total wall time. Choice reuse removes repeated pilot work, but the initial selection cost
-must be paid and recorded. Raw observations, numerical residuals, exact timing scopes and the DMRG result are
-included in the second-round report.
-
-For the independent DMRG experiment, add `vector_ops=streamed` to a DMRG solve or pass it to
-`edc_dmrg.ground_state(...)`. The default is `vector_ops=numpy`. The tested D384 result is a small exploratory
-gain with variable timings, so it is retained as an opt-in implementation rather than a general speed claim.
+[AGENTS.md](AGENTS.md) maps each entry point to its implementations and checks. [CHANGELOG.md](CHANGELOG.md) records
+changes to behaviour and defaults.

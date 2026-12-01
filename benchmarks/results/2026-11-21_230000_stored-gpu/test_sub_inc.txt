@@ -1,0 +1,8 @@
+kagome 12: 20 sectors, max relative |incremental - ordinary| = 0.0e+00
+kagome 18: 12 sectors, max relative |incremental - ordinary| = 0.0e+00
+triangular 12 (J2 = 0.1): 30 sectors, max relative |incremental - ordinary| = 0.0e+00
+triangular 21: 12 sectors, max relative |incremental - ordinary| = 0.0e+00
+honeycomb 18: 22 sectors, max relative |incremental - ordinary| = 0.0e+00
+square 4x4 J1-J2: 36 sectors, max relative |incremental - ordinary| = 0.0e+00
+square 20: 28 sectors, max relative |incremental - ordinary| = 0.0e+00
+all passed

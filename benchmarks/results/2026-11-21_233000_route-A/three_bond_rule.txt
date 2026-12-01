@@ -1,0 +1,22 @@
+(a) generic random weights: number of k-standard pairings
+  N= 8 trial 0: k=2   23  k=3   14  k=4   14   Catalan 14
+  N= 8 trial 1: k=2   23  k=3   14  k=4   14   Catalan 14
+  N= 8 trial 2: k=2   19  k=3   15  k=4   14   Catalan 14
+  N=10 trial 0: k=2   79  k=3   50  k=4   43   Catalan 42
+  N=10 trial 1: k=2   77  k=3   45  k=4   42   Catalan 42
+  N=10 trial 2: k=2   79  k=3   51  k=4   44   Catalan 42
+  N=12 trial 0: k=2  459  k=3  187  k=4  149   Catalan 132
+  N=12 trial 1: k=2  396  k=3  188  k=4  140   Catalan 132
+  N=12 trial 2: k=2  303  k=3  173  k=4  142   Catalan 132
+(b) generic translation-invariant weights
+  square 4x3: k=2: 819 pairings, rank 132, Catalan 132
+  square 4x3: k=3: 455 pairings, rank 132, Catalan 132
+  square 4x3: k=4: 371 pairings, rank 132, Catalan 132
+  kagome 12: k=2: 403 pairings, rank 132, Catalan 132
+  kagome 12: k=3: 224 pairings, rank 132, Catalan 132
+  kagome 12: k=4: 179 pairings, rank 132, Catalan 132
+  triangular 12: k=2: 720 pairings, rank 132, Catalan 132
+  triangular 12: k=3: 280 pairings, rank 132, Catalan 132
+  triangular 12: k=4: 262 pairings, rank 132, Catalan 132
+
+[exited with code 0]

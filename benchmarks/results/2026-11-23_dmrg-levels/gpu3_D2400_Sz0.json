@@ -1,0 +1,760 @@
+{
+ "engine": "gpu-v3",
+ "machine": {
+  "host": "<node>",
+  "threads": {
+   "EDC_DMRG": null,
+   "OMP": "4",
+   "OPENBLAS": "1"
+  },
+  "cores_allowed": 4,
+  "cpu": "Intel(R) Xeon(R) Gold 6448Y",
+  "device": "NVIDIA H100 80GB HBM3"
+ },
+ "problem": {
+  "LX": 7,
+  "CC": 3,
+  "N": 60,
+  "D": 2400,
+  "nup": 30,
+  "K": 0,
+  "sweeps_at_D": 3,
+  "layers": 13,
+  "E_state": -26.644458706740803,
+  "E_after_pass": -26.644458706740796,
+  "made_with": "gpu-v3",
+  "bond_sizes_state": [
+   1,
+   146,
+   1036,
+   2400,
+   2400,
+   2400,
+   2400,
+   2400,
+   2400,
+   2400,
+   2400,
+   512,
+   64,
+   1
+  ],
+  "bond_sizes_pass": [
+   1,
+   64,
+   512,
+   2397,
+   2397,
+   2397,
+   2399,
+   2400,
+   2400,
+   2400,
+   2400,
+   512,
+   64,
+   1
+  ],
+  "run_seconds": 31.99493808671832,
+  "pass_seconds": 8.763417972251773,
+  "last_sweep_products": 489,
+  "last_sweep_seconds": 7.380209794268012
+ },
+ "load_seconds": 2.2917474899441004,
+ "layers": [
+  {
+   "layer": 0,
+   "size": 654,
+   "flops": 129808.0,
+   "parts": {
+    "LH M": 0.0,
+    "GL SL": 0.0,
+    "U RH": 14516.0,
+    "SR GR": 115292.0
+   },
+   "labels_left": 1,
+   "labels_right": 17,
+   "bond_left": 1,
+   "bond_right": 146,
+   "largest_sector": 16,
+   "work_weighted_sector": 10.995955510616785,
+   "layer_states": 64,
+   "setup_seconds": 0.0007830429822206497,
+   "product_seconds_min": 0.000729002058506012,
+   "product_seconds_median": 0.0007348787039518356,
+   "reps": 50,
+   "vHv": -26.644458706740803,
+   "norm_Hv": 26.644458706837725,
+   "zHv": -8.493648188540721,
+   "gflops": 0.17806259733480503,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 3.564022481441498e-05,
+    "slab": 3.730449825525284e-05,
+    "gemm": 0.0006325481459498406,
+    "layout": 2.8483904898166657e-05
+   },
+   "solve_E": -26.644458706740803,
+   "solve_products": 1,
+   "solve_device_parts": {
+    "upload": 0.0007504895329475403,
+    "lanczos": 0.0005013551563024521,
+    "copy": 4.2283907532691956e-05,
+    "slab": 4.445202648639679e-05,
+    "gemm": 0.0007047690451145172,
+    "layout": 4.187785089015961e-05
+   },
+   "solve_seconds_min": 0.0021044444292783737,
+   "solve_seconds_all": [
+    0.00221853144466877,
+    0.0021044444292783737
+   ]
+  },
+  {
+   "layer": 1,
+   "size": 32464,
+   "flops": 46415592.0,
+   "parts": {
+    "LH M": 342920.0,
+    "GL SL": 2711672.0,
+    "U RH": 4702888.0,
+    "SR GR": 38658112.0
+   },
+   "labels_left": 17,
+   "labels_right": 26,
+   "bond_left": 64,
+   "bond_right": 1036,
+   "largest_sector": 84,
+   "work_weighted_sector": 71.87167961999347,
+   "layer_states": 8,
+   "setup_seconds": 0.0012229569256305695,
+   "product_seconds_min": 0.00177786685526371,
+   "product_seconds_median": 0.0017853993922472,
+   "reps": 50,
+   "vHv": -26.644458706740803,
+   "norm_Hv": 26.64445870823996,
+   "zHv": -17.927416175398445,
+   "gflops": 26.107462357250146,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 3.7906356155872344e-05,
+    "slab": 5.650196224451065e-05,
+    "gemm": 0.0016595624014735222,
+    "layout": 2.9896534979343414e-05
+   },
+   "solve_E": -26.644458706740803,
+   "solve_products": 1,
+   "solve_device_parts": {
+    "upload": 0.0011945683509111404,
+    "lanczos": 0.0005530677735805511,
+    "copy": 4.33214008808136e-05,
+    "slab": 7.285736501216888e-05,
+    "gemm": 0.0017415955662727356,
+    "layout": 3.533996641635895e-05
+   },
+   "solve_seconds_min": 0.003659963607788086,
+   "solve_seconds_all": [
+    0.0038230419158935547,
+    0.003659963607788086
+   ]
+  },
+  {
+   "layer": 2,
+   "size": 4259587,
+   "flops": 16218148976.0,
+   "parts": {
+    "LH M": 299356070.0,
+    "GL SL": 2473570556.0,
+    "U RH": 1466957810.0,
+    "SR GR": 11978264540.0
+   },
+   "labels_left": 26,
+   "labels_right": 44,
+   "bond_left": 512,
+   "bond_right": 2400,
+   "largest_sector": 210,
+   "work_weighted_sector": 161.93691963740895,
+   "layer_states": 64,
+   "setup_seconds": 0.01382448524236679,
+   "product_seconds_min": 0.004397820681333542,
+   "product_seconds_median": 0.004413353279232979,
+   "reps": 50,
+   "vHv": -26.644458706740565,
+   "norm_Hv": 26.64445871156234,
+   "zHv": 31.484809424358886,
+   "gflops": 3687.7695002066807,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 0.00010298758745193482,
+    "slab": 0.0013607896491885185,
+    "gemm": 0.0028241100162267685,
+    "layout": 0.00013222601264715195
+   },
+   "solve_E": -26.644458706740796,
+   "solve_products": 1,
+   "solve_device_parts": {
+    "upload": 0.0018880460411310196,
+    "lanczos": 0.001008482649922371,
+    "copy": 0.00010492652654647827,
+    "slab": 0.0013992153108119965,
+    "gemm": 0.0030789319425821304,
+    "layout": 0.0001425091177225113
+   },
+   "solve_seconds_min": 0.00764860212802887,
+   "solve_seconds_all": [
+    0.008225053548812866,
+    0.00764860212802887
+   ]
+  },
+  {
+   "layer": 3,
+   "size": 2663633,
+   "flops": 16832754106.0,
+   "parts": {
+    "LH M": 934583142.0,
+    "GL SL": 7604991938.0,
+    "U RH": 900948770.0,
+    "SR GR": 7392230256.0
+   },
+   "labels_left": 44,
+   "labels_right": 53,
+   "bond_left": 2397,
+   "bond_right": 2400,
+   "largest_sector": 215,
+   "work_weighted_sector": 184.53759188905892,
+   "layer_states": 8,
+   "setup_seconds": 0.002296408638358116,
+   "product_seconds_min": 0.0046900417655706406,
+   "product_seconds_median": 0.0047102803364396095,
+   "reps": 50,
+   "vHv": -26.64445870674078,
+   "norm_Hv": 26.64445872176804,
+   "zHv": -25.345095686872625,
+   "gflops": 3589.041408877933,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 7.741507142782212e-05,
+    "slab": 0.0007042648643255234,
+    "gemm": 0.0038432879000902176,
+    "layout": 8.512131869792939e-05
+   },
+   "solve_E": -26.64445882769451,
+   "solve_products": 3,
+   "solve_device_parts": {
+    "upload": 0.0023039989173412323,
+    "lanczos": 0.0018489900976419449,
+    "copy": 0.00023427046835422516,
+    "slab": 0.0021765660494565964,
+    "gemm": 0.012063493952155113,
+    "layout": 0.0002754051238298416
+   },
+   "solve_seconds_min": 0.01894621178507805,
+   "solve_seconds_all": [
+    0.12338990904390812,
+    0.01894621178507805
+   ]
+  },
+  {
+   "layer": 4,
+   "size": 19261761,
+   "flops": 117405002516.0,
+   "parts": {
+    "LH M": 6388149038.0,
+    "GL SL": 52583383862.0,
+    "U RH": 6333783986.0,
+    "SR GR": 52099685630.0
+   },
+   "labels_left": 53,
+   "labels_right": 71,
+   "bond_left": 2397,
+   "bond_right": 2400,
+   "largest_sector": 215,
+   "work_weighted_sector": 177.30688813190847,
+   "layer_states": 64,
+   "setup_seconds": 0.0030740443617105484,
+   "product_seconds_min": 0.014018993824720383,
+   "product_seconds_median": 0.014051834121346474,
+   "reps": 22,
+   "vHv": -26.644458706738522,
+   "norm_Hv": 26.644458747812543,
+   "zHv": -42.16617478771869,
+   "gflops": 8374.709624949972,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 0.00034526439214294606,
+    "slab": 0.0060864579440517855,
+    "gemm": 0.007213674909011884,
+    "layout": 0.00046635825525630605
+   },
+   "solve_E": -26.64445909719545,
+   "solve_products": 4,
+   "solve_device_parts": {
+    "upload": 0.002818705514073372,
+    "lanczos": 0.008567266166210175,
+    "copy": 0.001354217529296875,
+    "slab": 0.024361789226531982,
+    "gemm": 0.02899261564016342,
+    "layout": 0.0018774978816509247
+   },
+   "solve_seconds_min": 0.06802496872842312,
+   "solve_seconds_all": [
+    0.07485523261129856,
+    0.06802496872842312
+   ]
+  },
+  {
+   "layer": 5,
+   "size": 2561325,
+   "flops": 15787858184.0,
+   "parts": {
+    "LH M": 855873538.0,
+    "GL SL": 7023123216.0,
+    "U RH": 859768966.0,
+    "SR GR": 7049092464.0
+   },
+   "labels_left": 71,
+   "labels_right": 79,
+   "bond_left": 2397,
+   "bond_right": 2400,
+   "largest_sector": 208,
+   "work_weighted_sector": 177.73995984189023,
+   "layer_states": 8,
+   "setup_seconds": 0.003346571698784828,
+   "product_seconds_min": 0.0066111162304878235,
+   "product_seconds_median": 0.006651509553194046,
+   "reps": 46,
+   "vHv": -26.644458706740775,
+   "norm_Hv": 26.644459070131884,
+   "zHv": -14.50604793341433,
+   "gflops": 2388.077539945934,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 7.932337567858075e-05,
+    "slab": 0.0006968421132668205,
+    "gemm": 0.005788151093799135,
+    "layout": 8.629477056472197e-05
+   },
+   "solve_E": -26.644463539151662,
+   "solve_products": 12,
+   "solve_device_parts": {
+    "upload": 0.0032187607139348984,
+    "lanczos": 0.006965303793549538,
+    "copy": 0.0009113512933254242,
+    "slab": 0.008529337123036385,
+    "gemm": 0.07132628187537193,
+    "layout": 0.0010974090546369553
+   },
+   "solve_seconds_min": 0.09095528721809387,
+   "solve_seconds_all": [
+    0.09095528721809387,
+    0.09215264022350311
+   ]
+  },
+  {
+   "layer": 6,
+   "size": 16964820,
+   "flops": 93426966984.0,
+   "parts": {
+    "LH M": 5512018552.0,
+    "GL SL": 45403243878.0,
+    "U RH": 4506744520.0,
+    "SR GR": 38004960034.0
+   },
+   "labels_left": 79,
+   "labels_right": 63,
+   "bond_left": 2399,
+   "bond_right": 2400,
+   "largest_sector": 198,
+   "work_weighted_sector": 158.91238395900854,
+   "layer_states": 64,
+   "setup_seconds": 0.0032570790499448776,
+   "product_seconds_min": 0.013412104919552803,
+   "product_seconds_median": 0.013436095789074898,
+   "reps": 23,
+   "vHv": -26.64445870674083,
+   "norm_Hv": 26.644459311873966,
+   "zHv": 17.484189807070663,
+   "gflops": 6965.869082025875,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 0.00030643282377201575,
+    "slab": 0.005496376720459565,
+    "gemm": 0.007214585238176844,
+    "layout": 0.00042470657955045283
+   },
+   "solve_E": -26.64447307963395,
+   "solve_products": 40,
+   "solve_device_parts": {
+    "upload": 0.003151310607790947,
+    "lanczos": 0.134802108630538,
+    "copy": 0.012144450098276138,
+    "slab": 0.2200635876506567,
+    "gemm": 0.2904678378254175,
+    "layout": 0.017124591395258904
+   },
+   "solve_seconds_min": 0.6780713852494955,
+   "solve_seconds_all": [
+    0.684146624058485,
+    0.6780713852494955
+   ]
+  },
+  {
+   "layer": 7,
+   "size": 2046879,
+   "flops": 10184227238.0,
+   "parts": {
+    "LH M": 537416654.0,
+    "GL SL": 4526323356.0,
+    "U RH": 542870226.0,
+    "SR GR": 4577617002.0
+   },
+   "labels_left": 63,
+   "labels_right": 58,
+   "bond_left": 2400,
+   "bond_right": 2400,
+   "largest_sector": 147,
+   "work_weighted_sector": 138.16767360536676,
+   "layer_states": 8,
+   "setup_seconds": 0.0028439275920391083,
+   "product_seconds_min": 0.005465896800160408,
+   "product_seconds_median": 0.0054963212460279465,
+   "reps": 50,
+   "vHv": -26.64445870674081,
+   "norm_Hv": 26.644459758811724,
+   "zHv": -63.01004603022948,
+   "gflops": 1863.230794569909,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 6.991598755121231e-05,
+    "slab": 0.0005775071680545807,
+    "gemm": 0.004772696793079376,
+    "layout": 7.403872907161712e-05
+   },
+   "solve_E": -26.644478423745383,
+   "solve_products": 40,
+   "solve_device_parts": {
+    "upload": 0.0026909485459327698,
+    "lanczos": 0.027115020900964737,
+    "copy": 0.0026671458035707474,
+    "slab": 0.02350645698606968,
+    "gemm": 0.19459284283220768,
+    "layout": 0.003150036558508873
+   },
+   "solve_seconds_min": 0.2517448961734772,
+   "solve_seconds_all": [
+    0.2517448961734772,
+    0.2540169842541218
+   ]
+  },
+  {
+   "layer": 8,
+   "size": 17484237,
+   "flops": 98068360952.0,
+   "parts": {
+    "LH M": 4689403566.0,
+    "GL SL": 39601557782.0,
+    "U RH": 5840391666.0,
+    "SR GR": 47937007938.0
+   },
+   "labels_left": 58,
+   "labels_right": 45,
+   "bond_left": 2400,
+   "bond_right": 2400,
+   "largest_sector": 214,
+   "work_weighted_sector": 162.97030206636407,
+   "layer_states": 64,
+   "setup_seconds": 0.0025706347078084946,
+   "product_seconds_min": 0.012525420635938644,
+   "product_seconds_median": 0.01253843866288662,
+   "reps": 24,
+   "vHv": -26.644458706740675,
+   "norm_Hv": 26.64445963520879,
+   "zHv": -58.47866778776046,
+   "gflops": 7829.546312450117,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 0.0003098108960936467,
+    "slab": 0.005567981939141949,
+    "gemm": 0.0062361642097433405,
+    "layout": 0.0004266065079718828
+   },
+   "solve_E": -26.644479800494818,
+   "solve_products": 40,
+   "solve_device_parts": {
+    "upload": 0.00249628908932209,
+    "lanczos": 0.13914742693305016,
+    "copy": 0.01248369924724102,
+    "slab": 0.2232163343578577,
+    "gemm": 0.25318621657788754,
+    "layout": 0.017301008105278015
+   },
+   "solve_seconds_min": 0.6469409875571728,
+   "solve_seconds_all": [
+    0.6469409875571728,
+    0.6481386255472898
+   ]
+  },
+  {
+   "layer": 9,
+   "size": 2625300,
+   "flops": 16442405410.0,
+   "parts": {
+    "LH M": 907948952.0,
+    "GL SL": 7409378816.0,
+    "U RH": 883449248.0,
+    "SR GR": 7241628394.0
+   },
+   "labels_left": 45,
+   "labels_right": 42,
+   "bond_left": 2400,
+   "bond_right": 2400,
+   "largest_sector": 214,
+   "work_weighted_sector": 182.0028124087654,
+   "layer_states": 8,
+   "setup_seconds": 0.002230364829301834,
+   "product_seconds_min": 0.004335792735219002,
+   "product_seconds_median": 0.004365755245089531,
+   "reps": 50,
+   "vHv": -26.64445870674079,
+   "norm_Hv": 26.64445881062596,
+   "zHv": -52.09164463690526,
+   "gflops": 3792.2489413390954,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 7.694099098443984e-05,
+    "slab": 0.0006941968947649002,
+    "gemm": 0.0035127484798431396,
+    "layout": 8.368462324142455e-05
+   },
+   "solve_E": -26.644466039291494,
+   "solve_products": 40,
+   "solve_device_parts": {
+    "upload": 0.0021244194358587265,
+    "lanczos": 0.030951477587223053,
+    "copy": 0.002998100593686104,
+    "slab": 0.028227709233760834,
+    "gemm": 0.14431392401456833,
+    "layout": 0.003530893474817276
+   },
+   "solve_seconds_min": 0.21150829456746578,
+   "solve_seconds_all": [
+    0.21150829456746578,
+    0.212451895698905
+   ]
+  },
+  {
+   "layer": 10,
+   "size": 4164185,
+   "flops": 15345065448.0,
+   "parts": {
+    "LH M": 1370267098.0,
+    "GL SL": 11272138356.0,
+    "U RH": 291626470.0,
+    "SR GR": 2411033524.0
+   },
+   "labels_left": 42,
+   "labels_right": 26,
+   "bond_left": 2400,
+   "bond_right": 512,
+   "largest_sector": 198,
+   "work_weighted_sector": 152.8153803625528,
+   "layer_states": 64,
+   "setup_seconds": 0.001978078857064247,
+   "product_seconds_min": 0.004384513944387436,
+   "product_seconds_median": 0.004399017430841923,
+   "reps": 50,
+   "vHv": -26.644458706740657,
+   "norm_Hv": 26.64445874493454,
+   "zHv": 9.893329104553104,
+   "gflops": 3499.8327391894913,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 0.00010238390415906907,
+    "slab": 0.0014165986701846123,
+    "gemm": 0.002746746726334095,
+    "layout": 0.00013219617307186126
+   },
+   "solve_E": -26.644463485374345,
+   "solve_products": 32,
+   "solve_device_parts": {
+    "upload": 0.0018092021346092224,
+    "lanczos": 0.029246455058455467,
+    "copy": 0.0032432563602924347,
+    "slab": 0.04555762745440006,
+    "gemm": 0.08911173604428768,
+    "layout": 0.004318041726946831
+   },
+   "solve_seconds_min": 0.17350013926625252,
+   "solve_seconds_all": [
+    0.17656173929572105,
+    0.17350013926625252
+   ]
+  },
+  {
+   "layer": 11,
+   "size": 16220,
+   "flops": 12363136.0,
+   "parts": {
+    "LH M": 1175584.0,
+    "GL SL": 9660640.0,
+    "U RH": 171424.0,
+    "SR GR": 1355488.0
+   },
+   "labels_left": 26,
+   "labels_right": 17,
+   "bond_left": 512,
+   "bond_right": 64,
+   "largest_sector": 42,
+   "work_weighted_sector": 34.20744642941987,
+   "layer_states": 8,
+   "setup_seconds": 0.001302093267440796,
+   "product_seconds_min": 0.0019033979624509811,
+   "product_seconds_median": 0.0019127065315842628,
+   "reps": 50,
+   "vHv": -26.64445870674081,
+   "norm_Hv": 26.6444587098831,
+   "zHv": 31.089783074084423,
+   "gflops": 6.495297485808038,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 3.863465040922165e-05,
+    "slab": 5.291596055030823e-05,
+    "gemm": 0.0017885101214051248,
+    "layout": 3.1305551528930666e-05
+   },
+   "solve_E": -26.644458706740814,
+   "solve_products": 1,
+   "solve_device_parts": {
+    "upload": 0.0011942293494939804,
+    "lanczos": 0.0005607791244983673,
+    "copy": 4.238449037075043e-05,
+    "slab": 6.888993084430695e-05,
+    "gemm": 0.0018840432167053223,
+    "layout": 3.8683414459228516e-05
+   },
+   "solve_seconds_min": 0.003808584064245224,
+   "solve_seconds_all": [
+    0.003955814987421036,
+    0.003808584064245224
+   ]
+  },
+  {
+   "layer": 12,
+   "size": 312,
+   "flops": 30472.0,
+   "parts": {
+    "LH M": 3488.0,
+    "GL SL": 26984.0,
+    "U RH": 0.0,
+    "SR GR": 0.0
+   },
+   "labels_left": 17,
+   "labels_right": 1,
+   "bond_left": 64,
+   "bond_right": 1,
+   "largest_sector": 8,
+   "work_weighted_sector": 5.276264591439689,
+   "layer_states": 64,
+   "setup_seconds": 0.0007801353931427002,
+   "product_seconds_min": 0.000773843377828598,
+   "product_seconds_median": 0.0007795896381139755,
+   "reps": 50,
+   "vHv": -26.644458706740814,
+   "norm_Hv": 26.64445870684748,
+   "zHv": -5.614784215738036,
+   "gflops": 0.039377477242881286,
+   "device_parts_per_product": {
+    "upload": 0.0,
+    "copy": 3.344062715768814e-05,
+    "slab": 3.542747348546982e-05,
+    "gemm": 0.0006796394661068916,
+    "layout": 2.989344298839569e-05
+   },
+   "solve_E": -26.644458706740814,
+   "solve_products": 1,
+   "solve_device_parts": {
+    "upload": 0.0007419250905513763,
+    "lanczos": 0.000497821718454361,
+    "copy": 3.789365291595459e-05,
+    "slab": 4.817359149456024e-05,
+    "gemm": 0.000748487189412117,
+    "layout": 3.639236092567444e-05
+   },
+   "solve_seconds_min": 0.0021286755800247192,
+   "solve_seconds_all": [
+    0.0022091343998908997,
+    0.0021286755800247192
+   ]
+  }
+ ],
+ "sum_product_seconds": 0.07502581179141998,
+ "sum_flops": 399769728822.0,
+ "gflops_all_layers": 5328.429233573692,
+ "sum_solve_seconds": 2.159042440354824,
+ "sum_solve_products": 216,
+ "level3": {
+  "load_seconds": 1.0210699830204248,
+  "sweeps": [
+   {
+    "sweep": "expansion",
+    "expansion": 0.001,
+    "tolerance": 3e-05,
+    "E": -26.64451691865959,
+    "seconds": 4.8637489546090364,
+    "products": 153,
+    "solves": 25,
+    "solve": 2.0865251552313566,
+    "moves": 2.564572997391224,
+    "environments": 0.21179253421723843,
+    "largest_bond": 2400,
+    "device_parts": {
+     "env_upload": 0.0001590680330991745,
+     "env_device": 0.21153069287538528,
+     "upload": 0.052612919360399246,
+     "lanczos": 0.3699399810284376,
+     "copy": 0.03698559291660786,
+     "slab": 0.629598269239068,
+     "gemm": 0.9454087074846029,
+     "layout": 0.050578609108924866,
+     "mv_sketch": 0.17001550644636154,
+     "mv_host_svd": 0.38477003388106823,
+     "mv_plans": 0.0255499929189682,
+     "mv_assemble": 0.16087552346289158,
+     "mv_gram_cholesky": 0.7101156674325466,
+     "mv_small_svd": 1.0919181127101183,
+     "mv_fallback": 0.00709693506360054
+    }
+   },
+   {
+    "sweep": "closing",
+    "expansion": 0.0,
+    "tolerance": 1e-06,
+    "E": -26.644541096273795,
+    "seconds": 8.628093773499131,
+    "products": 590,
+    "solves": 25,
+    "solve": 6.571555094793439,
+    "moves": 1.8513835035264492,
+    "environments": 0.20447468012571335,
+    "largest_bond": 2400,
+    "device_parts": {
+     "env_upload": 0.00015429966151714325,
+     "env_device": 0.20423114113509655,
+     "upload": 0.05263996683061123,
+     "lanczos": 1.2156537305563688,
+     "copy": 0.11230148188769817,
+     "slab": 1.8032186068594456,
+     "gemm": 3.2321565933525562,
+     "layout": 0.15110665187239647,
+     "mv_sketch": 0.01310703344643116,
+     "mv_host_svd": 0.3453695494681597,
+     "mv_plans": 0.0250532329082489,
+     "mv_assemble": 0.1536287646740675,
+     "mv_gram_cholesky": 0.5232803896069527,
+     "mv_small_svd": 0.7778197769075632,
+     "mv_fallback": 0.0
+    }
+   }
+  ]
+ }
+}

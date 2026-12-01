@@ -1,0 +1,11 @@
+<node>
+tilted (2,2)  N= 8 U=4.0 N_up=3 N_dn=3 flip=True  rotations: reference dims 3136/3136; full spectrum 1.8e-13; engine (gpu): 32 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 4.7e-14
+tilted (2,2)  N= 8 U=4.0 N_up=3 N_dn=3 flip=True  full point group, 1D irreps: reference dims 2748/3136; engine (gpu): 48 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 5.5e-14
+tilted (2,2)  N= 8 U=4.0 N_up=3 N_dn=2 flip=False rotations: reference dims 1568/1568; full spectrum 1.7e-13; engine (gpu): 16 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 3.2e-14
+tilted (2,2)  N= 8 U=4.0 N_up=3 N_dn=2 flip=False full point group, 1D irreps: reference dims 1368/1568; engine (gpu): 24 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 3.9e-14
+4x3           N=12 U=8.0 N_up=3 N_dn=3 flip=True  rotations: reference dims 48400/48400; eight lowest 2.5e-13; engine (gpu): 28 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 4.4e-13
+4x3           N=12 U=8.0 N_up=3 N_dn=3 flip=True  full point group, 1D irreps: reference dims 48400/48400; engine (gpu): 48 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 8.7e-13
+tilted (3,1)  N=10 U=4.0 N_up=4 N_dn=4 flip=True  rotations: reference dims 44100/44100; eight lowest 1.8e-13; engine (gpu): 32 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 1.9e-13
+tilted (3,1)  N=10 U=4.0 N_up=4 N_dn=4 flip=True  full point group, 1D irreps: reference dims 44100/44100; engine (gpu): 32 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 1.9e-13
+tilted (3,1)  N=10 U=6.0 N_up=5 N_dn=4 flip=False rotations: reference dims 52920/52920; eight lowest 1.3e-13; engine (gpu): 16 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 5.8e-13
+tilted (3,1)  N=10 U=6.0 N_up=5 N_dn=4 flip=False full point group, 1D irreps: reference dims 52920/52920; engine (gpu): 16 sectors, dims equal, max |E_i - ref_i| (i = 0, 1) 5.8e-13

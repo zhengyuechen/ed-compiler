@@ -1,0 +1,64 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8s_4708051/yc8_D240.pkl",
+ "c": 4,
+ "D": 260,
+ "bond_dimensions": [
+  260,
+  244,
+  258,
+  258
+ ],
+ "E_per_spin": -0.4377515424900246,
+ "E_per_spin_merged": -0.4377515424900242,
+ "merged_isometry_error": 3.552713678800501e-15,
+ "merged_gauge_error": 3.874199036449713e-09,
+ "seconds_model": 46.101122034247965,
+ "seconds_merge": 5.8825338440947235,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.1961185804186515,
+     0.2070482458628573
+    ],
+    "numbers": 1466472,
+    "seconds": 56.95981605211273,
+    "seconds_setup": 0.37586102029308677,
+    "applications": 399,
+    "worst_residual": 9.904123962552467e-13,
+    "peak_device_gb": 1.7239065170288086,
+    "eigen_residuals": [
+     9.476058253894174e-08,
+     9.773291193490851e-08
+    ],
+    "lanczos_cycle": 80,
+    "maxit": 900
+   },
+   "merged_pair": {
+    "levels": [
+     0.18722586081046677,
+     0.19871372887859656
+    ],
+    "numbers": 20660920,
+    "seconds": 120.72264358960092,
+    "seconds_setup": 2.006736981216818,
+    "applications": 608,
+    "worst_residual": 9.411253359253942e-13,
+    "peak_device_gb": 12.305340766906738,
+    "eigen_residuals": [
+     9.937014671629686e-08,
+     9.279316354725462e-08
+    ],
+    "lanczos_cycle": 51,
+    "maxit": 900
+   },
+   "lowered_by": [
+    0.008892719608184718,
+    0.008334516984260743
+   ]
+  }
+ ]
+}

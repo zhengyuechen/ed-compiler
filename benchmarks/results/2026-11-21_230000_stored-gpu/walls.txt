@@ -1,0 +1,4 @@
+batched wall 1236 s
+single wall 699 s
+lanes wall 1579 s
+stored wall 226 s

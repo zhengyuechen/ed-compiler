@@ -1,0 +1,343 @@
+{
+  "criteria": {
+    "all_twelve_runs_match_reference": true,
+    "all_three_rounds_and_prescribed_order": true,
+    "device_build_lt_half_second_every_measured_run": true,
+    "device_run_below_baseline_every_round": true,
+    "median_paired_relative_run_drop_gt_1pct": true
+  },
+  "passed": true,
+  "records": {
+    "warmup_1slab": {
+      "run_seconds": 105.59859081171453,
+      "wall_seconds": 109.55,
+      "lut_build_seconds": 0.0,
+      "upload_seconds": 0.5235864967107773,
+      "slab_seconds": 39.19884268939495,
+      "pool_peak_GiB": 28.731738567352295
+    },
+    "warmup_1slablut": {
+      "run_seconds": 94.24359292536974,
+      "wall_seconds": 97.49,
+      "lut_build_seconds": 10.588330855593085,
+      "upload_seconds": 1.4406976476311684,
+      "slab_seconds": 21.73069812171161,
+      "pool_peak_GiB": 28.77473545074463
+    },
+    "warmup_1slablutdev": {
+      "run_seconds": 83.19961194135249,
+      "wall_seconds": 86.45,
+      "lut_build_seconds": 0.2791922129690647,
+      "upload_seconds": 0.5676219426095486,
+      "slab_seconds": 21.58134188130498,
+      "pool_peak_GiB": 28.644527912139893
+    },
+    "round1_1slab": {
+      "run_seconds": 100.2337569501251,
+      "wall_seconds": 103.61,
+      "lut_build_seconds": 0.0,
+      "upload_seconds": 0.5228468254208565,
+      "slab_seconds": 39.191656259819865,
+      "pool_peak_GiB": 29.095619678497314
+    },
+    "round1_1slablut": {
+      "run_seconds": 95.09062573313713,
+      "wall_seconds": 98.3,
+      "lut_build_seconds": 11.387203147634864,
+      "upload_seconds": 1.5737692210823298,
+      "slab_seconds": 21.580563969910145,
+      "pool_peak_GiB": 28.785976886749268
+    },
+    "round1_1slablutdev": {
+      "run_seconds": 83.00342474877834,
+      "wall_seconds": 86.26,
+      "lut_build_seconds": 0.28031064197421074,
+      "upload_seconds": 0.5454279500991106,
+      "slab_seconds": 21.57471216842532,
+      "pool_peak_GiB": 28.724093437194824
+    },
+    "round2_1slablutdev": {
+      "run_seconds": 82.49699744954705,
+      "wall_seconds": 86.03,
+      "lut_build_seconds": 0.28890463523566723,
+      "upload_seconds": 0.5387477893382311,
+      "slab_seconds": 21.518602415919304,
+      "pool_peak_GiB": 28.797458171844482
+    },
+    "round2_1slab": {
+      "run_seconds": 99.67023173719645,
+      "wall_seconds": 102.84,
+      "lut_build_seconds": 0.0,
+      "upload_seconds": 0.5357573423534632,
+      "slab_seconds": 38.91580314002931,
+      "pool_peak_GiB": 28.63896942138672
+    },
+    "round2_1slablut": {
+      "run_seconds": 93.88765070587397,
+      "wall_seconds": 97.37,
+      "lut_build_seconds": 10.586680250242352,
+      "upload_seconds": 1.4202771540731192,
+      "slab_seconds": 21.514506766572595,
+      "pool_peak_GiB": 29.024941444396973
+    },
+    "round3_1slablut": {
+      "run_seconds": 93.72991787828505,
+      "wall_seconds": 97.03,
+      "lut_build_seconds": 10.467143235728145,
+      "upload_seconds": 1.4658762942999601,
+      "slab_seconds": 21.51549783349037,
+      "pool_peak_GiB": 28.70256280899048
+    },
+    "round3_1slablutdev": {
+      "run_seconds": 82.59966559521854,
+      "wall_seconds": 85.83,
+      "lut_build_seconds": 0.2852084618061781,
+      "upload_seconds": 0.5568123701959848,
+      "slab_seconds": 21.52294022962451,
+      "pool_peak_GiB": 28.66552209854126
+    },
+    "round3_1slab": {
+      "run_seconds": 99.92596363648772,
+      "wall_seconds": 103.26,
+      "lut_build_seconds": 0.0,
+      "upload_seconds": 0.5411088597029448,
+      "slab_seconds": 38.91531158797443,
+      "pool_peak_GiB": 28.59578275680542
+    }
+  },
+  "checks": {
+    "warmup_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "warmup_1slablut": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "warmup_1slablutdev": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "round1_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "round1_1slablut": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "round1_1slablutdev": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true,
+      "device_build_lt_half_second": true
+    },
+    "round2_1slablutdev": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true,
+      "device_build_lt_half_second": true
+    },
+    "round2_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "round2_1slablut": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "round3_1slablut": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    },
+    "round3_1slablutdev": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true,
+      "device_build_lt_half_second": true
+    },
+    "round3_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "fixed_input": true,
+      "production_path": true,
+      "timing_comparable": true,
+      "finite_nonnegative_metrics": true,
+      "positive_times": true,
+      "lut_fields": true,
+      "rayleigh": true
+    }
+  },
+  "errors": {},
+  "rounds": [
+    {
+      "round": 1,
+      "order": [
+        "1slab",
+        "1slablut",
+        "1slablutdev"
+      ],
+      "C_minus_A": {
+        "run_seconds": -17.230332201346755,
+        "wall_seconds": -17.349999999999994,
+        "lut_build_seconds": 0.28031064197421074,
+        "upload_seconds": 0.022581124678254128,
+        "slab_seconds": -17.616944091394544
+      },
+      "C_minus_B": {
+        "run_seconds": -12.087200984358788,
+        "wall_seconds": -12.039999999999992,
+        "lut_build_seconds": -11.106892505660653,
+        "upload_seconds": -1.0283412709832191,
+        "slab_seconds": -0.005851801484823227
+      },
+      "relative_run_drop": 0.17190149033244684
+    },
+    {
+      "round": 2,
+      "order": [
+        "1slablutdev",
+        "1slab",
+        "1slablut"
+      ],
+      "C_minus_A": {
+        "run_seconds": -17.173234287649393,
+        "wall_seconds": -16.810000000000002,
+        "lut_build_seconds": 0.28890463523566723,
+        "upload_seconds": 0.002990446984767914,
+        "slab_seconds": -17.397200724110007
+      },
+      "C_minus_B": {
+        "run_seconds": -11.390653256326914,
+        "wall_seconds": -11.340000000000003,
+        "lut_build_seconds": -10.297775615006685,
+        "upload_seconds": -0.8815293647348881,
+        "slab_seconds": 0.004095649346709251
+      },
+      "relative_run_drop": 0.1723005353587477
+    },
+    {
+      "round": 3,
+      "order": [
+        "1slablut",
+        "1slablutdev",
+        "1slab"
+      ],
+      "C_minus_A": {
+        "run_seconds": -17.326298041269183,
+        "wall_seconds": -17.430000000000007,
+        "lut_build_seconds": 0.2852084618061781,
+        "upload_seconds": 0.015703510493040085,
+        "slab_seconds": -17.39237135834992
+      },
+      "C_minus_B": {
+        "run_seconds": -11.130252283066511,
+        "wall_seconds": -11.200000000000003,
+        "lut_build_seconds": -10.181934773921967,
+        "upload_seconds": -0.9090639241039753,
+        "slab_seconds": 0.007442396134138107
+      },
+      "relative_run_drop": 0.173391353065146
+    }
+  ],
+  "median_paired_relative_run_drop": 0.1723005353587477,
+  "reference": "${EDC_ROOT}/gpu3e_accept/res/4716533/run_warm_s_s0_n28.json"
+}

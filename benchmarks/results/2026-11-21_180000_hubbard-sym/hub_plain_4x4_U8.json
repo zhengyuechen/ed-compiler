@@ -1,0 +1,1 @@
+{"mode": "plain", "Lx": 4, "Ly": 4, "N": 16, "U": 8.0, "nup": 8, "ndn": 8, "dim": 165636900, "setup_seconds": 0.6836479399353266, "matvec_seconds": 0.016834848403930663, "iterations": 111, "lanczos_seconds": 2.497777860146016, "E": -8.468875014187645, "E_per_site": -0.5293046883867278, "tol": 1e-12}

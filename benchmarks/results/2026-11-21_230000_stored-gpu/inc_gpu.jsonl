@@ -1,0 +1,3 @@
+{"label": "tri36_G", "N": 36, "device": "gpu", "dim": 10524036, "group_order": 864, "cosets": 3, "real": true, "ordinary": 0.007073584944009781, "incremental": 0.007067777216434479, "speedup": 1.0008217191059443, "max_diff": 0.0}
+{"label": "kag36_G", "N": 36, "device": "gpu", "dim": 31527894, "group_order": 288, "cosets": 3, "real": true, "ordinary": 0.013324335217475891, "incremental": 0.013375785201787949, "speedup": 0.9961534980163124, "max_diff": 0.0}
+{"label": "sq40_G", "N": 40, "device": "gpu", "dim": 430909650, "group_order": 320, "cosets": 2, "real": true, "ordinary": 1.9492128659039736, "incremental": 1.872995626181364, "speedup": 1.040692694984024, "max_diff": 0.0}

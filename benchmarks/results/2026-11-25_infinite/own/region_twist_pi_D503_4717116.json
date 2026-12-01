@@ -1,0 +1,312 @@
+{
+ "state": "${EDC_ROOT}/twist_pi/out/states_4716975/yc8_theta1.00.pkl",
+ "c": 4,
+ "theta_over_pi": 1.0,
+ "D": 503,
+ "bond_dimensions": [
+  503,
+  485,
+  501,
+  499
+ ],
+ "E_per_spin": -0.4370958077776333,
+ "E_per_spin_merged": -0.43709580777763296,
+ "merged_isometry_error": 3.885780586188048e-15,
+ "merged_gauge_error": 6.20335041797912e-10,
+ "seconds_model": 45.239105550572276,
+ "seconds_merge": 14.71067606471479,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.11089709501624703,
+     0.11528182674395523
+    ],
+    "numbers": 5650893,
+    "seconds": 30.72411845996976,
+    "seconds_setup": 0.2626658882945776,
+    "applications": 461,
+    "worst_residual": 9.864212141633797e-13,
+    "peak_device_gb": 4.017920017242432,
+    "eigen_residuals": [
+     5.292398995952414e-07,
+     1.079866656955851e-06
+    ],
+    "eigen_residual_estimates": [
+     5.292399027945511e-07,
+     1.0798666503310475e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 6.0432032641943856e-12
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 153,
+    "products_replay": 308,
+    "peaks_in_use_gb": {
+     "construction": 4.040733814239502,
+     "whole": 4.337815284729004
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.10097661662351945,
+     0.10534432506568758
+    ],
+    "numbers": 79235904,
+    "seconds": 598.5111263040453,
+    "seconds_setup": 2.25951090361923,
+    "applications": 530,
+    "worst_residual": 9.68043901546749e-13,
+    "peak_device_gb": 9.248149394989014,
+    "eigen_residuals": [
+     1.8023656783071222e-06,
+     2.3478295525780617e-06
+    ],
+    "eigen_residual_estimates": [
+     1.8023656793065698e-06,
+     2.347829553193719e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 2.182299480013583e-13
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 176,
+    "products_replay": 354,
+    "peaks_in_use_gb": {
+     "construction": 15.457775592803955,
+     "whole": 15.457775592803955
+    }
+   },
+   "lowered_by": [
+    0.009920478392727583,
+    0.009937501678267652
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 3,
+   "p_over_pi": 1.0,
+   "one_layer": {
+    "levels": [
+     0.11074638616411589,
+     0.11093107801938401
+    ],
+    "numbers": 5649241,
+    "seconds": 37.425588575191796,
+    "seconds_setup": 0.26302126981317997,
+    "applications": 545,
+    "worst_residual": 9.61628137987531e-13,
+    "peak_device_gb": 4.018024921417236,
+    "eigen_residuals": [
+     1.3181918850085106e-06,
+     4.2416759299343314e-07
+    ],
+    "eigen_residual_estimates": [
+     1.3181918850442882e-06,
+     4.241675925371574e-07
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 5.799487626245714e-12
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 181,
+    "products_replay": 364,
+    "peaks_in_use_gb": {
+     "construction": 4.04072904586792,
+     "whole": 4.33772087097168
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.10057095562191457,
+     0.10080269216445933
+    ],
+    "numbers": 79236240,
+    "seconds": 712.8762277457863,
+    "seconds_setup": 2.4645247254520655,
+    "applications": 617,
+    "worst_residual": 9.971556995634957e-13,
+    "peak_device_gb": 9.248148441314697,
+    "eigen_residuals": [
+     1.2801636795191947e-06,
+     3.362635157349084e-07
+    ],
+    "eigen_residual_estimates": [
+     1.2801636795532848e-06,
+     3.362635155751754e-07
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 3.9210431776459664e-11
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 205,
+    "products_replay": 412,
+    "peaks_in_use_gb": {
+     "construction": 15.457767963409424,
+     "whole": 15.457767963409424
+    }
+   },
+   "lowered_by": [
+    0.010175430542201325,
+    0.010128385854924676
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 1,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.1507599758059072,
+     0.16532433078535239
+    ],
+    "numbers": 5649241,
+    "seconds": 52.93225864414126,
+    "seconds_setup": 0.25999679882079363,
+    "applications": 800,
+    "worst_residual": 9.475196293061217e-13,
+    "peak_device_gb": 4.018024921417236,
+    "eigen_residuals": [
+     1.327290817539301e-10,
+     1.4177142358848363e-06
+    ],
+    "eigen_residual_estimates": [
+     1.3272919467682027e-10,
+     1.4177142357864437e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 2.0109907801491023e-09
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 266,
+    "products_replay": 534,
+    "peaks_in_use_gb": {
+     "construction": 4.04072904586792,
+     "whole": 4.33772087097168
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.14000137154136238,
+     0.1530224910525217
+    ],
+    "numbers": 79236240,
+    "seconds": 983.9160855934024,
+    "seconds_setup": 2.436118172481656,
+    "applications": 869,
+    "worst_residual": 9.160529550525654e-13,
+    "peak_device_gb": 9.248148441314697,
+    "eigen_residuals": [
+     9.049139144635703e-10,
+     1.735739637378774e-06
+    ],
+    "eigen_residual_estimates": [
+     9.049140381391488e-10,
+     1.7357396382061394e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 4.766422881385957e-10
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 289,
+    "products_replay": 580,
+    "peaks_in_use_gb": {
+     "construction": 15.457767963409424,
+     "whole": 15.457767963409424
+    }
+   },
+   "lowered_by": [
+    0.010758604264544808,
+    0.012301839732830694
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 1.0,
+   "one_layer": {
+    "levels": [
+     0.1509349569879083,
+     0.15102988765827413
+    ],
+    "numbers": 5650893,
+    "seconds": 44.62735054176301,
+    "seconds_setup": 0.2573226382955909,
+    "applications": 677,
+    "worst_residual": 9.998574623580778e-13,
+    "peak_device_gb": 4.0180277824401855,
+    "eigen_residuals": [
+     1.7484030752517922e-07,
+     1.312046380881229e-06
+    ],
+    "eigen_residual_estimates": [
+     1.74840301620169e-07,
+     1.312046382561662e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 7.309019500745251e-10
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 225,
+    "products_replay": 452,
+    "peaks_in_use_gb": {
+     "construction": 4.040733814239502,
+     "whole": 4.337815284729004
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.14028801412908354,
+     0.14038845650532722
+    ],
+    "numbers": 79235904,
+    "seconds": 915.2263395525515,
+    "seconds_setup": 2.4696361841633916,
+    "applications": 809,
+    "worst_residual": 9.87162459862642e-13,
+    "peak_device_gb": 9.248149394989014,
+    "eigen_residuals": [
+     2.1966324941576724e-07,
+     1.46981769470244e-06
+    ],
+    "eigen_residual_estimates": [
+     2.196632536850507e-07,
+     1.4698176906571139e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 1.7756792043688296e-10
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 269,
+    "products_replay": 540,
+    "peaks_in_use_gb": {
+     "construction": 15.457775592803955,
+     "whole": 15.457775592803955
+    }
+   },
+   "lowered_by": [
+    0.010646942858824754,
+    0.010641431152946912
+   ]
+  }
+ ]
+}

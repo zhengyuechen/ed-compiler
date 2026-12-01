@@ -1,0 +1,22 @@
+{
+ "problem": "N18_upper_S23_V123_j3.pkl",
+ "what": "gap",
+ "value": "0.594",
+ "nseen": 3111,
+ "max_block": 148,
+ "gpu": true,
+ "status": "infeasible",
+ "dobj": -0.0024650033690044914,
+ "pobj": -0.00036043952146341736,
+ "iters": 38,
+ "pinf": 2.903776430936829e-11,
+ "dinf": 8.523166427364602e-16,
+ "solve_seconds": 14.387013673782349,
+ "cert": "${SCRATCH}/gapcert/results/N18/gap_upper_0.594.npz",
+ "float_constant": -0.00036043954449016535,
+ "float_slack": 4.353977000602682e-06,
+ "float_check": true,
+ "total_seconds": 241.68084144592285,
+ "peak_rss_gb": 30.025716,
+ "gpu_peak_gb": 8.091866624
+}

@@ -1,0 +1,3258 @@
+[
+  {
+    "S2": 0,
+    "K": 0,
+    "D": 12,
+    "E_saved": -10.67482571860382,
+    "expect": {
+      "T": 0.16269053458017463,
+      "P": 0.9999989505577555,
+      "PT": 0.16269051321577638
+    },
+    "H_zipper": -10.674825718603811,
+    "HT": -1.7791086239628746,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 2.2204460492503106e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 8.881784197001252e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 5.5511151231257765e-17,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 3.330669073875466e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 5.5511151231257765e-17,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.057295069098472595,
+      "upload": 0.002188311889767647,
+      "1_environments": 0.0461047999560833,
+      "1_H_terms": 0.3720827680081129,
+      "T_environments": 0.02987619861960411,
+      "T_H_terms": 0.3518716748803854,
+      "P_environments": 0.029284074902534485,
+      "PT_environments": 0.025480253621935844,
+      "coefficients_included_in_environment_and_H_times": 0.17361849918961525,
+      "total": 0.9213489051908255
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.000000000000001,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0000000000000002,
+          0.9999999999999998,
+          1.0,
+          1.0
+        ],
+        "spread": 2.2204460492503106e-16
+      },
+      "H": {
+        "delta": 3.3903048632053054e-15,
+        "alternate": -10.674825718603811,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          0.1626905345801746,
+          0.1626905345801746,
+          0.16269053458017457,
+          0.1626905345801746,
+          0.1626905345801746,
+          0.1626905345801746,
+          0.1626905345801746,
+          0.16269053458017463,
+          0.16269053458017463
+        ],
+        "spread": 5.5511151231257765e-17
+      },
+      "HT": {
+        "delta": 6.72597227682841e-16,
+        "alternate": -1.7791086239628744,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          0.9999989505577551,
+          0.9999989505577551,
+          0.9999989505577551,
+          0.9999989505577551,
+          0.9999989505577553,
+          0.9999989505577556,
+          0.9999989505577555,
+          0.9999989505577555,
+          0.9999989505577555
+        ],
+        "spread": 3.330669073875466e-16
+      },
+      "PT": {
+        "cut_values": [
+          0.16269051321577635,
+          0.16269051321577638,
+          0.16269051321577638,
+          0.16269051321577635,
+          0.16269051321577643,
+          0.16269051321577638,
+          0.16269051321577638,
+          0.16269051321577638,
+          0.16269051321577638
+        ],
+        "spread": 5.5511151231257765e-17
+      },
+      "delta_T": 5.5511151231257765e-17,
+      "delta_P": 3.330669073875466e-16,
+      "delta_HT": 6.72597227682841e-16,
+      "class_plus": {
+        "weight": 0.5813452672900873,
+        "delta": 9.163570670715474e-17,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.4186547327099127,
+        "delta": 9.163570670715474e-17,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 0.5813449995884267,
+      "T+P-": 2.67701660686126e-07,
+      "T-P+": 0.41865447569045117,
+      "T-P-": 2.5701946158862565e-07
+    },
+    "w_plus": 0.5813452672900873,
+    "E_plus": -10.711306209320407,
+    "w_minus": 0.4186547327099127,
+    "E_minus": -10.624168795441289,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 153600,
+      "peak_pool_reserved_bytes": 556544,
+      "phases": {
+        "upload": {
+          "used_bytes": 57856,
+          "reserved_bytes": 556544
+        },
+        "1_environments": {
+          "used_bytes": 118272,
+          "reserved_bytes": 118272
+        },
+        "1_H_terms": {
+          "used_bytes": 153600,
+          "reserved_bytes": 153600
+        },
+        "1_done": {
+          "used_bytes": 57856,
+          "reserved_bytes": 57856
+        },
+        "T_environments": {
+          "used_bytes": 114176,
+          "reserved_bytes": 114176
+        },
+        "T_H_terms": {
+          "used_bytes": 153088,
+          "reserved_bytes": 153088
+        },
+        "T_done": {
+          "used_bytes": 57856,
+          "reserved_bytes": 57856
+        },
+        "P_environments": {
+          "used_bytes": 118272,
+          "reserved_bytes": 118272
+        },
+        "P_done": {
+          "used_bytes": 57856,
+          "reserved_bytes": 57856
+        },
+        "PT_environments": {
+          "used_bytes": 114176,
+          "reserved_bytes": 114176
+        },
+        "PT_done": {
+          "used_bytes": 57856,
+          "reserved_bytes": 57856
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 0,
+    "K": 0,
+    "D": 200,
+    "E_saved": -10.759896652663633,
+    "expect": {
+      "T": 0.9999999967168767,
+      "P": 0.999999999821227,
+      "PT": 0.999999996761286
+    },
+    "H_zipper": -10.75989665266363,
+    "HT": -10.759896638544983,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 4.44089209850062e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 4.44089209850062e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 4.44089209850062e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 3.330669073875465e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 1.1102230246251565e-16,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.05681137926876545,
+      "upload": 0.004686607047915459,
+      "1_environments": 0.07490846514701843,
+      "1_H_terms": 1.093392314389348,
+      "T_environments": 0.07239485159516335,
+      "T_H_terms": 1.1015603002160788,
+      "P_environments": 0.0623845849186182,
+      "PT_environments": 0.062838114798069,
+      "coefficients_included_in_environment_and_H_times": 0.4744239244610071,
+      "total": 2.537752727046609
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000013,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000002,
+          1.0000000000000002,
+          1.0,
+          0.9999999999999998,
+          1.0,
+          1.0
+        ],
+        "spread": 4.44089209850062e-16
+      },
+      "H": {
+        "delta": 6.526955266334338e-15,
+        "alternate": -10.759896652663631,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          0.9999999967168766,
+          0.9999999967168764,
+          0.9999999967168763,
+          0.9999999967168762,
+          0.9999999967168762,
+          0.9999999967168764,
+          0.9999999967168767,
+          0.9999999967168768,
+          0.9999999967168767
+        ],
+        "spread": 4.44089209850062e-16
+      },
+      "HT": {
+        "delta": 6.249399503908111e-15,
+        "alternate": -10.759896638544983,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          0.9999999998212273,
+          0.9999999998212274,
+          0.9999999998212273,
+          0.9999999998212271,
+          0.9999999998212272,
+          0.9999999998212268,
+          0.999999999821227,
+          0.999999999821227,
+          0.999999999821227
+        ],
+        "spread": 4.44089209850062e-16
+      },
+      "PT": {
+        "cut_values": [
+          0.9999999967612858,
+          0.9999999967612857,
+          0.9999999967612857,
+          0.9999999967612858,
+          0.9999999967612861,
+          0.999999996761286,
+          0.9999999967612858,
+          0.9999999967612858,
+          0.999999996761286
+        ],
+        "spread": 3.330669073875465e-16
+      },
+      "delta_T": 4.44089209850062e-16,
+      "delta_P": 4.44089209850062e-16,
+      "delta_HT": 6.249399503908111e-15,
+      "class_plus": {
+        "weight": 0.9999999983584383,
+        "delta": 8.881784182421244e-16,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 1.6415616643783437e-09,
+        "delta": 8.881784182421244e-16,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 0.9999999983248473,
+      "T+P-": 3.3590907833058736e-11,
+      "T-P+": 1.585766074008177e-09,
+      "T-P-": 5.579559037016679e-11
+    },
+    "w_plus": 0.9999999983584383,
+    "E_plus": -10.759896663267341,
+    "w_minus": 1.6415616643783437e-09,
+    "E_minus": -4.300370225011401,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 1455616,
+      "peak_pool_reserved_bytes": 78158848,
+      "phases": {
+        "upload": {
+          "used_bytes": 476160,
+          "reserved_bytes": 78158848
+        },
+        "1_environments": {
+          "used_bytes": 879616,
+          "reserved_bytes": 951296
+        },
+        "1_H_terms": {
+          "used_bytes": 1455616,
+          "reserved_bytes": 1477120
+        },
+        "1_done": {
+          "used_bytes": 476160,
+          "reserved_bytes": 511488
+        },
+        "T_environments": {
+          "used_bytes": 888320,
+          "reserved_bytes": 961536
+        },
+        "T_H_terms": {
+          "used_bytes": 1433088,
+          "reserved_bytes": 1457152
+        },
+        "T_done": {
+          "used_bytes": 476160,
+          "reserved_bytes": 511488
+        },
+        "P_environments": {
+          "used_bytes": 879616,
+          "reserved_bytes": 956416
+        },
+        "P_done": {
+          "used_bytes": 476160,
+          "reserved_bytes": 511488
+        },
+        "PT_environments": {
+          "used_bytes": 888320,
+          "reserved_bytes": 942592
+        },
+        "PT_done": {
+          "used_bytes": 476160,
+          "reserved_bytes": 511488
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 0,
+    "K": 1,
+    "D": 12,
+    "E_saved": -10.470368703992786,
+    "expect": {
+      "T": -2.8084003447353507e-12,
+      "P": -0.9999999956282557,
+      "PT": 1.449171514071588e-12
+    },
+    "H_zipper": -10.470368703992774,
+    "HT": 3.006208720860117e-11,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 2.22044604925031e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 1.2434497875801753e-14,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 8.07793566946315e-28,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 4.44089209850062e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 2.0194839173657875e-28,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.056107036769390106,
+      "upload": 0.0026698559522628784,
+      "1_environments": 0.03782538138329983,
+      "1_H_terms": 0.39227053709328175,
+      "T_environments": 0.0346559714525938,
+      "T_H_terms": 0.37677100114524364,
+      "P_environments": 0.03750068321824074,
+      "PT_environments": 0.03455079533159733,
+      "coefficients_included_in_environment_and_H_times": 0.0,
+      "total": 0.97993104159832
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000013,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          1.0,
+          1.0000000000000002,
+          1.0000000000000002,
+          1.0000000000000002,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "spread": 2.22044604925031e-16
+      },
+      "H": {
+        "delta": 3.615523148424227e-15,
+        "alternate": -10.470368703992774,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          -2.8084003447353503e-12,
+          -2.8084003447353507e-12,
+          -2.80840034473535e-12,
+          -2.8084003447353507e-12,
+          -2.8084003447353507e-12,
+          -2.8084003447353503e-12,
+          -2.8084003447353507e-12,
+          -2.8084003447353503e-12,
+          -2.8084003447353507e-12
+        ],
+        "spread": 8.07793566946315e-28
+      },
+      "HT": {
+        "delta": 1.101701469979212e-26,
+        "alternate": 3.006208720860117e-11,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          -0.9999999956282553,
+          -0.9999999956282554,
+          -0.9999999956282553,
+          -0.9999999956282554,
+          -0.9999999956282553,
+          -0.9999999956282554,
+          -0.9999999956282555,
+          -0.9999999956282557,
+          -0.9999999956282557
+        ],
+        "spread": 4.44089209850062e-16
+      },
+      "PT": {
+        "cut_values": [
+          1.4491715140715879e-12,
+          1.449171514071588e-12,
+          1.449171514071588e-12,
+          1.4491715140715883e-12,
+          1.4491715140715883e-12,
+          1.4491715140715883e-12,
+          1.4491715140715883e-12,
+          1.449171514071588e-12,
+          1.449171514071588e-12
+        ],
+        "spread": 2.0194839173657875e-28
+      },
+      "delta_T": 8.07793566946315e-28,
+      "delta_P": 4.44089209850062e-16,
+      "delta_HT": 1.101701469979212e-26,
+      "class_plus": {
+        "weight": 0.4999999999985958,
+        "delta": 1.4313837119643969e-27,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.5000000000014042,
+        "delta": 1.4313837119643969e-27,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 1.0925962628133705e-09,
+      "T+P-": 0.49999999890599955,
+      "T-P+": 1.0932758871378807e-09,
+      "T-P-": 0.4999999989081283
+    },
+    "w_plus": 0.4999999999985958,
+    "E_plus": -10.470368703992118,
+    "w_minus": 0.5000000000014042,
+    "E_minus": -10.47036870399343,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 191488,
+      "peak_pool_reserved_bytes": 893952,
+      "phases": {
+        "upload": {
+          "used_bytes": 73216,
+          "reserved_bytes": 893952
+        },
+        "1_environments": {
+          "used_bytes": 141824,
+          "reserved_bytes": 141824
+        },
+        "1_H_terms": {
+          "used_bytes": 191488,
+          "reserved_bytes": 191488
+        },
+        "1_done": {
+          "used_bytes": 73216,
+          "reserved_bytes": 73728
+        },
+        "T_environments": {
+          "used_bytes": 138752,
+          "reserved_bytes": 138752
+        },
+        "T_H_terms": {
+          "used_bytes": 186880,
+          "reserved_bytes": 186880
+        },
+        "T_done": {
+          "used_bytes": 73216,
+          "reserved_bytes": 73728
+        },
+        "P_environments": {
+          "used_bytes": 141824,
+          "reserved_bytes": 141824
+        },
+        "P_done": {
+          "used_bytes": 73216,
+          "reserved_bytes": 73728
+        },
+        "PT_environments": {
+          "used_bytes": 138752,
+          "reserved_bytes": 138752
+        },
+        "PT_done": {
+          "used_bytes": 73216,
+          "reserved_bytes": 73728
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 0,
+    "K": 1,
+    "D": 200,
+    "E_saved": -10.50006108243475,
+    "expect": {
+      "T": 1.0519237326673741e-10,
+      "P": -0.9999999254957025,
+      "PT": 4.598129879826509e-10
+    },
+    "H_zipper": -10.500061082434742,
+    "HT": -1.1058502933663932e-09,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 6.661338147750927e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 7.105427357601002e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 1.4217166778255138e-25,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 6.661338147750927e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 2.0679515313825655e-25,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.05666019767522812,
+      "upload": 0.004666319116950035,
+      "1_environments": 0.06424231082201004,
+      "1_H_terms": 0.8403115458786488,
+      "T_environments": 0.06205966882407665,
+      "T_H_terms": 0.837085671722889,
+      "P_environments": 0.06191723793745041,
+      "PT_environments": 0.06209811009466648,
+      "coefficients_included_in_environment_and_H_times": 0.0,
+      "total": 1.9979873690754175
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000018,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          0.9999999999999993,
+          0.9999999999999993,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999993,
+          0.9999999999999998,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "spread": 6.661338147750927e-16
+      },
+      "H": {
+        "delta": 9.006724976346838e-15,
+        "alternate": -10.500061082434744,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          1.0519237326673727e-10,
+          1.0519237326673727e-10,
+          1.0519237326673727e-10,
+          1.051923732667373e-10,
+          1.0519237326673748e-10,
+          1.0519237326673746e-10,
+          1.0519237326673744e-10,
+          1.0519237326673742e-10,
+          1.0519237326673741e-10
+        ],
+        "spread": 1.4217166778255138e-25
+      },
+      "HT": {
+        "delta": 1.203548956185281e-24,
+        "alternate": -1.105850293366393e-09,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          -0.9999999254957026,
+          -0.9999999254957028,
+          -0.9999999254957028,
+          -0.9999999254957032,
+          -0.9999999254957027,
+          -0.9999999254957026,
+          -0.9999999254957024,
+          -0.9999999254957025,
+          -0.9999999254957025
+        ],
+        "spread": 6.661338147750927e-16
+      },
+      "PT": {
+        "cut_values": [
+          4.5981298798265095e-10,
+          4.5981298798265095e-10,
+          4.598129879826509e-10,
+          4.59812987982651e-10,
+          4.598129879826511e-10,
+          4.59812987982651e-10,
+          4.5981298798265095e-10,
+          4.598129879826509e-10,
+          4.598129879826509e-10
+        ],
+        "spread": 2.0679515313825655e-25
+      },
+      "delta_T": 1.4217166778255138e-25,
+      "delta_P": 6.661338147750927e-16,
+      "delta_HT": 1.203548956185281e-24,
+      "class_plus": {
+        "weight": 0.5000000000525961,
+        "delta": 2.1224386467196865e-25,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.4999999999474038,
+        "delta": 2.1224386467196865e-25,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 1.8767325699128246e-08,
+      "T+P-": 0.49999998128527046,
+      "T-P+": 1.848482302772354e-08,
+      "T-P-": 0.4999999814625808
+    },
+    "w_plus": 0.5000000000525961,
+    "E_plus": -10.500061082436066,
+    "w_minus": 0.4999999999474038,
+    "E_minus": -10.500061082433419,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 1475584,
+      "peak_pool_reserved_bytes": 70578176,
+      "phases": {
+        "upload": {
+          "used_bytes": 479232,
+          "reserved_bytes": 70578176
+        },
+        "1_environments": {
+          "used_bytes": 877568,
+          "reserved_bytes": 894976
+        },
+        "1_H_terms": {
+          "used_bytes": 1475584,
+          "reserved_bytes": 1500160
+        },
+        "1_done": {
+          "used_bytes": 479232,
+          "reserved_bytes": 514560
+        },
+        "T_environments": {
+          "used_bytes": 892928,
+          "reserved_bytes": 918528
+        },
+        "T_H_terms": {
+          "used_bytes": 1451008,
+          "reserved_bytes": 1478144
+        },
+        "T_done": {
+          "used_bytes": 479232,
+          "reserved_bytes": 514560
+        },
+        "P_environments": {
+          "used_bytes": 877568,
+          "reserved_bytes": 904192
+        },
+        "P_done": {
+          "used_bytes": 479232,
+          "reserved_bytes": 514560
+        },
+        "PT_environments": {
+          "used_bytes": 892928,
+          "reserved_bytes": 914432
+        },
+        "PT_done": {
+          "used_bytes": 479232,
+          "reserved_bytes": 514560
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 2,
+    "K": 0,
+    "D": 12,
+    "E_saved": -10.360000233044401,
+    "expect": {
+      "T": 0.0016716518471049356,
+      "P": 0.9999999188731873,
+      "PT": 0.001671651847085659
+    },
+    "H_zipper": -10.360000233044396,
+    "HT": -0.019886006403644643,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 4.440892098500622e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 5.329070518200751e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 8.673617379884028e-19,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 5.551115123125778e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 4.336808689942014e-19,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.056036071851849556,
+      "upload": 0.0024277418851852417,
+      "1_environments": 0.03764576278626919,
+      "1_H_terms": 0.41911986097693443,
+      "T_environments": 0.07998348772525787,
+      "T_H_terms": 0.9949332773685455,
+      "P_environments": 0.033230431377887726,
+      "PT_environments": 0.06760106235742569,
+      "coefficients_included_in_environment_and_H_times": 0.2801372651010752,
+      "total": 1.6986634247004986
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000009,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999996,
+          1.0,
+          1.0
+        ],
+        "spread": 4.440892098500622e-16
+      },
+      "H": {
+        "delta": 6.071809825167477e-15,
+        "alternate": -10.360000233044396,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          0.0016716518471049358,
+          0.0016716518471049358,
+          0.0016716518471049358,
+          0.0016716518471049365,
+          0.0016716518471049356,
+          0.0016716518471049354,
+          0.0016716518471049356,
+          0.0016716518471049354,
+          0.0016716518471049356
+        ],
+        "spread": 8.673617379884028e-19
+      },
+      "HT": {
+        "delta": 1.1650086519330137e-17,
+        "alternate": -0.019886006403644643,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          0.9999999188731876,
+          0.9999999188731877,
+          0.9999999188731877,
+          0.9999999188731878,
+          0.9999999188731877,
+          0.9999999188731875,
+          0.9999999188731877,
+          0.9999999188731873,
+          0.9999999188731873
+        ],
+        "spread": 5.551115123125778e-16
+      },
+      "PT": {
+        "cut_values": [
+          0.0016716518470856585,
+          0.001671651847085659,
+          0.0016716518470856587,
+          0.0016716518470856587,
+          0.0016716518470856591,
+          0.001671651847085659,
+          0.0016716518470856587,
+          0.0016716518470856587,
+          0.001671651847085659
+        ],
+        "spread": 4.336808689942014e-19
+      },
+      "delta_T": 8.673617379884028e-19,
+      "delta_P": 5.551115123125778e-16,
+      "delta_HT": 1.1650086519330137e-17,
+      "class_plus": {
+        "weight": 0.5008358259235525,
+        "delta": 1.6097242859136306e-18,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.49916417407644753,
+        "delta": 1.6097242859136306e-18,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 0.5008358056418445,
+      "T+P-": 2.0281707997793236e-08,
+      "T-P+": 0.4991641537947492,
+      "T-P-": 2.028169835826014e-08
+    },
+    "w_plus": 0.5008358259235525,
+    "E_plus": -10.362563640797159,
+    "w_minus": 0.49916417407644753,
+    "E_minus": -10.357428240690558,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 222208,
+      "peak_pool_reserved_bytes": 911360,
+      "phases": {
+        "upload": {
+          "used_bytes": 66048,
+          "reserved_bytes": 911360
+        },
+        "1_environments": {
+          "used_bytes": 130048,
+          "reserved_bytes": 130048
+        },
+        "1_H_terms": {
+          "used_bytes": 174592,
+          "reserved_bytes": 174592
+        },
+        "1_done": {
+          "used_bytes": 66048,
+          "reserved_bytes": 66560
+        },
+        "T_environments": {
+          "used_bytes": 155136,
+          "reserved_bytes": 155136
+        },
+        "T_H_terms": {
+          "used_bytes": 222208,
+          "reserved_bytes": 222208
+        },
+        "T_done": {
+          "used_bytes": 66048,
+          "reserved_bytes": 66560
+        },
+        "P_environments": {
+          "used_bytes": 130048,
+          "reserved_bytes": 130048
+        },
+        "P_done": {
+          "used_bytes": 66048,
+          "reserved_bytes": 66560
+        },
+        "PT_environments": {
+          "used_bytes": 155136,
+          "reserved_bytes": 155136
+        },
+        "PT_done": {
+          "used_bytes": 66048,
+          "reserved_bytes": 66560
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 2,
+    "K": 0,
+    "D": 200,
+    "E_saved": -10.4444678871074,
+    "expect": {
+      "T": 0.999998710212182,
+      "P": 0.9999999999798976,
+      "PT": 0.999998710212855
+    },
+    "H_zipper": -10.444467887107393,
+    "HT": -10.444462129909324,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 4.44089209850062e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 7.105427357601002e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 2.22044604925031e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 5.551115123125776e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 3.330669073875465e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.056301118806004524,
+      "upload": 0.0054906923323869705,
+      "1_environments": 0.08727928437292576,
+      "1_H_terms": 1.3021489791572094,
+      "T_environments": 0.29088736698031425,
+      "T_H_terms": 4.475754177197814,
+      "P_environments": 0.07128021121025085,
+      "PT_environments": 0.2302343025803566,
+      "coefficients_included_in_environment_and_H_times": 1.3357019517570734,
+      "total": 6.529286874458194
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000013,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0,
+          1.0
+        ],
+        "spread": 4.44089209850062e-16
+      },
+      "H": {
+        "delta": 5.804009667146282e-15,
+        "alternate": -10.444467887107393,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          0.999998710212182,
+          0.9999987102121819,
+          0.9999987102121819,
+          0.9999987102121819,
+          0.9999987102121822,
+          0.999998710212182,
+          0.999998710212182,
+          0.9999987102121822,
+          0.999998710212182
+        ],
+        "spread": 2.22044604925031e-16
+      },
+      "HT": {
+        "delta": 6.858718983830638e-15,
+        "alternate": -10.444462129909324,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          0.999999999979898,
+          0.9999999999798981,
+          0.9999999999798981,
+          0.9999999999798982,
+          0.9999999999798979,
+          0.9999999999798979,
+          0.9999999999798977,
+          0.9999999999798976,
+          0.9999999999798976
+        ],
+        "spread": 5.551115123125776e-16
+      },
+      "PT": {
+        "cut_values": [
+          0.999998710212855,
+          0.999998710212855,
+          0.999998710212855,
+          0.9999987102128554,
+          0.9999987102128551,
+          0.9999987102128549,
+          0.999998710212855,
+          0.9999987102128549,
+          0.999998710212855
+        ],
+        "spread": 3.330669073875465e-16
+      },
+      "delta_T": 2.22044604925031e-16,
+      "delta_P": 5.551115123125776e-16,
+      "delta_HT": 6.858718983830638e-15,
+      "class_plus": {
+        "weight": 0.9999993551060911,
+        "delta": 6.6613324199424e-16,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 6.448939089964689e-07,
+        "delta": 6.6613324199424e-16,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 0.9999993551012337,
+      "T+P-": 4.857364510613138e-12,
+      "T-P+": 6.448887151788707e-07,
+      "T-P-": 5.193845353801407e-12
+    },
+    "w_plus": 0.9999993551060911,
+    "E_plus": -10.44447174408457,
+    "w_minus": 6.448939089964689e-07,
+    "E_minus": -4.463678435378795,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 3260416,
+      "peak_pool_reserved_bytes": 158472704,
+      "phases": {
+        "upload": {
+          "used_bytes": 812032,
+          "reserved_bytes": 158472704
+        },
+        "1_environments": {
+          "used_bytes": 1564160,
+          "reserved_bytes": 1624576
+        },
+        "1_H_terms": {
+          "used_bytes": 2286080,
+          "reserved_bytes": 2351104
+        },
+        "1_done": {
+          "used_bytes": 812032,
+          "reserved_bytes": 877056
+        },
+        "T_environments": {
+          "used_bytes": 1818112,
+          "reserved_bytes": 1877504
+        },
+        "T_H_terms": {
+          "used_bytes": 3260416,
+          "reserved_bytes": 3367424
+        },
+        "T_done": {
+          "used_bytes": 812032,
+          "reserved_bytes": 877056
+        },
+        "P_environments": {
+          "used_bytes": 1564160,
+          "reserved_bytes": 1612288
+        },
+        "P_done": {
+          "used_bytes": 812032,
+          "reserved_bytes": 877056
+        },
+        "PT_environments": {
+          "used_bytes": 1818112,
+          "reserved_bytes": 1868800
+        },
+        "PT_done": {
+          "used_bytes": 812032,
+          "reserved_bytes": 877056
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 2,
+    "K": 1,
+    "D": 12,
+    "E_saved": -10.41417541844071,
+    "expect": {
+      "T": -1.9837432486422504e-13,
+      "P": -0.9999999713303281,
+      "PT": -3.337712587472577e-13
+    },
+    "H_zipper": -10.414175418440703,
+    "HT": 2.1317834971656148e-12,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 6.661338147750936e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 7.105427357601002e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 3.3321484636535524e-27,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 2.220446049250312e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 5.7050420665583545e-27,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.05629396624863148,
+      "upload": 0.0026572272181510925,
+      "1_environments": 0.037026094272732735,
+      "1_H_terms": 0.36133863404393196,
+      "T_environments": 0.07053112797439098,
+      "T_H_terms": 0.8560218382626772,
+      "P_environments": 0.0363633930683136,
+      "PT_environments": 0.07013828121125698,
+      "coefficients_included_in_environment_and_H_times": 0.0,
+      "total": 1.498077403753996
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000004,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          0.9999999999999996,
+          0.9999999999999993,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999996,
+          0.9999999999999998,
+          1.0,
+          0.9999999999999998,
+          1.0
+        ],
+        "spread": 6.661338147750936e-16
+      },
+      "H": {
+        "delta": 8.97033031306773e-15,
+        "alternate": -10.414175418440703,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          -1.9837432486422365e-13,
+          -1.9837432486422367e-13,
+          -1.9837432486422357e-13,
+          -1.9837432486422357e-13,
+          -1.983743248642217e-13,
+          -1.9837432486422514e-13,
+          -1.9837432486422516e-13,
+          -1.9837432486422514e-13,
+          -1.9837432486422504e-13
+        ],
+        "spread": 3.3321484636535524e-27
+      },
+      "HT": {
+        "delta": 2.4681293193106637e-26,
+        "alternate": 2.1317834971656224e-12,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          -0.9999999713303279,
+          -0.9999999713303279,
+          -0.9999999713303279,
+          -0.999999971330328,
+          -0.9999999713303283,
+          -0.9999999713303281,
+          -0.9999999713303281,
+          -0.9999999713303281,
+          -0.9999999713303281
+        ],
+        "spread": 2.220446049250312e-16
+      },
+      "PT": {
+        "cut_values": [
+          -3.33771258747252e-13,
+          -3.337712587472521e-13,
+          -3.33771258747252e-13,
+          -3.3377125874725203e-13,
+          -3.337712587472559e-13,
+          -3.3377125874725763e-13,
+          -3.3377125874725763e-13,
+          -3.337712587472578e-13,
+          -3.337712587472577e-13
+        ],
+        "spread": 5.7050420665583545e-27
+      },
+      "delta_T": 3.3321484636535524e-27,
+      "delta_P": 2.220446049250312e-16,
+      "delta_HT": 2.4681293193106637e-26,
+      "class_plus": {
+        "weight": 0.4999999999999008,
+        "delta": 3.464292309428792e-27,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.5000000000000991,
+        "delta": 3.464292309428792e-27,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 7.16728492266469e-09,
+      "T+P-": 0.49999999283261587,
+      "T-P+": 7.1675509789657376e-09,
+      "T-P-": 0.4999999928325482
+    },
+    "w_plus": 0.4999999999999008,
+    "E_plus": -10.414175418440637,
+    "w_minus": 0.5000000000000991,
+    "E_minus": -10.41417541844077,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 238080,
+      "peak_pool_reserved_bytes": 1220096,
+      "phases": {
+        "upload": {
+          "used_bytes": 70656,
+          "reserved_bytes": 1220096
+        },
+        "1_environments": {
+          "used_bytes": 136704,
+          "reserved_bytes": 136704
+        },
+        "1_H_terms": {
+          "used_bytes": 182272,
+          "reserved_bytes": 182272
+        },
+        "1_done": {
+          "used_bytes": 70656,
+          "reserved_bytes": 70656
+        },
+        "T_environments": {
+          "used_bytes": 166912,
+          "reserved_bytes": 166912
+        },
+        "T_H_terms": {
+          "used_bytes": 238080,
+          "reserved_bytes": 238080
+        },
+        "T_done": {
+          "used_bytes": 70656,
+          "reserved_bytes": 70656
+        },
+        "P_environments": {
+          "used_bytes": 136704,
+          "reserved_bytes": 136704
+        },
+        "P_done": {
+          "used_bytes": 70656,
+          "reserved_bytes": 70656
+        },
+        "PT_environments": {
+          "used_bytes": 166912,
+          "reserved_bytes": 166912
+        },
+        "PT_done": {
+          "used_bytes": 70656,
+          "reserved_bytes": 70656
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  },
+  {
+    "S2": 2,
+    "K": 1,
+    "D": 200,
+    "E_saved": -10.495986029589343,
+    "expect": {
+      "T": 0.0027040555979917238,
+      "P": 0.9999767294169956,
+      "PT": 0.0027044285322296233
+    },
+    "H_zipper": -10.495986029589348,
+    "HT": -0.028381735832558624,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 0,
+        "value": 0.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 1.3322676295501878e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 4.440892098500625e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 5.329070518200751e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 1.3010426069826051e-18,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 2.2204460492503126e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 4.336808689942017e-19,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 2.220446049250313e-16,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.05629301257431507,
+      "upload": 0.005432853475213051,
+      "1_environments": 0.07289750687777996,
+      "1_H_terms": 0.9840803109109402,
+      "T_environments": 0.2306914497166872,
+      "T_H_terms": 3.385641412809491,
+      "P_environments": 0.07099994458258152,
+      "PT_environments": 0.229425685480237,
+      "coefficients_included_in_environment_and_H_times": 0.0,
+      "total": 5.045861475169659
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000002,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 0.0,
+      "P": 0.0,
+      "PT": 0.0
+    },
+    "HT_imag": 0.0,
+    "precision": {
+      "1": {
+        "cut_values": [
+          1.0,
+          1.0000000000000002,
+          1.0000000000000002,
+          1.0000000000000004,
+          0.9999999999999998,
+          1.0000000000000002,
+          1.0,
+          0.9999999999999998,
+          1.0
+        ],
+        "spread": 4.440892098500625e-16
+      },
+      "H": {
+        "delta": 7.43671170404052e-15,
+        "alternate": -10.495986029589346,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "T": {
+        "cut_values": [
+          0.0027040555979917238,
+          0.0027040555979917238,
+          0.0027040555979917238,
+          0.002704055597991724,
+          0.0027040555979917233,
+          0.002704055597991725,
+          0.0027040555979917233,
+          0.002704055597991723,
+          0.0027040555979917238
+        ],
+        "spread": 1.3010426069826051e-18
+      },
+      "HT": {
+        "delta": 1.7699772850736036e-17,
+        "alternate": -0.028381735832558624,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 24,
+        "opening_groups": 16
+      },
+      "P": {
+        "cut_values": [
+          0.9999767294169956,
+          0.9999767294169954,
+          0.9999767294169957,
+          0.9999767294169958,
+          0.9999767294169957,
+          0.9999767294169958,
+          0.9999767294169956,
+          0.9999767294169956,
+          0.9999767294169956
+        ],
+        "spread": 2.2204460492503126e-16
+      },
+      "PT": {
+        "cut_values": [
+          0.0027044285322296233,
+          0.0027044285322296237,
+          0.002704428532229623,
+          0.002704428532229623,
+          0.0027044285322296233,
+          0.0027044285322296233,
+          0.002704428532229623,
+          0.0027044285322296237,
+          0.0027044285322296233
+        ],
+        "spread": 4.336808689942017e-19
+      },
+      "delta_T": 1.3010426069826051e-18,
+      "delta_P": 2.2204460492503126e-16,
+      "delta_HT": 1.7699772850736036e-17,
+      "class_plus": {
+        "weight": 0.5013520277989959,
+        "delta": 2.501884520885388e-18,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.49864797220100415,
+        "delta": 2.501884520885388e-18,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_weights": {
+      "T+P+": 0.5013463033868043,
+      "T+P-": 5.724412191656161e-06,
+      "T-P+": 0.4986420613216936,
+      "T-P-": 5.910879310592684e-06
+    },
+    "w_plus": 0.5013520277989959,
+    "E_plus": -10.49598603562583,
+    "w_minus": 0.49864797220100415,
+    "E_minus": -10.495986023520132,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 16,
+        "close_forward": 16,
+        "close_backward": 16,
+        "pass_forward": 12,
+        "pass_backward": 12
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 3251200,
+      "peak_pool_reserved_bytes": 158405120,
+      "phases": {
+        "upload": {
+          "used_bytes": 811008,
+          "reserved_bytes": 158405120
+        },
+        "1_environments": {
+          "used_bytes": 1561088,
+          "reserved_bytes": 1624064
+        },
+        "1_H_terms": {
+          "used_bytes": 2283520,
+          "reserved_bytes": 2341376
+        },
+        "1_done": {
+          "used_bytes": 811008,
+          "reserved_bytes": 873984
+        },
+        "T_environments": {
+          "used_bytes": 1817600,
+          "reserved_bytes": 1839104
+        },
+        "T_H_terms": {
+          "used_bytes": 3251200,
+          "reserved_bytes": 3317760
+        },
+        "T_done": {
+          "used_bytes": 811008,
+          "reserved_bytes": 873984
+        },
+        "P_environments": {
+          "used_bytes": 1561088,
+          "reserved_bytes": 1608192
+        },
+        "P_done": {
+          "used_bytes": 811008,
+          "reserved_bytes": 873984
+        },
+        "PT_environments": {
+          "used_bytes": 1817600,
+          "reserved_bytes": 1850880
+        },
+        "PT_done": {
+          "used_bytes": 811008,
+          "reserved_bytes": 873984
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true
+  }
+]

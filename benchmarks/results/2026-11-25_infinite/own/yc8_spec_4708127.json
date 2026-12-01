@@ -1,0 +1,236 @@
+{
+ "lattice": "infinite kagome cylinder YC8",
+ "device": "NVIDIA H100 80GB HBM3",
+ "spins_per_cell": 24,
+ "rings_of_the_finite_cylinder": 7,
+ "stages": [
+  {
+   "D": 360,
+   "converged": true,
+   "start": "grown",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.43800717322455385,
+     "error": 5.699040392273362e-08,
+     "iterations": 1500
+    }
+   ],
+   "bond_dimensions": [
+    387,
+    392,
+    399,
+    413
+   ],
+   "sectors": [
+    24,
+    20,
+    20,
+    20
+   ],
+   "E_per_spin": -0.43800717322455385,
+   "E_per_spin_from_bonds": -0.43800717304879777,
+   "classes": {
+    "ring 0 / +": -0.2165057952205216,
+    "ring 0 / -": -0.21624718556723257,
+    "0 > layer": -0.2203188386381281,
+    "layer > 1": -0.2201688544152592,
+    "ring 1 / -": -0.21668929394663677,
+    "ring 1 / +": -0.2163284422420953,
+    "1 > layer": -0.22026229717440368,
+    "layer > 0": -0.22038617043035913
+   },
+   "iterations": 1500,
+   "error": 5.699040392273362e-08,
+   "seconds_finite": 0.002967841923236847,
+   "seconds_vumps": 1567.1729591269977,
+   "seconds_per_iteration": 1.044057858383904,
+   "seconds_classes": 3.9299710509367287,
+   "finite_energy": null,
+   "peak_device_gb": 3.3125200271606445,
+   "peak_rss_gb": 0.9561424255371094,
+   "excitations": [
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.18723101970436298,
+      0.19875198006293218
+     ],
+     "numbers": 3614090,
+     "seconds": 62.492174428887665,
+     "seconds_setup": 0.6558323409408331,
+     "applications": 419,
+     "worst_residual": 7.815729616402726e-13,
+     "peak_device_gb": 6.4763078689575195,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 0,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.19780677229261023,
+      0.19842937596874538
+     ],
+     "numbers": 3614090,
+     "seconds": 52.222478355746716,
+     "seconds_setup": 0.0,
+     "applications": 352,
+     "worst_residual": 6.573057146780917e-13,
+     "peak_device_gb": 6.4763078689575195,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.22050849720702723,
+      0.23475118261338143
+     ],
+     "numbers": 3605588,
+     "seconds": 86.16353726293892,
+     "seconds_setup": 0.6606555511243641,
+     "applications": 576,
+     "worst_residual": 9.542146923530017e-13,
+     "peak_device_gb": 9.24588680267334,
+     "P_over_pi": 0.5,
+     "screw_momenta_over_pi": [
+      0.25,
+      1.25
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 1,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.21889433481218498,
+      0.21916140692605804
+     ],
+     "numbers": 3605588,
+     "seconds": 76.902876813896,
+     "seconds_setup": 0.0,
+     "applications": 514,
+     "worst_residual": 8.728756412320596e-13,
+     "peak_device_gb": 9.24588680267334,
+     "P_over_pi": 1.5,
+     "screw_momenta_over_pi": [
+      0.75,
+      1.75
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 2,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.2391885802048202,
+      0.2396666380291984
+     ],
+     "numbers": 3614083,
+     "seconds": 83.2702715806663,
+     "seconds_setup": 0.6517662853002548,
+     "applications": 571,
+     "worst_residual": 9.984289900665232e-13,
+     "peak_device_gb": 12.02052927017212,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 1,
+     "K": 2,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.24045877329186033,
+      0.24050572937864936
+     ],
+     "numbers": 3614083,
+     "seconds": 87.51520050503314,
+     "seconds_setup": 0.0,
+     "applications": 600,
+     "worst_residual": 9.961928737779702e-13,
+     "peak_device_gb": 12.02052927017212,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "Sz": 0,
+     "K": 2,
+     "p_over_pi": 1.0,
+     "levels": [
+      0.06289487100457927,
+      0.06293036533019672
+     ],
+     "numbers": 4018362,
+     "seconds": 81.59613312780857,
+     "seconds_setup": 0.6565662231296301,
+     "applications": 510,
+     "worst_residual": 9.991832423214028e-13,
+     "peak_device_gb": 15.348533153533936,
+     "P_over_pi": 0.0,
+     "screw_momenta_over_pi": [
+      1.0,
+      0.0
+     ]
+    },
+    {
+     "Sz": 0,
+     "K": 2,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.08768549444381772,
+      0.08775588655349341
+     ],
+     "numbers": 4018362,
+     "seconds": 84.45151846809313,
+     "seconds_setup": 0.0,
+     "applications": 527,
+     "worst_residual": 9.936833481302028e-13,
+     "peak_device_gb": 15.348533153533936,
+     "P_over_pi": 1.0,
+     "screw_momenta_over_pi": [
+      0.5,
+      1.5
+     ]
+    },
+    {
+     "Sz": 0,
+     "K": 1,
+     "p_over_pi": 0.0,
+     "levels": [
+      0.08642021472255458,
+      0.0936484245493743
+     ],
+     "numbers": 4007733,
+     "seconds": 64.8985854559578,
+     "seconds_setup": 0.6585902059450746,
+     "applications": 412,
+     "worst_residual": 9.9847575586831e-13,
+     "peak_device_gb": 18.068437576293945,
+     "P_over_pi": 0.5,
+     "screw_momenta_over_pi": [
+      0.25,
+      1.25
+     ]
+    }
+   ]
+  }
+ ]
+}

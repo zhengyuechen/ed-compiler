@@ -1,0 +1,123 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8_4707867/yc8_D120.pkl",
+ "c": 4,
+ "theta_over_pi": 0.0,
+ "D": 130,
+ "bond_dimensions": [
+  130,
+  122,
+  129,
+  129
+ ],
+ "seconds_model": 40.96805596537888,
+ "seconds_merge": 5.312331795692444,
+ "merged_isometry_error": 2.4424906541753444e-15,
+ "merged_gauge_error": 4.185673009582391e-09,
+ "link": "solo",
+ "schedule": "sequential",
+ "shared_device_bytes": 18264576,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "levels": [
+    0.19934187214027876,
+    0.19944026222967703
+   ],
+   "ranks": [
+    {
+     "rank": 0,
+     "levels": [
+      0.19934187214027876,
+      0.19944026222967703
+     ],
+     "info": {
+      "seconds": 65.79386599175632,
+      "applications": 349,
+      "levels": [
+       {
+        "level": 0,
+        "applications": 349,
+        "residual": 4.5347292936156743e-07,
+        "residual_estimate": 4.5347292938306285e-07,
+        "residual_true": 4.5347292936156743e-07
+       },
+       {
+        "level": 1,
+        "applications": 0,
+        "residual": 1.0624690317994587e-06,
+        "residual_estimate": 1.0624690316811466e-06,
+        "residual_true": 1.0624690317994587e-06
+       }
+      ],
+      "worst_linear_residual": 7.09430121782136e-14,
+      "peak_gb": 0.017010211944580078,
+      "parameters": 5165230,
+      "lanczos_cycle": 2,
+      "products_solve": 174,
+      "products_replay": 175,
+      "replay": "joint",
+      "replay_host": true,
+      "seconds_solve": 32.72236619517207,
+      "seconds_residuals": 33.04963226057589,
+      "products_counted": {
+       "solve": 174,
+       "residuals": 175
+      },
+      "replay_info": {
+       "mode": "joint",
+       "host": true,
+       "overlap": true,
+       "products_replay_counted": 173,
+       "products_checks_counted": 2,
+       "seconds_replay": 32.62033648043871,
+       "seconds_checks": 0.4273459520190954,
+       "stats": {
+        "steps": 174,
+        "seconds_wait": 0.015879902988672256,
+        "seconds_copy": 0.20115523266792307,
+        "seconds_accumulate": 2.491259355098009,
+        "chunk_elements": 5165230
+       }
+      },
+      "overlaps": {
+       "0-1": 1.2788277381492463e-12
+      }
+     },
+     "parameters_local": 5165230,
+     "parameters_global": 5165230,
+     "seconds_setup": 0.7814902774989605,
+     "seconds_solve": 32.72236619517207,
+     "seconds_residuals": 33.04963226057589,
+     "resident_bytes": 233011200,
+     "peak_in_use_bytes": 502018048,
+     "peak_pool_bytes": 601297408,
+     "memory_hook": true,
+     "transport": {
+      "messages": 0,
+      "bytes": 0,
+      "messages_per_product": 0.0,
+      "bytes_per_product": 0.0,
+      "largest_message": 0,
+      "by_block": {}
+     },
+     "scalar_reductions": 0,
+     "layer_weights": {
+      "1": [
+       0.5033401728835246,
+       0.4966598271164756
+      ],
+      "0": [
+       0.5015634334452249,
+       0.49843656655477514
+      ]
+     },
+     "link_seconds": {},
+     "link_info": null,
+     "device": 0
+    }
+   ]
+  }
+ ]
+}

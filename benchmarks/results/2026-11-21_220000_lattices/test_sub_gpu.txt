@@ -1,0 +1,9 @@
+<node>
+square tilted (3,1)  N=10 nup=5 (w, |K|, cosets) = (5, 5, 2):  16 sectors, max |E_sub - E_k| 4.9e-15, spin flip 6.7e-15
+square 4x4           N=16 nup=8 (w, |K|, cosets) = (8, 16, 2):  40 sectors, max |E_sub - E_k| 4.3e-13, spin flip 9.6e-14
+triangular (2,2)     N=12 nup=6 (w, |K|, cosets) = (6, 24, 2):  32 sectors, max |E_sub - E_k| 3.6e-14, spin flip 1.6e-14
+kagome (2,0)         N=12 nup=6 (w, |K|, cosets) = (4, 16, 1):  16 sectors, max |E_sub - E_k| 6.8e-14, spin flip 8.0e-15
+kagome (1,1)         N= 9 nup=4 (w, |K|, cosets) = (3, 12, 3):   8 sectors, max |E_sub - E_k| 1.3e-15, spin flip 0.0e+00
+kagome (3,0)x(0,2)   N=18 nup=9 (w, |K|, cosets) = (6, 6, 1):   8 sectors, max |E_sub - E_k| 1.4e-12, spin flip 4.2e-13
+honeycomb (2,2)      N=24 nup=12 (w, |K|, cosets) = (12, 24, 2):  32 sectors, max |E_sub - E_k| 1.4e-12, spin flip 1.9e-13
+triangular (1,4)     N=21 nup=10 (w, |K|, cosets) = (7, 42, 3):  30 sectors, max |E_sub - E_k| 8.0e-13, spin flip 0.0e+00

@@ -1,0 +1,93 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8p5_4709791/yc8_D960.pkl",
+ "c": 4,
+ "D": 1001,
+ "bond_dimensions": [
+  979,
+  980,
+  1001,
+  977
+ ],
+ "E_per_spin": -0.438257282907267,
+ "E_per_spin_merged": -0.4382572829072666,
+ "merged_isometry_error": 8.326672684688674e-15,
+ "merged_gauge_error": 2.4205542697363607e-10,
+ "seconds_model": 45.92380824498832,
+ "seconds_merge": 52.29015380702913,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.17278691693000353,
+     0.18092860066760158
+    ],
+    "numbers": 21895353,
+    "seconds": 116.12874073162675,
+    "seconds_setup": 1.3429694082587957,
+    "applications": 716,
+    "worst_residual": 8.562976783025232e-13,
+    "peak_device_gb": 15.827821254730225,
+    "eigen_residuals": [
+     4.4332834044832366e-08,
+     1.2133893762935423e-06
+    ],
+    "eigen_residual_estimates": [
+     4.4332835579496957e-08,
+     1.213389377477139e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 1.7887455405762864e-11
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 238,
+    "products_replay": 478,
+    "peaks_in_use_gb": {
+     "construction": 16.092511653900146,
+     "whole": 17.082350254058838
+    }
+   },
+   "merged_pair": {
+    "levels": [
+     0.16876636191723915,
+     0.17553951378617488
+    ],
+    "numbers": 305282086,
+    "seconds": 2461.19085258618,
+    "seconds_setup": 14.927197147160769,
+    "applications": 836,
+    "worst_residual": 8.694621752066417e-13,
+    "peak_device_gb": 41.52444505691528,
+    "eigen_residuals": [
+     5.4080184216720076e-09,
+     1.509491186942052e-06
+    ],
+    "eigen_residual_estimates": [
+     5.40801734730821e-09,
+     1.5094911850299536e-06
+    ],
+    "residual_mode": "true",
+    "eigen_overlaps": {
+     "0-1": 1.5575934205619424e-10
+    },
+    "lanczos_cycle": 2,
+    "maxit": 900,
+    "products_solve": 278,
+    "products_replay": 558,
+    "peaks_in_use_gb": {
+     "background": 61.25660467147827,
+     "construction": 69.07837390899658,
+     "whole": 70.7100191116333
+    }
+   },
+   "lowered_by": [
+    0.004020555012764382,
+    0.005389086881426697
+   ]
+  }
+ ]
+}

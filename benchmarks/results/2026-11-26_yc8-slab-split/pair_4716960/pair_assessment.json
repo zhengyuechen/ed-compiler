@@ -1,0 +1,168 @@
+{
+  "reference": "ref_4716533.json",
+  "criteria": {
+    "all_runs_match_reference": true,
+    "median_abs_rel_le_1pct": true
+  },
+  "passed": true,
+  "median_abs_rel": 0.00014341793772430878,
+  "pairs": [
+    {
+      "pair": 1,
+      "order": [
+        "1slab",
+        "1slabsplit"
+      ],
+      "slab_1slab": 39.199126903899014,
+      "slab_split": 39.204748761840165,
+      "diff": 0.005621857941150665,
+      "rel": 0.00014341793772430878,
+      "run_1slab": 100.62683199066669,
+      "run_split": 99.9785284306854,
+      "wall_1slab": 103.86,
+      "wall_split": 103.28
+    },
+    {
+      "pair": 2,
+      "order": [
+        "1slabsplit",
+        "1slab"
+      ],
+      "slab_1slab": 39.19869582168758,
+      "slab_split": 39.20412815082818,
+      "diff": 0.005432329140603542,
+      "rel": 0.00013858443569946482,
+      "run_1slab": 100.18964020721614,
+      "run_split": 100.26953058317304,
+      "wall_1slab": 103.45,
+      "wall_split": 103.58
+    },
+    {
+      "pair": 3,
+      "order": [
+        "1slab",
+        "1slabsplit"
+      ],
+      "slab_1slab": 39.2008479423821,
+      "slab_split": 39.21585739031434,
+      "diff": 0.015009447932243347,
+      "rel": 0.0003828857976313274,
+      "run_1slab": 100.32489428855479,
+      "run_split": 100.90155430976301,
+      "wall_1slab": 103.66,
+      "wall_split": 104.16
+    }
+  ],
+  "checks": {
+    "pair1_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true
+    },
+    "pair1_1slabsplit": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "split_reconciliation": true
+    },
+    "pair2_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true
+    },
+    "pair2_1slabsplit": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "split_reconciliation": true
+    },
+    "pair3_1slab": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true
+    },
+    "pair3_1slabsplit": {
+      "energy": true,
+      "true_residual": true,
+      "products": true,
+      "trajectory": true,
+      "split_reconciliation": true
+    }
+  },
+  "hotspots": {
+    "ring_fraction": [
+      0.9300679327774811,
+      0.9300599597603129,
+      0.9298846765033493
+    ],
+    "slab_split_seconds": [
+      {
+        "slab_sl": 18.156264094635844,
+        "slab_sr": 19.70699957292527,
+        "slab_hr": 1.3414850942790508
+      },
+      {
+        "slab_sl": 18.156117686070502,
+        "slab_sr": 19.70603364147246,
+        "slab_hr": 1.341976823285222
+      },
+      {
+        "slab_sl": 18.160245425067842,
+        "slab_sr": 19.70985637512058,
+        "slab_hr": 1.3457555901259184
+      }
+    ],
+    "layers_mean_over_split_runs": {
+      "2": {
+        "slab_sl": {
+          "seconds": 4.3271895643944545,
+          "seconds_per_output": 1.9692796524402494e-11,
+          "ratio_to_traffic_model": 1.6865460528785337,
+          "outputs": 219734640483
+        },
+        "slab_sr": {
+          "seconds": 4.917676396667957,
+          "seconds_per_output": 2.2375517717796392e-11,
+          "ratio_to_traffic_model": 1.9163019243686645,
+          "outputs": 219779334659
+        },
+        "calls": 517
+      },
+      "4": {
+        "slab_sl": {
+          "seconds": 8.710842524344722,
+          "seconds_per_output": 2.0570532706896796e-11,
+          "ratio_to_traffic_model": 1.80671160648519,
+          "outputs": 423462175164
+        },
+        "slab_sr": {
+          "seconds": 9.22352494702985,
+          "seconds_per_output": 2.1781038654042178e-11,
+          "ratio_to_traffic_model": 1.9130304356193972,
+          "outputs": 423465799475
+        },
+        "calls": 863
+      },
+      "6": {
+        "slab_sl": {
+          "seconds": 4.429150487606724,
+          "seconds_per_output": 2.0068656661065518e-11,
+          "ratio_to_traffic_model": 1.5036785483413262,
+          "outputs": 220699898474
+        },
+        "slab_sr": {
+          "seconds": 4.855447529815137,
+          "seconds_per_output": 2.2002907358966394e-11,
+          "ratio_to_traffic_model": 1.648604444501225,
+          "outputs": 220672997918
+        },
+        "calls": 554
+      }
+    }
+  }
+}

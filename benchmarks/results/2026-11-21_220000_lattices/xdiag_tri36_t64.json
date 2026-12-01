@@ -1,0 +1,1 @@
+{"code": "xdiag", "spec": "tri36.spec", "threads": 64, "group_order": 432, "dim": 21029820, "setup_seconds": 652.3013920783997, "iterations": 54, "lanczos_seconds": 151.58298587799072, "seconds_per_iteration": 2.8070923310739024, "E0": -20.173442240289972, "peak_rss_gib": 36.92668533325195}

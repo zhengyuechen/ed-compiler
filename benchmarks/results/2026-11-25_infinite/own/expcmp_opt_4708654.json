@@ -1,0 +1,55 @@
+{
+ "lattice": "infinite kagome cylinder YC8",
+ "device": "NVIDIA H100 80GB HBM3",
+ "spins_per_cell": 24,
+ "rings_of_the_finite_cylinder": 7,
+ "stages": [
+  {
+   "D": 240,
+   "converged": true,
+   "start": "grown",
+   "candidates": [
+    {
+     "start": "grown",
+     "E_per_spin": -0.43770888001820146,
+     "error": 9.891551609319139e-09,
+     "iterations": 325
+    }
+   ],
+   "bond_dimensions": [
+    254,
+    242,
+    246,
+    246
+   ],
+   "sectors": [
+    24,
+    20,
+    20,
+    20
+   ],
+   "E_per_spin": -0.43770888001820146,
+   "E_per_spin_from_bonds": -0.43770888017306026,
+   "classes": {
+    "ring 0 / +": -0.2172406521383364,
+    "ring 0 / -": -0.2169720707335206,
+    "0 > layer": -0.21968324720523053,
+    "layer > 1": -0.21982175062172837,
+    "ring 1 / -": -0.2169812416099579,
+    "ring 1 / +": -0.2167663324021957,
+    "1 > layer": -0.2198691006145605,
+    "layer > 0": -0.21977239363565623
+   },
+   "iterations": 325,
+   "error": 9.891551609319139e-09,
+   "seconds_finite": 0.0019497498869895935,
+   "seconds_vumps": 359.7427972564474,
+   "seconds_per_iteration": 0.6706951609855661,
+   "seconds_classes": 1.9717950755730271,
+   "finite_energy": null,
+   "peak_device_gb": 1.9720110893249512,
+   "peak_rss_gb": 2.576995849609375,
+   "excitations": []
+  }
+ ]
+}

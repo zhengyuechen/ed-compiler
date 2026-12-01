@@ -1,0 +1,465 @@
+[
+  {
+    "S2": 2,
+    "K": 2,
+    "D": 500,
+    "E_saved": -20.70568273674457,
+    "expect": {
+      "T": -0.0007981937589788185,
+      "P": 0.9993657732076753,
+      "PT": -0.0007984702299558343
+    },
+    "H_zipper": -20.705682736744567,
+    "HT": 0.01696711274822136,
+    "checks": {
+      "T_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_T": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "P_is_permutation": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_squared_identity": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "H_commutes_P": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "PT_vs_TP": {
+        "pass": true,
+        "translation_cells_a1": 2,
+        "value": 2.0,
+        "tolerance": 0.0
+      },
+      "PT_equals_TP_on_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_keeps_sector": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_projection": {
+        "value": 2.220446049250313e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_m_independent": {
+        "value": 2.220446049250313e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_orthogonal": {
+        "value": 4.6629367034256575e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "T_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_projection": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_m_independent": {
+        "value": 2.220446049250313e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_orthogonal": {
+        "value": 4.6629367034256575e-15,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_maps_unique_label": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "P_maps_preserve_spin": {
+        "value": 0.0,
+        "tolerance": 0.0,
+        "pass": true
+      },
+      "1_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "1_cut_consistency": {
+        "value": 5.551115123125781e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "H_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "H_zipper_matches_saved": {
+        "value": 3.552713678800501e-15,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "T_imaginary_part": {
+        "value": 5.6564465386230654e-21,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "T_cut_consistency": {
+        "value": 4.336808689942016e-19,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "HT_imaginary_part": {
+        "value": 1.2031166727693218e-19,
+        "tolerance": 1e-09,
+        "pass": true
+      },
+      "P_imaginary_part": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "P_cut_consistency": {
+        "value": 6.661338147750936e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_imaginary_part": {
+        "value": 5.655927679466839e-21,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "PT_cut_consistency": {
+        "value": 2.168404344971008e-19,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "T_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "energy_reconstruction": {
+        "value": 0.0,
+        "tolerance": 1e-10,
+        "pass": true
+      },
+      "four_weights_sum_one": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "four_weights_nonnegative": {
+        "value": 0.0,
+        "tolerance": 1e-12,
+        "pass": true
+      },
+      "CG_projection_residual": {
+        "value": 3.3306690738754696e-16,
+        "tolerance": 1e-10,
+        "pass": true
+      }
+    },
+    "timings": {
+      "maps_and_model": 0.5806036870926619,
+      "upload": 0.2266070879995823,
+      "1_environments": 0.9951214995235205,
+      "1_H_terms": 27.408966341987252,
+      "T_environments": 3.764080459252,
+      "T_H_terms": 126.81648678891361,
+      "P_environments": 0.7188979629427195,
+      "PT_environments": 3.350761966779828,
+      "coefficients_included_in_environment_and_H_times": 4.872137388214469,
+      "total": 165.16053623519838
+    },
+    "device": "gpu",
+    "device_name": "NVIDIA H100 80GB HBM3",
+    "git_commit": null,
+    "norm": 1.0000000000000004,
+    "norm_imag": 0.0,
+    "H_zipper_imag": 0.0,
+    "expect_imag": {
+      "T": 5.6564465386230654e-21,
+      "P": 0.0,
+      "PT": 5.655927679466839e-21
+    },
+    "HT_imag": -1.2031166727693218e-19,
+    "precision": {
+      "1": {
+        "cut_values": [
+          0.9999999999999998,
+          0.9999999999999998,
+          0.9999999999999994,
+          0.9999999999999994,
+          0.9999999999999998,
+          1.0,
+          1.0000000000000004,
+          1.0000000000000004,
+          1.0
+        ],
+        "spread": 5.551115123125781e-16
+      },
+      "H": {
+        "delta": 1.7600189492897077e-14,
+        "alternate": -20.705682736744567,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 40,
+        "opening_groups": 32
+      },
+      "T": {
+        "cut_values": [
+          -0.0007981937589788182,
+          -0.0007981937589788183,
+          -0.0007981937589788183,
+          -0.0007981937589788185,
+          -0.0007981937589788189,
+          -0.0007981937589788186,
+          -0.0007981937589788185,
+          -0.0007981937589788185,
+          -0.0007981937589788185
+        ],
+        "spread": 4.336808689942016e-19
+      },
+      "HT": {
+        "delta": 1.516491113141635e-17,
+        "alternate": 0.016967112748221363,
+        "method": "sum of absolute per-term differences between meeting after Y and after X, plus norm cut spread; numerical estimate, not a rigorous bound",
+        "terms": 40,
+        "opening_groups": 32
+      },
+      "P": {
+        "cut_values": [
+          0.9993657732076756,
+          0.9993657732076756,
+          0.9993657732076755,
+          0.999365773207676,
+          0.9993657732076755,
+          0.9993657732076757,
+          0.9993657732076757,
+          0.9993657732076757,
+          0.9993657732076753
+        ],
+        "spread": 6.661338147750936e-16
+      },
+      "PT": {
+        "cut_values": [
+          -0.0007984702299558346,
+          -0.0007984702299558346,
+          -0.0007984702299558344,
+          -0.0007984702299558346,
+          -0.0007984702299558346,
+          -0.0007984702299558344,
+          -0.0007984702299558343,
+          -0.0007984702299558342,
+          -0.0007984702299558343
+        ],
+        "spread": 2.168404344971008e-19
+      },
+      "delta_T": 4.336808689942016e-19,
+      "delta_P": 6.661338147750936e-16,
+      "delta_HT": 1.516491113141635e-17,
+      "class_plus": {
+        "weight": 0.4996009031205106,
+        "delta": 8.76767413659395e-19,
+        "threshold": 1e-12,
+        "status": "resolved"
+      },
+      "class_minus": {
+        "weight": 0.5003990968794894,
+        "delta": 8.76767413659395e-19,
+        "threshold": 1e-12,
+        "status": "resolved"
+      }
+    },
+    "class_q2": {
+      "plus": [
+        "0",
+        "1/2"
+      ],
+      "minus": [
+        "1/4",
+        "3/4"
+      ]
+    },
+    "class_labels": {
+      "plus": "M",
+      "minus": "Lambda"
+    },
+    "class_weights": {
+      "T+P+": 0.49944227730468516,
+      "T+P-": 0.00015862581582543221,
+      "T-P+": 0.5002406092991525,
+      "T-P-": 0.0001584875803369007
+    },
+    "w_plus": 0.4996009031205106,
+    "E_plus": -20.705242419273553,
+    "w_minus": 0.5003990968794894,
+    "E_minus": -20.706122351858887,
+    "zipper_steps": {
+      "1": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 32,
+        "close_forward": 32,
+        "close_backward": 32,
+        "pass_forward": 24,
+        "pass_backward": 24
+      },
+      "T": {
+        "scalar_forward": 16,
+        "scalar_backward": 16,
+        "open_forward": 32,
+        "close_forward": 32,
+        "close_backward": 32,
+        "pass_forward": 24,
+        "pass_backward": 24
+      },
+      "P": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      },
+      "PT": {
+        "scalar_forward": 8,
+        "scalar_backward": 8
+      }
+    },
+    "memory": {
+      "peak_device_in_use_bytes": 169489408,
+      "peak_pool_reserved_bytes": 170392576,
+      "phases": {
+        "upload": {
+          "used_bytes": 46889984,
+          "reserved_bytes": 46889984
+        },
+        "1_environments": {
+          "used_bytes": 69529088,
+          "reserved_bytes": 70262272
+        },
+        "1_H_terms": {
+          "used_bytes": 104143360,
+          "reserved_bytes": 106485248
+        },
+        "1_done": {
+          "used_bytes": 46889984,
+          "reserved_bytes": 46889984
+        },
+        "T_environments": {
+          "used_bytes": 95696384,
+          "reserved_bytes": 96962048
+        },
+        "T_H_terms": {
+          "used_bytes": 169489408,
+          "reserved_bytes": 170392576
+        },
+        "T_done": {
+          "used_bytes": 46889984,
+          "reserved_bytes": 46889984
+        },
+        "P_environments": {
+          "used_bytes": 69529088,
+          "reserved_bytes": 70272000
+        },
+        "P_done": {
+          "used_bytes": 46889984,
+          "reserved_bytes": 46889984
+        },
+        "PT_environments": {
+          "used_bytes": 95692288,
+          "reserved_bytes": 96803328
+        },
+        "PT_done": {
+          "used_bytes": 46889984,
+          "reserved_bytes": 46889984
+        }
+      },
+      "tracking": "allocator hook on every pool allocation, plus block-operation samples"
+    },
+    "all_checks_pass": true,
+    "file": "${EDC_ROOT}/kagome_gap/states/s6su2/t48_S1K2_D500.pkl",
+    "archive_comparisons": {
+      "E": {
+        "actual": -20.705682736744567,
+        "reference": "-20.70568273674457",
+        "difference": "3E-15",
+        "tolerance": "1E-10",
+        "pass": true
+      },
+      "T": {
+        "actual": -0.0007981937589788185,
+        "reference": "-0.000798193758978822",
+        "difference": "3.5E-18",
+        "tolerance": "1E-12",
+        "pass": true
+      },
+      "w_plus": {
+        "actual": 0.4996009031205106,
+        "reference": "0.4996009031205106",
+        "difference": "0E-16",
+        "tolerance": "1E-12",
+        "pass": true
+      },
+      "w_minus": {
+        "actual": 0.5003990968794894,
+        "reference": "0.5003990968794894",
+        "difference": "0E-16",
+        "tolerance": "1E-12",
+        "pass": true
+      },
+      "E_plus": {
+        "actual": -20.705242419273553,
+        "reference": "-20.70524241927357",
+        "difference": "1.7E-14",
+        "tolerance": "1E-9",
+        "pass": true
+      },
+      "E_minus": {
+        "actual": -20.706122351858887,
+        "reference": "-20.706122351858905",
+        "difference": "1.8E-14",
+        "tolerance": "1E-9",
+        "pass": true
+      },
+      "HT": {
+        "actual": 0.01696711274822136,
+        "reference": "0.016967112748221456",
+        "difference": "-9.6E-17",
+        "tolerance": "1E-10",
+        "pass": true
+      }
+    }
+  }
+]

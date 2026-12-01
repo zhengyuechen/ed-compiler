@@ -1,0 +1,1 @@
+{"lattice": "kagome", "N": 30, "model": "heisenberg", "device": "cpu", "engine": "k", "nup": 15, "k_over_pi": [0.6, 0.8], "irrep": "X0", "flip": 0, "dim": 15511750, "E": -13.154318948420435, "iterations": 203, "seconds": 32.17893207632005}

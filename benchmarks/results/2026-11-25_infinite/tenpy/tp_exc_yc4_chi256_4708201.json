@@ -1,0 +1,21 @@
+{
+ "package": "tenpy 1.1.1",
+ "state": "${EDC_ROOT}/kagome_inf/out/tp_yc4_4707538_chi256.pkl",
+ "chi": 256,
+ "E_per_spin": -0.4467499516496547,
+ "sites_per_cell": 12,
+ "seconds_setup": 2.991205930709839,
+ "levels": [
+  {
+   "P_over_pi": 0.0,
+   "E": [
+    0.22264624337161187,
+    0.22331114505847083,
+    0.237398485044638
+   ],
+   "krylov": 200,
+   "seconds": 869.4902191162109,
+   "peak_rss_gb": 0.7326316833496094
+  }
+ ]
+}

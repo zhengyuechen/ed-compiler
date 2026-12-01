@@ -1,0 +1,67 @@
+{
+ "lattice": "kagome torus (6,0),(2,2), 36 sites, layers in fold order",
+ "N": 36,
+ "S2": 0,
+ "K": 0,
+ "engine": "su2-far-host",
+ "model_seconds": 51.9416521275416,
+ "steps": [
+  {
+   "D": 150,
+   "multiplets": 150,
+   "states": 1082,
+   "E_after_expansion": -14.355819814308122,
+   "E": -14.36337486619252,
+   "gain_of_closing": -0.007555051884398978,
+   "last_change": -0.003205355694891665,
+   "closing": 2,
+   "seconds_per_closing_sweep": 24.2112797354348,
+   "discarded_last_expansion": 8.881784197001252e-16,
+   "elapsed": 235.0973006989807,
+   "sweeps": [
+    {
+     "alpha": 0.01,
+     "E": -14.247869975566637,
+     "seconds": 23.658958334475756,
+     "discarded": 5.334834831971502e-05
+    },
+    {
+     "alpha": 0.001,
+     "E": -14.330374481681153,
+     "seconds": 21.252569183707237,
+     "discarded": 1.7960148923634733e-09
+    },
+    {
+     "alpha": 0.0001,
+     "E": -14.34869202118572,
+     "seconds": 19.04664494469762,
+     "discarded": 1.503241975342462e-13
+    },
+    {
+     "alpha": 1e-05,
+     "E": -14.355819814308122,
+     "seconds": 17.722457606345415,
+     "discarded": 8.881784197001252e-16
+    },
+    {
+     "alpha": 0.0,
+     "E": -14.360169510497629,
+     "seconds": 24.624220790341496,
+     "discarded": 5.551115123125783e-16
+    },
+    {
+     "alpha": 0.0,
+     "E": -14.36337486619252,
+     "seconds": 23.798338680528104,
+     "discarded": 6.661338147750939e-16
+    }
+   ],
+   "seconds_this_D": 130.10340778063983,
+   "env_seconds_this_D": 11.189571302384138,
+   "peak_pool_GiB": 0.0,
+   "solve_seconds_this_D": 108.81878722831607,
+   "move_seconds_this_D": 10.02961565926671,
+   "profile": {}
+  }
+ ]
+}

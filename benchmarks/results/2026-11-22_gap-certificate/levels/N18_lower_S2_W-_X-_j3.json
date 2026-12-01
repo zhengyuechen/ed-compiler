@@ -1,0 +1,20 @@
+{
+ "problem": "N18_lower_S2_W-_X-_j3.pkl",
+ "nseen": 235,
+ "max_block": 12,
+ "gpu": false,
+ "load_seconds": 1.5117473602294922,
+ "E_min": -8.981687559759392,
+ "E_max": -1.352941071783771,
+ "E_status": [
+  "maxit",
+  "close"
+ ],
+ "E_seconds": 1.7264039516448975,
+ "E_iters": [
+  149,
+  17
+ ],
+ "total_seconds": 3.264896869659424,
+ "peak_rss_gb": 1.251232
+}

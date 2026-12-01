@@ -1,0 +1,184 @@
+{
+ "state": "${EDC_ROOT}/kagome_inf/out/states_yc8s_4708051/yc8_D240.pkl",
+ "c": 4,
+ "D": 260,
+ "bond_dimensions": [
+  260,
+  244,
+  258,
+  258
+ ],
+ "E_per_spin": -0.4377515424900246,
+ "E_per_spin_merged": -0.4377515424900242,
+ "merged_isometry_error": 3.552713678800501e-15,
+ "merged_gauge_error": 3.874199036449713e-09,
+ "seconds_model": 53.92112245876342,
+ "seconds_merge": 6.296217489056289,
+ "cases": [
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.1961185804186515,
+     0.2070482458628573
+    ],
+    "numbers": 1466472,
+    "seconds": 57.595087023917586,
+    "seconds_setup": 0.3750667553395033,
+    "applications": 399,
+    "worst_residual": 9.904123962552467e-13,
+    "peak_device_gb": 5.391366004943848
+   },
+   "merged_pair": {
+    "levels": [
+     0.18722586081044185,
+     0.19871372887860983
+    ],
+    "numbers": 20660920,
+    "seconds": 86.63362517114729,
+    "seconds_setup": 3.1257611480541527,
+    "applications": 484,
+    "worst_residual": 9.98022672453956e-13,
+    "peak_device_gb": 22.08863639831543
+   },
+   "lowered_by": [
+    0.008892719608209643,
+    0.008334516984247475
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 0,
+   "p_over_pi": 1.0,
+   "one_layer": {
+    "levels": [
+     0.20672252211181405,
+     0.20695807132156674
+    ],
+    "numbers": 1466472,
+    "seconds": 44.55383757594973,
+    "seconds_setup": 0.3792898440733552,
+    "applications": 312,
+    "worst_residual": 9.163348824495607e-13,
+    "peak_device_gb": 6.219246864318848
+   },
+   "merged_pair": {
+    "levels": [
+     0.19767295918631167,
+     0.19776293988041624
+    ],
+    "numbers": 20660920,
+    "seconds": 84.08051994862035,
+    "seconds_setup": 3.0040453928522766,
+    "applications": 471,
+    "worst_residual": 7.932010044122598e-13,
+    "peak_device_gb": 22.220723152160645
+   },
+   "lowered_by": [
+    0.00904956292550238,
+    0.0091951314411505
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 1,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.22990588656399039,
+     0.25309259439174814
+    ],
+    "numbers": 1467160,
+    "seconds": 72.06105690216646,
+    "seconds_setup": 0.37603329913690686,
+    "applications": 501,
+    "worst_residual": 9.752868776672455e-13,
+    "peak_device_gb": 6.278414726257324
+   },
+   "merged_pair": {
+    "levels": [
+     0.21970677563867755,
+     0.23835916683470523
+    ],
+    "numbers": 20664336,
+    "seconds": 108.16228054696694,
+    "seconds_setup": 3.1406439607962966,
+    "applications": 600,
+    "worst_residual": 9.364517859173318e-13,
+    "peak_device_gb": 22.070548057556152
+   },
+   "lowered_by": [
+    0.010199110925312838,
+    0.014733427557042905
+   ]
+  },
+  {
+   "Sz": 1,
+   "K": 2,
+   "p_over_pi": 0.0,
+   "one_layer": {
+    "levels": [
+     0.2530522001011159,
+     0.2534474883229325
+    ],
+    "numbers": 1466472,
+    "seconds": 70.20345869101584,
+    "seconds_setup": 0.3850127449259162,
+    "applications": 497,
+    "worst_residual": 9.972701923768123e-13,
+    "peak_device_gb": 6.124478816986084
+   },
+   "merged_pair": {
+    "levels": [
+     0.2397378326991393,
+     0.2400318713116974
+    ],
+    "numbers": 20660920,
+    "seconds": 100.53052965085953,
+    "seconds_setup": 3.040805063676089,
+    "applications": 570,
+    "worst_residual": 9.987128313622965e-13,
+    "peak_device_gb": 22.066787242889404
+   },
+   "lowered_by": [
+    0.013314367401976585,
+    0.013415617011235115
+   ]
+  },
+  {
+   "Sz": 0,
+   "K": 2,
+   "p_over_pi": 1.0,
+   "one_layer": {
+    "levels": [
+     0.06939812001913472,
+     0.06954043841398873
+    ],
+    "numbers": 1625520,
+    "seconds": 71.9265134781599,
+    "seconds_setup": 0.39105294924229383,
+    "applications": 462,
+    "worst_residual": 9.987334062409724e-13,
+    "peak_device_gb": 6.124478816986084
+   },
+   "merged_pair": {
+    "levels": [
+     0.05988765434567352,
+     0.05999910951218913
+    ],
+    "numbers": 22414064,
+    "seconds": 98.74837031867355,
+    "seconds_setup": 3.1604074873030186,
+    "applications": 506,
+    "worst_residual": 9.992423820346911e-13,
+    "peak_device_gb": 23.2146053314209
+   },
+   "lowered_by": [
+    0.009510465673461192,
+    0.009541328901799595
+   ]
+  }
+ ]
+}

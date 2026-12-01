@@ -1,0 +1,1 @@
+{"code": "edc", "model": "squarepg:6", "threads": 64, "stored": false, "dim": 31566122, "setup_seconds": 9.198081349954009, "compile_seconds": 0.004575271159410477, "stored_build_seconds": 0.0, "iterations": 42, "lanczos_seconds": 8.745230657979846, "seconds_per_iteration": 0.20821977757094873, "E0": -24.439397399303925, "peak_rss_gib": 35.502586364746094}

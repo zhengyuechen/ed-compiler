@@ -1,0 +1,3 @@
+square 4x4 J1-J2: 144 retunes (stored and on the fly), max |E - fresh engine| = 8.9e-15
+kagome 18 J1-J2: 48 retunes (stored and on the fly), max |E - fresh engine| = 1.8e-14
+all passed

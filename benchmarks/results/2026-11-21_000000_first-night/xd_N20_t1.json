@@ -1,0 +1,1 @@
+{"N": 20, "dim": 184756, "omp_threads": "1", "setup_seconds": 0.13568592071533203, "first_apply_seconds": 0.028306709, "apply_seconds": 0.022781833, "E0_per_site": -0.4452193264937014, "maxrss_gib": 0.3246002197265625, "xdiag": "0.6.0"}

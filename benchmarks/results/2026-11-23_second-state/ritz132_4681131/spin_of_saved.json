@@ -1,0 +1,107 @@
+[
+ {
+  "file": "yc6_132_D1200_saved_s_4680652_Sz0_K0_seed0.npz",
+  "lattice": "kagome cylinder YC6, 15 rings",
+  "N": 132,
+  "nup": 66,
+  "K": 0,
+  "D": 1200,
+  "E": -58.258304777572675,
+  "S2": 4.704006589151229e-05,
+  "minimal": 0.0,
+  "excess": 4.704006589151229e-05,
+  "higher_spin_weight_upper": 2.3520032945756144e-05,
+  "seconds": 5.356415513902903,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680652",
+   "energy": -58.258304777572675
+  }
+ },
+ {
+  "file": "yc6_132_D1200_saved_s_4680652_Sz0_K1_seed0.npz",
+  "lattice": "kagome cylinder YC6, 15 rings",
+  "N": 132,
+  "nup": 66,
+  "K": 1,
+  "D": 1200,
+  "E": -58.22067383624722,
+  "S2": 0.0004219611756958156,
+  "minimal": 0.0,
+  "excess": 0.0004219611756958156,
+  "higher_spin_weight_upper": 0.0002109805878479078,
+  "seconds": 5.047126865014434,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680652",
+   "energy": -58.22067383624722
+  }
+ },
+ {
+  "file": "yc6_132_D1200_saved_tB_4680652_Sz1_K0_seed0.npz",
+  "lattice": "kagome cylinder YC6, 15 rings",
+  "N": 132,
+  "nup": 67,
+  "K": 0,
+  "D": 1200,
+  "E": -58.118194997161304,
+  "S2": 2.0003397092050386,
+  "minimal": 2.0,
+  "excess": 0.00033970920503856306,
+  "higher_spin_weight_upper": 8.492730125964076e-05,
+  "seconds": 5.051180347800255,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "B",
+   "job": "4680652",
+   "energy": -58.118194997161304
+  }
+ },
+ {
+  "file": "yc6_132_D1200_saved_t_4680652_Sz1_K0_seed0.npz",
+  "lattice": "kagome cylinder YC6, 15 rings",
+  "N": 132,
+  "nup": 67,
+  "K": 0,
+  "D": 1200,
+  "E": -58.11820744101296,
+  "S2": 2.000334678914822,
+  "minimal": 2.0,
+  "excess": 0.00033467891482219514,
+  "higher_spin_weight_upper": 8.366972870554878e-05,
+  "seconds": 5.011880692094564,
+  "meta": {
+   "D": 1200,
+   "seed": 0,
+   "start": "random",
+   "job": "4680652",
+   "energy": -58.11820744101296
+  }
+ },
+ {
+  "file": "yc6_132_D1200_saved_t_4680652_Sz1_K0_seed2.npz",
+  "lattice": "kagome cylinder YC6, 15 rings",
+  "N": 132,
+  "nup": 67,
+  "K": 0,
+  "D": 1200,
+  "E": -58.11217668555705,
+  "S2": 2.000343832546833,
+  "minimal": 2.0,
+  "excess": 0.00034383254683278963,
+  "higher_spin_weight_upper": 8.595813670819741e-05,
+  "seconds": 5.25875112041831,
+  "meta": {
+   "D": 1200,
+   "seed": 2,
+   "start": "random",
+   "job": "4680652",
+   "energy": -58.11217668555703
+  }
+ }
+]

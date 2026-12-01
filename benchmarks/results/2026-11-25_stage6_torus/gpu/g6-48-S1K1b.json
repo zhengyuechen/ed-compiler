@@ -1,0 +1,136 @@
+{
+ "engine": "tag dmrg-gpu-v3g_1slab = commit bf2265d: dmrg-gpu-v3gw (7f94cd6) with edc_dmrg_gpu3g1slab (S^L and S^R of a Product in one block; stage4.py cls=1slab, default cls unchanged), eg.Product._slabs hook, bench/dmrg_gpu/check_shared_slab.py; frozen 2026-11-24 by the physics line",
+ "lattice": "kagome torus (4,0),(0,4), 48 sites, layers in fold order",
+ "N": 48,
+ "nup": 25,
+ "sz": 1,
+ "K": 1,
+ "engine_class": "DMRGFar3",
+ "steps": [
+  {
+   "D": 4000,
+   "E": -20.806258432603343,
+   "last_change": -8.916890518406717e-06,
+   "discarded_last": 1.6036061367685761e-12,
+   "closing": 10,
+   "seconds_per_closing_sweep": 29.972160602919757,
+   "peak_pool_GiB": 62.01100206375122,
+   "elapsed": 412.43477087281644,
+   "sweeps": [
+    {
+     "alpha": 0.01,
+     "E": -20.79506547927487,
+     "discarded": 9.169869334102465e-05,
+     "seconds": 25.505847034975886,
+     "largest_bond": 4000,
+     "pool": 64064755200
+    },
+    {
+     "alpha": 0.001,
+     "E": -20.803364353441815,
+     "discarded": 2.980513289507769e-07,
+     "seconds": 31.809823874384165,
+     "largest_bond": 4000,
+     "pool": 66328715264
+    },
+    {
+     "alpha": 0.0001,
+     "E": -20.80498979790375,
+     "discarded": 3.692902650342944e-10,
+     "seconds": 26.741503728553653,
+     "largest_bond": 4000,
+     "pool": 66480232448
+    },
+    {
+     "alpha": 1e-05,
+     "E": -20.80557577227405,
+     "discarded": 1.6036061367685761e-12,
+     "seconds": 22.61468747071922,
+     "largest_bond": 4000,
+     "pool": 66499350016
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.80584822412794,
+     "discarded": 2.6645352591003757e-15,
+     "seconds": 30.61897237598896,
+     "largest_bond": 4000,
+     "pool": 66583806464
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.80599421305657,
+     "discarded": 1.9984014443252818e-15,
+     "seconds": 30.268940903246403,
+     "largest_bond": 4000,
+     "pool": 66582166528
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.806081407600498,
+     "discarded": 1.5543122344752192e-15,
+     "seconds": 30.21775155328214,
+     "largest_bond": 4000,
+     "pool": 66020249088
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.80613764503892,
+     "discarded": 2.4424906541753444e-15,
+     "seconds": 30.194100949913263,
+     "largest_bond": 4000,
+     "pool": 66208926720
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.806175979172522,
+     "discarded": 2.6645352591003757e-15,
+     "seconds": 30.717374628409743,
+     "largest_bond": 4000,
+     "pool": 66168012800
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.806203188250898,
+     "discarded": 3.219646771412954e-15,
+     "seconds": 30.178588390350342,
+     "largest_bond": 4000,
+     "pool": 65999327744
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.806223113552445,
+     "discarded": 3.9968028886505635e-15,
+     "seconds": 30.19137705117464,
+     "largest_bond": 4000,
+     "pool": 66208887296
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.80623806563912,
+     "discarded": 3.1086244689504383e-15,
+     "seconds": 29.892871441319585,
+     "largest_bond": 4000,
+     "pool": 66098115072
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.806249515712825,
+     "discarded": 1.887379141862766e-15,
+     "seconds": 29.079835645854473,
+     "largest_bond": 4000,
+     "pool": 66114494464
+    },
+    {
+     "alpha": 0.0,
+     "E": -20.806258432603343,
+     "discarded": 3.552713678800501e-15,
+     "seconds": 28.361793089658022,
+     "largest_bond": 4000,
+     "pool": 66108760064
+    }
+   ]
+  }
+ ],
+ "start": "${EDC_ROOT}/kagome_gap/states/s6torus/gpu/t48_S1K1_D3000.npz"
+}

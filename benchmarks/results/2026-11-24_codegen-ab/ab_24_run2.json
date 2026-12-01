@@ -1,0 +1,117 @@
+{
+ "machine": {
+  "cpu": "Apple M6",
+  "threads": "1",
+  "compiler": "clang -O3 -mcpu=native -ffp-contract=fast -Xpreprocessor -fopenmp -I<local>) -shared -fPIC -undefined dynamic_lookup",
+  "cache": "/private/tmp/assistant-501/-Users-jeremy-Desktop-Research/014faaa5-d4f5-4a0c-94e1-a0f8fc9f9b33/scratchpad/codegen/c2"
+ },
+ "small": {
+  "cluster": "kagome (2,0)x(0,2)",
+  "sectors": 16,
+  "Hv_rel_diff": 0.0,
+  "E_diff": 0.0
+ },
+ "main": {
+  "cluster": "kagome (2,0)x(0,4)",
+  "N": 24,
+  "nup": 12,
+  "flip": 0,
+  "k": "(0.0, 0.0)",
+  "irrep": "X0",
+  "dim": 85376,
+  "full_dim": 2704156,
+  "group_order": 32,
+  "K": 32,
+  "cosets": 1,
+  "w": 8,
+  "real": true,
+  "setup": {
+   "B_total": 0.1560957501642406,
+   "B_tables_and_generation": 0.005390792153775692,
+   "B_generation": 0.00031791720539331436,
+   "B_compile": 0.14453229075297713,
+   "A_compile_once": 0.16774137504398823,
+   "A_build_call": 0.0001154579222202301,
+   "A_description": 4.7625042498111725e-05,
+   "rep_bits_A": 0.0055034589022397995,
+   "rep_bits_B": 0.004210792016237974,
+   "reps_A": 0.0008791252039372921,
+   "reps_B": 0.0007855412550270557,
+   "bits_equal": true,
+   "reps_equal": true
+  },
+  "specialised": {
+   "source_lines": 100,
+   "source_bytes": 8895,
+   "cosets": 1,
+   "shift_groups_per_coset": [
+    1
+   ],
+   "families": 3,
+   "shift_groups_per_family": [
+    9,
+    6,
+    2
+   ],
+   "flip_masks": 72
+  },
+  "Hv_rel_diff": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "Hv_A": {
+   "q25": 0.029200767322132982,
+   "median": 0.029237864577832322,
+   "q75": 0.029260553807641067
+  },
+  "Hv_B": {
+   "q25": 0.02031215449096635,
+   "median": 0.020341697925080855,
+   "q75": 0.020378569412666064
+  },
+  "reps": 12,
+  "rounds": 15,
+  "lanczos": {
+   "B": {
+    "E": -10.706149794058684,
+    "iterations": 83,
+    "Hv_calls": 83,
+    "seconds": 1.708728333003819,
+    "replay_seconds": 1.7070549172349274,
+    "replay_Hv_calls": 83,
+    "residual": 3.7525259966495925e-06
+   },
+   "A": {
+    "E": -10.706149794058684,
+    "iterations": 83,
+    "Hv_calls": 83,
+    "seconds": 2.447857541963458,
+    "replay_seconds": 2.4427782497368753,
+    "replay_Hv_calls": 83,
+    "residual": 3.7525259966495925e-06
+   },
+   "B again": {
+    "E": -10.706149794058684,
+    "iterations": 83,
+    "Hv_calls": 83,
+    "seconds": 1.7150673330761492,
+    "replay_seconds": 1.7142774160020053,
+    "replay_Hv_calls": 83,
+    "residual": 3.7525259966495925e-06
+   },
+   "A again": {
+    "E": -10.706149794058684,
+    "iterations": 83,
+    "Hv_calls": 83,
+    "seconds": 2.4444370828568935,
+    "replay_seconds": 2.4443986667320132,
+    "replay_Hv_calls": 83,
+    "residual": 3.7525259966495925e-06
+   }
+  },
+  "break_even_products": 16.276963839373085,
+  "extra_prep_seconds": 0.14480258291587234,
+  "saved_per_Hv": 0.008896166652751468
+ }
+}

@@ -1,0 +1,367 @@
+{
+  "passed": true,
+  "full": "full30.json",
+  "reuse": "reuse30.json",
+  "tolerance": 1e-12,
+  "difference": "relative to full; absolute when abs(full) < 1e-300; degeneracies exact",
+  "checks": [
+    {
+      "name": "same torus",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 5,
+      "tolerance": 0,
+      "errors": []
+    },
+    {
+      "name": "same rule",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 0,
+      "tolerance": 0,
+      "errors": []
+    },
+    {
+      "name": "same source status",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 0,
+      "tolerance": 0,
+      "errors": []
+    },
+    {
+      "name": "R.mixture",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "R.range",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "R.per_state",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "w.mixture",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "w.range",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "w.per_state",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "w.krylov.mixture",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.mixture.norm2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.per_state.norm2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.mixture.norm_over_B",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.per_state.norm_over_B",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "singlet.S2",
+      "passed": true,
+      "max_difference": 2.392966415157185e-27,
+      "max_absolute_difference": 2.392966415157185e-27,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "triplet.S2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.mixture.S2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.per_state.S2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.per_state.original_S2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.per_state.partner_S2",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 2,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "singlet.momentum_weights",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 10,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.mixture.momentum_weights",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 10,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "source.per_state.momentum_weights",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 20,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "E_s",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "E_t",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "gap",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 1e-12,
+      "errors": []
+    },
+    {
+      "name": "singlet degeneracy",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 0,
+      "errors": []
+    },
+    {
+      "name": "triplet degeneracy",
+      "passed": true,
+      "max_difference": 0.0,
+      "max_absolute_difference": 0.0,
+      "numeric_values": 1,
+      "tolerance": 0,
+      "errors": []
+    }
+  ],
+  "timing": [
+    {
+      "phase": "singlet",
+      "full": {
+        "seconds": 110.66392781585455,
+        "in_use_peak": 15938854912,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 11.953576160594821,
+        "in_use_peak": 13069705216,
+        "reserved_peak": 16054974464
+      }
+    },
+    {
+      "phase": "triplet",
+      "full": {
+        "seconds": 73.82213440351188,
+        "in_use_peak": 15038284288,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 15.316076813265681,
+        "in_use_peak": 15620762624,
+        "reserved_peak": 19002208256
+      }
+    },
+    {
+      "phase": "source",
+      "full": {
+        "seconds": 2.4843572545796633,
+        "in_use_peak": 16356783104,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 3.543142220005393,
+        "in_use_peak": 16939261440,
+        "reserved_peak": 19002208256
+      }
+    },
+    {
+      "phase": "energy",
+      "full": {
+        "seconds": 0.039583513513207436,
+        "in_use_peak": 8261628928,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 0.03922611102461815,
+        "in_use_peak": 8844107264,
+        "reserved_peak": 19002208256
+      }
+    },
+    {
+      "phase": "krylov",
+      "full": {
+        "seconds": 11.59660347737372,
+        "in_use_peak": 10588392448,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 13.109238162636757,
+        "in_use_peak": 11170870784,
+        "reserved_peak": 19002208256
+      }
+    },
+    {
+      "phase": "momentum",
+      "full": {
+        "seconds": 13.694492775946856,
+        "in_use_peak": 9812761088,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 12.967921126633883,
+        "in_use_peak": 8844107264,
+        "reserved_peak": 19002208256
+      }
+    },
+    {
+      "phase": "save",
+      "full": {
+        "seconds": 11.272178839892149,
+        "in_use_peak": 7330879488,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 0.0,
+        "in_use_peak": null,
+        "reserved_peak": null
+      }
+    },
+    {
+      "phase": "total (sum phases; memory = max phase peak)",
+      "full": {
+        "seconds": 223.57327808067203,
+        "in_use_peak": 16356783104,
+        "reserved_peak": 26803755520
+      },
+      "reuse": {
+        "seconds": 56.92918059416115,
+        "in_use_peak": 16939261440,
+        "reserved_peak": 19002208256
+      }
+    }
+  ]
+}

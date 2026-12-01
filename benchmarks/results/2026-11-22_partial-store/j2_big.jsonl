@@ -1,0 +1,2 @@
+{"kind": "kagome", "N": 36, "J": [1.0, 0.1], "dim": 304507924, "real": false, "fraction": 0.0, "rows_stored": 0, "stored_gib": 0.0, "matvec_seconds": 0.6733114528469741, "setup_seconds": 21.11524918396026, "check": 0.0}
+{"kind": "kagome", "N": 36, "J": [1.0, 0.1], "dim": 304507924, "real": false, "fraction": -1.0, "rows_stored": 135155344, "stored_gib": 48.35027668811381, "matvec_seconds": 0.46245736302807927, "setup_seconds": 13.668356197886169, "check": 0.0}

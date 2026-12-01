@@ -1,0 +1,31 @@
+backend ipc; clock offset rank1-rank0 0.000006 s (round trip 0.00022785738110542297); products [1, 2, 3, 4, 5]
+wall per product 6.663 s (one card: 7.942 s); environment phase 5.597 s
+both cards computing 1.324 s (19.9%), only rank 0 2.746 s, only rank 1 2.559 s, neither 0.033 s
+rank 0: apply 6.663 s = compute 4.071 + wait 2.569 + other 0.024; waits send 0.014, recv 2.545, reduce 0.010, barrier 0.000
+    left.affine[0]                 1.353 s   serial  1.325 s
+    right.affine[0]                0.629 s   serial  0.629 s
+    local[0]                       0.621 s   serial  0.057 s
+    right.open[0]                  0.495 s   serial  0.495 s
+    HX[0]                          0.377 s   serial  0.000 s
+    right.transfer[0]              0.364 s   serial  0.213 s
+    left.transfer[0]               0.153 s   serial  0.000 s
+    project                        0.044 s   serial  0.022 s
+    right.overlap[0]               0.028 s   serial  0.000 s
+    advance                        0.005 s   serial  0.004 s
+    load_vector                    0.001 s   serial  0.001 s
+    right.store[0]                 0.000 s   serial  0.000 s
+    left.store[0]                  0.000 s   serial  0.000 s
+rank 1: apply 6.588 s = compute 3.883 + wait 2.681 + other 0.024; waits send 0.015, recv 2.659, reduce 0.007, barrier 0.000
+    right.affine[1]                1.410 s   serial  1.410 s
+    left.affine[1]                 0.613 s   serial  0.585 s
+    local[1]                       0.542 s   serial  0.000 s
+    HX[1]                          0.381 s   serial  0.004 s
+    right.transfer[1]              0.366 s   serial  0.213 s
+    left.open[1]                   0.309 s   serial  0.309 s
+    left.transfer[1]               0.151 s   serial  0.000 s
+    right.overlap[1]               0.056 s   serial  0.028 s
+    project                        0.045 s   serial  0.001 s
+    advance                        0.008 s   serial  0.008 s
+    load_vector                    0.001 s   serial  0.001 s
+    right.store[1]                 0.000 s   serial  0.000 s
+    left.store[1]                  0.000 s   serial  0.000 s
