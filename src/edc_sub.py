@@ -408,6 +408,18 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body + ' }'
                      ' for (int off = 4; off > 0; off >>= 1) ' + red +
                      ' if (lane == 0 && i < n) { vt r = DG[i] * x[i] + acc / sqrt((double)STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
+            # rows r0 .. r0+n-1 only (one part per card): local RP/DG/STR/y, global columns into the card's full copy of x
+            o.append('extern "C" __global__ void scnt_r(unsigned* c, i64 r0, i64 n) {'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (t < n) c[t] = row_cnt(r0 + t); }')
+            o.append(f'extern "C" __global__ void sfill_r(const u64* RP, unsigned* JJ, {mty}* MM, double* DG, unsigned short* STR, i64 r0, i64 n) {{'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (t < n) row_fill(r0 + t, JJ, MM, (i64)RP[t], DG - r0, STR - r0); }')
+            o.append('extern "C" __global__ void spmv_r(const vt* __restrict__ x, vt* __restrict__ y, i64 r0, i64 n, int accumulate,'
+                     f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
+                     ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; i64 i = t >> 3; int lane = (int)(t & 7); vt acc = 0.0;'
+                     ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body + ' }'
+                     ' for (int off = 4; off > 0; off >>= 1) ' + red +
+                     ' if (lane == 0 && i < n) { vt r = DG[i] * x[r0 + i] + acc / sqrt((double)STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
             o.append('extern "C" __global__ void spmv32(const xt* __restrict__ x, xt* __restrict__ y, i64 n, int accumulate,'
                      f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
                      ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
@@ -754,8 +766,12 @@ class SubEngine:
         self.devices = list(devices) if devices else None
         policy = STORED if stored is None else stored
         self._stored_src = None
-        if device == 'gpu' and SINGLE_MODULE and _will_store(policy, self) and not (self.devices and len(self.devices) > 1):
+        multi = bool(self.devices and len(self.devices) > 1)
+        if device == 'gpu' and SINGLE_MODULE and _will_store(policy, self) and not multi:
             self._stored_src = self._stored_source('auto')[0]
+        self._stored_plan = None            # several cards: the stored kernels are compiled into every card's module
+        if multi and _will_store(policy, self) and policy != 'partial':
+            self._stored_plan = self._stored_source('auto')
         nw = (nbits+63)//64
         self.nwd = nw
         if self.devices and len(self.devices) > 1:
@@ -778,6 +794,9 @@ class SubEngine:
                 full = self.stored_bytes; del self._st
                 ok = self.build_stored(float(frac)*full, partial=True)
             assert ok or policy in ('auto', 'partial'), 'stored connectivity does not fit'
+        if self._stored_plan is not None and self.dim >= (STORED_MIN_DIM if policy == 'auto' else 1):
+            ok = self.build_stored_multi()
+            assert ok or policy == 'auto', 'stored connectivity does not fit on the cards'
         # single-precision vectors (double accumulation): the stored product (one vector or several) and the on-the-fly
         # multi-vector product (batched) have them; the on-the-fly product of one vector does not
         assert precision in ('fp64', 'fp32', 'fp16')               # fp16: storage of the vectors of batched() only (GPU)
@@ -908,9 +927,9 @@ class SubEngine:
                 return None
         return bcls, [vals[q] for q in range(len(vals))]
 
-    def _vt_table(self, cpl=None):
+    def _vt_table(self, cpl=None, st=None):
         """Values of the compact codes: VT[((class * NSJ) + stabiliser index) * M + m] = Jxy/2 sqrt(s) exp(2 pi i m / M)."""
-        st = self._st
+        st = self._st if st is None else st
         _, cls = self._coupling_classes(cpl, st['bcls'])
         M, divs = st['M'], st['divs']
         ph = np.exp(2j*np.pi*np.arange(M)/M)
@@ -1217,7 +1236,8 @@ class SubEngine:
             with cp.cuda.Device(a):
                 if _POPC is None:
                     _POPC = cp.ElementwiseKernel('uint64 x', 'uint32 c', 'c = __popcll(x)', 'edc_sub_popc')
-                mod = cp.RawModule(code=self.src, options=('-std=c++17',))
+                src = self._stored_plan[0] if getattr(self, '_stored_plan', None) else self.src
+                mod = cp.RawModule(code=src, options=('-std=c++17',))
                 dev = {nm: cp.asarray(v) for nm, v in self.host.items()}
                 dev.update(BITS=cp.zeros(1, cp.uint64), RANK=cp.zeros(1, self.rtype), ST=cp.zeros(1, cp.uint64))
                 self.mods.append(mod); self.devt.append(dev)
@@ -1263,12 +1283,79 @@ class SubEngine:
                           ('BND1', self.bnd[1], np.int64), ('BND2', self.bnd[2], np.int64), ('BND3', self.bnd[3], np.int64)):
             mod.get_global(nm).copy_from_host(np.array([v], dt).ctypes.data, np.dtype(dt).itemsize)
 
+    def build_stored_multi(self, budget_bytes=None):
+        """Stored connectivity split by rows over the cards: card d writes the entries of its rows only (the same formats as
+        build_stored), and every product first copies the whole input vector to every card (all-gather over NVLink), so all
+        reads are local.  Every card must fit its part; otherwise nothing is kept and the product stays on the fly.
+        Returns True when every card holds its part."""
+        import cupy as cp
+        if self.dim == 0 or self.dim >= 2**32 or self.group_order >= 1024 or self._stored_plan is None:
+            return False
+        src, M, divs, bcls, compact, code8 = self._stored_plan
+        esize = 5 if code8 else 6 if compact else 8
+        mdt = np.uint8 if code8 else np.uint16 if compact else np.uint32
+        n, vsize, blk = self.dim, (8 if self.real else 16), self.block
+        dt = cp.float64 if self.real else cp.complex128
+        meta = dict(M=M, divs=divs, bcls=bcls, compact=compact)
+        vt = self._vt_table(st=meta) if compact else None
+        t0 = time.perf_counter(); parts = []
+        for di, a in enumerate(self.devices):
+            r0, nl = self.rows[di]
+            with cp.cuda.Device(a):
+                mod = self.mods[di]
+                cnt = cp.empty(max(nl, 1), cp.uint32)
+                mod.get_function('scnt_r')(((max(nl, 1)+blk-1)//blk,), (blk,), (cnt, np.int64(r0), np.int64(nl)))
+                RP = cp.zeros(nl+1, cp.uint64); cp.cumsum(cnt[:nl], dtype=cp.uint64, out=RP[1:]); del cnt
+                nnz = int(RP[-1]); need = nnz*esize + nl*18
+                free, _ = cp.cuda.runtime.memGetInfo()
+                full_copy = 0 if (getattr(self, 'xfull', None) and len(self.xfull) == len(self.devices)) else n*vsize
+                budget = budget_bytes if budget_bytes is not None else \
+                    0.85*free - full_copy - float(getattr(self, 'reserve_vectors', 3))*nl*vsize
+                if need > budget:
+                    del RP; parts.append(None); cp.get_default_memory_pool().free_all_blocks()
+                    break
+                JJ = cp.empty(nnz, cp.uint32); MM = cp.empty(nnz, mdt)
+                DG = cp.empty(max(nl, 1), cp.float64); STR = cp.empty(max(nl, 1), cp.uint16)
+                mod.get_function('sfill_r')(((max(nl, 1)+blk-1)//blk,), (blk,), (RP, JJ, MM, DG, STR, np.int64(r0), np.int64(nl)))
+                parts.append(dict(k=mod.get_function('spmv_r'), RP=RP, JJ=JJ, MM=MM, DG=DG, STR=STR, nnz=nnz, bytes=need,
+                                  VT=cp.asarray(vt) if compact else None))
+        if len(parts) < len(self.devices) or any(p is None for p in parts):
+            for a in self.devices:
+                with cp.cuda.Device(a):
+                    cp.get_default_memory_pool().free_all_blocks()
+            return False
+        for a in self.devices:
+            cp.cuda.Device(a).synchronize()
+        if not (getattr(self, 'xfull', None) and len(self.xfull) == len(self.devices)):
+            self.xfull = []
+            for a in self.devices:
+                with cp.cuda.Device(a):
+                    self.xfull.append(cp.empty(n, dt))
+        self._stm = parts
+        self.stored_nnz = sum(p['nnz'] for p in parts); self.stored_bytes = sum(p['bytes'] for p in parts)
+        self.stored_format, self.stored_rows = esize, n
+        self.stored_bytes_per_card = [p['bytes'] for p in parts]
+        self.stored_build_seconds = time.perf_counter()-t0
+        return True
+
     def mv_multi(self, xs, ys, accumulate=False):
         """ys[d] (+)= rows of H x on device d; xs: list of the per-device parts of x."""
         import cupy as cp
         P = len(self.devices)
         for a in self.devices:          # every device reads the others' parts of x: all pending updates must be finished
             cp.cuda.Device(a).synchronize()
+        if getattr(self, '_stm', None):     # stored rows per card: all-gather x, then each card's local stored product
+            self._gather_full(xs)
+            blk = self.block
+            for di, a in enumerate(self.devices):
+                with cp.cuda.Device(a):
+                    r0, nl = self.rows[di]; p = self._stm[di]
+                    args = (self.xfull[di], ys[di], np.int64(r0), np.int64(nl), np.int32(1 if accumulate else 0),
+                            p['RP'], p['JJ'], p['MM'], p['DG'], p['STR']) + ((p['VT'],) if p['VT'] is not None else ())
+                    p['k'](((8*max(nl, 1)+blk-1)//blk,), (blk,), args)
+            for a in self.devices:
+                cp.cuda.Device(a).synchronize()
+            return
         if self.replicate:
             self._gather_full(xs)
             for di, a in enumerate(self.devices):
