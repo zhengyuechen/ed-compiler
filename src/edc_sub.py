@@ -1299,6 +1299,7 @@ class SubEngine:
         meta = dict(M=M, divs=divs, bcls=bcls, compact=compact)
         vt = self._vt_table(st=meta) if compact else None
         t0 = time.perf_counter(); parts = []
+        self.stored_multi_need = []          # (bytes needed, budget) per card examined
         for di, a in enumerate(self.devices):
             r0, nl = self.rows[di]
             with cp.cuda.Device(a):
@@ -1311,6 +1312,7 @@ class SubEngine:
                 full_copy = 0 if (getattr(self, 'xfull', None) and len(self.xfull) == len(self.devices)) else n*vsize
                 budget = budget_bytes if budget_bytes is not None else \
                     0.85*free - full_copy - float(getattr(self, 'reserve_vectors', 3))*nl*vsize
+                self.stored_multi_need.append((int(need), int(budget)))
                 if need > budget:
                     del RP; parts.append(None); cp.get_default_memory_pool().free_all_blocks()
                     break

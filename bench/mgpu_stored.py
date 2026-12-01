@@ -20,18 +20,49 @@ def model_of(cl, m):
     return cl.heisenberg(1.0) if m == 'h' else cl.j1j2(1.0, 0.5)
 
 
+def card_times(e, devs):
+    """Time of each card's own rows alone (the input already in place: full copy when stored, parts otherwise)."""
+    dt = cp.float64 if e.real else cp.complex128
+    xs, ys = [], []
+    for di, a in enumerate(devs):
+        with cp.cuda.Device(a):
+            xs.append(cp.ones(e.rows[di][1], dt)); ys.append(cp.empty(e.rows[di][1], dt))
+    e.mv_multi(xs, ys)
+    out = []
+    P = len(devs); xp4 = list(xs)+[xs[-1]]*(4-P)
+    for di, a in enumerate(devs):
+        r0, nl = e.rows[di]
+        with cp.cuda.Device(a):
+            best = np.inf
+            for _ in range(3):
+                cp.cuda.Device(a).synchronize(); t = time.perf_counter()
+                if getattr(e, '_stm', None):
+                    p = e._stm[di]
+                    args = (e.xfull[di], ys[di], np.int64(r0), np.int64(nl), np.int32(0), p['RP'], p['JJ'], p['MM'], p['DG'],
+                            p['STR']) + ((p['VT'],) if p['VT'] is not None else ())
+                    p['k'](((8*max(nl, 1)+e.block-1)//e.block,), (e.block,), args)
+                else:
+                    e.kerns[di](((max(nl, 1)+e.block-1)//e.block,), (e.block,),
+                                (xp4[0], xp4[1], xp4[2], xp4[3], ys[di], np.int64(r0), np.int64(nl), np.int32(0)))
+                cp.cuda.Device(a).synchronize(); best = min(best, time.perf_counter()-t)
+            out.append(best)
+    del xs, ys
+    return out
+
+
 def run(name, devs, stored):
     cl, m, nup, k, ir, fl = CASES[name]()
     model = model_of(cl, m)
     if ir is None:
-        ir = cl.irrep_table(k)[0]
+        ir = next(iter(cl.irrep_table(k)))
     t0 = time.perf_counter()
     e = es.SubEngine(model, nup, cl, k, ir, fl, device='gpu', devices=devs, stored=stored)
     setup = time.perf_counter()-t0
     multi = devs is not None and len(devs) > 1
     rec = dict(case=name, cards=len(devs) if devs else 1, stored=bool(getattr(e, '_stm', None) or getattr(e, '_st', None)),
                dim=int(e.dim), setup_seconds=setup, stored_bytes=getattr(e, 'stored_bytes', None),
-               stored_nnz=getattr(e, 'stored_nnz', None), stored_bytes_per_card=getattr(e, 'stored_bytes_per_card', None))
+               stored_nnz=getattr(e, 'stored_nnz', None), stored_bytes_per_card=getattr(e, 'stored_bytes_per_card', None),
+               need_budget_per_card=getattr(e, 'stored_multi_need', None))
     rec['product_seconds'] = e.time_matvec(3)
     if multi and getattr(e, '_stm', None):
         dt = cp.float64 if e.real else cp.complex128
@@ -43,6 +74,8 @@ def run(name, devs, stored):
         for _ in range(3):
             t = time.perf_counter(); e._gather_full(xs); best = min(best, time.perf_counter()-t)
         rec['gather_seconds'] = best; del xs
+    if multi:
+        rec['card_seconds'] = card_times(e, devs)
     E, it, t = e.ground_energy(tol=1e-12)[:3]
     rec.update(energy=float(np.real(E)), steps=int(it), lanczos_seconds=float(t))
     print(json.dumps(rec), flush=True)
