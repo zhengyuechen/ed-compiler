@@ -13,6 +13,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 - Layout real form: an operation that does not keep the model is no longer used to make a block real (checked bond by bond; `tests/test_glayout_realform_model.py`).
 - Merged the automatic layout and execution selection (`edc_autolayout`, `edc_execution`, `edc_execution_cache`, CPU batched layout products, layout shards, DMRG contraction plans, streamed Krylov updates) with its reports in `benchmarks/results/`. The policies select double-precision layouts without real form.
 - Multi-GPU: the bulk-transpose S_z product (`edc_mgpu`, 3.65–3.84× on 4 H100s), replicated input (`edc_sub` replicate=True), su2ed on several cards and the point group in reference form (`explore/su2ed`), sector-parallel scans; real-space parallel DMRG as an experimental module (`edc_dmrg_rsp`).
+- Several GPUs for symmetric sectors (`edc_sub`, `devices=[...]`): the stored connectivity is split over the cards by rows and column blocks, the input pieces are passed round the cards (no full copy), and a card that cannot store all its rows stores part of them (square 40: 12.3× per product on 4 H100s against one card; `bench/mgpu_stored.py`).
+- `edc_mgpu`: two-stage dot products in Lanczos (a one-block full reduction took 1.6 s per call on 1.9e9 entries).
 - Triangular XXZ thermodynamics with odd N (`bench/thermo_run.py`, `bench/thermo_post.py`, `tests/test_thermo_xxz.py`).
 - `benchmarks/`: the measurement records and reports.
 - README with measured comparisons against XDiag, SciPy, TeNPy, ITensor, block2 and a GPU FTLM code ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)); MIT license; citation file; CPU tests in continuous integration.
