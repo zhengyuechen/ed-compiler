@@ -369,6 +369,11 @@ def main():
             if s < best:
                 best, tm = s, t
         rec['product_seconds'] = best
+        fl = lambda c: sum(2.0 * c['m'][i] * c['n'][i] * c['k'][i] * c['size'][i] for i in range(c['G']))
+        flop = [sum(fl(c1) + sum(fl(cc) for cc in c2) for cdx in ORDER for _, c1, c2 in cd['exe'][cdx]) for cd in M.cards]
+        gem = sum(v for k, v in tm.items() if k[0] == 'gemm')
+        rec['flop_per_product'] = sum(flop); rec['flop_per_card'] = flop
+        rec['tflops_total'] = sum(flop) / best / 1e12; rec['tflops_per_card_in_gemm'] = max(flop) / gem / 1e12
         rec['phases'] = {f'{k[0]}{k[1]}': round(v, 4) for k, v in tm.items()}
         e, it, tl, tmv = M.lanczos()
         rec.update(energy=float(e), steps=it, lanczos_seconds=tl, product_seconds_in_lanczos=tmv)
