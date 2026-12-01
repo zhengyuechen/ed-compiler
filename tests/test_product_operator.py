@@ -138,11 +138,11 @@ for name, perms, chars in sectors:
     Pneg = sum(np.conj(w)*U for w, U in zip(chars, Us))/len(Us)
     assert abs(np.trace(Ppos).real-e.dim) < 1e-9, (name, np.trace(Ppos), e.dim)
     dt = np.float64 if real else np.complex128
-    I = np.eye(e.dim, dtype=dt)
     def dense(apply):
         M = np.zeros((e.dim, e.dim), dtype=dt)
         for col in range(e.dim):
-            y = xp.zeros(e.dim, dtype=dt); apply(xp.asarray(I[:, col]), y)
+            u = np.zeros(e.dim, dtype=dt); u[col] = 1.0                 # contiguous unit vector
+            y = xp.zeros(e.dim, dtype=dt); apply(xp.asarray(u), y)
             M[:, col] = y.get() if DEV == 'gpu' else y
         return M
     Hs = dense(lambda x, y: e.matvec(x, y))
