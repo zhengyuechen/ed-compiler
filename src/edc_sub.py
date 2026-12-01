@@ -28,6 +28,7 @@ _POPC = None
 INCREMENTAL = False      # default for SubEngine(incremental=None)
 STORED = 'auto'          # default for SubEngine(stored=None): build the stored connectivity when it fits
 STORED_MIN_DIM = 20000
+CHUNK_ENTRIES = 1 << 27      # entries per chunk when the stored rows of a card are split into column blocks
 SINGLE_MODULE = os.environ.get('EDC_SUB_SINGLE_MODULE', '1') != '0'
 _BOUND = {}     # library or module key -> id of the engine whose tables are bound there (identical sources share one
                 # compiled library, and with it the global table pointers)
@@ -1321,11 +1322,13 @@ class SubEngine:
                 mod.get_function('scnt_r')(((max(nl, 1)+blk-1)//blk,), (blk,), (cnt, np.int64(r0), np.int64(nl)))
                 RP = cp.zeros(nl+1, cp.uint64); cp.cumsum(cnt[:nl], dtype=cp.uint64, out=RP[1:]); del cnt
                 free, _ = cp.cuda.runtime.memGetInfo()
-                # resident: the entries (the split copy is made block by block: the original plus one block at the peak),
-                # 18 bytes per row, two receive buffers and the Lanczos vectors of the card
+                # resident: the entries in their blocks, per row the diagonal, stabiliser and P block row pointers (u64),
+                # two receive buffers, the Lanczos vectors of the card, and the bounded scratch of the chunked fill
+                scratch = 6*CHUNK_ENTRIES*1.0*8
                 budget = budget_bytes if budget_bytes is not None else \
-                    0.85*free - 2*piece*vsize - float(getattr(self, 'reserve_vectors', 3))*nl*vsize
-                cost = RP[1:].astype(cp.float64)*esize*(1+1.0/P) + cp.arange(1, nl+1, dtype=cp.float64)*18
+                    0.85*free - 2*piece*vsize - float(getattr(self, 'reserve_vectors', 3))*nl*vsize - scratch
+                rowb = 10 + 8*P + 8
+                cost = RP[1:].astype(cp.float64)*esize + cp.arange(1, nl+1, dtype=cp.float64)*rowb
                 need = int(cost[-1]) if nl else 0
                 self.stored_multi_need.append((need, int(budget)))
                 if need <= budget:
@@ -1339,22 +1342,47 @@ class SubEngine:
                     del RP; parts.append(None); cp.get_default_memory_pool().free_all_blocks()
                     break
                 RP = RP[:ns+1].copy(); nnz = int(RP[-1])
-                JJ = cp.empty(max(nnz, 1), cp.uint32); MM = cp.empty(max(nnz, 1), mdt)
                 DG = cp.empty(max(ns, 1), cp.float64); STR = cp.empty(max(ns, 1), cp.uint16)
-                mod.get_function('sfill_r')(((max(ns, 1)+blk-1)//blk,), (blk,), (RP, JJ, MM, DG, STR, np.int64(r0), np.int64(ns)))
-                cp.cuda.Device(a).synchronize()
-                JJ, MM = JJ[:nnz], MM[:nnz]
-                # split by column owner, keeping the row order: block q holds the entries with cuts[q] <= column < cuts[q+1]
-                own = cp.searchsorted(cp.asarray(np.array(cuts[1:P], np.int64)), JJ.astype(cp.int64), side='right').astype(cp.uint8)
+                cutv = cp.asarray(np.array(cuts[1:P], np.int64))
+                # chunks of rows with at most CHUNK_ENTRIES entries (one row may exceed it alone)
+                RPh = cp.asnumpy(RP)
+                chunks, c0 = [], 0
+                while c0 < ns:
+                    c1 = int(np.searchsorted(RPh, RPh[c0]+CHUNK_ENTRIES, side='right'))-1
+                    c1 = min(max(c1, c0+1), ns); chunks.append((c0, c1)); c0 = c1
+                fill = mod.get_function('sfill_r')
+
+                def chunk_fill(c0, c1):
+                    """entries of rows c0..c1-1 of this card (owner of every column), the diagonal and stabiliser filled in"""
+                    rp = RP[c0:c1+1] - RP[c0]; m = int(rp[-1])
+                    jj = cp.empty(max(m, 1), cp.uint32); mm = cp.empty(max(m, 1), mdt)
+                    fill(((c1-c0+blk-1)//blk,), (blk,), (rp, jj, mm, DG[c0:], STR[c0:], np.int64(r0+c0), np.int64(c1-c0)))
+                    own = cp.searchsorted(cutv, jj[:m].astype(cp.int64), side='right').astype(cp.uint8)
+                    return rp, jj[:m], mm[:m], own
+                # pass 1: entries per (row, block); pass 2: fill again and scatter into the blocks
+                cntq = [cp.zeros(max(ns, 1), cp.uint32) for _ in range(P)]
+                for c0, c1 in chunks:
+                    rp, jj, mm, own = chunk_fill(c0, c1)
+                    for q in range(P):
+                        cs = cp.zeros(int(rp[-1])+1, cp.int64); cp.cumsum(own == q, dtype=cp.int64, out=cs[1:])
+                        cntq[q][c0:c1] = (cs[rp[1:]] - cs[rp[:-1]]).astype(cp.uint32); del cs
+                    del rp, jj, mm, own
                 blocks = []
                 for q in range(P):
-                    mk = own == q
-                    cs = cp.zeros(nnz+1, cp.uint64); cp.cumsum(mk, dtype=cp.uint64, out=cs[1:])
-                    RPq = cs[RP]; del cs
-                    JJq = (JJ[mk] - np.uint32(cuts[q])).astype(cp.uint32); MMq = MM[mk]; del mk
-                    blocks.append(dict(RP=RPq, JJ=JJq, MM=MMq))
-                del JJ, MM, own, RP
-                cp.get_default_memory_pool().free_all_blocks()
+                    RPq = cp.zeros(ns+1, cp.uint64); cp.cumsum(cntq[q][:ns], dtype=cp.uint64, out=RPq[1:])
+                    nq = int(RPq[-1])
+                    blocks.append(dict(RP=RPq, JJ=cp.empty(max(nq, 1), cp.uint32), MM=cp.empty(max(nq, 1), mdt)))
+                del cntq
+                for c0, c1 in chunks:
+                    rp, jj, mm, own = chunk_fill(c0, c1)
+                    for q in range(P):
+                        mk = own == q; o0, o1 = int(blocks[q]['RP'][c0]), int(blocks[q]['RP'][c1])
+                        if o1 > o0:
+                            blocks[q]['JJ'][o0:o1] = jj[mk] - np.uint32(cuts[q]); blocks[q]['MM'][o0:o1] = mm[mk]
+                        del mk
+                    del rp, jj, mm, own
+                del RP, RPh
+                cp.cuda.Device(a).synchronize(); cp.get_default_memory_pool().free_all_blocks()
                 bufs = [cp.empty(max(piece, 1), cp.float64 if self.real else cp.complex128) for _ in range(2)]
                 sizes = dict(entries=sum(int(b['JJ'].nbytes + b['MM'].nbytes + b['RP'].nbytes) for b in blocks),
                              rows=int(DG.nbytes + STR.nbytes), buffers=int(sum(b.nbytes for b in bufs)),
