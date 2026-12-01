@@ -41,7 +41,7 @@ extern "C" __global__ void relayout(const T* __restrict__ src, T* __restrict__ d
 
 
 class SU2GPU:
-    def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast'):
+    def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast', alloc=True):
         t0 = time.time()
         self.host = H = host if host is not None else S.KagomeSU2(A1, A2, K=K, J=J, xp=np, real=True, Stot=Stot, part=part)
         self.owned = owned              # multi-GPU: only these input blocks (stage 1 and the stage-2 GEMMs they feed)
@@ -65,8 +65,9 @@ class SU2GPU:
         self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
         self.log(f'su2ed: kagome {self.N}, S = {Stot}, K = {P.ks[H.K]}, blocks {nb}, dim {self.dim:,} ({self.dim * 8 / 2**30:.2f} GiB per vector); '
                  f'part: n = {P.n}, m(S) = {dict(P.m)}; host set-up {time.time() - t0:.1f} s')
-        self.xl = cp.zeros(self.dim, cp.float64)          # pair layout of x
-        self.yl = cp.zeros(self.dim, cp.float64)          # pair layout of the product
+        if alloc:                                         # alloc=False: the caller (su2ed_dist) sets xl, yl and boff
+            self.xl = cp.zeros(self.dim, cp.float64)      # pair layout of x
+            self.yl = cp.zeros(self.dim, cp.float64)      # pair layout of the product
         if build:
             self._plan_fast() if plan == 'fast' else self._plan()
 
@@ -155,9 +156,10 @@ class SU2GPU:
                     self.calls.append((pair, s1g, s2all))
         self._finalize(Tmax, t0)
 
-    def _finalize(self, Tmax, t0):
+    def _finalize(self, Tmax, t0, T=None):
         es = 8
-        self.T = cp.zeros(max(Tmax, 1), cp.float64)
+        self.T = cp.zeros(max(Tmax, 1), cp.float64) if T is None else T
+        assert self.T.size >= Tmax
         Tp = self.T.data.ptr
         # finalize: T offsets -> addresses, device pointer arrays, ctypes group arrays
         self.exe = []
@@ -184,8 +186,9 @@ class SU2GPU:
         self.log(f'su2ed plan: {len(self.exe)} (pair, q, dS) steps, {nmm[0]:,} + {nmm[1]:,} GEMMs, T buffer {Tmax * 8 / 2**30:.2f} GiB, {sum(len(c2) for _, _, c2 in self.exe)} stage-2 calls, '
                  f'{time.time() - t0:.1f} s')
 
-    def _plan_fast(self):
-        """The plan of _plan built with array operations over all blocks at once (same calls, same order of colours)."""
+    def _plan_fast(self, pairs=PAIRS, finalize=True):
+        """The plan of _plan built with array operations over all blocks at once (same calls, same order of colours).
+        pairs: only these bond pairs; finalize=False: leave self.calls unfinalized and return the T size it needs."""
         t0 = time.time()
         H, P = self.host, self.P
         es = 8
@@ -217,7 +220,7 @@ class SU2GPU:
         d12s = (0,) if H.tS == 0 else (-2, 0, 2)
         wcache = {}
         self.calls = []; Tmax = 0
-        for pair in PAIRS:
+        for pair in pairs:
             a, b = pair; c = 3 - a - b
             cq = H.coef.get(pair)
             for q in range(nk):
@@ -271,13 +274,17 @@ class SU2GPU:
                             ix = np.nonzero(v)[0]
                             if len(ix) == 0:
                                 continue
-                            w = np.empty(len(ix))
-                            for jj, r in enumerate(ix):
-                                kw = (pair, int(t0o[r]), int(t1o[r]), int(t2o[r]), int(t12o[r]), int(t0i[r]), int(t1i[r]), int(t2i[r]), int(T12[bl[r]]))
+                            # recoupling factor: one evaluation per distinct spin combination
+                            sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t12o[ix], t0i[ix], t1i[ix], t2i[ix], T12[bl[ix]]], 1)
+                            us, inv = np.unique(sk, axis=0, return_inverse=True); inv = inv.ravel()
+                            wu = np.empty(len(us))
+                            for jj, row in enumerate(us):
+                                kw = (pair,) + tuple(int(v_) for v_ in row)
                                 val = wcache.get(kw)
                                 if val is None:
                                     val = wcache[kw] = S.wcoup(pair, kw[1:5], kw[5:9], H.tS)
-                                w[jj] = val
+                                wu[jj] = val
+                            w = wu[inv]
                             nz = np.abs(w) >= 1e-14
                             ix, w = ix[nz], w[nz]
                             if len(ix) == 0:
@@ -309,6 +316,8 @@ class SU2GPU:
                             d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
                         s2all.append(d)
                     self.calls.append((pair, s1g, s2all))
+        if not finalize:
+            return Tmax
         self._finalize(Tmax, t0)
 
     def _split_ld(self, tblocks, lab_of, pair):
