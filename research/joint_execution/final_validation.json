@@ -28,7 +28,7 @@
   "results": [
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_execution.py"
       ],
       "returncode": 0,
@@ -38,7 +38,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_execution_cache.py"
       ],
       "returncode": 0,
@@ -48,7 +48,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_execution_cli.py"
       ],
       "returncode": 0,
@@ -58,7 +58,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_auto_layout_cli.py"
       ],
       "returncode": 0,
@@ -68,7 +68,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_autolayout.py"
       ],
       "returncode": 0,
@@ -78,7 +78,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_dmrg_vectors.py",
         "--output",
         "research/joint_execution/final_dmrg_vectors_validation.json"
@@ -90,7 +90,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_dmrg_contract.py"
       ],
       "returncode": 0,
@@ -100,7 +100,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "bench/verify_upstream.py",
         "/workspace/scratch/bc2766573c61/ed-compiler-baseline",
         "--output",
@@ -126,7 +126,7 @@
   "initial_gates_source_hashes_unchanged": true,
   "cache_review_followup": {
     "command": [
-      "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+      "python",
       "test_execution_cache.py"
     ],
     "returncode": 0,
@@ -150,7 +150,7 @@
   "retune_review_followups": [
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_execution.py"
       ],
       "returncode": 0,
@@ -160,7 +160,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_execution_cache.py"
       ],
       "returncode": 0,
@@ -170,7 +170,7 @@
     },
     {
       "command": [
-        "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python",
+        "python",
         "test_execution_cli.py"
       ],
       "returncode": 0,

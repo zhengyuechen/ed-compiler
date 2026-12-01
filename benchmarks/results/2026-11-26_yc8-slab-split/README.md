@@ -35,4 +35,4 @@ Hot spots (average over the 3 timing-variant runs):
 
 Ring-band share 93.0%. The ratio for the left side of layer 6 is 1.50 in this job and 1.71 in 4716942. This ratio depends on the bandwidth measured by `copy_out` on the same layer; the expected gain for this layer is the least certain.
 
-Next step: the lookup-table experiment has been handed to Codex, to be implemented on ed-compiler branch `slab-lookup`, adding only an optional class and not changing the default.
+Next step: the lookup-table experiment is to be implemented on ed-compiler branch `slab-lookup`, adding only an optional class and not changing the default.

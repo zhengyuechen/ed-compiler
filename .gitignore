@@ -9,3 +9,8 @@ ci.json
 ci.log
 regression.json
 regression.log
+
+# private working material: ledger, job scripts with real paths, scratch, papers, full benchmark data, old history
+private/
+*.egg-info/
+uv.lock
