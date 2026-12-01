@@ -323,7 +323,7 @@ profile does establish that further plan-cache work targets a small part of this
 times are diagnostic and are not used as the baseline for the uninstrumented speed comparison.
 
 Evidence: [`dmrg384_baseline_profile.json`](dmrg384_baseline_profile.json), the
-[text profile](dmrg384_baseline_profile.txt), and the complete [`pstats` profile](dmrg384_baseline_profile.prof).
+[text profile](dmrg384_baseline_profile.txt) (the binary `pstats` dump is not included).
 
 ### Implemented path
 

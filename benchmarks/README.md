@@ -1,5 +1,12 @@
-# ED compiler general benchmarks
+# Benchmarks and reports
 
-[results/](private-link) collects historical runs on general ED performance, Hubbard, square lattice and one-dimensional chain, kernels, layout and GPU memory. [summary/](private-link) collects the original comprehensive reports, figures and PDFs. In the historical reports, `notes/`, `bench/` and `explore/` are still relative to the workspace's `ed-compiler/`.
+Timing records and method reports for ed-compiler, newest first in `results/`.
 
-Physics data and DMRG benchmarks directly related to the Kagome gap are in the [Kagome project](private-link). The four Kagome research lines share [one day report per day](private-link). Later runs choose their output directory by research question; archives of engine tests and of research data can be maintained separately.
+| Path | Contents |
+|---|---|
+| [`BENCHMARK.md`](BENCHMARK.md) | Summary: current best per workload, then one row per run, with its source file |
+| [`BENCHMARK_records.csv`](BENCHMARK_records.csv) | One row per measured number |
+| [`results/`](results) | One folder per report (`<date>_<topic>/README.md`), with the measurements it quotes |
+| [`summary/`](summary) | The first comparison reports (2026-11-21/22) |
+
+Paths in the tables are relative to this folder. A source marked `(internal)` is a development record that is not part of the repository; the number is kept, the file is not. Raw job logs (`.out`, `.log`) are not included either. In older reports `bench/` and `explore/` refer to the repository's own folders; scripts that are no longer in the repository are named for the record only.
