@@ -17,6 +17,8 @@ from fractions import Fraction as Fr
 import numpy as np
 import edc
 
+CACHE = True                    # switch for host-only comparisons
+
 S3 = math.sqrt(3)
 KINDS = {
     'square': dict(cart=np.array([[1.0, 0.0], [0.0, 1.0]]).T, basis=[(Fr(0), Fr(0))],
@@ -147,7 +149,7 @@ class LatticeCluster:
         return m
 
     # ---------------------------------------------------------- symmetry
-    def point_ops(self):
+    def _uncached_point_ops(self):
         """Point operations that map the cluster onto itself (and the lattice with its basis onto itself)."""
         ok = []
         for name, R in self.ops.items():
@@ -159,7 +161,7 @@ class LatticeCluster:
                     pass
         return ok
 
-    def point_perm(self, name):
+    def _uncached_point_perm(self, name):
         R = self.ops[name]
         perm = []
         for t in range(self.N):
@@ -187,7 +189,7 @@ class LatticeCluster:
         R = self.ops[name]
         return np.linalg.inv(R.astype(float)).T @ np.array(k, float)
 
-    def little_group(self, k):
+    def _uncached_little_group(self, k):
         out = []
         for name in self.point_ops():
             d = (self.act_k(name, k)-np.array(k))/(2*math.pi)
@@ -195,14 +197,14 @@ class LatticeCluster:
                 out.append(name)
         return sorted(out, key=lambda o: (o != 'E', o))
 
-    def _mul(self, a, b):
+    def _uncached__mul(self, a, b):
         P = self.ops[a] @ self.ops[b]
         for n, R in self.ops.items():
             if np.array_equal(R, P):
                 return n
         raise ValueError
 
-    def irrep_table(self, k, allowed=None):
+    def _uncached_irrep_table(self, k, allowed=None):
         """All one-dimensional irreps of the little group of k (or of its subgroup made of the `allowed` operations),
         as {name: {op: character}}; names 'X0', 'X1', ... with 'X0' the trivial irrep."""
         H = [o for o in self.little_group(k) if allowed is None or o in allowed]
@@ -246,6 +248,41 @@ class LatticeCluster:
         found.sort(key=lambda f: (any(abs(v-1) > 1e-9 for v in f[0]), [(-v.real, -v.imag) for v in f[0]]))
         return {f'X{i}': f[1] for i, f in enumerate(found)}
 
+    def _cached(self, key, make):
+        if not CACHE:
+            return make()
+        memo = self.__dict__.setdefault('_memo', {})
+        if key not in memo:
+            memo[key] = make()
+        return memo[key]
+
+    def point_ops(self):
+        return list(self._cached(('point_ops',), self._uncached_point_ops))
+
+    def point_perm(self, name):
+        def make():
+            try:
+                return True, tuple(self._uncached_point_perm(name))
+            except ValueError as e:
+                return False, e.args
+        ok, result = self._cached(('point_perm', name), make)
+        if not ok:
+            raise ValueError(*result)
+        return list(result)
+
+    def _mul(self, a, b):
+        return self._cached(('mul', a, b), lambda: self._uncached__mul(a, b))
+
+    def little_group(self, k):
+        key = ('little_group', tuple(float(v) for v in k))
+        return list(self._cached(key, lambda: self._uncached_little_group(k)))
+
+    def irrep_table(self, k, allowed=None):
+        allowed = None if allowed is None else tuple(allowed)
+        key = ('irrep_table', tuple(float(v) for v in k), allowed)
+        table = self._cached(key, lambda: self._uncached_irrep_table(k, allowed))
+        return {name: dict(chars) for name, chars in table.items()}
+
     def rotations(self):
         return ['E']+[o for o in self.ops if o.startswith('R')]
 
@@ -253,20 +290,21 @@ class LatticeCluster:
         table = self.irrep_table(k, allowed)[irrep]
         ops = ops if ops is not None else [o for o in self.little_group(k) if o in table]
         assert ops[0] == 'E'
-        perms, chars = [], []
-        for name in ops:
-            P = self.point_perm(name)
+        def translations():
+            rows = []
             for j in range(self.m):
                 for i in range(self.n1):
-                    perm = []
-                    for s in range(self.N):
-                        t = P[s]
-                        for _ in range(j):
-                            t = self.ty[t]
-                        for _ in range(i):
-                            t = self.tx[t]
-                        perm.append(t)
-                    perms.append(perm)
-                    chars.append(complex(table[name])*cmath.exp(-1j*(k[0]*i+k[1]*j)))
-        assert len({tuple(p) for p in perms}) == len(perms)
-        return perms, chars, ops
+                    p = np.arange(self.N)
+                    for _ in range(j): p = np.asarray(self.ty)[p]
+                    for _ in range(i): p = np.asarray(self.tx)[p]
+                    rows.append(p)
+            return np.asarray(rows)
+        def make_perms():
+            trans = self._cached(('translations',), translations)
+            perms = np.concatenate([trans[:, self.point_perm(name)] for name in ops])
+            assert len({tuple(p) for p in perms}) == len(perms)
+            return perms
+        perms = self._cached(('group_perms', tuple(ops)), make_perms).tolist()
+        chars = [complex(table[name])*cmath.exp(-1j*(k[0]*i+k[1]*j))
+                 for name in ops for j in range(self.m) for i in range(self.n1)]
+        return perms, chars, ops[:]

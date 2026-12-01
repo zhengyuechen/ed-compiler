@@ -1,0 +1,1 @@
+cd $E && $P $C/xi_states.py $E $O/yc8_xi3_$J.json $O/states_yc8_4707867/yc8_D120.pkl $O/states_yc8s_4708051/yc8_D240.pkl $O/states_yc8p_4708127/yc8_D360.pkl $O/states_yc8p3_4708582/yc8_D480.pkl $O/states_yc8p4_4708764/yc8_D640.pkl $O/states_yc8p4_4708764/yc8_D800.pkl sectors=0:0,1:0,0:2

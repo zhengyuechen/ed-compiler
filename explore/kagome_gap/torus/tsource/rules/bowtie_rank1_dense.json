@@ -1,0 +1,35 @@
+{
+  "name": "bowtie_rank1_dense",
+  "positions": [
+    [
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      2
+    ],
+    [
+      -1,
+      0,
+      1
+    ],
+    [
+      0,
+      -1,
+      2
+    ]
+  ],
+  "operator": {
+    "dense": "bowtie_rank1_dense.npz",
+    "key": "O"
+  },
+  "placements": "one"
+}

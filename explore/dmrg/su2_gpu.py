@@ -54,8 +54,28 @@ extern "C" __global__ void bgather(const i64* g, const i64* tg, const i64* ts, i
   if (add) *o += acc; else *o = acc;
 }
 '''
+_SRC4 = r'''
+typedef long long i64;
+extern "C" __global__ void bgather4(const i64* g, const int* tg, const int* tv, int ntiles, const double* W, const double* x, double* y, int add) {
+  int b = blockIdx.x; if (b >= ntiles) return;
+  const i64* r = g + 12*(i64)tg[b];
+  const i64 n2 = r[3], h = r[8], w = r[9], n1 = r[7];
+  const i64 v = (i64)tv[b] + threadIdx.y; if (v >= h*n2) return;
+  const i64 row = v / n2, s2 = v - row*n2;
+  const double* Wr = W + r[10] + s2*n1; const double* xs = x + r[4] + row*r[5]; const i64 sss = r[6];
+  double* o = y + r[0] + s2*r[2] + row*r[1];
+  for (i64 col = threadIdx.x; col < w; col += 32) {
+    double acc = 0.0;
+    for (i64 s1 = 0; s1 < n1; s1++) acc += Wr[s1] * xs[s1*sss + col];
+    if (add) o[col] += acc; else o[col] = acc;
+  }
+}
+'''
 TPB = 128
 _K = None
+_K4 = None
+RB4 = 8                                                                  # virtual rows (row, s2) per block of bgather4
+GATHER = os.environ.get('SU2_GATHER', 'v4')                             # v4 (default) or v1 (the first kernel, kept for comparison)
 
 
 def _kernel():
@@ -65,10 +85,22 @@ def _kernel():
     return _K
 
 
+def _kernel4():
+    """bgather4: a block of 32 x RB4 threads covers RB4 'virtual rows' (row, s2) of one group with s2 fastest (the slabs of one
+    row share their source rows in cache), one warp per virtual row, lanes striding over the columns; no division in the inner
+    loop and the same summation order as bgather, so the results are bitwise equal.  48-site torus D = 4000: sl
+    45.1 -> 40.2 ms, sr 44.8 -> 41.2 ms, stacked through-term gather 43.2 -> 31.9 ms, outputs bitwise equal."""
+    global _K4
+    if _K4 is None:
+        _K4 = cp.RawKernel(_SRC4, 'bgather4')
+    return _K4
+
+
 class Plan:
     """A list of block-pair gathers: group = (dst, ldd, dss, n2, src, lds, sss, n1, h, w, woff, 0).  Groups that write
     the same destination block (several source sectors of one target) go into successive waves: the first wave writes,
-    the later ones add, so no two threads of one launch write the same number."""
+    the later ones add, so no two threads of one launch write the same number.  add_zero: a group without sources (n1 = 0)
+    that writes zeros, for destination blocks no move covers when the destination buffer is shared scratch."""
     def __init__(self):
         self.g = []; self.W = []; self.nw = 0; self.seen = {}
 
@@ -79,16 +111,30 @@ class Plan:
         n2, n1 = Wm.shape; wave = self.seen.get(dst, 0); self.seen[dst] = wave + 1
         self.g.append((dst, ldd, dss, n2, src, lds, sss, n1, h, w, self.nw, wave)); self.W.append(Wm.ravel()); self.nw += Wm.size
 
+    def add_zero(self, dst, ldd, h, w):
+        if h <= 0 or w <= 0:
+            return
+        wave = self.seen.get(dst, 0); self.seen[dst] = wave + 1
+        self.g.append((dst, ldd, 0, 1, 0, 0, 0, 0, h, w, self.nw, wave))
+
     def upload(self):
         self.waves = []; self.wave_groups = []
         if not self.g:
             return self
-        G = np.array(self.g, dtype=np.int64); self.Wh = np.concatenate(self.W); self.dW = cp.asarray(self.Wh)
+        G = np.array(self.g, dtype=np.int64); self.Wh = np.concatenate(self.W) if self.W else np.zeros(1); self.dW = cp.asarray(self.Wh)
         self.wave_groups = [[tuple(int(v) for v in row) for row in G[G[:, 11] == wv]] for wv in range(int(G[:, 11].max()) + 1)]
         if EMULATE:
             return self
+        self.kind = GATHER
         for wv in range(int(G[:, 11].max()) + 1):
-            g = G[G[:, 11] == wv]; tot = g[:, 3]*g[:, 8]*g[:, 9]; cnt = (tot + TPB - 1)//TPB
+            g = G[G[:, 11] == wv]
+            if self.kind == 'v4':
+                nv = g[:, 8]*g[:, 3]; cnt = (nv + RB4 - 1)//RB4
+                tg = np.repeat(np.arange(len(g), dtype=np.int32), cnt); first = np.concatenate([[0], np.cumsum(cnt)[:-1]])
+                tv = ((np.arange(int(cnt.sum()), dtype=np.int64) - np.repeat(first, cnt))*RB4).astype(np.int32)
+                self.waves.append((cp.asarray(g.ravel()), cp.asarray(tg), cp.asarray(tv), len(tg)))
+                continue
+            tot = g[:, 3]*g[:, 8]*g[:, 9]; cnt = (tot + TPB - 1)//TPB
             tg = np.repeat(np.arange(len(g), dtype=np.int64), cnt); first = np.concatenate([[0], np.cumsum(cnt)[:-1]])
             ts = (np.arange(int(cnt.sum()), dtype=np.int64) - np.repeat(first, cnt))*TPB
             self.waves.append((cp.asarray(g.ravel()), cp.asarray(tg), cp.asarray(ts), len(tg)))
@@ -107,7 +153,9 @@ class Plan:
                             y[dst + s2*dss + R*ldd + Cc] = acc
             return
         for i, (dg, dtg, dts, n) in enumerate(self.waves):
-            if n:
+            if n and self.kind == 'v4':
+                _kernel4()((n,), (32, RB4), (dg, dtg, dts, np.int32(n), self.dW, x, y, np.int32(1 if (add or i) else 0)))
+            elif n:
                 _kernel()((n,), (TPB,), (dg, dtg, dts, np.int64(n), self.dW, x, y, np.int32(1 if (add or i) else 0)))
 
 
@@ -156,33 +204,39 @@ def _bytgt(ops):
     return d
 
 
-def build_SL(eng, r, L, entries):
+def build_SL(eng, r, L, entries, zero=False):
     """Stacks of column-slab moves in the M layout.  entries: {la2: [(t, la1, ops by target sector, coef)]} with
     coef(la1, q1, lb, la2, q2) -> float.  Row block (t, la1) of target la2 holds D_la1 rows; columns are those of M_la2.
-    Returns (plan, {la2: (offset, rows, [(t, la1, row offset)])}, size)."""
+    zero=True: the (row block, column block) pairs no move covers are written with zeros by the plan itself (for a stack
+    buffer that other code also uses as scratch).  Returns (plan, {la2: (offset, rows, [(t, la1, row offset)])}, size)."""
     ns = eng.m.sectors[r]; Dl, Dr = eng.D[r], eng.D[r+1]; plan = Plan(); index = {}; size = 0
     for la2, blocks in entries.items():
         rows = []; ro = 0
         for t, la1, ops, coef in blocks:
-            used = False
+            used = False; cov = set()
             for q2, lb in L.cols[la2]:
                 for q1, Ym in ops.get(q2, ()):
                     if (la1, q1, lb) in L.coff:
                         w = coef(la1, q1, lb, la2, q2)
                         if w:
                             plan.add(size + ro*L.C[la2] + L.coff[(la2, q2, lb)], L.C[la2], Dr[lb], L.Moff[la1] + L.coff[(la1, q1, lb)], L.C[la1], Dr[lb], Dl[la1], Dr[lb], w*Ym)
-                            used = True
+                            used = True; cov.add((q2, lb))
             if used:
+                if zero:
+                    for q2, lb in L.cols[la2]:
+                        if (q2, lb) not in cov:
+                            plan.add_zero(size + ro*L.C[la2] + L.coff[(la2, q2, lb)], L.C[la2], Dl[la1], ns[q2]*Dr[lb])
                 rows.append((t, la1, ro)); ro += Dl[la1]
         if rows:
             index[la2] = (size, ro, rows); size += ro*L.C[la2]
     return plan, index, size
 
 
-def build_SR(eng, r, L, entries):
+def build_SR(eng, r, L, entries, zero=False):
     """Stacks of row-slab moves in the U layout.  entries: {lb2: [(t, lb1, ops by target sector, coef)]} with
     coef(la, q1, lb1, q2, lb2) -> float.  Column block (t, lb1) of target lb2 holds D_lb1 columns; rows are those of
-    U_lb2.  Returns (plan, {lb2: (offset, columns, [(t, lb1, column offset)])}, size)."""
+    U_lb2.  zero=True: the (row block (la, q2), column block (t, lb1)) pairs no move covers are written with zeros by the plan.
+    Returns (plan, {lb2: (offset, columns, [(t, lb1, column offset)])}, size)."""
     ns = eng.m.sectors[r]; Dl, Dr = eng.D[r], eng.D[r+1]; plan = Plan(); index = {}; size = 0
     for lb2, blocks in entries.items():
         cand = []; co = 0
@@ -200,8 +254,14 @@ def build_SR(eng, r, L, entries):
             continue
         Wd = co
         for t, lb1, co, groups in cand:
+            cov = set()
             for la, q1, q2, w, Xm in groups:
                 plan.add(size + L.roff[(la, q2, lb2)]*Wd + co, ns[q2]*Wd, Wd, L.Uoff[lb1] + L.roff[(la, q1, lb1)]*Dr[lb1], ns[q1]*Dr[lb1], Dr[lb1], Dl[la], Dr[lb1], w*Xm)
+                cov.add((la, q2))
+            if zero:
+                for la, q2 in L.rows[lb2]:
+                    if (la, q2) not in cov:
+                        plan.add_zero(size + L.roff[(la, q2, lb2)]*Wd + co, Wd, Dl[la]*ns[q2], Dr[lb1])
         index[lb2] = (size, Wd, [(t, lb1, co) for t, lb1, co, _ in cand]); size += L.Rr[lb2]*Wd
     return plan, index, size
 
@@ -230,7 +290,8 @@ class Product:
                 for (la2, la1), O in eng.OL[r][t].items():
                     if Dl.get(la2, 0) and Dl.get(la1, 0):
                         entries.setdefault(la2, []).append((t, la1, Yt, cw))
-        self.sl, self.SLidx, SLsize = build_SL(eng, r, L, entries)
+        zero = getattr(self, 'zero_scratch', False)            # set by subclasses that reuse SL / SR as scratch
+        self.sl, self.SLidx, SLsize = build_SL(eng, r, L, entries, zero)
         for la2, (off, Wd, rows) in self.SLidx.items():
             self.GL[la2] = cp.asarray(np.hstack([eng.OL[r][t][(la2, la1)] for t, la1, _ in rows])); self.left.append((la2, Wd))
         self.SL = cp.zeros(max(1, SLsize))
@@ -242,7 +303,7 @@ class Product:
                 for (lb2, lb1), O in eng.OR[r+1][t].items():
                     if Dr.get(lb2, 0) and Dr.get(lb1, 0):
                         entries.setdefault(lb2, []).append((t, lb1, Xt, cw))
-        self.sr, self.SRidx, SRsize = build_SR(eng, r, L, entries)
+        self.sr, self.SRidx, SRsize = build_SR(eng, r, L, entries, zero)
         for lb2, (off, Wd, cols) in self.SRidx.items():
             self.GR[lb2] = cp.asarray(np.vstack([eng.OR[r+1][t][(lb2, lb1)].T for t, lb1, _ in cols])); self.right.append((lb2, Wd))
         self.SR = cp.zeros(max(1, SRsize))
@@ -355,10 +416,22 @@ def grow_right_dev(eng, r, prof=None):
 class SU2GPU(sd.SU2DMRG):
     """su2_dmrg with the layer solves on the device (version 0 of the (j, k) GPU line); moves and environments are
     those of the numpy reference."""
-    version = 'su2-gpu-v0'
+    version = 'su2-solve'
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k); self.prof = {}; self.peak = 0
+
+    def _svd(self, A):
+        """Thin SVD of a move on the device (cuSOLVER gesvd) when A has at least SU2_SVD_DEV_MIN entries (default 1e5; 0 or
+        EMULATE: always numpy).  48-site torus, D = 4000: the 32 largest matrices (~350 x 5e4) take ~1 s each in numpy and
+        0.05-0.07 s here with the transfers; singular values agree to 1.1e-14, kept subspaces to 5e-14."""
+        lim = float(os.environ.get('SU2_SVD_DEV_MIN', '1e5'))
+        if EMULATE or lim <= 0 or A.size < lim:
+            return np.linalg.svd(A, full_matrices=False)
+        t0 = time.perf_counter(); U, s, Vh = cp.linalg.svd(cp.asarray(A), full_matrices=False)
+        out = (cp.asnumpy(U), cp.asnumpy(s), cp.asnumpy(Vh)); del U, s, Vh
+        self.prof['svd'] = self.prof.get('svd', 0.0) + time.perf_counter() - t0
+        return out
 
     def solve(self, r, tol=1e-6, maxit=40):
         t00 = time.perf_counter(); H = Product(self, r, self.prof); n = H.n; L = H.lay
@@ -387,7 +460,7 @@ class SU2GPU(sd.SU2DMRG):
 
 class SU2GPU1(SU2GPU):
     """Version 1: the environments also grow on the device (host copies kept for the numpy moves)."""
-    version = 'su2-gpu-v1'
+    version = 'su2-env'
 
     def _grow_left(self, r):
         if not hasattr(self, 'prof'):

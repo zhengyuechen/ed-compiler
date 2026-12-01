@@ -1,0 +1,3 @@
+# step 2 (K = 1, free continuation; watched: lowest one-sided state, its image, N-type, its image).  Start: a spin flip on a ring near the centre applied to the K = 0 singlet (states/s4excite/x152_c12_K1p.npz);
+# watched or weighted states in this order: the start itself, then the stored states of the sector.  weights=0,0,0,0,0; D = 2400, two ladders + closings.
+$P $W/code/s4_orth_w.py $V 13 4 2400 $O/cen152_free_p_$J.json $W/states/s4excite/x152_c12_K1p.npz $W/states/s4excite/x152_c12_K1p.npz $ST/n152_K1_C_4704592_Sz1_K1_C0.npz $ST/mirror/n152_K1_C_4704592_Sz1_K1_C0_M.npz $ST/n152_K1_A_4704591_Sz1_K1_A0.npz $ST/mirror/n152_K1_A_4704591_Sz1_K1_A0_M.npz weights=0,0,0,0,0 maxit=40 ladders=2 close=12 save=$W/states/s4track name=cen152_free_p_$J

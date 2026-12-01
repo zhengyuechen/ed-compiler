@@ -34,5 +34,12 @@ assert good[2] < 1e-6 and abs(good[1]-E) < 1e-10, (good[2], good[1]-E)
 x = np.random.default_rng(0).standard_normal(2*e.dim if not e.real else e.dim); P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
 e.lib.vdot_re.restype = ctypes.c_double; d = {e.lib.vdot_re(P(x), P(x), ctypes.c_int64(x.size)).hex() for _ in range(40)}
 assert len(d) == 1, 'the dot product of the library is not reproducible'
+e._lanczos = dict(rec); A, B = np.array(rec['A']), np.array(rec['B']); m = len(A)
+_, U = eigh_tridiagonal(A, B[:m-1], select='i', select_range=(0, 1))
+joint = hs.lanczos(e, maxit=m, seed=rec['seed'], small=0, _coef=U, v0=rec.get('v0'))
+for j in range(2):
+    single = hs.lanczos(e, maxit=m, seed=rec['seed'], small=0, _coef=U[:, j], v0=rec.get('v0'))
+    assert joint[j].tobytes() == single.tobytes(), f'joint CPU replay differs in column {j}'
+assert e._lanczos is not None and e._lanczos['A'] is rec['A'], 'replay overwrote the run record'
 print(f'test_replay: {it} steps, copy of the highest level present; replay with other rounding: residual {bad[2]:.1e} without the check, '
       f'{good[2]:.1e} with it (energy error {good[1]-E:+.1e}); library dot product reproducible: ok')

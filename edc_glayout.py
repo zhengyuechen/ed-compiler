@@ -24,15 +24,31 @@ basis is its own (rows are ordered as the home layout), so vectors cannot be exc
 The fold has three forms (`fold=`): 'table' as above; 'fly' (GPU) computes the entry of a row in the kernel, so the fold
 tables go; 'scatter' (GPU) adds every entry to its row with atomic additions, class by class, so both buffers shrink to
 one class.  `expand='fly'` (GPU, with fold='scatter') stores no table per entry at all: the row and the code of every
-entry of a class are computed in the kernel (representative search, then a rank in a bitmap of the representatives)
-and used for the expansion and the fold of that class.  On a GPU the engine takes the fastest combination that fits in
+entry are computed in the kernel (representative search, then a rank in a bitmap of the representatives) and used for
+the expansion and the fold; a class is handled in pieces of whole columns of at most `buffer_entries` entries, so
+beside the two vectors of a product the device holds about a third of a byte per row and buffers of a fixed size.  On a GPU the engine takes the fastest combination that fits in
 the free device memory beside `reserve_vectors` vectors.  With the scatter fold a product is not bit-reproducible (the
 order of the atomic additions varies), so a replayed Lanczos run can differ from the run;
-edc_hubbard_sym.ground_state_vector checks the residual of the replayed vector and repairs it.  Limits: double precision; one device; fields are not written; one vector per pass; M-th roots of unity with
-M <= 256 as characters; layouts of fewer than 2^32 entries.
+edc_hubbard_sym.ground_state_vector checks the residual of the replayed vector and repairs it.
+`precision='fp32'`: vectors and buffers in single precision (half the device memory of both), every sum and every phase
+in double.  The Ritz values of a Lanczos run are then good to about 1e-8; `rayleigh(x)` gives the energy of a vector
+with all sums in double and without a second vector, 1e-12 for the Ritz vector of such a run.
+`real_form=True`: a complex block in its real form.  The Hamiltonian is real, so complex conjugation K maps the block of
+a character chi onto that of chi^*; if a lattice operation f brings it back (chi(f^-1 g f) = chi(g)^*, chi(f^2) = 1), the
+vectors with psi(f s) = conj psi(s) form a real space that H maps onto itself and on which it has the levels of the
+block.  The group is doubled by the antiunitary elements K f g, so the engine holds half as many (complex) rows and
+every layout half as many entries: half the memory and half the work.  `dim` is then the number of rows, `levels` the
+number of levels of the block (2 dim - selfconjugate), `antiunitary` says whether the block has such an f (if not, the
+option changes nothing).  The product is real-linear only: vectors are combined with real coefficients (Lanczos does),
+start vectors go through `project`, and solvers that mix vectors with complex coefficients must not be used.
+Limits: one device; fields are not written; one vector per pass; M-th roots of unity with
+M <= 256 as characters; with stored tables fewer than 2^32 rows and fewer than 2^32 entries per layout (expand='fly' has
+neither limit: its row numbers take 64 bits where needed).
 
 Measured (one H100, kagome 36 sites (2,2),(-2,4)): 3 to 10 times the on-the-fly product of SubEngine, equal to
 its stored connectivity where that fits whole, with a fifth of the memory.
+Single precision: a third less device memory with tables, half without, products 8 to 11 % faster; a block of
+6.4e9 states (chain of 42 sites) runs on one 80 GB card.
 """
 import time, math, ctypes
 import numpy as np
@@ -40,34 +56,86 @@ import edc
 
 CUDA = r'''
 #include <cupy/complex.cuh>
-typedef TYPE T;
+typedef TYPE T;                 // storage of the vectors and of the buffers
+typedef ACC_T TA;               // every sum and every table of phases: double precision
+typedef ROW_T RW;               // row numbers per entry: 32 bits; 64 with expand=fly on blocks of 2^32 rows or more
+#if REALBLOCK
+static __device__ __forceinline__ TA up(T z) { return (TA)z; }
+static __device__ __forceinline__ T dn(TA z) { return (T)z; }
+static __device__ __forceinline__ double redot(TA a, TA b) { return a * b; }
+#else
+static __device__ __forceinline__ TA up(T z) { return TA((double)z.real(), (double)z.imag()); }
+static __device__ __forceinline__ T dn(TA z) { return T((STORE_R)z.real(), (STORE_R)z.imag()); }
+static __device__ __forceinline__ double redot(TA a, TA b) { return a.real() * b.real() + a.imag() * b.imag(); }
+#endif
 extern "C" __global__ void pair(const T* X, T* Y, const unsigned int* W, const int* OFF, const int* IDX,
         const unsigned int* MASK, const double* JXY, const double* JZ, int nb, int M, long long n, int w, double dsum) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     long long r = i / M; int col = (int)(i - r * M);
-    unsigned int wd = W[r], lom = (1u << w) - 1u; T acc = 0.0; double d = dsum;
+    unsigned int wd = W[r], lom = (1u << w) - 1u; TA acc = 0.0; double d = dsum;
     for (int b = 0; b < nb; b++) {
         unsigned int m = MASK[b], t = wd & m;
-        if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom]; acc += JXY[b] * X[rr * M + col]; }
+        if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom]; acc += JXY[b] * up(X[rr * M + col]); }
     }
-    Y[i] = d * X[i] + 0.5 * acc;
+    Y[i] = dn(d * up(X[i]) + 0.5 * acc);
 }
-extern "C" __global__ void expand(const T* x, T* X, const unsigned int* P, const CODE_T* PC, const T* TE, long long n, long long dim) {
+// the same sum, not stored: S[i] = weight of the column * Re(conj(X[i]) (H_q X)[i]) in double precision, the entries X
+// expanded here from the vector (not rounded to the storage type).  The sum of S over the entries of all layouts is
+// <x|H|x> (the scatter form of the fold, read as a scalar product), so the energy of a vector needs no second vector.
+static __device__ __forceinline__ TA entry(const T* x, const RW* P, const CODE_T* PC, const TA* TE, const unsigned char* CJ, long long e, long long dim) {
+    unsigned long long j = P[e]; if (j >= (unsigned long long)dim) return TA(0.0);
+    TA v = up(x[j]);
+#if ANTIU
+    if (CJ[PC[e]] & 1) v = conj(v);
+#endif
+    return TE[PC[e]] * v;
+}
+extern "C" __global__ void pairdot(const T* x, const RW* P, const CODE_T* PC, const TA* TE, const unsigned char* CJ, long long dim, double* S, const unsigned int* W,
+        const int* OFF, const int* IDX, const unsigned int* MASK, const double* JXY, const double* JZ, const double* CW, int nb, int M, long long n, int w,
+        double dsum) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
-    long long j = P[i];
-    if (j < dim) X[i] = TE[PC[i]] * x[j]; else X[i] = 0.0;
+    long long r = i / M; int col = (int)(i - r * M);
+    unsigned int wd = W[r], lom = (1u << w) - 1u; TA acc = 0.0; double d = dsum;
+    for (int b = 0; b < nb; b++) {
+        unsigned int m = MASK[b], t = wd & m;
+        if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom];
+                           acc += JXY[b] * entry(x, P, PC, TE, CJ, rr * M + col, dim); }
+    }
+    TA xi = entry(x, P, PC, TE, CJ, i, dim);
+    S[i] = CW[col] * redot(xi, d * xi + 0.5 * acc);
 }
-extern "C" __global__ void fold(const T* Y, T* y, const unsigned int* F, const CODE_T* FC, const T* TF, long long n) {
+// ANTIU: the group of the block has antiunitary elements (complex conjugation times a lattice operation: a complex block
+// in its real form).  CJ[code]: bit 0 = the entry is reached through such an element, so the amplitude is conjugated;
+// bit 1 = the row's orbit is mapped onto itself by one, so the row holds one real number (its phase is in the tables).
+extern "C" __global__ void expand(const T* x, T* X, const RW* P, const CODE_T* PC, const TA* TE, long long n, long long dim, const unsigned char* CJ) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
+    unsigned long long j = P[i];                             // all ones: no row
+    if (j >= (unsigned long long)dim) { X[i] = dn(TA(0.0)); return; }
+    TA v = up(x[j]);
+#if ANTIU
+    if (CJ[PC[i]] & 1) v = conj(v);
+#endif
+    X[i] = dn(TE[PC[i]] * v);
+}
+extern "C" __global__ void fold(const T* Y, T* y, const unsigned int* F, const CODE_T* FC, const TA* TF, long long n, const unsigned char* CJ) {
     long long r = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (r >= n) return;
-    y[r] += TF[FC[r]] * Y[F[r]];
+    TA v = up(Y[F[r]]);
+#if ANTIU
+    unsigned char cj = CJ[FC[r]]; if (cj & 1) v = conj(v);
+#endif
+    v = TF[FC[r]] * v;
+#if ANTIU
+    if (cj & 2) v = TA(v.real(), 0.0);
+#endif
+    y[r] = dn(up(y[r]) + v);
 }
 // rows and codes of the entries of one class without a stored table: the representative of the state's orbit is the
 // smallest home entry among its images (one per pair of the home orbit, more where the spectator has a stabiliser);
 // its row is a rank in the bitmap of the representatives
-extern "C" __global__ void canon(unsigned int* P, CODE_T* PC, const unsigned int* W, const unsigned int* COLSQ, int M_, long long n,
+extern "C" __global__ void canon(RW* P, CODE_T* PC, const unsigned int* W, const unsigned int* COLSQ, int M_, long long n,
         const int* WTT, const int* SRC, const int* MCODE, const int* KELH, const int* COLH, const int* STABNH, const int* STROWH, const int* STABLH,
-        const long long* BASEH, const long long* MCH, const int* OFFT, const int* IDX, const unsigned long long* BITS, const unsigned int* RANK,
-        const unsigned short* SG, const int* SIDX, const int* PAR) {
+        const long long* BASEH, const long long* MCH, const int* OFFT, const int* IDX, const unsigned long long* BITS, const RW* RANK,
+        const unsigned long long* SB, const RW* XR, const int* XS, long long nx, const int* PAR, const int* AN) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     const int p = PAR[0], w = PAR[1], nf = PAR[2], nup = PAR[3], M = PAR[4], tH = PAR[6], smax = PAR[7], ns = p - 2;
     const int* H = PAR + 8; const int* Q = PAR + 24; const int* DH = PAR + 40;
@@ -85,8 +153,9 @@ extern "C" __global__ void canon(unsigned int* P, CODE_T* PC, const unsigned int
         for (int t = 0; t < p; t++) v[t] = (unsigned int)WTT[((long long)g0 * p + t) * NW + u[SRC[g0 * p + t]]] ^ fl;
         s = 0; for (int j = 0; j < ns; j++) s |= v[H[2 + j]] << (j * w);
         int q2 = nup - __popc(s); long long mc = MCH[q2], base = BASEH[q2] + COLH[s]; const int* off = OFFT + (long long)q2 * NW;
-        long long e = base + ((long long)off[v[H[1]]] + IDX[v[H[0]]]) * mc; int code = (MCODE[d] + MCODE[kel]) % M;
-        if (e < best) { best = e; bcode = code; }
+        long long e = base + ((long long)off[v[H[1]]] + IDX[v[H[0]]]) * mc;
+        int an = AN[d], code = (MCODE[d] + (an ? M - MCODE[kel] : MCODE[kel])) % M; an ^= AN[kel];     // an element after an antiunitary one: conjugate phase
+        if (e < best) { best = e; bcode = code + M * an; }
         int nst = STABNH[s];
         if (nst > 1) {
             const int* sl = STABLH + (long long)STROWH[s] * smax;
@@ -94,23 +163,34 @@ extern "C" __global__ void canon(unsigned int* P, CODE_T* PC, const unsigned int
                 int h = sl[k]; g0 = h / nf; fl = (h % nf) ? wm : 0u;
                 for (int t = 0; t < p; t++) vv[t] = (unsigned int)WTT[((long long)g0 * p + t) * NW + v[SRC[g0 * p + t]]] ^ fl;
                 long long e2 = base + ((long long)off[vv[H[1]]] + IDX[vv[H[0]]]) * mc;
-                if (e2 < best) { best = e2; bcode = (code + MCODE[h]) % M; }
+                if (e2 < best) { best = e2; bcode = (code + (an ? M - MCODE[h] : MCODE[h])) % M + M * (an ^ AN[h]); }
             }
         }
     }
     unsigned long long word = BITS[best >> 6]; int bit = (int)(best & 63);
-    if (!((word >> bit) & 1ull)) { P[i] = 0xFFFFFFFFu; PC[i] = 0; return; }
-    unsigned int row = RANK[best >> 6] + (unsigned int)__popcll(word & ((1ull << bit) - 1ull));
-    P[i] = row; PC[i] = (CODE_T)(bcode + M * SIDX[SG[row]]);
+    if (!((word >> bit) & 1ull)) { P[i] = (RW)(-1); PC[i] = 0; return; }
+    RW row = RANK[best >> 6] + (RW)__popcll(word & ((1ull << bit) - 1ull));
+    int sidx = 0;                                           // rows with a stabiliser are rare: a bit per row, then a sorted list
+    if ((SB[row >> 6] >> (row & 63)) & 1ull) {
+        long long lo = 0, hi = nx - 1;
+        while (lo < hi) { long long mid = (lo + hi) >> 1; if (XR[mid] < row) lo = mid + 1; else hi = mid; }
+        sidx = XS[lo];
+    }
+    P[i] = row; PC[i] = (CODE_T)(bcode + (M << ANTIU) * sidx);
 }
 // the fold from the layout side, class by class: every entry adds its value to its row.  Several entries reach the
 // same row (one per pair of the orbit, more where the spectator word has a stabiliser), hence atomic additions; the
 // weight is sqrt(stabiliser of the row) / (stabiliser of the spectator word in K), with the conjugate phase.
-extern "C" __global__ void scatter(const T* Yc, T* y, const unsigned int* P, const CODE_T* PC, const T* TE, const double* CW,
-        int M, long long n, long long dim) {
+extern "C" __global__ void scatter(const T* Yc, T* y, const RW* P, const CODE_T* PC, const TA* TE, const double* CW,
+        int M, long long n, long long dim, const unsigned char* CJ) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
-    long long j = P[i]; if (j >= dim) return;
-    T v = (CONJ(TE[PC[i]]) * Yc[i]) * CW[i % M];
+    unsigned long long j = P[i]; if (j >= (unsigned long long)dim) return;
+    TA v = CONJ(TE[PC[i]]) * up(Yc[i]);
+#if ANTIU
+    unsigned char cj = CJ[PC[i]]; if (cj & 1) v = conj(v);
+    if (cj & 2) v = TA(v.real(), 0.0);
+#endif
+    v = v * CW[i % M];
     ATOMIC_ADD(y + j, v);
 }
 // the fold without a table: the row's state from its home entry, the operation d, the spectator brought to its
@@ -118,7 +198,7 @@ extern "C" __global__ void scatter(const T* Yc, T* y, const unsigned int* P, con
 extern "C" __global__ void foldfly(const T* Y, T* y, const unsigned int* CE, const unsigned short* SG, long long n,
         const long long* HBASE, const long long* HMC, const unsigned int* WCAT, const long long* WOFF, const unsigned int* HCOLS, const long long* HCOFF,
         const int* WTT, const int* SRC, const int* KEL, const int* COL, const long long* BASE, const long long* MC,
-        const int* OFFT, const int* IDX, const int* MCODE, const T* PH, const int* PAR) {
+        const int* OFFT, const int* IDX, const int* MCODE, const TA* PH, const int* PAR, const int* AN, const TA* PH2) {
     long long r = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (r >= n) return;
     const int p = PAR[0], w = PAR[1], nf = PAR[2], nup = PAR[3], M = PAR[4], P2 = PAR[5], d = PAR[6], ns = p - 2;
     const int* H = PAR + 8; const int* Q = PAR + 24;
@@ -137,7 +217,18 @@ extern "C" __global__ void foldfly(const T* Y, T* y, const unsigned int* CE, con
     s = 0; for (int j = 0; j < ns; j++) s |= a[Q[2 + j]] << (j * w);
     int q2 = nup - __popc(s);
     long long f = BASE[q2] + ((long long)OFFT[(long long)q2 * NW + a[Q[1]]] + IDX[a[Q[0]]]) * MC[q2] + COL[s];
-    y[r] += (PH[(MCODE[d] + MCODE[kel]) % M] * Y[f]) * rsqrt((double)SG[r]);
+    int an = AN[d], code = (MCODE[d] + (an ? M - MCODE[kel] : MCODE[kel])) % M; an ^= AN[kel];
+    TA v = up(Y[f]);
+#if ANTIU
+    if (an) v = conj(v);
+    v = PH[code] * v;
+    unsigned int sg = SG[r], scd = sg >> 10;                 // packed: size of the stabiliser, and 1 + phase code of a self-conjugate row
+    if (scd) { v = conj(PH2[scd - 1]) * v; v = TA(v.real(), 0.0); }
+    v = v * rsqrt((double)(sg & 1023u));
+#else
+    v = (PH[code] * v) * rsqrt((double)SG[r]);
+#endif
+    y[r] = dn(up(y[r]) + v);
 }
 '''
 
@@ -145,13 +236,32 @@ CSRC = r'''
 #include <stdint.h>
 #include <math.h>
 #include <complex.h>
-typedef TYPE T;
+typedef TYPE T;                 /* storage of the vectors and of the buffers */
+typedef ACC_T TA;               /* sums and tables of phases: double precision */
+#if REALBLOCK
+#define REDOT(a, b) ((a) * (b))
+#else
+#define REDOT(a, b) (creal(a) * creal(b) + cimag(a) * cimag(b))
+#endif
 void pair(const T* X, T* Y, const uint32_t* W, const int32_t* OFF, const int32_t* IDX, const uint32_t* MASK,
           const double* JXY, const double* JZ, int nb, int64_t M, int64_t nrow, int w, double dsum) {
     const uint32_t lom = (1u << w) - 1u;
     #pragma omp parallel for schedule(static)
     for (int64_t r = 0; r < nrow; r++) {
         uint32_t wd = W[r]; double d = dsum; T* y = Y + r * M; const T* x = X + r * M;
+#if !SAMEPREC
+        const T* xs[nb + 1]; double c2[nb + 1]; int k = 0;      /* single-precision storage: the sum of an entry in double */
+        for (int b = 0; b < nb; b++) {
+            uint32_t m = MASK[b], t = wd & m;
+            if (t && t != m) { d -= 0.5 * JZ[b]; uint32_t v = wd ^ m; xs[k] = X + ((int64_t)OFF[v >> w] + IDX[v & lom]) * M; c2[k++] = 0.5 * JXY[b]; }
+        }
+        for (int64_t c = 0; c < M; c++) {
+            TA acc = d * (TA)x[c];
+            for (int j = 0; j < k; j++) acc += c2[j] * (TA)xs[j][c];
+            y[c] = (T)acc;
+        }
+        continue;
+#endif
         for (int64_t c = 0; c < M; c++) y[c] = 0;
         for (int b = 0; b < nb; b++) {
             uint32_t m = MASK[b], t = wd & m;
@@ -163,23 +273,66 @@ void pair(const T* X, T* Y, const uint32_t* W, const int32_t* OFF, const int32_t
         for (int64_t c = 0; c < M; c++) y[c] += d * x[c];
     }
 }
-void expand(const T* x, T* X, const uint32_t* P, const CODE_T* PC, const T* TE, int64_t n, int64_t dim) {
-    #pragma omp parallel for schedule(static)
-    for (int64_t i = 0; i < n; i++) { int64_t j = P[i]; if (j < dim) X[i] = TE[PC[i]] * x[j]; else X[i] = 0; }
+#if ANTIU
+#define ENTRY(e) ((int64_t)P[e] < dim ? TE[PC[e]] * ((CJ[PC[e]] & 1) ? conj((TA)x[P[e]]) : (TA)x[P[e]]) : (TA)0)
+#else
+#define ENTRY(e) ((int64_t)P[e] < dim ? TE[PC[e]] * (TA)x[P[e]] : (TA)0)
+#endif
+double pairdot(const T* x, const uint32_t* P, const CODE_T* PC, const TA* TE, const uint8_t* CJ, int64_t dim, const uint32_t* W, const int32_t* OFF, const int32_t* IDX,
+               const uint32_t* MASK, const double* JXY, const double* JZ, const double* CW, int nb, int64_t M, int64_t nrow, int w, double dsum) {
+    /* sum over the class of weight * Re(conj(X) (H_q X)), the entries X expanded here from the vector, all in double */
+    const uint32_t lom = (1u << w) - 1u; double E = 0.0;
+    #pragma omp parallel for schedule(static) reduction(+:E)
+    for (int64_t r = 0; r < nrow; r++) {
+        uint32_t wd = W[r]; double d = dsum, e = 0.0; int64_t rs[nb + 1]; double c2[nb + 1]; int k = 0;
+        for (int b = 0; b < nb; b++) {
+            uint32_t m = MASK[b], t = wd & m;
+            if (t && t != m) { d -= 0.5 * JZ[b]; uint32_t v = wd ^ m; rs[k] = ((int64_t)OFF[v >> w] + IDX[v & lom]) * M; c2[k++] = 0.5 * JXY[b]; }
+        }
+        for (int64_t c = 0; c < M; c++) {
+            TA xi = ENTRY(r * M + c), acc = d * xi;
+            for (int j = 0; j < k; j++) acc += c2[j] * ENTRY(rs[j] + c);
+            e += CW[c] * REDOT(xi, acc);
+        }
+        E += e;
+    }
+    return E;
 }
-void fold(const T* Y, T* y, const uint32_t* F, const CODE_T* FC, const T* TF, int64_t n) {
+void expand(const T* x, T* X, const uint32_t* P, const CODE_T* PC, const TA* TE, int64_t n, int64_t dim, const uint8_t* CJ) {
     #pragma omp parallel for schedule(static)
-    for (int64_t r = 0; r < n; r++) y[r] += TF[FC[r]] * Y[F[r]];
+    for (int64_t i = 0; i < n; i++) {
+        int64_t j = P[i]; if (j >= dim) { X[i] = 0; continue; }
+        TA v = (TA)x[j];
+#if ANTIU
+        if (CJ[PC[i]] & 1) v = conj(v);
+#endif
+        X[i] = (T)(TE[PC[i]] * v);
+    }
+}
+void fold(const T* Y, T* y, const uint32_t* F, const CODE_T* FC, const TA* TF, int64_t n, const uint8_t* CJ) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t r = 0; r < n; r++) {
+        TA v = (TA)Y[F[r]];
+#if ANTIU
+        uint8_t cj = CJ[FC[r]]; if (cj & 1) v = conj(v);
+#endif
+        v = TF[FC[r]] * v;
+#if ANTIU
+        if (cj & 2) v = creal(v);
+#endif
+        y[r] = (T)((TA)y[r] + v);
+    }
 }
 '''
 
 
 def candidate_parts(cl, max_spectator_bits=24):
     """Partitions of the sites into parts of equal size: the basis sublattices times classes of cells (one class, the
-    three classes of (x + y) or (x - y) mod 3, the four classes of a 2 x 2 cell).  Fewest parts first; at least three."""
+    three classes of (x + y) or (x - y) mod 3, the four classes of a 2 x 2 cell, the four classes of x or y mod 4 for
+    chains and ladders).  Fewest parts first; at least three."""
     N = cl.N; nb = getattr(cl, 'nb', 1)
     pos = [cl.where(t) if hasattr(cl, 'where') else (0,)+tuple(cl.coord[t]) for t in range(N)]
-    fns = [lambda x, y: 0, lambda x, y: (x+y) % 3, lambda x, y: (x+2*y) % 3, lambda x, y: (x % 2)+2*(y % 2)]
+    fns = [lambda x, y: 0, lambda x, y: (x+y) % 3, lambda x, y: (x+2*y) % 3, lambda x, y: (x % 2)+2*(y % 2), lambda x, y: x % 4, lambda x, y: y % 4]
     out = []
     for f in fns:
         keys = sorted({(s, f(x, y)) for s, x, y in pos}); parts = [[t for t in range(N) if (pos[t][0], f(pos[t][1], pos[t][2])) == key] for key in keys]
@@ -194,13 +347,56 @@ def valid_parts(parts, perms):
     return all(len({part_of[p[t]] for t in q}) == 1 for p in perms for q in parts)
 
 
+def model_invariant(model, perm, tol=1e-12):
+    """True if the site permutation perm maps every two-site coupling of the model onto an equal coupling (and the fields
+    onto equal fields).  A check per bond: sums over orbits can agree for a model that the permutation does not keep."""
+    b = {(min(i, j), max(i, j)): (float(jxy), float(jz)) for (i, j), (jxy, jz) in model.bonds.items() if jxy or jz}
+    for (i, j), (jxy, jz) in b.items():
+        t = b.get((min(int(perm[i]), int(perm[j])), max(int(perm[i]), int(perm[j]))))
+        if t is None or abs(t[0]-jxy) > tol*max(1.0, abs(jxy)) or abs(t[1]-jz) > tol*max(1.0, abs(jz)):
+            return False
+    h = np.asarray(model.h, float)
+    return not h.any() or np.allclose(h[np.asarray(perm, np.int64)], h, atol=tol)
+
+
+def conjugating_operation(cl, perms, chars, model=None):
+    """A point operation f of the cluster with chi(f^-1 g f) = chi(g)^* for every g of the block's group and chi(f^2) = 1
+    (None if there is none, or if the character is real).  With a model, only operations that keep the model are taken
+    (2026-11-29: on breathing kagome the inversion, not a symmetry, was taken and every complex block came out wrong).
+    The Hamiltonian is real, so complex conjugation K maps the
+    block of chi onto the block of chi^*; with such an f, T = K f maps the block onto itself and T^2 = 1, and the
+    vectors with T psi = psi (psi(f s) = conj psi(s)) form a real space on which H has the levels of the block."""
+    if max(abs(complex(c).imag) for c in chars) < 1e-12 or not (hasattr(cl, 'point_ops') and hasattr(cl, 'point_perm')):
+        return None
+    index = {tuple(int(v) for v in p): complex(c) for p, c in zip(perms, chars)}; N = len(perms[0])
+    for name in cl.point_ops():
+        try:
+            F = [int(v) for v in cl.point_perm(name)]
+        except Exception:
+            continue
+        if model is not None and not model_invariant(model, F):
+            continue
+        Fi = [0]*N
+        for a, b in enumerate(F):
+            Fi[b] = a
+        if all(abs(index.get(tuple(Fi[int(p[F[t]])] for t in range(N)), 9.0)-np.conj(complex(c))) < 1e-9 for p, c in zip(perms, chars)) \
+                and abs(index.get(tuple(F[F[t]] for t in range(N)), 9.0)-1) < 1e-9:
+            return name
+    return None
+
+
 class _Lay:
     pass
 
 
 class LayoutEngine:
-    def __init__(self, model, nup, cl, k, irrep, flip=0, device='cpu', point_ops=None, parts=None, chunk=None, log=None, dry=False, fold=None, reserve_vectors=4, expand=None):
+    def __init__(self, model, nup, cl, k, irrep, flip=0, device='cpu', point_ops=None, parts=None, chunk=None, log=None, dry=False, fold=None, reserve_vectors=4, expand=None, buffer_entries=1 << 27,
+                 precision='fp64', rows64=None, real_form=False, canon='batched'):
         t0 = time.perf_counter(); log = log or (lambda *a: None); self._log = log
+        if canon not in ('batched', 'loop'):
+            raise ValueError("canon must be 'batched' or 'loop'")
+        self.canon = canon
+        assert precision in ('fp64', 'fp32'); self.fp32 = precision == 'fp32'; self.precision = precision
         N = model.n; assert flip in (0, 1, -1) and (flip == 0 or 2*nup == N)
         assert not np.any(model.h), 'layout engine: fields are not written'
         if point_ops is None:
@@ -210,7 +406,19 @@ class LayoutEngine:
         else:
             import edc_lattice as el
             perms, chars, ops = cl.group(k, irrep, [o for o in cl.little_group(k) if o in el.IRREPS[irrep] and o in point_ops])
+        # real form of a complex block: the group is doubled by f (a lattice operation that conjugates the character) taken
+        # together with complex conjugation; psi(f g s) = chi(g) conj(psi(s)), so half the orbits carry the vector
+        anti0 = np.zeros(len(perms), np.int64); self.antiunitary = False; self.conjugating = None
+        if real_form:
+            fname = conjugating_operation(cl, perms, chars, model)
+            if fname is not None and 2*len(perms)*(2 if flip else 1) < 1024:
+                F = cl.point_perm(fname); n0 = len(perms)
+                perms = [list(q) for q in perms] + [[F[q[t]] for t in range(N)] for q in perms]
+                chars = [complex(c) for c in chars] + [np.conj(complex(c)) for c in chars]
+                anti0 = np.concatenate([anti0, np.ones(n0, np.int64)]); self.antiunitary = True; self.conjugating = fname
         perms = np.array(perms, np.int64); chars = np.array(chars, complex); ng0 = len(perms)
+        bad = next((t for t, q in enumerate(perms) if not model_invariant(model, q)), None)
+        assert bad is None, f'the model is not invariant under element {bad} of the group of this block (check point_ops)'
         assert (perms[0] == np.arange(N)).all()
         if parts is None:
             parts = next((q for q in candidate_parts(cl) if valid_parts(q, perms)), None)
@@ -219,7 +427,7 @@ class LayoutEngine:
         else:
             assert valid_parts(parts, perms), 'the group does not permute these parts'
         p, w = len(parts), len(parts[0]); self.p, self.w, self.N, self.nup, self.flip = p, w, N, nup, flip
-        self.device = device; self.reserve_vectors = reserve_vectors
+        self.device = device; self.reserve_vectors = reserve_vectors; self.buffer_entries = int(buffer_entries)
         self.expand = expand or 'table'; self.fold = fold or ('scatter' if self.expand == 'fly' else 'table')
         self._auto = fold is None and expand is None and device == 'gpu'
         assert self.expand in ('table', 'fly') and not (self.expand == 'fly' and (device != 'gpu' or self.fold != 'scatter')), 'expand=fly: GPU, fold=scatter'
@@ -236,8 +444,15 @@ class LayoutEngine:
         assert M is not None, 'characters are not roots of unity of order <= 256'
         self.Mroot = M; mcode = np.round(np.angle(ch)/(2*np.pi)*M).astype(np.int64) % M
         assert np.abs(np.exp(2j*np.pi*mcode/M)-ch).max() < 1e-8
-        self.real = M <= 2; self.dtype = np.float64 if self.real else np.complex128
-        PH = np.exp(2j*np.pi*np.arange(M)/M); self._PH = (PH.real.copy() if self.real else PH).astype(self.dtype)
+        # psi(s) = w^e(g) (psi(g s))^(a(g)) with w = exp(2 pi i / M), a = 1 for an antiunitary element (then the amplitude is
+        # conjugated); e = code of the character for the unitary elements, minus it for the others.  Along a chain of
+        # elements the codes add, with the sign flipped after an antiunitary one.
+        anti = np.array([anti0[g//nf] for g in range(nG)], np.int64); mcode = np.where(anti == 1, (-mcode) % M, mcode)
+        assert not self.antiunitary or M <= 62, 'real form: characters of order <= 62'
+        self._anti = anti; self.anti = xp.asarray(anti); self._MP = M*(2 if self.antiunitary else 1)   # phase codes: index + M * conjugated
+        self.real = M <= 2; self._adtype = np.float64 if self.real else np.complex128      # sums and phase tables: always double
+        self.dtype = self._adtype if not self.fp32 else (np.float32 if self.real else np.complex64)   # vectors and buffers
+        PH = np.exp(2j*np.pi*np.arange(M)/M); self._PH = (PH.real.copy() if self.real else PH).astype(self._adtype)
         self._mcode = mcode; self.mcode = xp.asarray(mcode)
         part_of = np.zeros(N, np.int64); bit_of = np.zeros(N, np.int64)
         for s, q in enumerate(parts):
@@ -297,18 +512,25 @@ class LayoutEngine:
         E0 = H.nexp; chunk = self.chunk
         if self._auto:                                           # what fits on the device decides how much is stored
             xp.get_default_memory_pool().free_all_blocks(); self.expand, self.fold = self._choose_mode()
+        assert self.expand == 'fly' or all(self._tables(q).nexp < 2**32 for q in self._bs), 'a layout with more than 2^32 entries: expand=fly (GPU)'
         if self.expand == 'fly':                                 # no table per entry: a bitmap of the representatives and its ranks
-            bits, rank, sgl = [], [], []; dim = 0; ch = max(64, (chunk//64)*64); sh = xp.arange(64, dtype=np.uint64)
+            bits, rank, xr, xc = [], [], [], []; dim = 0; ch = max(64, (chunk//64)*64); sh = xp.arange(64, dtype=np.uint64)
             for a in range(0, E0, ch):
                 e = xp.arange(a, min(a+ch, E0), dtype=np.int64); m, code, cnt, bad = self._canon(self._decode(H, e)); ok = (m == e) & ~bad
                 n64 = (len(e)+63)//64; pad = xp.zeros(n64*64, np.uint64); pad[:len(e)] = ok; pad = pad.reshape(n64, 64)
                 per = pad.sum(axis=1, dtype=np.int64); c = xp.cumsum(per)
-                bits.append((pad << sh).sum(axis=1, dtype=np.uint64)); rank.append((dim+c-per).astype(np.uint32))
-                sgl.append(cnt[ok].astype(np.uint16)); dim += int(c[-1])
-            assert dim < 2**32-1, 'more than 2^32 rows'
-            self.dim = dim; self._BITS = xp.concatenate(bits); self._RANK = xp.concatenate(rank); self._SG = xp.concatenate(sgl)
-            self._CE = xp.zeros(0, np.uint32); del bits, rank, sgl; c0 = None
+                bits.append((pad << sh).sum(axis=1, dtype=np.uint64)); rank.append(dim+c-per)
+                ex = xp.flatnonzero(ok & (cnt > 1))                  # rows with a stabiliser: their numbers and sizes
+                if len(ex):
+                    xr.append(dim + xp.cumsum(ok, dtype=np.int64)[ex] - 1); xc.append(cnt[ex].astype(np.int64))
+                dim += int(c[-1])
+            # row numbers: 32 bits up to 2^32 - 2 rows, 64 beyond (rows64=True forces 64, for tests)
+            self._rtype = rt = np.uint64 if (rows64 or dim >= 2**32-1) else np.uint32
+            self.dim = dim; self._BITS = xp.concatenate(bits); self._RANK = xp.concatenate(rank).astype(rt); self._SG = None
+            self._XR = xp.concatenate(xr).astype(rt) if xr else xp.zeros(1, rt); xcnt = xp.concatenate(xc) if xc else xp.zeros(0, np.int64)
+            self._nx = int(len(xcnt)); self._CE = xp.zeros(0, np.uint32); del bits, rank, xr, xc; c0 = None
         else:
+            assert not rows64, 'rows64: expand=fly'; self._rtype = np.uint32
             m0 = xp.zeros(E0, np.uint32); c0 = xp.zeros(E0, np.uint8); ok = xp.zeros(E0, bool); sg = xp.zeros(E0, np.uint16)
             for a in range(0, E0, chunk):
                 e = xp.arange(a, min(a+chunk, E0), dtype=np.int64); m, code, cnt, bad = self._canon(self._decode(H, e))
@@ -328,32 +550,74 @@ class LayoutEngine:
         # codes: phase index + M * (index of the stabiliser size of the row); the tables hold phase * sqrt(size) for
         # the expansion and phase / sqrt(size) for the fold, so the kernels read no norm factor
         cnts = np.zeros(65536, np.int64)
-        for a in range(0, dim, chunk):
-            b = xp.bincount(self._SG[a:a+chunk].astype(np.int64), minlength=65536); cnts += b.get() if xp is not np else b
+        if self.expand == 'fly':
+            cnts[1] = 1
+            if self._nx:
+                b = xp.bincount(xcnt, minlength=65536); cnts += b.get() if xp is not np else b
+        else:
+            for a in range(0, dim, chunk):
+                b = xp.bincount(self._SG[a:a+chunk].astype(np.int64), minlength=65536); cnts += b.get() if xp is not np else b
         sizes = np.flatnonzero(cnts); sidx = np.zeros(65536, np.int64); sidx[sizes] = np.arange(len(sizes)); self._SIDX = xp.asarray(sidx)
-        self._ctype = np.uint8 if M*max(len(sizes), 1) <= 256 else np.uint16; assert M*max(len(sizes), 1) <= 65536
-        ph = np.exp(2j*np.pi*np.arange(M)/M); sq = np.sqrt(sizes.astype(float)) if len(sizes) else np.ones(1)
-        te, tf = np.outer(sq, ph).ravel(), np.outer(1.0/sq, ph).ravel()
-        self._TE, self._TF = (self._dev((t.real if self.real else t).astype(self.dtype)) for t in (te, tf))
+        if self.expand == 'fly':                                 # the bitmap of the rows with a stabiliser and their size indices
+            self._XS = self._SIDX[xcnt].astype(np.int32) if self._nx else xp.zeros(1, np.int32)
+            sb = []; ch = max(64, (chunk//64)*64); sh = xp.arange(64, dtype=np.uint64)
+            for a in range(0, max(dim, 1), ch):
+                n64 = (min(a+ch, dim)-a+63)//64 if dim else 1; pad = xp.zeros(max(n64, 1)*64, np.uint64)
+                if self._nx:
+                    lo, hi = (int(v) for v in xp.searchsorted(self._XR, xp.asarray([a, a+ch], dtype=self._XR.dtype if (a+ch < 2**32 or rt is np.uint64) else np.int64)))
+                    if hi > lo:
+                        pad[self._XR[lo:hi].astype(np.int64)-a] = 1
+                sb.append((pad.reshape(-1, 64) << sh).sum(axis=1, dtype=np.uint64))
+            self._SB = xp.concatenate(sb); del sb, xcnt
+        MP = self._MP; ncl = max(len(sizes), 1)
+        self._ctype = np.uint8 if MP*ncl <= 256 else np.uint16; assert MP*ncl <= 65536
+        # classes of rows: size of the stabiliser; in a real form also whether an antiunitary element maps the row's state
+        # onto itself (then psi(r) = h t with t real and h = exp(i pi D / M), D the phase code of that element; packed as
+        # size + 1024 (1 + D)).  Tables: expansion w^e sqrt(size) h (conj h for a conjugated entry), fold w^e conj(h) / sqrt(size).
+        if len(sizes) == 0:
+            sz, scd = np.ones(1), np.zeros(1, np.int64)
+        elif self.antiunitary:
+            sz, scd = (sizes & 1023).astype(float), sizes >> 10
+        else:
+            sz, scd = sizes.astype(float), np.zeros(len(sizes), np.int64)
+        hf = np.where(scd > 0, np.exp(1j*np.pi*(scd-1)/M), 1.0); pcode = np.arange(MP) % M; pan = np.arange(MP) >= M
+        ph = np.exp(2j*np.pi*pcode/M)
+        te = (np.sqrt(sz)[:, None]*ph[None, :]*np.where(pan[None, :], np.conj(hf)[:, None], hf[:, None])).ravel()
+        tf = (ph[None, :]*(np.conj(hf)/np.sqrt(sz))[:, None]).ravel()
+        self._TE, self._TF = (self._dev((t.real if self.real else t).astype(self._adtype)) for t in (te, tf))
+        self._CJ = self._dev((pan[None, :].astype(np.uint8) + 2*(scd > 0)[:, None].astype(np.uint8)).ravel().copy())
+        self._PH2 = self._dev(np.exp(1j*np.pi*np.arange(max(M, 1))/M).astype(np.complex128))
+        self._sc_class = scd > 0                                 # per class index: rows that hold one real number
+        self.selfconjugate = int(cnts[sizes[scd > 0]].sum()) if (self.antiunitary and len(sizes)) else 0
+        self.real_dim = (2*dim-self.selfconjugate) if self.antiunitary else (dim if self.real else 2*dim)   # real numbers that fix a vector
+        self.levels = (2*dim-self.selfconjugate) if self.antiunitary else dim                                # levels of the block
         if self.expand == 'table':
             H.PC = xp.zeros(E0, self._ctype)
             for a in range(0, E0, chunk):
                 H.PC[a:a+chunk] = self._code(c0[a:a+chunk], H.P[a:a+chunk])
         del c0
         if device == 'gpu':
-            src = CUDA.replace('TYPE', 'double' if self.real else 'complex<double>').replace('CODE_T', 'unsigned char' if self._ctype is np.uint8 else 'unsigned short')
+            fl = 'float' if self.fp32 else 'double'
+            src = CUDA.replace('TYPE', fl if self.real else f'complex<{fl}>').replace('ACC_T', 'double' if self.real else 'complex<double>')
+            src = src.replace('REALBLOCK', '1' if self.real else '0').replace('STORE_R', fl).replace('ANTIU', '1' if self.antiunitary else '0')
+            src = src.replace('ROW_T', 'unsigned long long' if self._rtype is np.uint64 else 'unsigned int')
+            src = src.replace('CODE_T', 'unsigned char' if self._ctype is np.uint8 else 'unsigned short')
             src = src.replace('CONJ(', '(' if self.real else 'conj(')
-            src = src.replace('ATOMIC_ADD(y + j, v);', 'atomicAdd(y + j, v);' if self.real else
-                              'atomicAdd((double*)(y + j), v.real()); atomicAdd((double*)(y + j) + 1, v.imag());')
+            src = src.replace('ATOMIC_ADD(y + j, v);', f'atomicAdd(y + j, ({fl})v);' if self.real else
+                              f'atomicAdd(({fl}*)(y + j), ({fl})v.real()); atomicAdd(({fl}*)(y + j) + 1, ({fl})v.imag());')
             mod = xp.RawModule(code=src, options=('-std=c++17',))
             self._kp, self._ke, self._kf = mod.get_function('pair'), mod.get_function('expand'), mod.get_function('fold')
+            self._kpd = mod.get_function('pairdot')
             self._kff = mod.get_function('foldfly'); self._ks = mod.get_function('scatter'); self._kc = mod.get_function('canon')
             self._g = dict(WTT=xp.asarray(self._WTT.reshape(-1).astype(np.int32)), SRC=xp.asarray(self._SRC.reshape(-1).astype(np.int32)),
-                           MCODE=xp.asarray(self._mcode.astype(np.int32)), WCAT=self.WCAT.astype(np.uint32), WOFF=self.WOFF.astype(np.int64),
+                           MCODE=xp.asarray(self._mcode.astype(np.int32)), AN=xp.asarray(self._anti.astype(np.int32)), WCAT=self.WCAT.astype(np.uint32), WOFF=self.WOFF.astype(np.int64),
                            OFFT=xp.asarray(self._OFFT_np.reshape(-1).astype(np.int32)), PH=self._kPH, SIDX=self._SIDX.astype(np.int32))
         else:
-            src = CSRC.replace('TYPE', 'double' if self.real else 'double _Complex').replace('CODE_T', 'uint8_t' if self._ctype is np.uint8 else 'uint16_t')
-            self._clib, _, _ = edc.compile_source(src, 'glay')
+            fl = 'float' if self.fp32 else 'double'
+            src = CSRC.replace('TYPE', fl if self.real else fl+' _Complex').replace('ACC_T', 'double' if self.real else 'double _Complex')
+            src = src.replace('REALBLOCK', '1' if self.real else '0').replace('SAMEPREC', '0' if self.fp32 else '1').replace('ANTIU', '1' if self.antiunitary else '0')
+            src = src.replace('CODE_T', 'uint8_t' if self._ctype is np.uint8 else 'uint16_t')
+            self._clib, _, _ = edc.compile_source(src, 'glay'); self._clib.pairdot.restype = ctypes.c_double
         log(f'layout engine: {p} parts of {w} sites, group {nG}, dimension {dim:,d}; home layout {H.nexp:,d} entries; {time.perf_counter()-t0:.1f} s')
         for q in sorted(self._bs):
             self._layout(q)
@@ -371,29 +635,42 @@ class LayoutEngine:
         scatter) holds both buffers class by class; (fly, scatter) stores no table per entry at all.  Decided before the
         basis is built, from the layout sizes: the dimension is at most about (entries of a layout) / (pairs in its orbit).
         Measured on one H100: fold fly 6 to 13 % slower than table, scatter 20 to 32 %."""
-        xp = self.xp; vs = 8 if self.real else 16; cs = 5
+        xp = self.xp; vs = (8 if self.real else 16)//(2 if self.fp32 else 1); cs = 5
         lays = [self._tables(q) for q in sorted(self._bs)]; E0 = self._home.nexp; Et = sum(l.nexp for l in lays)
         dim = min(l.nexp//len(l.D) for l in lays)
         cmax = max(int((self._NROW*l._Mc).max()) for l in lays); ymax = max(l.nexp for l in lays); t = sum(len(l.D) for l in lays)
         free = xp.cuda.Device().mem_info[0] + xp.get_default_memory_pool().free_bytes()
+        if ymax >= 2**32 or dim >= 0.9*2**32:                    # entry or row numbers do not fit the tables: nothing stored per entry
+            return ('fly', 'scatter')
         res = self.reserve_vectors*dim*vs; rows = 6*dim
         need = {('table', 'table'): max(Et*cs + t*dim*cs + (cmax+ymax)*vs + rows + res, 17*E0),
                 ('table', 'fly'): max(Et*cs + (cmax+ymax)*vs + rows + res, 17*E0),
                 ('table', 'scatter'): max(Et*cs + 2*cmax*vs + rows + res, 17*E0),
-                ('fly', 'scatter'): 2*cmax*vs + cmax*cs + E0//5 + 2*dim + res}
+                ('fly', 'scatter'): 2*self._chunk_entries(lays)*vs + self._chunk_entries(lays)*cs + E0//5 + dim//6 + res}
         self.mode_need = {'/'.join(k): int(v) for k, v in need.items()}; self.mode_free = int(free)
         return next((k for k in need if need[k] <= 0.92*free), ('fly', 'scatter'))
+
+    def _chunk_entries(self, lays):
+        """Entries of the largest piece handled at once without tables: whole columns of a class, at most buffer_entries
+        (at least one column)."""
+        best = 0
+        for l in lays:
+            for n2 in range(self.P2):
+                nrow, Mc = int(self._NROW[n2]), int(l._Mc[n2])
+                if nrow and Mc:
+                    best = max(best, nrow*min(Mc, max(1, self.buffer_entries//nrow)))
+        return best
 
     def _code(self, phase, rows):
         """Phase codes and compact rows (0xFFFFFFFF = none) -> codes that also carry the stabiliser size of the row."""
         xp = self.xp; r = rows.astype(np.int64); ok = r < self.dim
         sg = self._SG[xp.where(ok, r, 0)].astype(np.int64) if self.dim else xp.zeros(len(r), np.int64)
-        return (phase.astype(np.int64) + self.Mroot*xp.where(ok, self._SIDX[sg], 0)).astype(self._ctype)
+        return (phase.astype(np.int64) + self._MP*xp.where(ok, self._SIDX[sg], 0)).astype(self._ctype)
 
     @property
     def stored_bytes(self):
         if self.expand == 'fly':
-            return int(self._BITS.nbytes + self._RANK.nbytes + self._SG.nbytes)
+            return int(self._BITS.nbytes + self._RANK.nbytes + self._SB.nbytes + self._XR.nbytes + self._XS.nbytes)
         return int(self._CE.nbytes + self._SG.nbytes + sum(l.P.nbytes+l.PC.nbytes+sum(f.nbytes for f in l.F)+sum(f.nbytes for f in l.FC)
                                                            for l in self._lays.values() if hasattr(l, 'F')))
 
@@ -454,7 +731,7 @@ class LayoutEngine:
         COL = np.zeros(NS, np.int64); Mc = np.zeros(self.P2, np.int64); cols = []
         for n2 in range(self.P2):
             c = reps[pcs[reps] == nup-n2]; cols.append(c); Mc[n2] = len(c); COL[c] = np.arange(len(c))
-        BASE = np.concatenate([[0], np.cumsum(self._NROW*Mc)]); lay.nexp = int(BASE[-1]); assert lay.nexp < 2**32, 'a layout with more than 2^32 entries'
+        BASE = np.concatenate([[0], np.cumsum(self._NROW*Mc)]); lay.nexp = int(BASE[-1])     # may exceed 2^32 (then no table per entry: expand=fly)
         lay._Mc, lay._BASE, lay.smax = Mc, BASE, smax
         lay.REP, lay.KEL, lay.STABN, lay.STROW, lay.STABL = (xp.asarray(x) for x in (best, kel, STABN, STROW, STABL))
         lay.PCS, lay.COL, lay.Mc, lay.BASE = (xp.asarray(x) for x in (pcs, COL, Mc, BASE))
@@ -480,10 +757,10 @@ class LayoutEngine:
                     L_.g = dict(KEL=L_.KEL.astype(np.int32), COL=L_.COL.astype(np.int32), BASE=L_.BASE.astype(np.int64), MC=L_.Mc.astype(np.int64),
                                 COLS=L_.COLS.astype(np.uint32), COFF=L_.COFF.astype(np.int64), STABN=L_.STABN.astype(np.int32),
                                 STROW=L_.STROW.astype(np.int32), STABL=L_.STABL.reshape(-1).astype(np.int32))
-            cmax = int((self._NROW*lay._Mc).max())
+            cmax = self._chunk_entries([lay])                     # a class is handled in pieces of whole columns
             if self._buf is None or self._buf[0].size < cmax:
                 self._buf = self._pbuf = None
-                self._buf = (xp.empty(cmax, self.dtype), xp.empty(cmax, self.dtype)); self._pbuf = (xp.empty(cmax, np.uint32), xp.empty(cmax, self._ctype))
+                self._buf = (xp.empty(cmax, self.dtype), xp.empty(cmax, self.dtype)); self._pbuf = (xp.empty(cmax, self._rtype), xp.empty(cmax, self._ctype))
             return lay
         if lay is not H:
             E = lay.nexp; lay.P = xp.zeros(E, np.uint32); lay.PC = xp.zeros(E, self._ctype)
@@ -497,7 +774,8 @@ class LayoutEngine:
                 for i, d in enumerate(lay.D):
                     u = self._apply_el(d, wd); kel = lay.KEL[self._spec(lay, u)]; v = self._apply_var(kel, u)
                     lay.F[i][a:a+chunk] = self._entry(lay, v)
-                    lay.FC[i][a:a+chunk] = ((int(self._mcode[d]) + self.mcode[kel]) % M + M*self._SIDX[self._SG[a:a+chunk].astype(np.int64)]).astype(self._ctype)
+                    ad = int(self._anti[d]); pc = (int(self._mcode[d]) + (-self.mcode[kel] if ad else self.mcode[kel])) % M + M*(self.anti[kel] ^ ad)
+                    lay.FC[i][a:a+chunk] = (pc + self._MP*self._SIDX[self._SG[a:a+chunk].astype(np.int64)]).astype(self._ctype)
         elif self.fold == 'scatter':
             lay.F, lay.FC = [], []; st = lay.STABN.astype(np.float64)
             lay.CW = [1.0/st[lay.COLS[int(lay.COFF[n2]):int(lay.COFF[n2+1])]] if int(lay._Mc[n2]) else None for n2 in range(self.P2)]
@@ -548,6 +826,10 @@ class LayoutEngine:
         """Home entry of the representative of the orbit of each state, the phase code of an operation that reaches it,
         the number of operations that do, and whether two of them differ in character (then the block has no such state)."""
         xp, H, M = self.xp, self._home, self.Mroot; n = len(wd[0])
+        if self.canon == 'batched':
+            return self._canon_batched(wd)
+        if self.antiunitary:
+            return self._canon_anti(wd)
         best = xp.full(n, 1 << 62, np.int64); bcode = xp.zeros(n, np.int64); cnt = xp.zeros(n, np.int64); bad = xp.zeros(n, bool)
 
         def upd(idx, e, code):
@@ -571,9 +853,156 @@ class LayoutEngine:
                 upd(idx, self._entry(H, vv), (code[idx] + self.mcode[h]) % M)
         return best, bcode, cnt, bad
 
+    def _canon_batched(self, wd):
+        """Reduce contiguous, state-major stabiliser segments, one coset and bounded state chunk at a time."""
+        xp, H, M = self.xp, self._home, self.Mroot
+        n = len(wd[0]); anti = self.antiunitary
+        best = xp.full(n, 1 << 62, np.int64); cnt = xp.zeros(n, np.int64)
+        bad = xp.zeros(n, bool); cu = xp.zeros(n, np.int64); ca = xp.zeros(n, np.int64)
+        hu = xp.zeros(n, bool); ha = xp.zeros(n, bool)
+        # Bound a segment batch by chunk + smax pairs: cuts fall only between
+        # states. The candidate and word temporaries are O(p * (chunk+smax));
+        # input, output and transformed d-image arrays are O(p*n) separately.
+        if xp is not np and not hasattr(self, '_canon_reduce_kernel'):
+            self._canon_reduce_kernel = xp.RawKernel(r"""
+            extern "C" __global__ void reduce(const long long* off, const long long* e,
+                const long long* c, const long long* an, long long* best, long long* cnt,
+                bool* bad, long long* cu, bool* hu, long long* ca, bool* ha, long long n) {
+              long long j = (long long)blockDim.x * blockIdx.x + threadIdx.x;
+              if (j >= n) return;
+              long long b=best[j], ct=cnt[j], u=cu[j], a=ca[j];
+              bool bd=bad[j], h=hu[j], z=ha[j];
+              for (long long t=off[j]; t<off[j+1]; ++t) {
+                bool lt=e[t]<b, eq=e[t]==b, un=an[t]==0;
+                bd=lt ? false : (bd || (eq && un && h && c[t]!=u) || (eq && !un && z && c[t]!=a));
+                ct=lt ? 1 : ct+eq;
+                if (lt || (eq && un && !h)) u=c[t];
+                if (lt || (eq && !un && !z)) a=c[t];
+                h=lt ? un : (h || (eq && un)); z=lt ? !un : (z || (eq && !un));
+                if (lt) b=e[t];
+              }
+              best[j]=b; cnt[j]=ct; bad[j]=bd; cu[j]=u; hu[j]=h; ca[j]=a; ha[j]=z;
+            }""", 'reduce')
+        for d in H.D:
+            ed, ad = int(self._mcode[d]), int(self._anti[d]) if anti else 0
+            u = self._apply_el(d, wd); su = self._spec(H, u)
+            rep_all = H.REP[su]; kel = H.KEL[su]; v_all = self._apply_var(kel, u)
+            code_all = (ed + (-self.mcode[kel] if ad else self.mcode[kel])) % M
+            an_all = (self.anti[kel] ^ ad) if anti else xp.zeros(n, np.int64)
+            counts_all = H.STABN[rep_all]; offsets = xp.empty(n+1, np.int64); offsets[0] = 0
+            offsets[1:] = xp.cumsum(counts_all, dtype=np.int64)
+            total = int(offsets[-1])
+            cuts = xp.searchsorted(offsets, xp.arange(self.chunk, total, self.chunk, dtype=np.int64), side='right')-1
+            cuts = cuts.get() if xp is not np else cuts
+            boundaries = np.unique(np.concatenate(([0], cuts, [n])))
+            for start, stop in zip(boundaries[:-1], boundaries[1:]):
+                start, stop = int(start), int(stop)
+                if stop == start:
+                    continue
+                sl = slice(start, stop); m = stop-start
+                rep, v, code, an, counts = rep_all[sl], [x[sl] for x in v_all], code_all[sl], an_all[sl], counts_all[sl]
+                off = xp.empty(m+1, np.int64); off[0] = 0; off[1:] = xp.cumsum(counts, dtype=np.int64)
+                idx = xp.repeat(xp.arange(m, dtype=np.int64), counts)
+                ii = xp.arange(len(idx), dtype=np.int64) - xp.repeat(off[:-1], counts)
+                # Stabiliser element zero is the identity, so the d-image is included.
+                h = H.STABL[H.STROW[rep[idx]], ii]
+                # Rows without a stabiliser use the padded identity at index zero.
+                vv = self._apply_var(h, [x[idx] for x in v]); e = self._entry(H, vv)
+                ci = (code[idx] + xp.where(an[idx] != 0, -self.mcode[h], self.mcode[h])) % M
+                ai = (an[idx] ^ self.anti[h]).astype(np.int64) if anti else xp.zeros(len(idx), np.int64)
+                if xp is not np:
+                    self._canon_reduce_kernel(((m+255)//256,), (256,), (off, e, ci, ai, best[sl], cnt[sl], bad[sl], cu[sl], hu[sl], ca[sl], ha[sl], np.int64(m)))
+                    continue
+                starts = off[:-1]; db = np.minimum.reduceat(e, starts); eq = e == db[idx]
+                dc = np.add.reduceat(eq.astype(np.int64), starts)
+                # First code of each kind, and min/max detect differing equal-min codes.
+                first = np.minimum.reduceat(np.where(eq, np.arange(len(idx)), len(idx)), starts)
+                values = []
+                for kind in (0, 1):
+                    mask = eq & (ai == kind)
+                    lo = np.minimum.reduceat(np.where(mask, ci, M), starts)
+                    hi = np.maximum.reduceat(np.where(mask, ci, -1), starts)
+                    present = hi >= 0
+                    fi = np.minimum.reduceat(np.where(mask, np.arange(len(idx)), len(idx)), starts)
+                    cv = ci[np.minimum(fi, len(idx)-1)]
+                    values.append((present, cv, present & (lo != hi)))
+                (du, ucode, bu), (da, acode, ba) = values
+                b, ct, bd, uc, uh, ac, ah = (x[sl] for x in (best, cnt, bad, cu, hu, ca, ha))
+                lt = db < b; same = db == b; initial = ci[first]
+                bad[sl] = np.where(lt, bu | ba, bd | (same & (bu | ba | (du & uh & (uc != ucode)) | (da & ah & (ac != acode)))))
+                cnt[sl] = np.where(lt, dc, ct + same*dc)
+                cu[sl] = np.where(lt, np.where(du, ucode, initial), np.where(same & du & ~uh, ucode, uc))
+                ca[sl] = np.where(lt, np.where(da, acode, initial), np.where(same & da & ~ah, acode, ac))
+                hu[sl] = np.where(lt, du, uh | (same & du)); ha[sl] = np.where(lt, da, ah | (same & da))
+                best[sl] = np.minimum(b, db)
+        # The code is unspecified when bad is true. Such states have no row;
+        # _code may store their code, but kernels never read the invalid row's code.
+        if anti:
+            return best, xp.where(hu, cu, ca+M), cnt + 1024*xp.where(hu & ha, 1 + (ca-cu) % M, 0), bad
+        return best, cu, cnt, bad
+
+    def _canon_anti(self, wd):
+        """_canon for a group with antiunitary elements.  Per state: the home entry of the representative; the phase code
+        of an operation that reaches it plus M if that operation conjugates (a unitary one is preferred); the class of the
+        orbit, packed as (number of operations that reach the entry) + 1024 (1 + D) if both kinds do, D = code of an
+        antiunitary one minus code of a unitary one (then psi of the state lies on a line of phase w^(D/2)); and whether
+        two operations of one kind differ in their code (then the block has no such state)."""
+        xp, H, M = self.xp, self._home, self.Mroot; n = len(wd[0])
+        st = dict(best=xp.full(n, 1 << 62, np.int64), cnt=xp.zeros(n, np.int64), bad=xp.zeros(n, bool), cu=xp.zeros(n, np.int64), hu=xp.zeros(n, bool),
+                  ca=xp.zeros(n, np.int64), ha=xp.zeros(n, bool))
+
+        def upd(idx, e, code, an):
+            b, ct, bd, cu, hu, ca, ha = (st[k_] if idx is None else st[k_][idx] for k_ in ('best', 'cnt', 'bad', 'cu', 'hu', 'ca', 'ha'))
+            lt = e < b; eq = e == b; un = ~an
+            new = dict(best=xp.where(lt, e, b), cnt=xp.where(lt, 1, ct+eq),
+                       bad=xp.where(lt, False, bd | (eq & un & hu & (code != cu)) | (eq & an & ha & (code != ca))),
+                       cu=xp.where(lt | (eq & un & ~hu), code, cu), hu=xp.where(lt, un, hu | (eq & un)),
+                       ca=xp.where(lt | (eq & an & ~ha), code, ca), ha=xp.where(lt, an, ha | (eq & an)))
+            for k_, v_ in new.items():
+                if idx is None:
+                    st[k_][:] = v_
+                else:
+                    st[k_][idx] = v_
+        for d in H.D:
+            ed, ad = int(self._mcode[d]), int(self._anti[d])
+            u = self._apply_el(d, wd); su = self._spec(H, u); rep = H.REP[su]; kel = H.KEL[su]; v = self._apply_var(kel, u)
+            code = (ed + (-self.mcode[kel] if ad else self.mcode[kel])) % M; an = (self.anti[kel] ^ ad).astype(bool)
+            upd(None, self._entry(H, v), code, an)
+            sn = H.STABN[rep]
+            for i in range(1, H.smax):
+                idx = xp.flatnonzero(sn > i)
+                if len(idx) == 0:
+                    break
+                h = H.STABL[H.STROW[rep[idx]], i]; vv = self._apply_var(h, [x[idx] for x in v]); ci, ai = code[idx], an[idx]
+                upd(idx, self._entry(H, vv), (ci + xp.where(ai, -self.mcode[h], self.mcode[h])) % M, ai ^ self.anti[h].astype(bool))
+        hu, ha, cu, ca = st['hu'], st['ha'], st['cu'], st['ca']
+        return st['best'], xp.where(hu, cu, ca+M), st['cnt'] + 1024*xp.where(hu & ha, 1 + (ca-cu) % M, 0), st['bad']
+
+    def selfconjugate_rows(self):
+        """Rows of a real form whose orbit an antiunitary element maps onto itself: they hold one real number."""
+        xp = self.xp
+        if not hasattr(self, '_scrows'):
+            if not self.antiunitary or self.selfconjugate == 0:
+                self._scrows = xp.zeros(0, np.int64)
+            elif self.expand == 'fly':
+                m = xp.asarray(self._sc_class)[self._XS[:self._nx].astype(np.int64)]; self._scrows = self._XR[:self._nx][m].astype(np.int64)
+            else:
+                scc = xp.asarray(self._sc_class); out = []
+                for a in range(0, self.dim, self.chunk):
+                    out.append(xp.flatnonzero(scc[self._SIDX[self._SG[a:a+self.chunk].astype(np.int64)]])+a)
+                self._scrows = xp.concatenate(out) if out else xp.zeros(0, np.int64)
+        return self._scrows
+
+    def project(self, x):
+        """Real form: put x into the real space of the block (the self-conjugate rows keep their real part).  The product
+        maps that space onto itself; a start vector has to lie in it (edc_hubbard_sym.lanczos calls this)."""
+        if self.antiunitary and self.selfconjugate:
+            rows = self.selfconjugate_rows(); x[rows] = x[rows].real.astype(x.dtype)
+        return x
+
     # ------------------------------------------------------------------ product
     def _product(self, bs, x, y, accumulate):
-        xp = self.xp; assert x.dtype == self.dtype and y.dtype == self.dtype, 'layout engine: double-precision vectors of the block type'
+        xp = self.xp; assert x.dtype == self.dtype and y.dtype == self.dtype, f'layout engine: vectors of type {np.dtype(self.dtype).name}'
         if not accumulate:
             y[...] = 0
         if self.dim == 0:
@@ -584,36 +1013,39 @@ class LayoutEngine:
             if self.device == 'gpu':
                 for n2 in range(self.P2):
                     nrow, Mc = int(self._NROW[n2]), int(lay._Mc[n2])
+                    if nrow and Mc and self.expand == 'fly':      # pieces of whole columns: rows and codes computed now, used twice
+                        g, H = self._g, self._home; cf = int(lay._COFF[n2]); step = max(1, self.buffer_entries//nrow)
+                        for c0 in range(0, Mc, step):
+                            mc = min(step, Mc-c0); cnt = nrow*mc; X = self._buf[0][:cnt]; Yc = Y[:cnt]; Pc, PCc = self._pbuf[0][:cnt], self._pbuf[1][:cnt]
+                            self._kc(((cnt+255)//256,), (256,), (Pc, PCc, self._kW[n2], lay.g['COLS'][cf+c0:cf+c0+mc], np.int32(mc),
+                                     np.int64(cnt), g['WTT'], g['SRC'], g['MCODE'], H.g['KEL'], H.g['COL'], H.g['STABN'], H.g['STROW'], H.g['STABL'],
+                                     H.g['BASE'], H.g['MC'], g['OFFT'], self._kIDX, self._BITS, self._RANK, self._SB, self._XR, self._XS,
+                                     np.int64(self._nx), lay.PARC, g['AN']))
+                            self._ke(((cnt+255)//256,), (256,), (x, X, Pc, PCc, self._TE, np.int64(cnt), np.int64(dim), self._CJ))
+                            self._kp(((cnt+255)//256,), (256,), (X, Yc, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'],
+                                     np.int32(b['nb']), np.int32(mc), np.int64(cnt), w, np.float64(b['dsum'])))
+                            self._ks(((cnt+255)//256,), (256,), (Yc, y, Pc, PCc, self._TE, lay.CW[n2][c0:c0+mc], np.int32(mc), np.int64(cnt), np.int64(dim), self._CJ))
+                        continue
                     if nrow and Mc:
                         b0 = int(lay._BASE[n2]); cnt = nrow*Mc; X = self._buf[0][:cnt]; Yc = Y[:cnt] if sc else Y[b0:b0+cnt]
-                        if self.expand == 'fly':                 # rows and codes of this class, computed now and used twice
-                            g, H = self._g, self._home; Pc, PCc = self._pbuf[0][:cnt], self._pbuf[1][:cnt]
-                            self._kc(((cnt+255)//256,), (256,), (Pc, PCc, self._kW[n2], lay.g['COLS'][int(lay._COFF[n2]):int(lay._COFF[n2+1])], np.int32(Mc),
-                                     np.int64(cnt), g['WTT'], g['SRC'], g['MCODE'], H.g['KEL'], H.g['COL'], H.g['STABN'], H.g['STROW'], H.g['STABL'],
-                                     H.g['BASE'], H.g['MC'], g['OFFT'], self._kIDX, self._BITS, self._RANK, self._SG, g['SIDX'], lay.PARC))
-                            self._ke(((cnt+255)//256,), (256,), (x, X, Pc, PCc, self._TE, np.int64(cnt), np.int64(dim)))
-                            self._kp(((cnt+255)//256,), (256,), (X, Yc, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'],
-                                     np.int32(b['nb']), np.int32(Mc), np.int64(cnt), w, np.float64(b['dsum'])))
-                            self._ks(((cnt+255)//256,), (256,), (Yc, y, Pc, PCc, self._TE, lay.CW[n2], np.int32(Mc), np.int64(cnt), np.int64(dim)))
-                            continue
-                        self._ke(((cnt+255)//256,), (256,), (x, X, lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt], self._TE, np.int64(cnt), np.int64(dim)))
+                        self._ke(((cnt+255)//256,), (256,), (x, X, lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt], self._TE, np.int64(cnt), np.int64(dim), self._CJ))
                         self._kp(((cnt+255)//256,), (256,), (X, Yc, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'],
                                  np.int32(b['nb']), np.int32(Mc), np.int64(cnt), w, np.float64(b['dsum'])))
                         if sc:
                             self._ks(((cnt+255)//256,), (256,), (Yc, y, lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt], self._TE, lay.CW[n2], np.int32(Mc),
-                                     np.int64(cnt), np.int64(dim)))
+                                     np.int64(cnt), np.int64(dim), self._CJ))
                 for F, FC in zip(lay.F, lay.FC):
-                    self._kf(((dim+255)//256,), (256,), (Y, y, F, FC, self._TF, np.int64(dim)))
+                    self._kf(((dim+255)//256,), (256,), (Y, y, F, FC, self._TF, np.int64(dim), self._CJ))
                 if self.fold == 'fly':
                     g, H = self._g, self._home
                     for par in lay.PAR:
                         self._kff(((dim+255)//256,), (256,), (Y, y, self._CE, self._SG, np.int64(dim), H.g['BASE'], H.g['MC'], g['WCAT'], g['WOFF'], H.g['COLS'],
                                   H.g['COFF'], g['WTT'], g['SRC'], lay.g['KEL'], lay.g['COL'], lay.g['BASE'], lay.g['MC'], g['OFFT'], self._kIDX, g['MCODE'],
-                                  g['PH'], par))
+                                  g['PH'], par, g['AN'], self._PH2))
             else:
                 X = self._buf[0][:n]
                 lib = self._clib; P_ = lambda a: a.ctypes.data_as(ctypes.c_void_p); I64 = ctypes.c_int64
-                lib.expand(P_(x), P_(X), P_(lay.P), P_(lay.PC), P_(self._TE), I64(n), I64(dim))
+                lib.expand(P_(x), P_(X), P_(lay.P), P_(lay.PC), P_(self._TE), I64(n), I64(dim), P_(self._CJ))
                 for n2 in range(self.P2):
                     nrow, Mc = int(self._NROW[n2]), int(lay._Mc[n2])
                     if nrow and Mc:
@@ -621,12 +1053,67 @@ class LayoutEngine:
                         lib.pair(P_(Xc), P_(Yc), P_(self._kW[n2]), P_(self._kOFF[n2]), P_(self._kIDX), P_(b['MASK']), P_(b['JXY']), P_(b['JZ']),
                                  ctypes.c_int(b['nb']), I64(Mc), I64(nrow), ctypes.c_int(self.w), ctypes.c_double(b['dsum']))
                 for F, FC in zip(lay.F, lay.FC):
-                    lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim))
+                    lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim), P_(self._CJ))
         return y
 
     def matvec(self, x, y, accumulate=False):
         """y (+)= H x."""
         return self._product(self._bs, x, y, accumulate)
+
+    def _cw(self, lay):
+        """Weights of the columns of a layout, class by class: 1 / (stabiliser of the spectator word in K)."""
+        if not hasattr(lay, 'CW'):
+            st = lay.STABN.astype(np.float64)
+            lay.CW = [1.0/st[lay.COLS[int(lay._COFF[n2]):int(lay._COFF[n2+1])]] if int(lay._Mc[n2]) else None for n2 in range(self.P2)]
+        return lay.CW
+
+    def expectation(self, x, bs=None):
+        """(<x|H|x>, <x|x>) with every sum in double precision and no second vector: the entries of the layouts are
+        expanded from x in the kernel, and weight * Re(conj(X) (H_q X)) is summed over them (the scatter form of the fold
+        read as a scalar product; nothing is rounded to the storage type on the way).  With single-precision vectors this is the energy to double precision: the Ritz value of a
+        single-precision Lanczos run is good to about 1e-8, the quotient of its Ritz vector to 1e-12."""
+        xp = self.xp; bs = self._bs if bs is None else bs; dim = self.dim; w = np.int32(self.w); assert x.dtype == self.dtype
+        ch = 1 << 24; nrm = 0.0
+        for a in range(0, dim, ch):
+            v = x[a:a+ch].astype(self._adtype); nrm += float(xp.vdot(v, v).real)
+        E = 0.0
+        for q in sorted(bs):
+            lay = self._layout(q); b = bs[q]; CW = self._cw(lay)
+            if self.device != 'gpu':
+                lib = self._clib; P_ = lambda a: a.ctypes.data_as(ctypes.c_void_p); I64 = ctypes.c_int64
+                for n2 in range(self.P2):
+                    nrow, Mc = int(self._NROW[n2]), int(lay._Mc[n2])
+                    if nrow and Mc:
+                        b0 = int(lay._BASE[n2]); cw = np.ascontiguousarray(CW[n2]); cnt = nrow*Mc
+                        E += lib.pairdot(P_(x), P_(lay.P[b0:b0+cnt]), P_(lay.PC[b0:b0+cnt]), P_(self._TE), P_(self._CJ), I64(dim), P_(self._kW[n2]), P_(self._kOFF[n2]),
+                                         P_(self._kIDX), P_(b['MASK']), P_(b['JXY']), P_(b['JZ']), P_(cw), ctypes.c_int(b['nb']), I64(Mc), I64(nrow),
+                                         ctypes.c_int(self.w), ctypes.c_double(b['dsum']))
+                continue
+            for n2 in range(self.P2):
+                nrow, Mc = int(self._NROW[n2]), int(lay._Mc[n2])
+                if not (nrow and Mc):
+                    continue
+                fly = self.expand == 'fly'; step = max(1, self.buffer_entries//nrow) if fly else Mc; cf = int(lay._COFF[n2]); b0 = int(lay._BASE[n2])
+                for c0 in range(0, Mc, step):
+                    mc = min(step, Mc-c0); cnt = nrow*mc
+                    yb = self._buf[1]; S = yb.view(np.float64) if (yb.nbytes % 8 == 0 and yb.nbytes >= 8*cnt) else xp.empty(cnt, np.float64)
+                    if fly:
+                        g, H = self._g, self._home; Pc, PCc = self._pbuf[0][:cnt], self._pbuf[1][:cnt]
+                        self._kc(((cnt+255)//256,), (256,), (Pc, PCc, self._kW[n2], lay.g['COLS'][cf+c0:cf+c0+mc], np.int32(mc),
+                                 np.int64(cnt), g['WTT'], g['SRC'], g['MCODE'], H.g['KEL'], H.g['COL'], H.g['STABN'], H.g['STROW'], H.g['STABL'],
+                                 H.g['BASE'], H.g['MC'], g['OFFT'], self._kIDX, self._BITS, self._RANK, self._SB, self._XR, self._XS,
+                                 np.int64(self._nx), lay.PARC, g['AN']))
+                    else:
+                        Pc, PCc = lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt]
+                    self._kpd(((cnt+255)//256,), (256,), (x, Pc, PCc, self._TE, self._CJ, np.int64(dim), S, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'],
+                              b['JZ'], CW[n2][c0:c0+mc], np.int32(b['nb']), np.int32(mc), np.int64(cnt), w, np.float64(b['dsum'])))
+                    E += float(S[:cnt].sum()); del S
+        return E, nrm
+
+    def rayleigh(self, x):
+        """<x|H|x> / <x|x>, summed in double precision (see expectation)."""
+        E, nrm = self.expectation(x)
+        return E/nrm
 
     def retune(self, model):
         """Change the couplings; the layouts and the conversion tables stay."""
@@ -666,7 +1153,8 @@ class LayoutEngine:
         return edc_sub.SubEngine.scan(self, models, tol=tol, warm=warm, nev=nev)
 
     def time_matvec(self, reps=3):
-        xp = self.xp; x = xp.asarray(np.random.default_rng(0).standard_normal(self.dim).astype(self.dtype)); y = xp.empty_like(x); best = np.inf
+        from edc_hubbard_sym import _random_vector
+        xp = self.xp; x = self.project(_random_vector(xp, self.dim, self.real, 0, self.fp32)); y = xp.empty_like(x); best = np.inf
         sync = (lambda: xp.cuda.Stream.null.synchronize()) if xp is not np else (lambda: None)
         for _ in range(reps+1):
             sync(); t = time.perf_counter(); self.matvec(x, y); sync(); best = min(best, time.perf_counter()-t)
@@ -674,4 +1162,6 @@ class LayoutEngine:
 
     def ground_energy(self, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, v0=None, keep=False, rtol=None, etol=None):
         from edc_hubbard_sym import lanczos
+        if self.antiunitary:                                     # the product is real-linear only: no dense matrix from unit vectors
+            return lanczos(self, tol, maxit, seed, nev, stable, small=0, v0=v0, keep=keep, rtol=rtol, etol=etol)
         return lanczos(self, tol, maxit, seed, nev, stable, v0=v0, keep=keep, rtol=rtol, etol=etol)

@@ -93,7 +93,7 @@ def _dense_small(engine, nev, complex_):
     for c in range(n):
         x[:] = 0; x[c] = 1; engine.matvec(x, y); H[:, c] = y
     w, V = np.linalg.eigh(cp.asnumpy((H+H.conj().T)/2))
-    engine._lanczos = dict(dense=(w, V[:, 0]))
+    engine._lanczos = dict(dense=(w, V[:, 0]), converged=True, iterations=n)
     if nev == 1:
         return float(w[0]), n, time.perf_counter()-t0
     out = []
@@ -156,6 +156,7 @@ class GPUEngine:
     def ground_energy(self, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3):
         from scipy.linalg import eigvalsh_tridiagonal
         n = self.dim
+        self._lanczos = None                                          # a record left by an earlier run must never be replayed
         if n <= SMALL:
             return _dense_small(self, nev, False)
         v = cp.asarray(np.random.default_rng(seed).standard_normal(n)); v /= np.sqrt(_ddot(v, v))
@@ -178,12 +179,13 @@ class GPUEngine:
                 hits = hits+1 if ok else 0; done = hits >= stable
             # converged, or the Krylov space is exhausted (tiny sectors): the tridiagonal spectrum is then exact
             if done or be < 1e-12 or it >= n:
-                self._lanczos = dict(A=list(A), B=list(B), seed=seed)
+                self._lanczos = dict(A=list(A), B=list(B), seed=seed, converged=True, iterations=it)
                 return e, it, time.perf_counter()-t0
             e_old = e
             w *= 1.0/be
             bprev = be
             vp, v, w = v, w, vp
+        self._lanczos = dict(A=list(A), B=list(B), seed=seed, converged=False, iterations=it)          # stopped at maxit
         return e_old, it, time.perf_counter()-t0
 
 
@@ -413,6 +415,7 @@ class GPUKEngine:
     def ground_energy(self, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3):
         from scipy.linalg import eigvalsh_tridiagonal
         n = self.dim
+        self._lanczos = None                                          # a record left by an earlier run must never be replayed
         if n == 0:
             return None, 0, 0.0
         if n <= SMALL:
@@ -433,11 +436,12 @@ class GPUKEngine:
                       all(abs(a-b) < tol*max(1.0, abs(a)) for a, b in zip(e, e_old)))
                 hits = hits+1 if ok else 0; done = hits >= stable
             if done or be < 1e-12 or it >= n:
-                self._lanczos = dict(A=list(A), B=list(B), seed=seed)
+                self._lanczos = dict(A=list(A), B=list(B), seed=seed, converged=True, iterations=it)
                 return e, it, time.perf_counter()-t0
             e_old = e
             w *= 1.0/be
             bprev = be; vp, v, w = v, w, vp
+        self._lanczos = dict(A=list(A), B=list(B), seed=seed, converged=False, iterations=it)          # stopped at maxit
         return e_old, it, time.perf_counter()-t0
 
 
@@ -737,10 +741,14 @@ class GPUEngineLeanRect(GPUEngineLean):
 
 def ground_state_vector(engine):
     """Replay the last real Lanczos run of `engine` (same seed, same coefficients) and build the lowest Ritz vector.
-    Needs four vectors of the sector on the device.  Returns (psi, energy, residual norm |H psi - E psi|)."""
+    Needs four vectors of the sector on the device.  Returns (psi, energy, residual norm |H psi - E psi|).
+    The record carries converged / iterations (a run stopped at maxit is replayed too: callers check them and the
+    residual).  A refined vector: edc_hubbard_sym.lanczos / ground_state_vector(refine=) on the engine."""
     from scipy.linalg import eigh_tridiagonal
     assert getattr(engine, 'real', True), 'real sectors only'
-    L = engine._lanczos
+    L = getattr(engine, '_lanczos', None)
+    if L is None:
+        raise RuntimeError('no record of a completed Lanczos run on this engine (the last run raised or was never made)')
     if 'dense' in L:                                  # small sector, diagonalised densely
         psi = cp.asarray(L['dense'][1].real.copy())
     else:

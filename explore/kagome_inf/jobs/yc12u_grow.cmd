@@ -1,0 +1,2 @@
+# the uniform YC12 lineage (4737029 random 1: D ~ 430 -0.4326980517, 1.1e-3 below the modulated lineage at 400) grown to D = 800 (lean, krylov 12, progress every 100 iterations, checkpoint every 500), then its one-layer K = 0 triplet.
+cd $E && $P $C/yc_uniform_gpu.py $E $O/yc12u_spec_$J.json 6 800 grow=spectrum load=$O/states_yc12br_4737029/yc12_random1_D400.pkl loadD=400 lean=1 krylov=12 tol=1e-8 etol=1e-10 ecap=1e-5 accept=5e-6 maxit=3000 every=100 ckpt=500 save=$O/states_yc12u_$J

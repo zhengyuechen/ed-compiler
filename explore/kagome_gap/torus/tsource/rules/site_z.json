@@ -1,0 +1,24 @@
+{
+  "name": "site_z",
+  "positions": [
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "operator": {
+    "terms": [
+      [
+        1,
+        [
+          [
+            0,
+            "z"
+          ]
+        ]
+      ]
+    ]
+  },
+  "placements": "one"
+}

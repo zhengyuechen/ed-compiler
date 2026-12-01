@@ -1,0 +1,32 @@
+
+D = 450, S = 0, K = 0: E_ref = -26.6445050483 (lowest final energy of 5 runs)
+  run                  version        t(<=1e-03)  t(<=1e-04)  t(<=1e-05)  t(<=2e-06)   wall     E_final - E_ref   residual   pool GB   blocks dev/host
+  clean1               su2-gpu-v1         62.6 s        76.7 s       102.6 s       131.2 s    133.7       3.16e-07   9.55e-07     3.28   -
+  patch1               su2-gpu-v1         62.6 s        76.6 s       102.5 s       130.9 s    133.3       3.16e-07   9.55e-07     3.28   -
+  patch2               su2-gpu-v2         60.1 s        77.9 s       125.1 s       158.3 s    174.1       0.00e+00   1.45e-06     3.84   682/5190
+  hs_clean1            su2-gpu-v1         63.4 s        77.9 s       104.4 s       133.9 s    136.6       3.16e-07   9.55e-07     3.28   -
+  hs_patch2hostsvd     su2-gpu-v2         44.7 s        49.7 s        60.1 s        66.5 s     69.0       2.69e-08   1.28e-06     3.59   0/5863
+
+D = 450, S = 1, K = 0: E_ref = -26.5079960691 (lowest final energy of 5 runs)
+  run                  version        t(<=1e-03)  t(<=1e-04)  t(<=1e-05)  t(<=2e-06)   wall     E_final - E_ref   residual   pool GB   blocks dev/host
+  clean1               su2-gpu-v1        112.4 s       126.1 s        none        none    149.9       1.03e-05   1.65e-06     3.28   -
+  patch1               su2-gpu-v1        113.0 s       126.8 s        none        none    146.9       1.03e-05   1.65e-06     3.28   -
+  patch2               su2-gpu-v2        119.6 s       170.6 s       205.5 s       221.0 s    221.1       0.00e+00   2.01e-06     2.75   792/4769
+  hs_clean1            su2-gpu-v1        111.6 s       125.4 s        none        none    145.3       1.03e-05   1.65e-06     3.28   -
+  hs_patch2hostsvd     su2-gpu-v2         58.9 s        65.2 s        71.3 s        73.8 s     73.8       1.13e-06   1.73e-06     2.76   0/5452
+
+D = 600, S = 0, K = 0: E_ref = -26.6445369496 (lowest final energy of 5 runs)
+  run                  version        t(<=1e-03)  t(<=1e-04)  t(<=1e-05)  t(<=2e-06)   wall     E_final - E_ref   residual   pool GB   blocks dev/host
+  clean1               su2-gpu-v1         77.0 s       101.8 s       151.3 s       205.9 s    209.9       7.61e-08   1.54e-06     5.80   -
+  patch1               su2-gpu-v1         76.6 s       101.4 s       151.1 s       205.6 s    209.6       7.61e-08   1.54e-06     5.80   -
+  patch2               su2-gpu-v2         67.9 s        86.2 s       134.7 s       234.9 s    266.5       4.69e-08   1.40e-06     5.78   1016/5086
+  hs_clean1            su2-gpu-v1         77.7 s       102.7 s       152.3 s       207.1 s    211.1       7.61e-08   1.54e-06     5.80   -
+  hs_patch2hostsvd     su2-gpu-v2         47.6 s        53.8 s        64.2 s        77.8 s     81.3       0.00e+00   1.19e-06     6.41   0/6074
+
+D = 600, S = 1, K = 0: E_ref = -26.5084442032 (lowest final energy of 5 runs)
+  run                  version        t(<=1e-03)  t(<=1e-04)  t(<=1e-05)  t(<=2e-06)   wall     E_final - E_ref   residual   pool GB   blocks dev/host
+  clean1               su2-gpu-v1        137.1 s       163.1 s       219.0 s       222.9 s    222.9       9.53e-07   1.78e-06     7.28   -
+  patch1               su2-gpu-v1        138.2 s       164.5 s       221.4 s       225.6 s    225.6       9.53e-07   1.78e-06     7.28   -
+  patch2               su2-gpu-v2        129.1 s       156.8 s       243.1 s       264.3 s    264.3       1.97e-06   1.08e-06     5.86   1119/4791
+  hs_clean1            su2-gpu-v1        138.6 s       165.0 s       222.3 s       226.6 s    226.6       9.53e-07   1.78e-06     7.28   -
+  hs_patch2hostsvd     su2-gpu-v2         66.5 s        71.4 s        84.4 s        87.9 s     87.9       0.00e+00   1.18e-06     6.35   0/5887

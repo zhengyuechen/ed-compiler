@@ -11,9 +11,14 @@ stabiliser of that minimum (usually the identity) has to be searched for the res
 element is (number of cosets) table look-ups plus one or two full permutations, instead of a walk over the group.
 Spin flip (S_z = 0) is part of K (it maps T to itself).
 
+Host group and Lin tables are shared in bounded LRUs (default four group entries and 1 GiB, plus two Lin entries);
+cluster-local symmetry and top-set memos live with the cluster. EDC_SUB_CACHE=0 or CACHE=False disables SubEngine sharing;
+clear_caches() releases the LRU references. Device arrays remain private to each block.
+
 Sector conventions as edc_gpu_lean: projector P = (1/|G|) sum chi(g)^* U(g); pull form
 (H x)_r = d_r x_r + sum_flips J/2 chi(g) sqrt(|Stab r'| / |Stab r|) x_r'."""
-import time, math, ctypes, itertools, re
+import time, math, ctypes, itertools, re, os, hashlib
+from collections import OrderedDict
 import numpy as np
 import edc
 from edc_hubbard_sym import lanczos, _popcount64
@@ -23,8 +28,75 @@ _POPC = None
 INCREMENTAL = False      # default for SubEngine(incremental=None)
 STORED = 'auto'          # default for SubEngine(stored=None): build the stored connectivity when it fits
 STORED_MIN_DIM = 20000
+SINGLE_MODULE = os.environ.get('EDC_SUB_SINGLE_MODULE', '1') != '0'
 _BOUND = {}     # library or module key -> id of the engine whose tables are bound there (identical sources share one
                 # compiled library, and with it the global table pointers)
+
+
+CACHE = os.environ.get('EDC_SUB_CACHE', '1') != '0'
+SUB_CACHE_ENTRIES = max(0, int(os.environ.get('EDC_SUB_CACHE_ENTRIES', '4')))
+SUB_CACHE_BYTES = max(0, int(os.environ.get('EDC_SUB_CACHE_BYTES', str(1 << 30))))
+
+
+class _LRU:
+    def __init__(self, entries, budget):
+        self.entries, self.budget = entries, budget
+        self.data = OrderedDict()
+        self.bytes = self.hits = self.misses = self.evictions = self.peak = 0
+
+    def get(self, key, make):
+        if not CACHE:
+            return make()
+        if key in self.data:
+            self.hits += 1
+            self.data.move_to_end(key)
+            return self.data[key][0]
+        self.misses += 1
+        value = make()
+        arrays = [a for a in value if isinstance(a, np.ndarray)]
+        for a in arrays: a.flags.writeable = False
+        size = sum(a.nbytes for a in arrays)
+        if self.entries and size <= self.budget:
+            while self.data and (len(self.data) >= self.entries or self.bytes+size > self.budget):
+                _, (_, n) = self.data.popitem(last=False)
+                self.bytes -= n; self.evictions += 1
+            self.data[key] = (value, size); self.bytes += size
+            self.peak = max(self.peak, self.bytes)
+        return value
+
+    def clear(self):
+        n = self.bytes
+        self.data.clear(); self.bytes = 0
+        return n
+
+    def info(self):
+        return dict(entries=len(self.data), bytes=self.bytes, hits=self.hits, misses=self.misses,
+                    evictions=self.evictions, peak_bytes=self.peak)
+
+
+_group_cache = _LRU(SUB_CACHE_ENTRIES, SUB_CACHE_BYTES)
+_lin_cache = _LRU(2, SUB_CACHE_BYTES)
+
+
+def clear_caches():
+    """Drop LRU references; live engines can still hold their tables."""
+    return _group_cache.clear()+_lin_cache.clear()
+
+
+def cache_info():
+    return dict(group=_group_cache.info(), lin=_lin_cache.info())
+
+
+def _lin_tables(NR):
+    def make():
+        lows, off, _, jb, _ = edc.lin_tables(NR, 0)
+        jap = np.stack([edc.lin_tables(NR, p)[2] for p in range(NR+1)])
+        return lows.astype(np.uint64), off, jb, jap.ravel()
+    return _lin_cache.get(NR, make)
+
+
+def _perm_hash(perms):
+    return hashlib.sha1(np.asarray(perms, dtype=np.int64).tobytes()).digest()
 
 
 def _hex(v):
@@ -84,7 +156,7 @@ def structure_key(model):
 
 
 def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=False, batch=0, incremental=False, stored=0,
-           batch_fp32=False, batch_lanes=False, batch_fp16=False):
+           batch_fp32=False, batch_lanes=False, batch_fp16=False, pull_flip=False):
     """Generated code.  cosets: list of site permutations c (relabelled); tables bound at run time.  Representatives are
     indexed by (K-orbit minimum q of the top w bits, Lin rank of the other L - w bits among strings with the remaining
     popcount).  STOREF (run time): use the list of representative states, otherwise a row decodes its state from its index.
@@ -413,6 +485,22 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                  ' for (i64 i = 0; i < m; i++) y[i] += c * x[i]; }')
         o.append('void scale2(double* u, double cu, double* v, double cv, i64 m) {\n#pragma omp parallel for schedule(static)\n'
                  ' for (i64 i = 0; i < m; i++) { u[i] *= cu; v[i] *= cv; } }')
+    if pull_flip:
+        # Probe vectors are complex even for a real Hamiltonian.
+        o.append('typedef complex<double> zt;' if target == 'cuda' else 'typedef double _Complex zt;')
+        o.append('DEV zt flip_row(i64 i, const st_t* STD, const double* SQD, const zt* COEF, const zt* x, int up) {'
+                 ' st_t s = STD[i]; zt acc = 0.0; for (int a = 0; a < NS; a++) {'
+                 ' if ((int)((s >> a) & 1ull) != up) continue; int st; vt ph;'
+                 ' st_t r = rep_of(s ^ (1ull << a), &st, &ph); u64 f = (u64)index_of(r);'
+                 ' u64 wd = BITS[f >> 6]; if (!((wd >> (f & 63)) & 1ull)) continue;'
+                 ' i64 j = (i64)RANK[f >> 6] + POPC64(wd & ((1ull << (f & 63)) - 1));'
+                 ' acc += COEF[a] * ph * sqrt((double)st / SQD[i]) * x[j]; } return acc; }')
+        if target == 'cuda':
+            o.append('extern "C" __global__ void pull_flip(const st_t* STD, const double* SQD, const zt* COEF, const zt* x, zt* y, i64 n, int up) {'
+                     ' i64 i = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (i < n) y[i] = flip_row(i, STD, SQD, COEF, x, up); }')
+        else:
+            o.append('void pull_flip(const st_t* STD, const double* SQD, const zt* COEF, const zt* x, zt* y, i64 n, int up) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) y[i] = flip_row(i, STD, SQD, COEF, x, up); }')
     return '\n'.join(o)+'\n'
 
 
@@ -475,118 +563,201 @@ void spmm(const vt* x, vt* y, i64 n, int accumulate, const u64* RP, const unsign
 """
 
 
+def _group_tables(L, w, nf, perms):
+    Tn = set(range(L-w, L))
+    Kidx = [gi for gi, p in enumerate(perms) if {p[a] for a in Tn} == Tn]
+    assert Kidx[0] == 0
+    # right cosets K g, labelled by the preimage of T
+    cos = {}
+    for gi, p in enumerate(perms):
+        pre = frozenset(a for a in range(L) if p[a] in Tn)
+        cos.setdefault(pre, gi)
+    creps = list(cos.values())
+    # K acting on the w top bits; elements kk = 2 * (index in K) + flip bit
+    x = np.arange(1 << w, dtype=np.int64)
+    wmask = (1 << w)-1
+    mint = np.full(1 << w, np.iinfo(np.int64).max); karg = np.zeros(1 << w, np.int64)
+    kperm_w = []
+    for kk, gi in enumerate(Kidx):
+        p = perms[gi]
+        img = np.zeros_like(x)
+        for b in range(w):
+            img |= ((x >> b) & 1) << (p[L-w+b]-(L-w))
+        kperm_w.append(img)
+        for f in range(nf):
+            im = img ^ wmask if f else img
+            better = im < mint
+            mint = np.where(better, im, mint); karg = np.where(better, 2*kk+f, karg)
+    mins = np.flatnonzero(mint == x)                     # strings that are their own K-orbit minimum
+    stab = [[] for _ in range(len(mins))]
+    for kk in range(len(Kidx)):
+        img = kperm_w[kk]
+        for f in range(nf):
+            im = (img ^ wmask) if f else img
+            for t in np.flatnonzero(im[mins] == mins):
+                stab[t].append(2*kk+f)
+    sptr = np.zeros((1 << w)+1, np.int32)
+    cnt = np.zeros(1 << w, np.int32); cnt[mins] = [len(s) for s in stab]
+    sptr[1:] = np.cumsum(cnt)
+    sidx = np.zeros(max(int(sptr[-1]), 1), np.uint16)
+    for t, mv in enumerate(mins):
+        sidx[sptr[mv]:sptr[mv+1]] = sorted(stab[t])          # identity (0) first
+    assert len(Kidx)*nf < 65536
+    # byte tables for the full action of K elements
+    nbytes = (L+7)//8
+    byte = np.arange(256, dtype=np.uint64)
+    ptk = np.zeros((len(Kidx), nbytes, 256), np.uint64)
+    for kk, gi in enumerate(Kidx):
+        p = perms[gi]
+        for c in range(nbytes):
+            v = np.zeros(256, np.uint64)
+            for bi in range(8):
+                a = 8*c+bi
+                if a < L:
+                    v |= ((byte >> np.uint64(bi)) & np.uint64(1)) << np.uint64(p[a])
+            ptk[kk, c] = v
+    qidx = np.full(1 << w, -1, np.int32); qidx[mins] = np.arange(len(mins), dtype=np.int32)
+    return (mint.astype(np.uint32), karg.astype(np.uint16), sptr, sidx, ptk.ravel(), qidx,
+            mins.astype(np.uint32), tuple(Kidx), tuple(creps))
+
+def _will_store(policy, e):
+    """Whether the stored connectivity can be attempted, decided before the dimension is known: index_bits (candidate
+    strings) bounds the dimension from above, so under 'auto' a block below STORED_MIN_DIM candidates keeps the main
+    source (its stored source would be compiled and never used)."""
+    return bool(policy) and e.group_order < 1024 and (policy != 'auto' or e.index_bits >= STORED_MIN_DIM)
+
+
+# Keep precompiled modules alive so their in-process CUDA modules remain available.
+_PRECOMPILED = []
+
+
+def _compile_gpu_source(job):
+    src, device_id = job
+    import cupy as cp
+    with cp.cuda.Device(device_id):
+        mod = cp.RawModule(code=src, options=('-std=c++17',))
+        mod.compile()
+    return mod
+
+
+def _compile_gpu_process(job):
+    # RawModule is not picklable; the parent loads the resulting disk-cache entry.
+    _compile_gpu_source(job)
+    return True
+
+
+def _scan_sources(model, nup, cl, sectors, device='gpu', **engine_kwargs):
+    """The distinct GPU sources the engines of `sectors` will request (host side only; ~1 ms per block with the caches)."""
+    import inspect
+    sources = {}
+    if 0 <= nup <= model.n:
+        for sec in sectors:
+            if isinstance(sec, dict):
+                k, ir, flip, pops = sec['k'], sec['irrep'], sec['flip'], sec['allowed']
+            else:
+                k, ir, flip, pops, _ = sec
+            args = inspect.signature(SubEngine.__init__).bind(None, model, nup, cl, k, ir, flip,
+                                                             device=device, point_ops=pops, **engine_kwargs)
+            args.apply_defaults()
+            a = args.arguments
+            e = SubEngine.__new__(SubEngine)
+            e._prepare_host(*(a[x] for x in ('model', 'nup', 'cl', 'k', 'irrep', 'flip', 'device', 'top', 'wmax',
+                                              'store_states', 'rank64', 'point_ops', 'incremental')))
+            policy = STORED if a['stored'] is None else a['stored']
+            if a['devices'] and len(a['devices']) > 1:
+                raise ValueError('precompile supports a single device')
+            attempt = _will_store(policy, e)
+            if not (SINGLE_MODULE and attempt):
+                sources[e.src] = None
+            if attempt:
+                sources[e._stored_source('auto')[0]] = None
+    return sources
+
+
+def _compile_sources(sources, workers, mode):
+    from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+    import multiprocessing
+    count = len(sources)
+    nworkers = min(count, os.cpu_count() or 8, 8) if workers is None else workers
+    if count:
+        import cupy as cp
+        device_id = int(cp.cuda.runtime.getDevice())
+        jobs = [(src, device_id) for src in sources]
+        if mode == 'serial':
+            modules = [_compile_gpu_source(job) for job in jobs]
+        elif mode == 'thread':
+            with ThreadPoolExecutor(max_workers=nworkers) as pool:
+                modules = list(pool.map(_compile_gpu_source, jobs))
+        else:
+            with ProcessPoolExecutor(max_workers=nworkers, mp_context=multiprocessing.get_context('spawn')) as pool:
+                list(pool.map(_compile_gpu_process, jobs))
+            modules = [_compile_gpu_source(job) for job in jobs]
+        _PRECOMPILED.extend(modules)
+    return nworkers
+
+
+def _check_mode(device, workers, mode):
+    if device != 'gpu':
+        raise ValueError('precompile requires device=gpu')
+    if mode not in ('thread', 'process', 'serial'):
+        raise ValueError('mode must be thread, process, or serial')
+    if workers is not None and (not isinstance(workers, int) or workers < 1):
+        raise ValueError('workers must be a positive integer')
+
+
+def precompile(model, nup, cl, sectors, device='gpu', workers=None, mode='thread', **engine_kwargs):
+    """Prepare and compile a sector scan's distinct GPU sources before constructing engines.
+
+    mode is 'thread', 'process' (spawned workers populate the shared CuPy disk cache),
+    or 'serial'. Dimension is unknown until GPU representative enumeration: a stored
+    source may be compiled unnecessarily for a zero or below-threshold block. Empty
+    full S_z spaces are skipped. Process mode requires a shared CUPY_CACHE_DIR and
+    the usual Python __main__ guard. Additional engine keywords match SubEngine.
+    A job with several scans (tori, S_z) should call precompile_many once: a scan alone has few distinct
+    sources (about three), so most of the threads idle.
+    """
+    _check_mode(device, workers, mode)
+    t0 = time.perf_counter(); sectors = list(sectors)
+    sources = _scan_sources(model, nup, cl, sectors, device, **engine_kwargs)
+    nworkers = _compile_sources(sources, workers, mode)
+    return dict(blocks=len(sectors), distinct=len(sources), compiled=len(sources), seconds=time.perf_counter()-t0, workers=nworkers)
+
+
+def precompile_many(scans, device='gpu', workers=None, mode='thread'):
+    """precompile for every scan of a job at once: `scans` is a list of dicts with keys model, nup, cl, sectors and
+    optional engine keywords (stored=..., reserve_vectors=..., ...).  The distinct sources of all scans are compiled
+    together, so up to `workers` (default min(distinct, cpu count, 8)) compile at the same time: in the kq0 response job
+    (8 tori, S_z = 0 and 1: 46 distinct sources) per-scan calls run three at a time."""
+    _check_mode(device, workers, mode)
+    t0 = time.perf_counter(); sources = {}; blocks = 0
+    for sc in scans:
+        sc = dict(sc); model, nup, cl, sectors = sc.pop('model'), sc.pop('nup'), sc.pop('cl'), list(sc.pop('sectors'))
+        blocks += len(sectors)
+        sources.update(_scan_sources(model, nup, cl, sectors, device, **sc))
+    nworkers = _compile_sources(sources, workers, mode)
+    return dict(scans=len(scans), blocks=blocks, distinct=len(sources), compiled=len(sources), seconds=time.perf_counter()-t0,
+                workers=nworkers)
+
+
 class SubEngine:
     """Lowest levels of one symmetry sector (momentum k, 1D irrep of the little group, optional spin flip) of a
     spin-1/2 model on a cluster (edc_lattice.Cluster or edc_lattices.LatticeCluster)."""
 
     def __init__(self, model, nup, cl, k, irrep, flip=0, device='cpu', top=None, wmax=22, store_states=None, block=256,
-                 devices=None, rank64=None, point_ops=None, incremental=None, stored=None, precision='fp64', reserve_vectors=3):
+                 devices=None, rank64=None, point_ops=None, incremental=None, stored=None, precision='fp64', reserve_vectors=3,
+                 replicate=False):
         t0 = time.perf_counter()
-        L = model.n
-        assert L <= 64 and flip in (0, 1, -1) and (flip == 0 or 2*nup == L)
-        if point_ops is None:
-            perms, chars, ops = cl.group(k, irrep)
-        elif hasattr(cl, 'irrep_table'):                 # irreps of the little group restricted to point_ops
-            perms, chars, ops = cl.group(k, irrep, allowed=point_ops)
-        else:
-            import edc_lattice as el
-            perms, chars, ops = cl.group(k, irrep, [o for o in cl.little_group(k) if o in el.IRREPS[irrep] and o in point_ops])
-        chars = np.array(chars, complex)
-        T = list(top) if top is not None else choose_top(cl, perms, wmax)
-        w = len(T)
-        # relabel: non-T sites first (in order), T sites on the top w bits
-        order = [t for t in range(L) if t not in set(T)]+sorted(T)
-        new = {old: i for i, old in enumerate(order)}
-        perms = [[new[p[order[i]]] for i in range(L)] for p in perms]
-        self._order, self._new, self._perms, self.flip = order, new, perms, flip
-        m2 = self._relabel(model)
-        self._m2 = m2
-        Tn = set(range(L-w, L))
-        Kidx = [gi for gi, p in enumerate(perms) if {p[a] for a in Tn} == Tn]
-        assert Kidx[0] == 0
-        # right cosets K g, labelled by the preimage of T
-        cos = {}
-        for gi, p in enumerate(perms):
-            pre = frozenset(a for a in range(L) if p[a] in Tn)
-            cos.setdefault(pre, gi)
-        creps = list(cos.values())
-        nf = 2 if flip else 1
-        fs = float(flip) if flip else 1.0
-        # K acting on the w top bits; elements kk = 2 * (index in K) + flip bit
-        x = np.arange(1 << w, dtype=np.int64)
-        wmask = (1 << w)-1
-        mint = np.full(1 << w, np.iinfo(np.int64).max); karg = np.zeros(1 << w, np.int64)
-        kperm_w = []
-        for kk, gi in enumerate(Kidx):
-            p = perms[gi]
-            img = np.zeros_like(x)
-            for b in range(w):
-                img |= ((x >> b) & 1) << (p[L-w+b]-(L-w))
-            kperm_w.append(img)
-            for f in range(nf):
-                im = img ^ wmask if f else img
-                better = im < mint
-                mint = np.where(better, im, mint); karg = np.where(better, 2*kk+f, karg)
-        mins = np.flatnonzero(mint == x)                     # strings that are their own K-orbit minimum
-        stab = [[] for _ in range(len(mins))]
-        for kk in range(len(Kidx)):
-            img = kperm_w[kk]
-            for f in range(nf):
-                im = (img ^ wmask) if f else img
-                for t in np.flatnonzero(im[mins] == mins):
-                    stab[t].append(2*kk+f)
-        sptr = np.zeros((1 << w)+1, np.int32)
-        cnt = np.zeros(1 << w, np.int32); cnt[mins] = [len(s) for s in stab]
-        sptr[1:] = np.cumsum(cnt)
-        sidx = np.zeros(max(int(sptr[-1]), 1), np.uint16)
-        for t, mv in enumerate(mins):
-            sidx[sptr[mv]:sptr[mv+1]] = sorted(stab[t])          # identity (0) first
-        assert len(Kidx)*nf < 65536
-        # byte tables for the full action of K elements
-        nbytes = (L+7)//8
-        byte = np.arange(256, dtype=np.uint64)
-        ptk = np.zeros((len(Kidx), nbytes, 256), np.uint64)
-        for kk, gi in enumerate(Kidx):
-            p = perms[gi]
-            for c in range(nbytes):
-                v = np.zeros(256, np.uint64)
-                for bi in range(8):
-                    a = 8*c+bi
-                    if a < L:
-                        v |= ((byte >> np.uint64(bi)) & np.uint64(1)) << np.uint64(p[a])
-                ptk[kk, c] = v
-        ck = np.array([chars[gi]*(fs if f else 1.0) for gi in Kidx for f in range(nf)])
-        ck_full = np.zeros(2*len(Kidx), complex); ck_full[:len(ck)] = ck
-        if nf == 1:          # index = 2*kk: spread
-            ck_full = np.zeros(2*len(Kidx), complex); ck_full[0::2] = ck
-        cc = chars[creps]
-        self._chars_all = np.concatenate([chars, chars*fs]) if flip else chars
-        self.real = bool(np.all(np.abs(chars.imag) < 1e-12))
-        # index of representatives: blocks of rest strings (L - w bits, complementary popcount) per top-part minimum
-        NR = L-w
-        pq = nup-np.bitwise_count(mins)
-        sizes = np.array([math.comb(NR, int(p)) if 0 <= p <= NR else 0 for p in pq], np.int64)
-        offq = np.zeros(len(mins)+1, np.int64); offq[1:] = np.cumsum(sizes)
-        qidx = np.full(1 << w, -1, np.int32); qidx[mins] = np.arange(len(mins), dtype=np.int32)
-        lows, off, _, jb, _ = edc.lin_tables(NR, 0)
-        jap = np.stack([edc.lin_tables(NR, p)[2] for p in range(NR+1)])
-        self.host = dict(MINT=mint.astype(np.uint32), KARG=karg.astype(np.uint16), SPTR=sptr, SIDX=sidx, PTK=ptk.ravel(),
-                         CKR=ck_full.real.copy(), CKI=ck_full.imag.copy(), CCR=cc.real.copy(), CCI=cc.imag.copy(),
-                         JAP=jap.ravel(), JB=jb, LOWS=lows.astype(np.uint64), OFF=off, QIDX=qidx, QMIN=mins.astype(np.uint32), OFFQ=offq,
-                         CPL=cpl_array(m2))
-        self.top, self.w, self.nK, self.ncos, self.group_order = T, w, len(Kidx)*nf, len(creps), len(perms)*nf
-        self.nq, self.full_dim, self.device, self.store_states = len(mins), math.comb(L, nup), device, store_states
-        nbits = int(offq[-1]); self.index_bits = nbits
-        target = 'cuda' if device == 'gpu' else 'c'
-        self.rank64 = rank64 if rank64 is not None else nbits >= 2**32 - 1     # prefix counts may exceed 32 bits
-        self.rtype = np.uint64 if self.rank64 else np.uint32
-        self.incremental = INCREMENTAL if incremental is None else bool(incremental)
-        self._src_args = (L, w, nup, [perms[c] for c in creps], len(Kidx), nbytes, self.real, flip, target, self.rank64)
-        self.src = self._source(m2)
+        self.replicate = bool(replicate)    # multi-device: every card holds the whole input vector (local reads, bulk copies)
+        self._prepare_host(model, nup, cl, k, irrep, flip, device, top, wmax, store_states, rank64, point_ops, incremental)
         self.tables_seconds = time.perf_counter()-t0
+        nbits = self.index_bits
+        self.devices = list(devices) if devices else None
+        policy = STORED if stored is None else stored
+        self._stored_src = None
+        if device == 'gpu' and SINGLE_MODULE and _will_store(policy, self) and not (self.devices and len(self.devices) > 1):
+            self._stored_src = self._stored_source('auto')[0]
         nw = (nbits+63)//64
         self.nwd = nw
-        self.devices = list(devices) if devices else None
         if self.devices and len(self.devices) > 1:
             self._setup_multi(nbits, nw, block)
         elif device == 'gpu':
@@ -594,7 +765,6 @@ class SubEngine:
         else:
             self._setup_cpu(nbits, nw)
         self.reserve_vectors = reserve_vectors                      # double-precision vectors the GPU store leaves room for
-        policy = STORED if stored is None else stored
         if policy and not (self.devices and len(self.devices) > 1) and self.dim >= (STORED_MIN_DIM if policy == 'auto' else 1):
             budget = None
             if device != 'gpu':
@@ -613,6 +783,67 @@ class SubEngine:
         assert precision in ('fp64', 'fp32', 'fp16')               # fp16: storage of the vectors of batched() only (GPU)
         self.fp32 = precision == 'fp32'; self.fp16 = precision == 'fp16'
         self.setup_seconds = time.perf_counter()-t0
+
+    def _prepare_host(self, model, nup, cl, k, irrep, flip, device, top, wmax, store_states, rank64, point_ops, incremental):
+        L = model.n
+        assert L <= 64 and flip in (0, 1, -1) and (flip == 0 or 2*nup == L)
+        if point_ops is None:
+            perms, chars, ops = cl.group(k, irrep)
+        elif hasattr(cl, 'irrep_table'):                 # irreps of the little group restricted to point_ops
+            perms, chars, ops = cl.group(k, irrep, allowed=point_ops)
+        else:
+            import edc_lattice as el
+            perms, chars, ops = cl.group(k, irrep, [o for o in cl.little_group(k) if o in el.IRREPS[irrep] and o in point_ops])
+        chars = np.array(chars, complex)
+        if top is not None:
+            T = list(top)
+        elif CACHE and hasattr(cl, '__dict__'):
+            memo = cl.__dict__.setdefault('_memo', {})
+            key = ('choose_top', _perm_hash(perms), wmax)
+            if key not in memo: memo[key] = tuple(choose_top(cl, perms, wmax))
+            T = list(memo[key])
+        else:
+            T = choose_top(cl, perms, wmax)
+        w = len(T)
+        # relabel: non-T sites first (in order), T sites on the top w bits
+        order = [t for t in range(L) if t not in set(T)]+sorted(T)
+        new = {old: i for i, old in enumerate(order)}
+        perms = [[new[p[order[i]]] for i in range(L)] for p in perms]
+        self._order, self._new, self._perms, self.flip = order, new, perms, flip
+        m2 = self._relabel(model)
+        self._m2 = m2
+        nf = 2 if flip else 1
+        fs = float(flip) if flip else 1.0
+        nbytes = (L+7)//8
+        key = (L, w, nf, _perm_hash(perms))
+        mint, karg, sptr, sidx, ptk, qidx, mins, Kidx, creps = _group_cache.get(
+            key, lambda: _group_tables(L, w, nf, perms))
+        ck = np.array([chars[gi]*(fs if f else 1.0) for gi in Kidx for f in range(nf)])
+        ck_full = np.zeros(2*len(Kidx), complex); ck_full[:len(ck)] = ck
+        if nf == 1:          # index = 2*kk: spread
+            ck_full = np.zeros(2*len(Kidx), complex); ck_full[0::2] = ck
+        cc = chars[list(creps)]
+        self._chars_all = np.concatenate([chars, chars*fs]) if flip else chars
+        self.real = bool(np.all(np.abs(chars.imag) < 1e-12))
+        # index of representatives: blocks of rest strings (L - w bits, complementary popcount) per top-part minimum
+        NR = L-w
+        pq = nup-np.bitwise_count(mins.astype(np.int64))
+        sizes = np.array([math.comb(NR, int(p)) if 0 <= p <= NR else 0 for p in pq], np.int64)
+        offq = np.zeros(len(mins)+1, np.int64); offq[1:] = np.cumsum(sizes)
+        lows, off, jb, jap = _lin_tables(NR)
+        self.host = dict(MINT=mint, KARG=karg, SPTR=sptr, SIDX=sidx, PTK=ptk,
+                         CKR=ck_full.real.copy(), CKI=ck_full.imag.copy(), CCR=cc.real.copy(), CCI=cc.imag.copy(),
+                         JAP=jap, JB=jb, LOWS=lows, OFF=off, QIDX=qidx, QMIN=mins, OFFQ=offq,
+                         CPL=cpl_array(m2))
+        self.top, self.w, self.nK, self.ncos, self.group_order = T, w, len(Kidx)*nf, len(creps), len(perms)*nf
+        self.nq, self.full_dim, self.device, self.store_states = len(mins), math.comb(L, nup), device, store_states
+        nbits = int(offq[-1]); self.index_bits = nbits
+        target = 'cuda' if device == 'gpu' else 'c'
+        self.rank64 = rank64 if rank64 is not None else nbits >= 2**32 - 1     # prefix counts may exceed 32 bits
+        self.rtype = np.uint64 if self.rank64 else np.uint32
+        self.incremental = INCREMENTAL if incremental is None else bool(incremental)
+        self._src_args = (L, w, nup, [perms[c] for c in creps], len(Kidx), nbytes, self.real, flip, target, self.rank64)
+        self.src = self._source(m2)
 
     ORDER = ['MINT', 'KARG', 'SPTR', 'SIDX', 'PTK', 'CKR', 'CKI', 'CCR', 'CCI', 'JAP', 'JB', 'LOWS', 'OFF', 'QIDX', 'QMIN', 'OFFQ',
              'BITS', 'RANK', 'ST', 'CPL']
@@ -686,6 +917,17 @@ class SubEngine:
         vt = (np.array(cls)[:, None, None]*np.sqrt(np.array(divs, float))[None, :, None]*ph[None, None, :]).ravel()
         return vt.real.copy() if self.real else vt
 
+    def _stored_source(self, fmt='auto'):
+        M = self._mroot()
+        divs = [d for d in range(1, self.group_order+1) if self.group_order % d == 0]
+        bcls, cls = self._coupling_classes()
+        compact = fmt in ('auto', 5, 6) and len(cls)*len(divs)*M < 65536
+        code8 = compact and fmt in ('auto', 5) and len(cls)*len(divs)*M < 256
+        if (fmt == 6 and not compact) or (fmt == 5 and not code8):
+            return None
+        spec = dict(M=M, divs=divs, bcls=bcls, code8=code8) if compact else M
+        return self._source(self._m2, stored=spec), M, divs, bcls, compact, code8
+
     def build_stored(self, budget_bytes=None, fmt='auto', partial=False):
         """Write every matrix element once (count pass, fill pass) and switch matvec to the stored product.
         partial: when the entries of all rows do not fit, store those of the first rows that do (at least 5 % of them) and
@@ -699,14 +941,10 @@ class SubEngine:
         assert not (self.devices and len(self.devices) > 1), 'stored: one device only'
         if self.dim == 0 or self.dim >= 2**32 or self.group_order >= 1024:
             return False
-        M = self._mroot()
-        divs = [d for d in range(1, self.group_order+1) if self.group_order % d == 0]
-        bcls, cls = self._coupling_classes()
-        compact = fmt in ('auto', 5, 6) and len(cls)*len(divs)*M < 65536
-        code8 = compact and fmt in ('auto', 5) and len(cls)*len(divs)*M < 256    # one-byte codes: 5 bytes per entry
-        if (fmt == 6 and not compact) or (fmt == 5 and not code8):
+        plan = self._stored_source(fmt)
+        if plan is None:
             return False
-        src = self._source(self._m2, stored=dict(M=M, divs=divs, bcls=bcls, code8=code8) if compact else M)
+        src, M, divs, bcls, compact, code8 = plan
         esize = 5 if code8 else 6 if compact else 8
         mdt = np.uint8 if code8 else np.uint16 if compact else np.uint32
         n = self.dim
@@ -714,7 +952,7 @@ class SubEngine:
         t0 = time.perf_counter()
         if self.device == 'gpu':
             import cupy as cp
-            mod = cp.RawModule(code=src, options=('-std=c++17',))
+            mod = self.mod if src == getattr(self, '_stored_src', None) else cp.RawModule(code=src, options=('-std=c++17',))
             self._bind_gpu(mod)
             cnt = cp.empty(n, cp.uint32)
             blk = self.block
@@ -859,7 +1097,7 @@ class SubEngine:
             mod.get_global(nm).copy_from_host(np.array([a.data.ptr], np.uint64).ctypes.data, 8)
         for nm, v, dt in (('NQ', self.nq, np.int64), ('NWD', self.nwd, np.int64), ('STOREF', int(getattr(self, 'store', False)), np.int32)):
             mod.get_global(nm).copy_from_host(np.array([v], dt).ctypes.data, np.dtype(dt).itemsize)
-        _BOUND[('gpu', int(mod.get_global('ST').ptr))] = id(self) if mod is self.mod else None
+        _BOUND[('gpu', int(mod.get_global('ST').ptr))] = id(self) if cpl is None else None
 
     def retune(self, model):
         """Change the couplings (same bonds, new values).  The generated code depends only on the bond structure, so
@@ -936,7 +1174,7 @@ class SubEngine:
         if _POPC is None:
             _POPC = cp.ElementwiseKernel('uint64 x', 'uint32 c', 'c = __popcll(x)', 'edc_sub_popc')
         self.xp = cp
-        self.mod = cp.RawModule(code=self.src, options=('-std=c++17',))
+        self.mod = cp.RawModule(code=self._stored_src or self.src, options=('-std=c++17',))
         self.dev = {nm: cp.asarray(a) for nm, a in self.host.items()}
         self.dev.update(BITS=cp.zeros(1, cp.uint64), RANK=cp.zeros(1, self.rtype), ST=cp.zeros(1, cp.uint64))
         bits = cp.empty(nw, cp.uint64); self._bind_gpu()
@@ -999,6 +1237,13 @@ class SubEngine:
         self.rows = [(cuts[d], cuts[d+1]-cuts[d]) for d in range(P)]
         self.bnd = cuts[1:P]+[1 << 62]*(4-P)
         self.bnd = [0]+self.bnd[:3]
+        if self.replicate:              # the kernel reads every row from its first input pointer: the card's own full copy
+            self.bnd = [0, 1 << 62, 1 << 62, 1 << 62]
+            dt = cp.float64 if self.real else cp.complex128
+            self.xfull = []
+            for a in devs:
+                with cp.cuda.Device(a):
+                    self.xfull.append(cp.empty(n, dt))
         for di in range(1, P):
             with cp.cuda.Device(devs[di]):
                 self.devt[di].update(BITS=cp.asarray(self.devt[0]['BITS']), RANK=cp.asarray(self.devt[0]['RANK']))
@@ -1024,12 +1269,41 @@ class SubEngine:
         P = len(self.devices)
         for a in self.devices:          # every device reads the others' parts of x: all pending updates must be finished
             cp.cuda.Device(a).synchronize()
+        if self.replicate:
+            self._gather_full(xs)
+            for di, a in enumerate(self.devices):
+                with cp.cuda.Device(a):
+                    r0, nl = self.rows[di]; xf = self.xfull[di]
+                    self.kerns[di](((max(nl, 1)+self.block-1)//self.block,), (self.block,),
+                                   (xf, xf, xf, xf, ys[di], np.int64(r0), np.int64(nl), np.int32(1 if accumulate else 0)))
+            for a in self.devices:
+                cp.cuda.Device(a).synchronize()
+            return
         xp4 = list(xs)+[xs[-1]]*(4-P)
         for di, a in enumerate(self.devices):
             with cp.cuda.Device(a):
                 r0, nl = self.rows[di]
                 self.kerns[di](((max(nl, 1)+self.block-1)//self.block,), (self.block,),
                                (xp4[0], xp4[1], xp4[2], xp4[3], ys[di], np.int64(r0), np.int64(nl), np.int32(1 if accumulate else 0)))
+        for a in self.devices:
+            cp.cuda.Device(a).synchronize()
+
+    def _gather_full(self, xs):
+        """Every card's full copy of x from the per-card parts: one bulk peer copy per (card, part)."""
+        import cupy as cp
+        es = 8 if self.real else 16
+        for di, a in enumerate(self.devices):
+            with cp.cuda.Device(a):
+                st = cp.cuda.get_current_stream().ptr
+                for dj, b in enumerate(self.devices):
+                    r0, nl = self.rows[dj]
+                    if nl == 0:
+                        continue
+                    dst = self.xfull[di].data.ptr + r0*es
+                    if dj == di:
+                        cp.cuda.runtime.memcpyAsync(dst, xs[dj].data.ptr, nl*es, cp.cuda.runtime.memcpyDeviceToDevice, st)
+                    else:
+                        cp.cuda.runtime.memcpyPeerAsync(dst, a, xs[dj].data.ptr, b, nl*es, st)
         for a in self.devices:
             cp.cuda.Device(a).synchronize()
 
@@ -1125,8 +1399,8 @@ class SubEngine:
                 k(((8*n+blk-1)//blk,), (blk,), args+((st['VT'],) if st['compact'] else ()))
                 if part:
                     key = ('gpu', int(st['mod'].get_global('ST').ptr))
-                    if _BOUND.get(key) != ('st', id(self)):
-                        self._bind_gpu(st['mod']); _BOUND[key] = ('st', id(self))
+                    if _BOUND.get(key) != id(self):
+                        self._bind_gpu(st['mod'])
                     st['kr'](((self.dim-n+blk-1)//blk,), (blk,), (x, y, np.int64(n), np.int64(self.dim), np.int32(1 if accumulate else 0)))
             else:
                 P = lambda a: a.ctypes.data_as(ctypes.c_void_p)

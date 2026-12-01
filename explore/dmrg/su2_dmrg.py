@@ -229,6 +229,9 @@ class SU2DMRG:
         return E
 
     # ---- environments
+    def _svd(self, A):                                                  # thin SVD of a move; GPU engines override it
+        return np.linalg.svd(A, full_matrices=False)
+
     def _src(self, O):                                                  # {(L2, L1): M} -> {L1: [(L2, M)]}
         d = {}
         for (L2, L1), M in O.items():
@@ -361,7 +364,7 @@ class SU2DMRG:
                 Bk = Bk/math.sqrt(kv) + (self.random/math.sqrt(R))*self.rng.standard_normal((R, kv))
                 A = np.concatenate([A, alpha*Bk], axis=1)
             if A.shape[1]:
-                res[L] = np.linalg.svd(A, full_matrices=False)
+                res[L] = self._svd(A)
         keep = self._keep({L: s for L, (_, s, _) in res.items()}, Dmax, cutoff, False)
         old = dict(self.D[r+1]); new = dict.fromkeys(labs, 0)
         for L, k in keep.items():
@@ -429,7 +432,7 @@ class SU2DMRG:
                 Bk = Bk/math.sqrt(kv) + (self.random/math.sqrt(Cc))*self.rng.standard_normal((kv, Cc))
                 A = np.concatenate([A, alpha*Bk], axis=0)
             if A.shape[0]:
-                res[L] = np.linalg.svd(A, full_matrices=False)
+                res[L] = self._svd(A)
         keep = self._keep({L: s for L, (_, s, _) in res.items()}, Dmax, cutoff, False)
         old = dict(self.D[r]); new = dict.fromkeys(labs, 0)
         for L, k in keep.items():

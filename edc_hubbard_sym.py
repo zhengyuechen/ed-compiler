@@ -539,12 +539,191 @@ def _random_vector(xp, n, real, seed, fp32=False):
     return v
 
 
-def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _coef=None, v0=None, keep=False, rtol=None, etol=None):
+class _HostRitzSums:
+    """Host sums of a replay.  stage (default): v copied once per step into a pinned vector by the caller, added into the sums by
+    worker threads during the next product.  stream: one reader of v on its own stream, two pinned chunks; the product can read v
+    until wait() returns."""
+    def __init__(self, xp, sums, overlap, stats):
+        from concurrent.futures import ThreadPoolExecutor
+        self.xp = xp; self.sums = sums; self.stats = stats; self.chunk = stats['chunk_elements']; self.device = xp.cuda.Device().id
+        self.mem = [xp.cuda.alloc_pinned_memory(self.chunk*sums[0].dtype.itemsize) for _ in range(2)]
+        sub = int(stats.get('subblock', 1 << 20)); self.threads = int(stats.get('acc_threads', 1))
+        self.buf = [np.frombuffer(m, sums[0].dtype, self.chunk) for m in self.mem]; self.tmps = [np.empty(min(sub, self.chunk), sums[0].dtype) for _ in range(self.threads)]
+        self.tmp = self.tmps[0]
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='edc-ritz-host') if overlap else None
+        self.accpool = ThreadPoolExecutor(max_workers=self.threads, thread_name_prefix='edc-ritz-acc') if self.threads > 1 else None
+        self.trace = stats.get('trace'); self.future = None; self.stream = None   # trace (a list in _stats): per-step timestamps for profiling
+        self.raw = bool(stats.get('raw_copy', False))
+        self.fast = bool(stats.get('fast_events', False)); self.events = None
+        # host_mode 'stage' (default): the main thread copies v into one pinned staging vector while the card is idle (right after
+        # the step's reductions), worker threads only add it into the sums during the next product.  'stream': the worker copies
+        # chunks on its own stream during the product; a test run: every CUDA call of that thread then waited for the product's
+        # kernels (6.8 s of a 7.5 s product), so the sums finished 2 s after it (the 471.5 s of a test run).
+        self.mode = stats.get('host_mode', 'stage') if overlap else 'stream'; self.acc_jobs = []; self.stage = None
+        if self.mode == 'stage':
+            n = sums[0].size; self.stage_mem = xp.cuda.alloc_pinned_memory(n*sums[0].dtype.itemsize); self.stage = np.frombuffer(self.stage_mem, sums[0].dtype, n)
+            if self.accpool is None:                           # the sums are only host arithmetic now: spread them over a few cores
+                self.threads = int(stats.get('acc_threads', 4)); self.tmps = [np.empty(min(sub, n), sums[0].dtype) for _ in range(self.threads)]
+                self.accpool = ThreadPoolExecutor(max_workers=self.threads, thread_name_prefix='edc-ritz-acc')
+            stats.update(host_mode='stage', acc_threads=self.threads, stage_bytes=int(n*sums[0].dtype.itemsize))
+
+    def _acc_range(self, h, start, coef, a0, a1, tmp):
+        for a in range(a0, a1, tmp.size):                     # ufuncs release the GIL; no vector-sized arithmetic temporaries
+            b = min(a1, a+tmp.size); t = tmp[:b-a]
+            for c, psi in zip(coef, self.sums):
+                np.multiply(h[a:b], float(c), out=t); np.add(psi[start+a:start+b], t, out=psi[start+a:start+b])
+
+    def accumulate(self, h, start, coef):
+        if self.accpool is None:
+            return self._acc_range(h, start, coef, 0, h.size, self.tmp)
+        n = h.size; k = self.threads; step = -(-n//k)
+        jobs = [self.accpool.submit(self._acc_range, h, start, coef, i*step, min(n, (i+1)*step), self.tmps[i]) for i in range(k) if i*step < n]
+        for j in jobs:
+            j.result()
+
+    def copy(self, v, ready, coef):
+        xp = self.xp; P = time.perf_counter
+        with xp.cuda.Device(self.device):
+            if self.stream is None:
+                self.stream = xp.cuda.Stream(non_blocking=True)
+                if self.fast:                                 # reused, without timing: no event creation or elapsed-time query per chunk
+                    self.events = [xp.cuda.Event(disable_timing=True) for _ in range(2)]
+            stream = self.stream; pending = None
+            tr = None if self.trace is None else dict(start=P(), wait_event=0.0, events=0.0, issue=0.0, sync=0.0, elapsed=0.0, acc=0.0, acc_cpu=0.0, chunks=0)
+            try:
+                with stream:
+                    t0 = P(); stream.wait_event(ready)
+                    if tr is not None:
+                        tr['wait_event'] += P()-t0
+                    for i, a in enumerate(range(0, v.size, self.chunk)):
+                        b = min(v.size, a+self.chunk); h = self.buf[i % 2][:b-a]
+                        t0 = P()
+                        if self.fast:
+                            begin = None
+                        else:
+                            begin = xp.cuda.Event(); begin.record(stream)
+                        t1 = P()
+                        if self.raw:                                  # the runtime call itself: enqueue only, never a host-side wait
+                            xp.cuda.runtime.memcpyAsync(h.ctypes.data, v.data.ptr + a*v.itemsize, (b-a)*v.itemsize, xp.cuda.runtime.memcpyDeviceToHost, stream.ptr)
+                        else:
+                            v[a:b].get(out=h, stream=stream, blocking=False)
+                        t2 = P()
+                        if self.fast:
+                            done = self.events[i % 2]; done.record(stream)
+                        else:
+                            done = xp.cuda.Event(); done.record(stream)
+                        t3 = P()
+                        if tr is not None:
+                            tr['events'] += (t1-t0)+(t3-t2); tr['issue'] += t2-t1
+                        if pending is not None:
+                            self._finish(pending, coef, tr)
+                        pending = h, a, begin, done
+                    if pending is not None:
+                        self._finish(pending, coef, tr)
+                if tr is not None:
+                    tr['end'] = P(); self.trace.append(tr)
+            finally:
+                stream.synchronize()                       # also drain DMA when accumulation raises, before v or pinned memory can be freed
+                pending = None
+
+    def _finish(self, pending, coef, tr):
+        """Wait for one chunk's copy and add it into every sum."""
+        P = time.perf_counter; h, start, first, event = pending
+        t0 = P(); event.synchronize(); t1 = P()
+        if first is not None:
+            self.stats['seconds_copy'] += self.xp.cuda.get_elapsed_time(first, event)*1e-3
+        t2 = P(); c0 = time.thread_time(); self.accumulate(h, start, coef); t3 = P(); self.stats['seconds_accumulate'] += t3-t2
+        if tr is not None:
+            tr['sync'] += t1-t0; tr['elapsed'] += t2-t1; tr['acc'] += t3-t2; tr['acc_cpu'] += time.thread_time()-c0; tr['chunks'] += 1
+
+    def _drain(self):
+        t = time.perf_counter()
+        try:
+            for j in self.acc_jobs:
+                j.result()
+        finally:
+            self.acc_jobs = []; dt = time.perf_counter()-t; self.stats['seconds_wait'] += dt
+        return dt
+
+    def submit(self, v, coef):
+        if self.mode == 'stage':                               # main thread, card idle: wait for the last sums, copy v, start the next sums
+            t0 = time.perf_counter(); dw = self._drain(); t1 = time.perf_counter()
+            v.get(out=self.stage); t2 = time.perf_counter(); self.stats['seconds_copy'] += t2-t1
+            n = self.stage.size; k = self.threads; step = -(-n//k)
+            self.acc_jobs = [self.accpool.submit(self._acc_range, self.stage, 0, coef, i*step, min(n, (i+1)*step), self.tmps[i]) for i in range(k) if i*step < n]
+            if self.trace is not None:
+                self.trace.append(dict(submit=t0, drain=dw, copy=t2-t1))
+            return
+        if self.trace is not None:
+            self.trace.append(dict(submit=time.perf_counter()))
+        ready = self.xp.cuda.Event(); ready.record(self.xp.cuda.get_current_stream())
+        if self.pool is None:
+            self.copy(v, ready, coef)
+        else:
+            self.future = self.pool.submit(self.copy, v, ready, coef)
+
+    def wait(self, final=False):
+        if self.mode == 'stage':                               # v was copied in submit(): it may be overwritten now; the sums are needed only at the end
+            if final:
+                self._drain()
+            return
+        if self.future is not None:
+            t = time.perf_counter()
+            try:
+                self.future.result()
+            finally:
+                self.stats['seconds_wait'] += time.perf_counter()-t; self.future = None
+                if self.trace is not None:
+                    self.trace.append(dict(wait_start=t, wait_end=time.perf_counter()))
+
+    def close(self):
+        try:
+            self.wait(final=True)
+        finally:
+            if self.pool is not None:
+                self.pool.shutdown(wait=True)
+            if self.accpool is not None:
+                self.accpool.shutdown(wait=True)
+            self.buf.clear(); self.mem.clear(); self.tmp = None; self.tmps = []; self.stage = None; self.stage_mem = None
+
+
+def _replay_columns(eng, coef, v, u, axpy, dot, scale2, host, overlap, stats):
+    xp = eng.xp; host = host and xp is not np; sums = [(np if host else xp).zeros(eng.dim, v.dtype) for _ in range(coef.shape[1])]
+    stats.update(steps=0, seconds_wait=0.0, seconds_copy=0.0, seconds_accumulate=0.0, chunk_elements=min(int(stats.get('chunk', 1 << 23)), eng.dim))
+    worker = _HostRitzSums(xp, sums, overlap, stats) if host else None
+    try:
+        for it, row in enumerate(coef):
+            if worker is not None:
+                worker.submit(v, row)
+            else:
+                for c, psi in zip(row, sums):
+                    axpy(float(c), v, psi)
+            stats['steps'] = it+1
+            if it+1 == len(coef):
+                if worker is not None:
+                    worker.wait(final=True)
+                return sums
+            eng.matvec(v, u, accumulate=True); al = dot(v, u).real; axpy(-al, v, u); be = math.sqrt(dot(u, u).real)
+            if worker is not None:
+                worker.wait()                               # the product only reads v; scale2 below is its first writer
+            if scale2 is not None:
+                scale2(u, 1.0/be, v, -be)
+            else:
+                u *= 1.0/be; v *= -be
+            v, u = u, v
+    finally:
+        if worker is not None:
+            worker.close()
+
+
+def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _coef=None, v0=None, keep=False, rtol=None, etol=None, _host=False, _overlap=True, _stats=None):
     """Lanczos with two vectors (Paige form, matvec accumulates into u):  u <- u + H v;  alpha = <v|u>;
     u <- u - alpha v;  beta = |u|;  (v, u) <- (u / beta, -beta v).  The lowest level (nev = 1) or the lowest nev
     distinct levels; stops when they change by less than tol for `stable` consecutive steps.  Sectors up to `small`
     states are diagonalised densely.  The run is recorded in eng._lanczos (coefficients and seed, or the dense lowest
     vector) for ground_state_vector; with _coef (Ritz coefficients) the same run is replayed and sum_k c_k v_k returned.
+    A 2-D _coef returns one vector per column from one replay; GPU _host sums live on the host, with copies and ufunc
+    accumulation overlapped with products unless _overlap=False.  _stats receives replay steps and worker timings.
     v0: start vector (e.g. the ground state of a nearby parameter point) instead of a random one.
     keep: also keep the Lanczos vectors and form the lowest Ritz vector at the end (no replay; memory m vectors).  An
     integer keeps at most that many; a longer run drops them and ground_state_vector replays it.
@@ -562,15 +741,21 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
     t0 = time.perf_counter()
     if n == 0:
         return None, 0, 0.0
-    if n <= small:
+    columns = _coef is not None and np.ndim(_coef) == 2
+    if columns and (len(_coef) == 0 or _coef.shape[1] == 0 or maxit < len(_coef)):
+        raise ValueError('2-D replay needs nonempty coefficients and maxit >= their number of rows')
+    if n <= small and not columns and not getattr(eng, 'antiunitary', False) and not hasattr(eng, 'global_dim'):  # distributed unit vectors need a global basis
         H = np.zeros((n, n), dt); x = xp.zeros(n, dt); y = xp.empty(n, dt)
         for c in range(n):
             x[:] = 0; x[c] = 1; eng.matvec(x, y); H[:, c] = y.get() if xp is not np else y
         w, V = np.linalg.eigh((H+H.conj().T)/2)
         eng._lanczos = dict(dense=V[:, 0].copy())
-        return (float(w[0]) if nev == 1 else _distinct(w, nev)), n, time.perf_counter()-t0
+        return (float(w[0]) if nev == 1 else _distinct(w, nev, 3e-6 if fp32 else 1e-9)), n, time.perf_counter()-t0
     axpy, dot = _vec_ops(xp, eng.real, fp32)
-    v = xp.array(v0, dtype=dt, copy=True) if v0 is not None else _random_vector(xp, n, eng.real, seed, fp32)
+    dot = getattr(eng, 'dot', dot)
+    v = xp.array(v0, dtype=dt, copy=True) if v0 is not None else (eng.random_vector(seed, fp32) if hasattr(eng, 'random_vector') else _random_vector(xp, n, eng.real, seed, fp32))
+    if hasattr(eng, 'project'):
+        eng.project(v)                                        # engines whose vectors live in a subspace of the stored numbers
     v *= 1.0/math.sqrt(dot(v, v).real)
     u = xp.zeros(n, dt)
     scale2 = None
@@ -578,12 +763,21 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
         lib, m = eng.lib, n*(1 if eng.real else 2)
         P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
         lib.vdot_re.restype = ctypes.c_double
-        dot = lambda a, b: lib.vdot_re(P(a), P(b), ctypes.c_int64(m))
+        dot = getattr(eng, 'dot', lambda a, b: lib.vdot_re(P(a), P(b), ctypes.c_int64(m)))
         axpy = lambda c, x, y: lib.axpy(ctypes.c_double(c), P(x), P(y), ctypes.c_int64(m))
         scale2 = lambda a, ca, b, cb: lib.scale2(P(a), ctypes.c_double(ca), P(b), ctypes.c_double(cb), ctypes.c_int64(m))
     A, B = [], []; e_old = None; hits = 0
+    if columns:
+        return _replay_columns(eng, _coef, v, u, axpy, dot, scale2, _host, _overlap, _stats if _stats is not None else {})
     if _coef is not None:
-        psi = xp.zeros(n, dt)
+        _host = _host and xp is not np                        # GPU: the sum is kept in host memory, the device holds v and u only
+        psi = np.zeros(n, dt) if _host else xp.zeros(n, dt)
+        if _host:                                             # pieces cross the bus through one page-locked buffer
+            hch = 1 << 26; haxpy = _vec_ops(np, eng.real, fp32)[0]
+            try:
+                hmem = xp.cuda.alloc_pinned_memory(hch*np.dtype(dt).itemsize); hbuf = np.frombuffer(hmem, dt, hch)
+            except Exception:
+                hbuf = np.empty(hch, dt)
     kept = [] if keep else None
     kmax = None if keep is True else int(keep or 0)
     for it in range(1, maxit+1):
@@ -592,7 +786,11 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
         if kept is not None:
             kept.append(v.copy())
         if _coef is not None:
-            axpy(float(_coef[it-1]), v, psi)
+            if _host:
+                for a0 in range(0, n, hch):
+                    c = min(hch, n-a0); v[a0:a0+c].get(out=hbuf[:c]); haxpy(float(_coef[it-1]), hbuf[:c], psi[a0:a0+c])
+            else:
+                axpy(float(_coef[it-1]), v, psi)
             if it == len(_coef):
                 return psi
         eng.matvec(v, u, accumulate=True)
@@ -613,7 +811,7 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
                           (etol is None or 2*r*r/max(th[1]-th[0], 1e-6*sc) < etol*sc))
             else:
                 ev = eigvalsh_tridiagonal(np.array(A), np.array(B[:-1]), select='i', select_range=(0, min(it-1, 3*nev+2))) if it > 1 else np.array([al])
-                e = _distinct(ev, nev)
+                e = _distinct(ev, nev, 3e-6 if fp32 else 1e-9)   # single precision: copies of a level differ by 1e-7
                 ok = (e_old is not None and len(e) == nev and len(e_old) == nev and
                       all(abs(a-b) < tol*max(1.0, abs(a)) for a, b in zip(e, e_old)))
             hits = hits+1 if ok else 0
@@ -636,7 +834,7 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
     return e_old, it, time.perf_counter()-t0
 
 
-def ground_state_vector(eng, refine=3):
+def ground_state_vector(eng, refine=3, host=False, psi=None):
     """Lowest Ritz vector of the last lanczos() run on eng (replayed with the same seed and operations), normalised.
     Needs three vectors of the sector, a fourth for the check.  Returns (psi, <psi|H|psi>, |H psi - E psi|).
 
@@ -645,35 +843,57 @@ def ground_state_vector(eng, refine=3):
     one sum differently (threaded reductions, atomic additions on a GPU) builds another basis: the vector comes out with
     a residual of 1e-2 instead of 1e-7 while the energy of the run is right.  So the true residual is compared
     with the estimate of the run; while it is more than ten times larger, the vector starts a short new run that is
-    replayed in turn (at most `refine` times; refine=0: no check)."""
+    replayed in turn (at most `refine` times; refine=0: no check).
+    host (GPU): the vector is summed in host memory during the replay and moved to the device afterwards, so the device
+    never holds more than two vectors (the replay then moves one vector over the bus per step).
+    psi: an already replayed lowest Ritz vector; skip that replay, keeping the same estimate, check and refinement."""
     from scipy.linalg import eigh_tridiagonal
     xp, n = eng.xp, eng.dim
-    L = eng._lanczos; est = None
-    if 'psi' in L:
+    L = eng._lanczos; est = None; eng._ground_replay_seconds = 0.0
+    if psi is not None:
+        if 'A' in L:
+            A, B = np.array(L['A']), np.array(L['B']); m = len(A)
+            _, U = eigh_tridiagonal(A, B[:m-1], select='i', select_range=(0, 0)); est = float(B[m-1]*abs(U[-1, 0]))
+        if isinstance(psi, np.ndarray) and xp is not np:
+            xp.get_default_memory_pool().free_all_blocks(); psi = xp.asarray(psi)
+    elif 'psi' in L:
         psi = L['psi']
     elif 'dense' in L:
-        psi = xp.asarray(L['dense'].astype(np.float64 if eng.real else np.complex128))
+        psi = xp.asarray(L['dense'].astype(eng.dtype if (getattr(eng, 'fp32', False) and hasattr(eng, 'rayleigh')) else
+                                           (np.float64 if eng.real else np.complex128)))
     else:
         A, B = np.array(L['A']), np.array(L['B'])
         m = len(A)
         _, U = eigh_tridiagonal(A, B[:m-1], select='i', select_range=(0, 0)); est = float(B[m-1]*abs(U[-1, 0]))
-        psi = lanczos(eng, maxit=m, seed=L['seed'], small=0, _coef=U[:, 0], v0=L.get('v0'))
-    axpy, dot = _vec_ops(xp, eng.real)
+        t = time.perf_counter(); psi = lanczos(eng, maxit=m, seed=L['seed'], small=0, _coef=U[:, 0], v0=L.get('v0'), _host=host)
+        eng._ground_replay_seconds = time.perf_counter()-t
+        if isinstance(psi, np.ndarray) and xp is not np:
+            xp.get_default_memory_pool().free_all_blocks(); psi = xp.asarray(psi)
+    fp32 = getattr(eng, 'fp32', False) and psi.dtype in (np.float32, np.complex64)
+    axpy, dot = _vec_ops(xp, eng.real, fp32)
+    dot = getattr(eng, 'dot', dot)
+    floor = 3e-6 if fp32 else 1e-12                           # single-precision vectors: the residual stops near 1e-6
 
     def check(psi):
         psi *= 1.0/math.sqrt(dot(psi, psi).real)
         hp = xp.zeros_like(psi); eng.matvec(psi, hp)
         E = dot(psi, hp).real
-        axpy(-E, psi, hp)
-        return E, math.sqrt(dot(hp, hp).real)
+        axpy(-E, psi, hp); res = math.sqrt(dot(hp, hp).real); del hp
+        if fp32 and hasattr(eng, 'rayleigh'):                # the quotient summed in double from rows that are not rounded
+            E = eng.rayleigh(psi)
+        return E, res
     E, res = check(psi); passes = 0
-    while est is not None and passes < refine and res > max(10*est, 1e-12*max(1.0, abs(E))):
+    while est is not None and passes < refine and res > max(10*est, floor*max(1.0, abs(E))):
         passes += 1; sc = max(1.0, abs(E)); goal = max(est, 1e-13*sc)
+        if host and xp is not np:                             # the start vector of the short run waits in host memory
+            ph = psi.get(); del psi; xp.get_default_memory_pool().free_all_blocks(); psi = ph; del ph
         lanczos(eng, tol=1e-13, maxit=max(20, m), small=0, v0=psi, rtol=goal/sc)          # psi is close: a short run
         L2 = eng._lanczos; A2, B2 = np.array(L2['A']), np.array(L2['B']); m2 = len(A2)
         _, U2 = eigh_tridiagonal(A2, B2[:m2-1], select='i', select_range=(0, 0)) if m2 > 1 else (None, np.ones((1, 1)))
         est = max(float(B2[m2-1]*abs(U2[-1, 0])), 1e-13*sc)
-        psi = lanczos(eng, maxit=m2, seed=L2['seed'], small=0, _coef=U2[:, 0], v0=L2.get('v0'))
+        psi = lanczos(eng, maxit=m2, seed=L2['seed'], small=0, _coef=U2[:, 0], v0=L2.get('v0'), _host=host)
+        if isinstance(psi, np.ndarray) and xp is not np:
+            xp.get_default_memory_pool().free_all_blocks(); psi = xp.asarray(psi)
         E, res = check(psi)
     return psi, E, res
 

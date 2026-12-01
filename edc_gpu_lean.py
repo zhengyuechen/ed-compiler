@@ -248,6 +248,7 @@ class GPULean:
         from scipy.linalg import eigvalsh_tridiagonal
         from edc_gpu import _lowest_distinct, _dotc
         n = self.dim
+        self._lanczos = None                                          # a record left by an earlier run must never be replayed
         rng = np.random.default_rng(seed)
         if self.real:
             v = cp.asarray(rng.standard_normal(n)); dot = _ddot
@@ -272,11 +273,12 @@ class GPULean:
                       all(abs(a-b) < tol*max(1.0, abs(a)) for a, b in zip(e, e_old)))
                 hits = hits+1 if ok else 0; done = hits >= stable
             if done or be < 1e-12 or it >= n:
-                self._lanczos = dict(A=list(A), B=list(B), seed=seed)
+                self._lanczos = dict(A=list(A), B=list(B), seed=seed, converged=True, iterations=it)
                 return e, it, time.perf_counter()-t0
             e_old = e
             u *= 1.0/be; v *= -be
             v, u = u, v
+        self._lanczos = dict(A=list(A), B=list(B), seed=seed, converged=False, iterations=it)          # stopped at maxit
         return e_old, it, time.perf_counter()-t0
 
 

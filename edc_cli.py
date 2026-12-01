@@ -15,6 +15,9 @@
                                          # (edc_levels; tol then defaults to 1e-10); stored=partial: when the matrix
                                          # elements do not all fit in memory, store those of the rows that do (reserve=3:
                                          # vectors of the block left free on a GPU); stored=0 | 1: never | must fit
+    measure S Q=1,1                      # spin structure factor S(Q) and M^2(Q) = S/(N+2) of the ground state, Q averaged
+                                         # over its star; Q Cartesian in units of pi, or Qr=q1,q2 in units of b1, b2
+                                         # (engines sub, layout and lean; not rows, layout3, k or method=dmrg)
 
     # a parameter scan solved as one family: one connectivity, a few exact ground states, every other point from them
     lattice rect Lx=6 Ly=6
@@ -38,8 +41,6 @@
     couplings J1=1
     sector S=0 k=0,0 px=+1 py=+1         # k in units of pi; mirror parities x -> -x and y -> -y
     solve engine=rows device=gpu         # device gpu | cpu;  steps=N (any spin engine): N recursion steps after the ground state
-    measure S Q=1,1                      # spin structure factor S(Q) and M^2(Q) = S/(N+2) of the ground state, Q averaged
-                                         # over its star; Q Cartesian in units of pi, or Qr=q1,q2 in units of b1, b2
 
     # any block of a spin model on the kagome, triangular or square lattice through layouts of the vector (edc_glayout):
     # the speed of stored connectivity with a fifth of its memory; levels=, measure and `sector ... all` as for engine=sub
@@ -48,6 +49,9 @@
     sector Sz=1 k=0,0 irrep=X0
     solve engine=layout device=gpu       # time_product=1 adds the time of one product; fold=table|fly|scatter, expand=table|fly
                                          # (GPU: chosen by the free device memory if not given; reserve=N vectors kept free)
+                                         # realform=1: a complex block in its real form (half the rows, the same levels; energies only)
+                                         # precision=fp32: single-precision vectors (half the memory), sums in double; E is then
+                                         # the energy of the Ritz vector summed in double (polish=0: the Ritz value, about 1e-8)
 
     # kagome torus with inversion as its only point operation: one product through three layouts of the vector
     lattice kagome a1=3,0 a2=0,4
@@ -74,50 +78,245 @@ Hexagonal lattices (triangular, honeycomb, kagome) use lattice coordinates with 
 step along a1, a2 (units of pi) and irreps named X0, X1, ... (edc_lattices.LatticeCluster.irrep_table).
 `devices=0,1,2,3` in `solve` spreads one sector over several GPUs of a node (sub engine; no measurements there).
 Measurements: sub engine (CPU or one GPU) on every lattice, lean engine on square lattices (`measure M2 Q=..`, as before).
-Usage: python edc_cli.py model.edc  ->  one JSON line with the results.
+A statement, key or listed value that the language does not define stops the run with the line number and the closest
+allowed spelling (`couplings J22=0.2` -> line 2: unknown coupling 'J22' (did you mean 'J2'?)); nothing is skipped silently.
+The same holds for what is defined but not used by the chosen path (`solve D=512` without method=dmrg, `levels=2` with
+engine=k): what a file states is either done or refused.
+Usage: edc model.edc (after `pip install`) or python edc_cli.py model.edc  ->  one JSON line with the results;
+       edc --help prints this reference.
 """
-import sys, json, math, time
+import sys, json, math, time, difflib, subprocess
 import numpy as np
 import edc, edc_lattice as el
 
 HEX = ('triangular', 'honeycomb', 'kagome')
 
 
+class SpecError(ValueError):
+    """A line of the input that the language does not define; the message starts with its line number."""
+
+
+COUPLINGS = ('J1', 'J2', 'J3', 'Delta')
+LATTICES = dict(square=(('a1', 'a2'), ()), rect=(('Lx', 'Ly'), ()), chain=(('L',), ()), triangular=(('a1', 'a2'), ()),
+                honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')))   # kind: (required, optional)
+MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp'))
+SCAN_OPTIONS = ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune')
+KEYS = dict(couplings=COUPLINGS, bond=('J',), sector=('Sz', 'S', 'k', 'irrep', 'flip', 'px', 'py', 'Nup', 'Ndn'), scan=COUPLINGS+SCAN_OPTIONS,
+            solve=('method', 'engine', 'device', 'devices', 'levels', 'tol', 'rule', 'stored', 'reserve', 'steps', 'time_product', 'fold', 'expand',
+                   'realform', 'precision', 'polish', 'pairs', 'refine', 'precompile', 'rows', 'D', 'sweeps', 'labels', 'seed'), measure=('Q', 'Qr'))
+NAMES = dict(lattice=tuple(LATTICES), model=tuple(MODELS), measure=('S', 'M2'))        # statements whose first token is a name
+WORDS = dict(sector=('all', 'named'))                                                  # tokens without '='
+ONCE = ('lattice', 'model', 'sector', 'scan', 'solve')                                 # a second line would replace the first
+VALUES = {('lattice', 'cell'): ('square', 'kagome'), ('lattice', 'ends'): ('ring', 'cell'), ('scan', 'method'): ('family', 'points'),
+          ('scan', 'start'): ('random', 'mixed', 'guess'), ('solve', 'method'): ('dmrg',), ('solve', 'engine'): ('sub', 'lean', 'k', 'layout', 'layout3', 'rows'),
+          ('solve', 'precompile'): ('0', '1'), ('solve', 'device'): ('cpu', 'gpu'), ('solve', 'rule'): ('bound',), ('solve', 'stored'): ('partial', '0', '1'), ('solve', 'fold'): ('table', 'fly', 'scatter'),
+          ('solve', 'expand'): ('table', 'fly'), ('solve', 'precision'): ('fp64', 'fp32'), ('solve', 'labels'): ('sz,k', 'sz')}
+
+
+def _near(key, allowed):
+    """The allowed spelling a mistyped word most likely stands for, or None: the same letters in another case, else the closest."""
+    low = {a.lower(): a for a in allowed}
+    hit = [key.lower()] if key.lower() in low else difflib.get_close_matches(key.lower(), list(low), n=1, cutoff=0.6)
+    return low[hit[0]] if hit else None
+
+
+def _known(n, what, key, allowed):
+    """Raise SpecError unless key is one of allowed: the line, the closest allowed spelling and the allowed list."""
+    if key not in allowed:
+        near = _near(key, allowed)
+        raise SpecError(f"line {n}: unknown {what} '{key}'" + (f" (did you mean '{near}'?)" if near else '') + '; allowed: ' + (', '.join(allowed) or 'none'))
+
+
+def _tokens(n, word, rest):
+    """One statement as (name, key -> value, words); every key, word and listed value is checked against the language."""
+    name = None
+    if word in NAMES or word == 'bond':
+        if not rest or '=' in rest[0]:
+            raise SpecError(f"line {n}: `{word}` needs " + ('a vector dx,dy' if word == 'bond' else 'one of ' + ', '.join(NAMES[word])) + ' as its first word')
+        name, rest = rest[0], rest[1:]
+        if word in NAMES:
+            _known(n, word, name, NAMES[word])
+    allowed = sum(LATTICES[name], ()) if word == 'lattice' else MODELS[name] if word == 'model' else KEYS[word]
+    kv, words = {}, []
+    for tok in rest:
+        if '=' not in tok:
+            _known(n, f'word in `{word}`', tok, WORDS.get(word, ())); words.append(tok); continue
+        k_, v_ = tok.split('=', 1)
+        if not k_ or not v_:
+            raise SpecError(f"line {n}: '{tok}' is not key=value (no spaces around '=')")
+        _known(n, {'couplings': 'coupling', 'scan': 'coupling or option'}.get(word, f'key in `{word} {name}`' if word in ('lattice', 'model') else f'key in `{word}`'), k_, allowed)
+        if k_ in kv:
+            raise SpecError(f"line {n}: '{k_}' is given twice")
+        if (word, k_) in VALUES:
+            _known(n, f'value of {k_}', v_, VALUES[word, k_])
+        kv[k_] = v_
+    need = LATTICES[name][0] if word == 'lattice' else ('J',) if word == 'bond' else ()
+    if [k_ for k_ in need if k_ not in kv]:
+        raise SpecError(f'line {n}: `{word} {name}` needs ' + ', '.join(f'{k_}=' for k_ in need))
+    return name, kv, words
+
+
+# What each solve path reads (run() and what it calls).  A file may state only what its path uses: see check().
+SOLVE_READS = dict(dmrg=('method', 'device', 'D', 'sweeps', 'tol', 'labels', 'seed'),
+                   rows=('engine', 'device', 'rows', 'levels', 'tol', 'time_product', 'steps'),
+                   layout3=('engine', 'device', 'levels', 'tol', 'time_product'),
+                   hubbard=('device', 'levels', 'tol', 'pairs'),
+                   sub=('engine', 'device', 'devices', 'levels', 'tol', 'rule', 'stored', 'reserve', 'steps', 'pairs', 'refine', 'precompile'),
+                   layout=('engine', 'device', 'levels', 'tol', 'rule', 'reserve', 'fold', 'expand', 'realform', 'precision', 'polish', 'time_product',
+                           'pairs', 'refine'),
+                   lean=('engine', 'device', 'levels', 'tol'), k=('engine', 'device', 'levels', 'tol'))
+SECTOR_READS = dict(dmrg=('Sz', 'k'), rows=('S', 'k', 'px', 'py'), hubbard=('Nup', 'Ndn', 'k', 'irrep', 'flip'), spin=('Sz', 'k', 'irrep', 'flip'))
+UNUSED = dict(dmrg=('bond', 'scan', 'measure'), hubbard=('couplings', 'bond', 'scan', 'measure'), rows=('scan', 'measure', 'bond'), k=('measure',))   # whole statements
+ONLY_DEVICE = dict(dmrg='cpu', lean='gpu', k='cpu')                                    # paths that run on one kind of device
+PATH_NAME = dict(dmrg='method=dmrg', hubbard='model hubbard')
+
+
+def path(spec):
+    """The solve path run() takes: dmrg, rows, layout3, hubbard, or the spin engine sub | lean | k | layout."""
+    sol = spec['solve']
+    if sol.get('method') == 'dmrg':
+        return 'dmrg'
+    if sol.get('engine') in ('rows', 'layout3'):
+        return sol['engine']
+    return 'hubbard' if spec['model'][0] == 'hubbard' else sol.get('engine', 'sub')
+
+
+def check(spec):
+    """Raise SpecError when the solve path of a spec would not do what its file states: an option, a sector label or a
+    statement the path does not read, or a request it cannot meet.  Only what is written is checked, never a default."""
+    p = path(spec); kind, sol, sec, sc = spec['lattice'][0], spec['solve'], spec['sector'], spec['scan']
+    name = lambda q: PATH_NAME.get(q, f'engine={q}')
+    here = name(p) + (' (the default)' if p == 'sub' and 'engine' not in sol else '')
+    lines = spec.get('lines', {}); every = spec['sector_all']; word_all = 'named' if spec.get('sector_named') else 'all'
+
+    def stop(word, text):
+        """Raise SpecError with the line of the statement word."""
+        raise SpecError((f'line {lines[word]}: ' if word in lines else '') + text)
+
+    if p == 'dmrg' and kind != 'cylinder':
+        stop('lattice', f'method=dmrg needs `lattice cylinder Lx= Ly=`, not `lattice {kind}`')
+    if p != 'dmrg' and kind == 'cylinder':
+        stop('lattice', f'`lattice cylinder` is solved by `solve method=dmrg` only, not by {here}')
+    if p == 'dmrg' and spec['model'][0] != 'heisenberg':
+        stop('model', f'`model {spec["model"][0]}` is not used by method=dmrg (spin models: couplings J1, J2, Delta)')
+    stated = dict(couplings=bool(spec['couplings']), bond=bool(spec['bonds']), scan=sc is not None, measure=bool(spec['measure']))
+    for word in UNUSED.get(p, ()):
+        if stated[word]:
+            stop(word, f'`{word}` is not used by {here}')
+    for key, val in sol.items():                                  # options of another path
+        if key not in SOLVE_READS[p]:
+            homes = ', '.join(name(q) for q in SOLVE_READS if key in SOLVE_READS[q])
+            stop('solve', f'`solve {key}={val}` is not used by {here}' + ('' if key == 'engine' else f'; it belongs to {homes}'))
+    if p in ONLY_DEVICE and sol.get('device', ONLY_DEVICE[p]) != ONLY_DEVICE[p]:
+        stop('solve', f'{here} runs on the {ONLY_DEVICE[p].upper()} only: `solve device={sol["device"]}` cannot be met')
+    if p == 'k' and int(sol.get('levels', 1)) != 1:
+        stop('solve', f'engine=k returns the lowest level only: `solve levels={sol["levels"]}` needs engine sub, lean or layout')
+    if 'pairs' in sol and (not every or word_all == 'named'):
+        stop('solve', f'`solve pairs={sol["pairs"]}` is used with `sector ... all` only')
+    if 'refine' in sol and not (sc and sc['prune']):
+        stop('solve', f'`solve refine={sol["refine"]}` is used with `scan ... prune=N` only')
+    if 'rule' in sol and 'devices' in sol:
+        stop('solve', '`solve rule=bound` is not used with devices= (several GPUs)')
+    if 'polish' in sol and sol.get('precision') != 'fp32':
+        stop('solve', f'`solve polish={sol["polish"]}` is used with precision=fp32 only')
+    if sc:                                                        # a scan: its own run, lowest level only
+        if p not in ('sub', 'layout'):
+            stop('scan', f'`scan` is not used by {here}: engine sub or layout')
+        for key in ('steps', 'time_product', 'rule', 'polish', 'devices'):
+            if key in sol:
+                stop('solve', f'`solve {key}={sol[key]}` is not used in a scan')
+        if int(sol.get('levels', 1)) != 1:
+            stop('solve', f'a scan follows the lowest level only: `solve levels={sol["levels"]}` cannot be met')
+        if spec['measure']:
+            stop('measure', '`measure` is not used in a scan')
+        given = [key for key in spec.get('scan_given', ()) if key != 'method']
+        if sc['method'] == 'points' and given:
+            stop('scan', f'`scan {given[0]}=` is not used with method=points' + (' (its tolerance is `solve tol=`)' if given[0] == 'tol' else ''))
+        for key in ('screen', 'prune'):
+            if sc[key] and not every:
+                stop('scan', f'`scan {key}=` is used with `sector ... all` only')
+        if sc['prune'] and len(sc['axes']) > 1:
+            stop('scan', '`scan prune=` is used with one scanned coupling only')
+        if 'screen_tol' in given and not sc['screen']:
+            stop('scan', '`scan screen_tol=` is used with screen=1 only')
+    reads = SECTOR_READS.get(p, SECTOR_READS['spin'])
+    for key, val in sec.items():                                  # labels of another path
+        if key not in reads:
+            stop('sector', f'`sector {key}={val}` is not used by {here}; its sector is ' + ' '.join(f'{q}=' for q in reads))
+    if sec.get('Sz') == 'all' and p != 'dmrg':
+        stop('sector', f'`sector Sz=all` (the magnetisation curve) is method=dmrg only; every block of one S_z: `sector Sz=N all`')
+    if every:
+        if p in ('dmrg', 'rows', 'layout3', 'lean', 'k'):
+            stop('sector', f'`sector ... {word_all}` is not used by {here}')
+        for key in ('k', 'irrep', 'flip'):
+            if key in sec:
+                stop('sector', f'`sector {key}={sec[key]}` is not used together with `{word_all}`: every block is solved')
+    if p == 'hubbard' and not ('Nup' in sec and 'Ndn' in sec):
+        stop('sector', '`model hubbard` needs `sector Nup= Ndn=`')
+    if p == 'dmrg' and sec.get('Sz') == 'all':                    # the magnetisation curve: every momentum, one seed
+        if 'k' in sec:
+            stop('sector', f'`sector k={sec["k"]}` is not used together with Sz=all: every momentum is solved')
+        if 'seed' in sol or sol.get('labels') == 'sz':
+            stop('solve', '`solve seed=` and `labels=sz` are not used with `sector Sz=all`')
+    for mname, kv in spec['measure']:
+        if p == 'lean' and (mname != 'M2' or 'Q' not in kv):
+            stop('measure', f'engine=lean measures `measure M2 Q=..` only; `measure {mname}` with Q= or Qr= needs engine sub or layout')
+
+
 def parse(text):
+    """The statements of a model file as a dict.  A statement, key, word or listed value that the language does not define
+    raises SpecError with the line number, and so does anything the chosen solve path would not use (check): nothing that is
+    written in the file is left out of the calculation without a message."""
     spec = dict(model=('heisenberg', {}), couplings={}, bonds=[], sector={}, sector_all=False, solve={}, measure=[], scan=None)
-    for raw in text.splitlines():
+    first = {}; spec['lines'] = {}; spec['scan_given'] = ()
+    for n, raw in enumerate(text.splitlines(), 1):
         line = raw.split('#', 1)[0].strip()
         if not line:
             continue
         word, *rest = line.split()
-        kv = dict(x.split('=', 1) for x in rest if '=' in x)
-        if word == 'lattice':
-            spec['lattice'] = (rest[0], kv)
-        elif word == 'model':
-            spec['model'] = (rest[0], kv)
-        elif word == 'couplings':
-            spec['couplings'].update({k: float(v) for k, v in kv.items()})
-        elif word == 'bond':
-            spec['bonds'].append((tuple(int(v) for v in rest[0].split(',')), float(kv['J'])))
-        elif word == 'sector':
-            spec['sector'] = kv; spec['sector_all'] = 'all' in rest or 'named' in rest; spec['sector_named'] = 'named' in rest
-        elif word == 'scan':
-            axes = []
-            for k_, v_ in kv.items():
-                if k_ not in ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune'):
-                    a, b, n = v_.split(':'); axes.append((k_, float(a), float(b), int(n)))
-            name, a, b, n = axes[0]
-            spec['scan'] = dict(axes=axes, name=name, first=float(a), last=float(b), points=int(n), method=kv.get('method', 'family'),
-                                tol=float(kv.get('tol', 1e-10)), start=kv.get('start', 'random'), audit=int(kv.get('audit', 2)),
-                                light=bool(int(kv.get('light', 0))), basis=int(kv.get('basis', 0)),
-                                screen=bool(int(kv.get('screen', 0))), screen_tol=float(kv.get('screen_tol', 1e-5)),
-                                prune=int(kv.get('prune', 0)))
-        elif word == 'solve':
-            spec['solve'] = kv
-        elif word == 'measure':
-            spec['measure'].append((rest[0], kv))
-        else:
-            raise ValueError(f'unknown statement: {line}')
+        _known(n, 'statement', word, ('lattice', 'model', 'couplings', 'bond', 'sector', 'scan', 'solve', 'measure'))
+        if word in ONCE and first.setdefault(word, n) != n:
+            raise SpecError(f'line {n}: second `{word}` statement (the first is on line {first[word]}); one line holds all of its options')
+        name, kv, words = _tokens(n, word, rest)
+        spec['lines'].setdefault(word, n)
+        try:
+            if word == 'lattice':
+                spec['lattice'] = (name, kv)
+            elif word == 'model':
+                spec['model'] = (name, kv)
+            elif word == 'couplings':
+                spec['couplings'].update({k: float(v) for k, v in kv.items()})
+            elif word == 'bond':
+                spec['bonds'].append((tuple(int(v) for v in name.split(',')), float(kv['J'])))
+            elif word == 'sector':
+                spec['sector'] = kv; spec['sector_all'] = bool(words); spec['sector_named'] = 'named' in words
+            elif word == 'scan':
+                axes = []
+                for k_, v_ in kv.items():
+                    if k_ not in SCAN_OPTIONS:
+                        a, b, p = v_.split(':'); axes.append((k_, float(a), float(b), int(p)))
+                if not axes:
+                    raise SpecError(f'line {n}: `scan` needs a coupling, e.g. J2=0:1:201 (first:last:points)')
+                spec['scan_given'] = tuple(k_ for k_ in kv if k_ in SCAN_OPTIONS)
+                name, a, b, p = axes[0]
+                spec['scan'] = dict(axes=axes, name=name, first=float(a), last=float(b), points=int(p), method=kv.get('method', 'family'),
+                                    tol=float(kv.get('tol', 1e-10)), start=kv.get('start', 'random'), audit=int(kv.get('audit', 2)),
+                                    light=bool(int(kv.get('light', 0))), basis=int(kv.get('basis', 0)),
+                                    screen=bool(int(kv.get('screen', 0))), screen_tol=float(kv.get('screen_tol', 1e-5)),
+                                    prune=int(kv.get('prune', 0)))
+            elif word == 'solve':
+                spec['solve'] = kv
+            elif word == 'measure':
+                if ('Q' in kv) == ('Qr' in kv):
+                    raise SpecError(f'line {n}: `measure {name}` needs Q= (Cartesian, units of pi) or Qr= (units of b1, b2)')
+                spec['measure'].append((name, kv))
+        except SpecError:
+            raise
+        except ValueError as err:                                 # a value that is not a number, a scan range that is not first:last:points
+            raise SpecError(f"line {n}: `{line}`: {err}") from err
+    if 'lattice' not in spec:
+        raise SpecError('no `lattice` statement')
+    check(spec)
     return spec
 
 
@@ -208,6 +407,7 @@ def _spin_engine(spec, mb, nup, cl, k, ir, flip, device, pops):
     if spec['solve'].get('engine', 'sub') == 'layout':
         import edc_glayout
         return edc_glayout.LayoutEngine(mb, nup, cl, k, ir, flip, device=device, point_ops=pops, fold=spec['solve'].get('fold'), expand=spec['solve'].get('expand'),
+                                        precision=spec['solve'].get('precision', 'fp64'), real_form=spec['solve'].get('realform', '0') == '1',
                                         reserve_vectors=int(spec['solve'].get('reserve', 4)))
     import edc_sub
     return edc_sub.SubEngine(mb, nup, cl, k, ir, flip, device=device, point_ops=pops, **_store_opts(spec))
@@ -282,8 +482,13 @@ def solve_spin(spec, kind, cl, m, nup, k, ir, flip, nev, tol, device, engine, de
         if engine == 'layout':                                   # the product through layouts of the vector (edc_glayout)
             import edc_glayout
             assert not devices, 'engine=layout: one device'
-            e = edc_glayout.LayoutEngine(m, nup, cl, k, ir, flip, device=device, point_ops=pops, fold=sol.get('fold'), expand=sol.get('expand'), reserve_vectors=int(sol.get('reserve', 4)))
+            e = edc_glayout.LayoutEngine(m, nup, cl, k, ir, flip, device=device, point_ops=pops, fold=sol.get('fold'), expand=sol.get('expand'), reserve_vectors=int(sol.get('reserve', 4)),
+                                         precision=sol.get('precision', 'fp64'), real_form=sol.get('realform', '0') == '1')
             out.update(parts=e.p, layout_entries=int(sum(e.expanded.values())), table_bytes=e.stored_bytes, fold=e.fold, expand=e.expand)
+            if e.antiunitary:                                    # a complex block in its real form: half the rows, the same levels
+                if sol.get('rule') == 'bound' or spec['measure']:
+                    raise ValueError('realform=1: energies only so far (levels=N through the plain Lanczos run; no rule=bound, no measure)')
+                out.update(real_form=True, rows=int(e.dim))
         else:
             e = edc_sub.SubEngine(m, nup, cl, k, ir, flip, device=device, devices=devices, point_ops=pops, **_store_opts(spec))
         if sol.get('rule') == 'bound' and e.dim > 400 and not devices:       # several levels, stopped by an error bound
@@ -293,12 +498,21 @@ def solve_spin(spec, kind, cl, m, nup, k, ir, flip, nev, tol, device, engine, de
             out.update(converged=bool(conv), error_estimates=info['residuals'])
         else:
             E, it, t = e.ground_energy(tol=tol, nev=nev)
+        psi = None
+        if engine == 'layout' and e.fp32:
+            out['precision'] = 'fp32'
+            if nev == 1 and e.dim > 400 and sol.get('polish', '1') != '0':
+                # the Ritz value of a single-precision run is good to about 1e-8; the energy of its Ritz vector, summed in
+                # double precision without a second vector, to about 1e-12 (one replay of the run and one more pass)
+                import edc_hubbard_sym as hs
+                psi, Er, res = hs.ground_state_vector(e); out.update(E_ritz=float(E), residual=res); E = Er
         if getattr(e, '_st', None) is not None and getattr(e, 'stored_rows', e.dim) < e.dim:
             out['rows_stored'] = int(e.stored_rows)
         if spec['measure'] and e.dim:
             import edc_hubbard_sym as hs, edc_measure as em
             assert not devices or len(devices) == 1, 'measurements: one device'
-            psi, Er, res = hs.ground_state_vector(e)
+            if psi is None:
+                psi, Er, res = hs.ground_state_vector(e)
             out['residual'] = res
             for name, kv in spec['measure']:
                 if 'Qr' in kv:
@@ -308,7 +522,7 @@ def solve_spin(spec, kind, cl, m, nup, k, ir, flip, nev, tol, device, engine, de
                     Q, key = np.array([float(v)*math.pi for v in kv['Q'].split(',')]), f'S(Q={kv["Q"]})'
                 out[key] = em.structure_factor(e, psi, cl, Q)
             del psi
-    out.update(dim=e.dim, E=E, iterations=it)
+    out.update(dim=int(getattr(e, 'levels', e.dim)) if getattr(e, 'antiunitary', False) else e.dim, E=E, iterations=it)
     if 'time_product' in spec['solve'] and engine == 'layout' and e.dim:
         out['product_seconds'] = e.time_matvec()
     if 'steps' in spec['solve'] and engine == 'sub':
@@ -441,6 +655,10 @@ def run(spec):
             seclist = [(b['k'], b['irrep'], b['flip'], b['allowed'], b['star']*b['degeneracy']) for b in named]
         else:
             seclist = list(hs.sectors(cl, nu, nd))
+        if mname != 'hubbard' and engine == 'sub' and device == 'gpu' and not devices and sol.get('precompile', '1') != '0':
+            import edc_sub
+            compile_model = scan_models(spec, kind, cl)[1] if spec['scan'] else m
+            out['precompile'] = edc_sub.precompile(compile_model, nu, cl, seclist, device=device, **_store_opts(spec))
         stage1 = None
         # a block whose characters are the complex conjugates of an earlier block's has the same spectrum (real H):
         # it is not solved, its record is a copy marked conjugate_of (solve pairs=0 solves every block)
@@ -539,15 +757,26 @@ def run(spec):
 
 
 def main(argv=None):
-    """Run a model file and print its result as JSON."""
-    args = sys.argv[1:] if argv is None else argv
-    if args in (['--help'], ['-h']):
-        print(__doc__.strip())
-        return 0
-    if len(args) != 1:
-        sys.exit('usage: edc model.edc')
-    with open(args[0]) as model_file:
-        print(json.dumps(run(parse(model_file.read()))))
+    """The command `edc model.edc`: one JSON line with the results on standard output; `edc --help`: the language reference."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ('-h', '--help'):
+        print(__doc__.strip()); return 0
+    if len(argv) != 1:
+        sys.exit('usage: edc model.edc    (one JSON line with the results; edc --help: the model language)')
+    try:
+        spec = parse(open(argv[0]).read())
+    except OSError as err:
+        sys.exit(f'{argv[0]}: {err.strerror}')
+    except SpecError as err:                                      # the file and the line, no traceback
+        sys.exit(f'{argv[0]}: {err}')
+    try:
+        print(json.dumps(run(spec)))
+    except subprocess.CalledProcessError as err:                  # the compiler has printed its own message above
+        sys.exit(f'edc: the C compiler ({err.cmd[0]}) stopped with status {err.returncode}; the kernels are compiled at run time, see its message above')
+    except FileNotFoundError as err:
+        if err.filename != edc.CC[0]:
+            raise
+        sys.exit(f'edc: no C compiler `{edc.CC[0]}` (macOS: xcode-select --install; Linux: gcc, or set EDC_CC)')
     return 0
 
 

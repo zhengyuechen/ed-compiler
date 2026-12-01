@@ -1,0 +1,1 @@
+cd $E && $P $C/yc_uniform_gpu.py $E $O/yc8_spec_$J.json 4 360:480:640:800:960 grow=spectrum load=$O/states_yc8s_4708051/yc8_D240.pkl loadD=240 tol=1e-8 maxit=1500 starts=0 exc=0:0,0:1,1:0,1:1,2:0,2:1 excD=360:480:640:800:960 region2=640 exc0=2:1,2:0,1:0 save=$O/states_yc8p_$J

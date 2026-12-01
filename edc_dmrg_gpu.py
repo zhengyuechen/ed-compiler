@@ -138,7 +138,7 @@ class Product:
         self.tL = tb.L[md.site_ls[r]] if self.hasL else None; self.tR = tb.R[md.site_rs[r]] if self.hasR else None; self.tH = tb.H[md.site_kind[r]]
         self.LH, self.GL, self.RH, self.GR = (cp.asarray(a) for a in (eng.LH[r], eng.GL[r], eng.RH[r+1], eng.GR[r+1]))
         n = self.n; self.Mb = cp.empty(n); self.Ob = cp.empty(n); self.U = cp.empty(n); self.oU = cp.empty(n)
-        self.SL = cp.empty(max(1, int(self.SLoff_h[-1]))); self.SR = cp.empty(max(1, int(self.SRoff_h[-1])))
+        self.SL, self.SR = self._slabs(max(1, int(self.SLoff_h[-1])), max(1, int(self.SRoff_h[-1])))
         # views, made once: (LH_i, M_i, out_i, GL_i, SL_i) per left label, (U_j, RH_j, oU_j, SR_j, GR_j) per right label
         self.left = []; self.right = []
         for i in range(p.nL):
@@ -156,6 +156,10 @@ class Product:
                                    self.SR[int(self.SRoff_h[j]):int(self.SRoff_h[j+1])].reshape(Rj, W) if st else None,
                                    self.GR[int(p.GRoff[j]):int(p.GRoff[j+1])].reshape(W, Dj) if st else None))
         self._t('upload', t0)
+
+    def _slabs(self, nl, nr):
+        """The buffers of S^L (nl numbers) and S^R (nr numbers); two blocks here, one shared block in edc_dmrg_gpu3g1slab."""
+        return cp.empty(nl), cp.empty(nr)
 
     def _t(self, key, t0):
         cp.cuda.Device().synchronize(); t1 = time.perf_counter(); self.prof[key] = self.prof.get(key, 0.0) + t1 - t0
@@ -204,7 +208,8 @@ class Product:
 
 class DMRGGPU(ed.DMRG):
     """edc_dmrg.DMRG with the layer solves on the GPU (version 0: everything else on the host)."""
-    version = 'gpu-v0'
+    version = 'dmrg-solve'
+    product_cls = Product                                              # the layer product (excited states wrap it)
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k); self.tables = Tables(self.model); self.prof = {}; self.peak = 0; self.host = False; self.keep_dev = False; self._dev = None
@@ -212,7 +217,7 @@ class DMRGGPU(ed.DMRG):
     def solve(self, r, tol=1e-6, maxit=40):
         if self.host:
             return super().solve(r, tol, maxit)
-        t00 = time.perf_counter(); pr = self.prof; H = Product(self, r, pr); n = H.n; t0 = time.perf_counter()
+        t00 = time.perf_counter(); pr = self.prof; H = self.product_cls(self, r, pr); n = H.n; t0 = time.perf_counter()
         v = cp.asarray(self.M[r]); v /= cp.linalg.norm(v)
         if self.noise > 0:
             xi = cp.asarray(self.rng.standard_normal(n)); v = v + (self.noise/float(cp.linalg.norm(xi)))*xi; v /= cp.linalg.norm(v)
@@ -246,7 +251,7 @@ class DMRGGPU1(DMRGGPU):
     Cholesky passes) and the host decomposes only the small square factor.  Blocks that are not tall or not of full
     rank to working precision take the old path.  The sketch of the expansion, the plans and the growth of the
     environments are unchanged (host)."""
-    version = 'gpu-v1a'                                                # first attempt: every block through the device (slower than version 0)
+    version = 'dmrg-svd-all'                                                # first attempt: every block through the device (slower than version 0)
     min_cols = 0; min_ratio = 1                                       # a block goes to the device if it has >= min_cols columns and >= min_ratio times as many rows
 
     def __init__(self, *a, **k):
@@ -367,7 +372,7 @@ class DMRGGPU1(DMRGGPU):
 class DMRGGPU1b(DMRGGPU1):
     """Version 1: as the first attempt, but only the heavy blocks go to the device (at least 48 columns and at least four
     times as many rows); the many small blocks keep the host SVD, which costs them 0.02 to 0.2 ms each."""
-    version = 'gpu-v1'
+    version = 'dmrg-svd'
     min_cols = 48; min_ratio = 4
 
 

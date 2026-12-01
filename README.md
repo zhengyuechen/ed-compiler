@@ -64,6 +64,24 @@ symmetry block of S_z = 0 is solved; the lowest level is the same and the block 
 
 `edc --help` prints the model language; `examples/` holds more models (square J1-J2, scans, Hubbard, DMRG on cylinders).
 
+## Triplet source measurement
+
+Measure a position-defined spin rule against the whole lowest triplet level on a kagome torus:
+
+```bash
+python edc_triplet_source.py 2,0,0,2 explore/kagome_gap/torus/tsource/rules/site_up.json out=source12.json device=gpu
+```
+
+See [the triplet source guide](explore/kagome_gap/torus/tsource/README.md) for rules, independent checks, probe recovery and cluster jobs.
+
+### SU(2) state measurements
+
+On a GPU node, `python edc_su2_sym.py STATE.pkl out=sym.json device=gpu energy=1 ops=T,P`
+measures half-period translation, reflection, class weights and T-projected energies directly
+in the saved `(2j,k)` multiplet representation. See
+[`su2sym` checks and Slurm commands](explore/kagome_gap/torus/su2sym/README.md);
+run the 24-site reference checks before measuring production states.
+
 ## Contents
 
 | File | What |

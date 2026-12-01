@@ -15,7 +15,7 @@ accuracy of the psi_p).  The same construction as the `weight` of excited-state 
 
 What is added to the engine: for each psi_p the overlap environments of the current state with it, per bond label
     OL[r]_i (D_i x D0_i)  left of layer r        OR[r]_i (D_i x D0_i)  right of bond r
-(D: sizes of the current state, D0: sizes of psi_p; both states carry the same labels because they are in the same
+(D: sizes of the current state, sizes of psi_p; both states carry the same labels because they are in the same
 sector).  They grow with the Hamiltonian environments (after every move).  At the centre layer r
     phi_i[:, slab s] = OL[r]_i  M0_i[:, slab s]  OR[r+1]_j^T          (j = right label of slab s of left label i)
 is psi_p written in the current basis, <psi_p|psi> = phi . M, and the product of the layer solve gets + w_p phi (phi . v).
@@ -105,7 +105,7 @@ def excited(base, maxit=40, host_stored=False):
     key = (base, maxit, host_stored)
     if key in _CACHE:
         return _CACHE[key]
-    device = hasattr(base, 'version') and base.version.startswith('gpu')
+    device = getattr(base, 'version', '').startswith(('gpu', 'dmrg-'))         # GPU back ends: old (gpu-v*) and new (dmrg-*) names
 
     class Excited(base):
         version = getattr(base, 'version', 'host') + '+orth'

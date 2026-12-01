@@ -5,9 +5,10 @@ from edc_hubbard_sym.sectors (complete, with multiplicities; spin flip at S_z = 
 device, stored connectivity where it fits, the on-the-fly product otherwise.
   blocks up to --dense states: the whole block is built column by column and diagonalised (exact);
   larger blocks: R random vectors, NL Lanczos steps each, K chains per pass (K = the largest of 8, 4, 2 that fits).
-R depends on M = N_up - N/2 (large sectors need few vectors): --R '0:8,1:4,2:2,9:8' means R = 8 at M = 0, 4 at M = 1,
+R depends on M = N_up - ceil(N/2) (large sectors need few vectors): --R '0:8,1:4,2:2,9:8' means R = 8 at M = 0, 4 at M = 1,
 2 for M = 2..8, 8 from M = 9 on.
 One JSON line per block is appended to --out; blocks already in that file are skipped (restart after a time limit).
+Odd N: sectors N_up >= (N+1)/2; every one has a mirror image, none has spin flip.
 Recurrence per chain: u <- u + H v; alpha = <v|u>; u <- u - alpha v; beta = |u|; (v, u) <- (u/beta, -beta v).
 
 --alpha a: XXZ model, H = sum_shells J_s sum_bonds [S^z S^z + a (S^x S^x + S^y S^y)] (a = 1: Heisenberg; a < 1: Ising side).
@@ -39,9 +40,9 @@ if args.alpha != 1.0:
         if Jv:
             for b0, b1 in cl.bonds(sh):
                 model.zz(b0, b1, Jv); model.exchange(b0, b1, Jv*args.alpha)
-assert N % 2 == 0, 'even N only (S_z = 0 sector with spin flip)'
-lo, hi = (int(v) for v in args.nup.split(':')) if args.nup else (N//2, N)
-assert N//2 <= lo <= hi <= N
+NH = (N+1)//2                                                         # lowest computed N_up; the sectors below are mirror images
+lo, hi = (int(v) for v in args.nup.split(':')) if args.nup else (NH, N)
+assert NH <= lo <= hi <= N
 RSPEC = sorted((int(m), int(r)) for m, r in (p.split(':') for p in args.R.split(',')))
 assert RSPEC[0][0] == 0
 
@@ -180,7 +181,7 @@ for nup in range(lo, hi+1):
         per_k[b[0]] = per_k.get(b[0], 0)+1
     for bi, b in enumerate(blocks):
         est = math.comb(N, nup)/(cl.Nc*per_k[b[0]])                  # estimate of the block dimension
-        tasks.append((est*R_of(nup-N//2), nup, bi, b))
+        tasks.append((est*R_of(nup-NH), nup, bi, b))
 tasks.sort(key=lambda t: (-t[0], t[1], t[2]))
 mine = [t for i, t in enumerate(tasks) if i % nparts == part]
 done = set()
@@ -203,7 +204,7 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     if time.perf_counter()-T_START > args.max_seconds:
         print('time limit reached before', nup, bi, file=sys.stderr, flush=True)
         break
-    M = nup-N//2; R = R_of(M)
+    M = nup-NH; R = R_of(M)
     sync(); t0 = time.perf_counter()
     e = edc_sub.SubEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops)
     sync(); t1 = time.perf_counter()

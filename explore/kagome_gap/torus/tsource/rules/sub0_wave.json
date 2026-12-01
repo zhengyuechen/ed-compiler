@@ -1,0 +1,28 @@
+{
+  "name": "sub0_wave",
+  "positions": [
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "operator": {
+    "terms": [
+      [
+        1,
+        [
+          [
+            0,
+            "+"
+          ]
+        ]
+      ]
+    ]
+  },
+  "placements": "all",
+  "momentum": [
+    0,
+    0
+  ]
+}

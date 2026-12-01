@@ -1,0 +1,1 @@
+cd $E && $P $C/yc_uniform_gpu.py $E $O/yc8_scale_$J.json 4 240:360:480:720:960 grow=scale load=$O/states_yc8_4707867/yc8_D120.pkl loadD=120 tol=1e-8 maxit=800 exc=0:0,0:1,1:0,1:1,2:0,2:1 excD=240:360:480:720:960 exc2=0:0 region2=480 save=$O/states_yc8s_$J

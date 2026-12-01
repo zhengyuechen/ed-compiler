@@ -1,0 +1,3 @@
+# question 1: is the converged state F of the orthogonal search stable without the constraint?  Free
+# continuation (weight 0) from F: one ladder, up to 30 closing sweeps; overlaps with A, A', N, N', C watched.  One H100.
+$P $V/explore/kagome_gap/s4_orth.py $V 11 4 2400 $O/p128_Ffree_$J.json $W/states/s4track/o128_B2_4690313.npz $ST/c128_K1_4684114_n128_K1_A_4683348_Sz1_K1_A0.npz $ST/mirror/c128_K1_4684114_n128_K1_A_4683348_Sz1_K1_A0_M.npz $W/states/s4track/t128_B_4685286.npz $ST/mirror/t128_B_4685286_M.npz $ST/n128_K1_C_4683696_Sz1_K1_C0.npz weight=0 maxit=40 ladders=1 close=30 show=7,12 save=$W/states/s4phys name=p128_Ffree_$J

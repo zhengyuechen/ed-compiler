@@ -1,0 +1,3 @@
+# step 2 (attractor: lowest state of H - 0.3 |start><start|; watched: lowest one-sided state, its image, N-type, its image).  Start: the spin flip on the central ring applied to the K = 0 singlet (states/s4excite/x152_c12_K1m.npz);
+# watched or weighted states in this order: the start itself, then the stored K = 1 states.  weights=-0.3,0,0,0,0; D = 2400, two ladders + closings.
+$P $W/code/s4_orth_w.py $V 13 4 2400 $O/cen152_att03_m_$J.json $W/states/s4excite/x152_c12_K1m.npz $W/states/s4excite/x152_c12_K1m.npz $ST/n152_K1_C_4704592_Sz1_K1_C0.npz $ST/mirror/n152_K1_C_4704592_Sz1_K1_C0_M.npz $ST/n152_K1_A_4704591_Sz1_K1_A0.npz $ST/mirror/n152_K1_A_4704591_Sz1_K1_A0_M.npz weights=-0.3,0,0,0,0 maxit=40 ladders=2 close=12 save=$W/states/s4track name=cen152_att03_m_$J

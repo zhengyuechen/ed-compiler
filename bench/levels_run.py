@@ -9,7 +9,7 @@ rotation subgroup, spin flip at S_z = 0); engine edc_sub.SubEngine on one device
 One JSON line per block is appended to --out; blocks already there are skipped.  Every record carries the momentum, the
 characters of the point operations and the multiplicity (size of the momentum star).
 
-Usage: levels_run.py <kind> <A1x,A1y,A2x,A2y> --out file.jsonl [--nup a:b] [--part i/n] [--device gpu|cpu] [--max-seconds S] ..."""
+Usage: levels_run.py <kind> <A1x,A1y,A2x,A2y> --out file.jsonl [--nup a:b] [--part i/n] [--blocks 0,2] [--device gpu|cpu] [--max-seconds S] ..."""
 import sys, os, json, time, math, argparse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
@@ -24,6 +24,7 @@ ap.add_argument('--scan-tol', type=float, default=1e-9)
 ap.add_argument('--nup', default=''); ap.add_argument('--part', default='0/1'); ap.add_argument('--device', default='gpu')
 ap.add_argument('--max-seconds', type=float, default=1e18); ap.add_argument('--max-dim', type=float, default=1e18)
 ap.add_argument('--list', action='store_true')
+ap.add_argument('--blocks', default='', help='only these block numbers (comma separated; numbers as printed by --list)')
 ap.add_argument('--rule', default='hold', choices=('hold', 'bound'),
                 help='stopping rule for several levels: hold = lanczos_levels below; bound = edc_levels.lowest_levels (error estimate)')
 ap.add_argument('--stored', default='auto', choices=('auto', 'partial'),
@@ -151,6 +152,9 @@ for nup in range(lo, hi+1):
         tasks.append((math.comb(N, nup)/(cl.Nc*per_k[b[0]]), nup, bi, b))
 tasks.sort(key=lambda t: (-t[0], t[1], t[2]))
 mine = [t for i, t in enumerate(tasks) if i % nparts == part and t[0] <= args.max_dim]
+if args.blocks:
+    only = {int(x) for x in args.blocks.split(',')}
+    mine = [t for t in mine if t[2] in only]
 done = set()
 if os.path.exists(args.out):
     for line in open(args.out):
@@ -160,7 +164,7 @@ if os.path.exists(args.out):
             pass
 if args.list:
     for est, nup, bi, b in mine:
-        print(nup, bi, b[1], b[2], b[4], f'{est:.3g}', 'done' if (nup, bi) in done else '')
+        print(nup, bi, b[1], b[2], b[4], f'{est:.3g}', 'k/pi = (%.4f, %.4f)' % (b[0][0]/math.pi, b[0][1]/math.pi), 'done' if (nup, bi) in done else '')
     sys.exit(0)
 if args.device == 'gpu':
     import cupy as cp

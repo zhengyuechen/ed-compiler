@@ -1,0 +1,1 @@
+cd $E && $P $C/yc_uniform_gpu.py $E $O/yc8_gpu_$J.json 4 30:60:120:240:480 rings=7 tol=1e-8 maxit=600 exc=0:0,0:1,1:0,1:1,2:0,2:1 excD=60:120:240:480 region2=120:240 exc2=0:0,1:0,1:1 save=$O/states_yc8_$J

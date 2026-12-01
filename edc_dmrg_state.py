@@ -139,6 +139,10 @@ def install(eng, dims, tensors, centre, environments=True):
 def save_state(eng, path, **meta):
     """Write the state of eng to path (.npz).  meta: anything JSON can hold (energy, D, seed, start pattern, job ...)."""
     can = canonical(eng); c = can['centre']; assert c is not None, f'not a canonical state: left {max(can["left"]):.1e}, right {max(can["right"]):.1e}'
+    if eng.LH[c] is None or eng.RH[c+1] is None:                       # environments built for another centre: layers with bonds of size 1 at an
+        install(eng, [b.dims.copy() for b in eng.bond], [eng.M[r] for r in range(eng.n)], c, True)    # end are left- and right-orthonormal, so the
+                                                                       # canonical centre can lie elsewhere (mirror images of states lengthened at the
+                                                                       # left end); rebuild them for the centre the file records
     md = eng.model; nup, K = int(eng.bond[eng.n].m[0]), int(eng.bond[eng.n].k[0]); E, nrm, res = energy(eng, c)
     head = dict(format=FORMAT, lattice=md.lat.name, N=int(md.lat.N), c=int(md.lat.c), layers=[len(y) for y in md.lat.layers], Delta=float(md.Delta), mod=int(md.mod),
                 lattice_hash=_lattice_hash(md), nup=nup, K=K, centre=int(c), bond_sizes=[int(b.dims.sum()) for b in eng.bond], energy=E, norm=nrm,

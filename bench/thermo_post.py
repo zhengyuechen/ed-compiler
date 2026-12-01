@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Thermodynamics from thermo_run.py output (all S_z sectors with N_up >= N/2; the sectors with N_up < N/2 are their
-mirror images).  Every block contributes levels (E, w): a dense block its eigenvalues with weight mult; a Lanczos chain
+mirror images; for odd N, M = N_up - N/2 is half-integer and every sector has a mirror image).  Every block contributes levels (E, w): a dense block its eigenvalues with weight mult; a Lanczos chain
 the Ritz values of its tridiagonal matrix with weight mult * dim / R * |first component|^2.  In a field h along z the
 level of a sector with magnetisation M = N_up - N/2 moves to E - h M.
   Z = sum w exp(-(E - h M)/T),  C = (<H^2> - <H>^2)/T^2,  S = ln Z + <H>/T,  chi = (<M^2> - <M>^2)/T,  m = <M>/(N/2)
@@ -32,7 +32,7 @@ class Data:
         self.N = N = next(iter(recs.values()))['N']; self.J = next(iter(recs.values()))['J']
         assert all(r['N'] == N and r['J'] == self.J for r in recs.values()), 'files of different models'
         self.missing = []
-        for nup in range(N//2, N+1):
+        for nup in range((N+1)//2, N+1):
             tot = sum(r['mult']*r['dim'] for (n, _), r in recs.items() if n == nup)
             if tot != math.comb(N, nup):
                 self.missing.append((nup, tot, math.comb(N, nup)))
@@ -46,7 +46,7 @@ class Data:
         for (nup, _), r in sorted(self.recs.items()):
             if not r['dim']:
                 continue
-            M = nup-N//2
+            M = nup-N//2 if N % 2 == 0 else nup-N/2                      # half-integer for odd N (keys of even N unchanged)
             if 'eigs' in r:
                 out.append((M, np.array(r['eigs']), np.full(len(r['eigs']), float(r['mult']))))
                 continue

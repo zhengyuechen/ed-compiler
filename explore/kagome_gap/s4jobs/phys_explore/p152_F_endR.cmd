@@ -1,0 +1,1 @@
+$P $V/explore/kagome_gap/s4_orth.py $V 13 4 2400 $O/p152_F_endR_$J.json $W/states/s4phys/len152_F_endR.npz $ST/n152_K1_C_4704592_Sz1_K1_C0.npz $ST/mirror/n152_K1_C_4704592_Sz1_K1_C0_M.npz $ST/n152_K1_A_4704591_Sz1_K1_A0.npz weight=0 maxit=40 ladders=2 close=12 show=19,24 save=$W/states/s4phys name=p152_F_endR_$J

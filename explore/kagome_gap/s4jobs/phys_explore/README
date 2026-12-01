@@ -1,0 +1,5 @@
+(explore on your own, run a few more jobs; choices).  One command line per file.
+pD1600_*, pD2000_*: the 128-spin K = 1 states A, N, C, F (free) and the singlet continued at D = 1600 and 2000 (one ladder + up to 12
+  closings): how the energy differences between the one-sided (A, N) and the two-sided (C, F) states depend on D.  D = 3200 stays on hold.
+p116_*, p140_*: cylinders with 10 and 12 rings (116, 140 spins), D = 2400, new runs: singlet (start B) and K = 1 (starts B, A, C, random):
+  lengths between 104, 128 and 152 spins, to see where the lowest K = 1 state changes from two-sided to one-sided.
