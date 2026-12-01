@@ -77,6 +77,63 @@ extern "C" __global__ void pairfold(const double* X, double* y, const unsigned i
     y[j] += (0.25 * J * (nb - 2 * anti) * X[i] + 0.5 * J * acc) * rsqrt((double)ssz);
 }
 
+__device__ __forceinline__ bool canon_s(unsigned int lo, unsigned int hi, long long r, unsigned int s, const int* GT, const int* OFFP,
+        const int* IDX, const int* STN3, const int* STOFF3, const int* STL3, int S, int Nc, int nG) {
+    const int NW = 1 << Nc; const unsigned int full = NW - 1; int S1 = (S + 1) % 3, S2 = (S + 2) % 3;
+    int ns = STN3[S * NW + s]; if (ns <= 1) return true;
+    const int* sl = STL3 + STOFF3[S * NW + s];
+    for (int k = 0; k < ns; k++) {
+        int h = sl[k] & 255; unsigned int hf = (sl[k] >> 8) ? full : 0u;
+        unsigned int u1 = (unsigned int)GT[(S1 * nG + h) * NW + lo] ^ hf, u2 = (unsigned int)GT[(S2 * nG + h) * NW + hi] ^ hf;
+        if ((long long)OFFP[u2] + IDX[u1] < r) return false;
+    }
+    return true;
+}
+
+// pack that also records, per entry, its compact index and stabiliser code if it is canonical in layout S (else ~0u)
+extern "C" __global__ void pack2(const double* x, double* X, unsigned int* JC, const unsigned int* W, const int* COLS, const int* OFFP,
+        const int* IDX, const int* GT, const int* REP, const int* GIF, const int* COL, const int* OFFT,
+        const int* STN, const int* STOFF, const int* STLIST, const long long* CB, const long long* BOFF, const int* TRIV,
+        const unsigned long long* BITS, const long long* RANKC, const int* STN3, const int* STOFF3, const int* STL3,
+        int S, int M, long long n, int Nc, int nG, int half, int maxM) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
+    long long r = i / M; int col = (int)(i - r * M);
+    const unsigned int full = (1u << Nc) - 1u; unsigned int w = W[r], s = (unsigned int)COLS[col], lo = w & full, hi = w >> Nc;
+    unsigned int a[3]; a[S] = s; a[(S + 1) % 3] = lo; a[(S + 2) % 3] = hi; int ssz;
+    long long j = compact_of(a, GT, REP, GIF, COL, OFFT, IDX, STN, STOFF, STLIST, CB, BOFF, TRIV, BITS, RANKC, Nc, nG, half, maxM, &ssz);
+    X[i] = x[j] * sqrt((double)ssz);
+    JC[i] = canon_s(lo, hi, r, s, GT, OFFP, IDX, STN3, STOFF3, STL3, S, Nc, nG) ? ((unsigned int)j | ((unsigned int)(__ffs(ssz) - 1) << 30)) : 0xFFFFFFFFu;
+}
+
+// pair value of the canonical entries, added to y at the recorded compact index
+extern "C" __global__ void fold2(const double* X, double* y, const unsigned int* JC, const unsigned int* W, const int* OFFP, const int* IDX,
+        const unsigned int* MASK, int nb, double J, int M, long long n, int Nc) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
+    unsigned int jc = JC[i]; if (jc == 0xFFFFFFFFu) return;
+    long long r = i / M; int col = (int)(i - r * M); unsigned int w = W[r], lom = (1u << Nc) - 1u; double acc = 0.0; int anti = 0;
+    for (int b = 0; b < nb; b++) {
+        unsigned int m = MASK[b], t = w & m;
+        if (t && t != m) { anti++; unsigned int v = w ^ m; acc += X[((long long)OFFP[v >> Nc] + IDX[v & lom]) * M + col]; }
+    }
+    int code = jc >> 30; double sc = code == 0 ? 1.0 : (code == 1 ? 0.7071067811865476 : 0.5);
+    y[jc & 0x3FFFFFFFu] += (0.25 * J * (nb - 2 * anti) * X[i] + 0.5 * J * acc) * sc;
+}
+
+// Layout3Fly's pair kernel restricted to the canonical entries of layout S (Y elsewhere left as it is: unpack never reads it)
+extern "C" __global__ void pairc(const double* X, double* Y, const unsigned int* W, const int* COLS, const int* OFFP, const int* IDX,
+        const unsigned int* MASK, int nb, double J, const int* GT, const int* STN3, const int* STOFF3, const int* STL3,
+        int S, int M, long long n, int Nc, int nG) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
+    long long r = i / M; int col = (int)(i - r * M); unsigned int w = W[r], lom = (1u << Nc) - 1u;
+    if (!canon_s(w & lom, w >> Nc, r, (unsigned int)COLS[col], GT, OFFP, IDX, STN3, STOFF3, STL3, S, Nc, nG)) return;
+    double acc = 0.0; int anti = 0;
+    for (int b = 0; b < nb; b++) {
+        unsigned int m = MASK[b], t = w & m;
+        if (t && t != m) { anti++; unsigned int v = w ^ m; acc += X[((long long)OFFP[v >> Nc] + IDX[v & lom]) * M + col]; }
+    }
+    Y[i] = 0.25 * J * (nb - 2 * anti) * X[i] + 0.5 * J * acc;
+}
+
 // every expanded entry of one block: number of entries and of off-diagonal contributions (no canonical test)
 extern "C" __global__ void countall(const unsigned int* W, const unsigned int* MASK, int nb, int M, long long n, unsigned long long* CNT) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
@@ -93,6 +150,7 @@ class Layout3Fused(l3.Layout3Fly):
         cp = self.cp
         mod = cp.RawModule(code=PAIRFOLD, options=('--std=c++11',))
         self.kfold, self.kcount = mod.get_function('pairfold'), mod.get_function('countall')
+        self.kpack2, self.kfold2, self.kpairc = mod.get_function('pack2'), mod.get_function('fold2'), mod.get_function('pairc')
         NW = 1 << self.Nc
         STN3 = np.zeros(3*NW, np.int32); STOFF3 = np.zeros(3*NW, np.int32); L_ = []
         for S in range(3):
@@ -155,6 +213,71 @@ class Layout3Fused(l3.Layout3Fly):
         for S, p, c0, c1 in self.panels:
             cols = self.gCOLS[S][p][c0:c1]; M = c1-c0
             self._pack(S, p, x, P, cols, M); self._fold(S, p, P, y, cols, M)
+
+    # ---------------------------------------------------------------- compact index recorded by pack (no recomputation)
+    def _pack2(self, S, p, x, X, JC, cols, M):
+        g = self.g; cnt = int(self.NROW[p])*M
+        self.kpack2(((cnt+255)//256,), (256,), (x, X, JC, self.gW[p], cols, self.gOFF[p], g['IDX'], g['GT'], g['REP'], g['GIF'], g['COL'], g['OFFT'],
+                    g['STN'], g['STOFF'], g['STLIST'], g['CB'], g['BOFF'], g['TRIV'], g['BITS'], g['RANKC'], g['STN3'], g['STOFF3'], g['STL3'],
+                    np.int32(S), np.int32(M), np.int64(cnt), np.int32(self.Nc), np.int32(self.nG), np.int32(self.half), np.int32(self.maxM)))
+
+    def _fold2(self, S, p, X, y, JC, M):
+        cnt = int(self.NROW[p])*M
+        self.kfold2(((cnt+255)//256,), (256,), (X, y, JC, self.gW[p], self.gOFF[p], self.g['IDX'], self.gMASK[S], np.int32(len(self.MASK[S])),
+                    np.float64(self.J), np.int32(M), np.int64(cnt), np.int32(self.Nc)))
+
+    def matvec_fused2(self, x, y, timed=False):
+        """Full-length X and a 4-byte index per entry; no Y, no unpack, no recomputation of the compact index."""
+        assert self.dim < 1 << 30
+        cp = self.cp; sync = cp.cuda.Stream.null.synchronize; T = self.times
+        if not hasattr(self, 'gJC'):
+            self.gJC = cp.empty(max(self.nexp), cp.uint32)
+        def tick(key, t):
+            if timed: sync(); T[key] = T.get(key, 0.0) + time.perf_counter()-t
+            return time.perf_counter()
+        t = time.perf_counter(); y.fill(0.0); t = tick('zero', t)
+        for S in range(3):
+            X, JC = self.gX[:self.nexp[S]], self.gJC[:self.nexp[S]]
+            for p, nrow, M in self._blocks(S):
+                b0 = int(self.BASE[S][p]); self._pack2(S, p, x, X[b0:b0+nrow*M], JC[b0:b0+nrow*M], self.gCOLS[S][p], M)
+            t = tick('pack2', t)
+            for p, nrow, M in self._blocks(S):
+                b0 = int(self.BASE[S][p]); self._fold2(S, p, X[b0:b0+nrow*M], y, JC[b0:b0+nrow*M], M)
+            t = tick('fold2', t)
+
+    def matvec_panel2(self, x, y):
+        """Panels with the recorded index: pack2 a few columns into small buffers, fold2 them."""
+        assert self.dim < 1 << 30
+        if getattr(self, 'gPJC', None) is None or len(self.gPJC) < self.panel_entries:
+            self.gPJC = self.cp.empty(self.panel_entries, self.cp.uint32)
+        y.fill(0.0); P, JC = self.gPanel, self.gPJC
+        for S, p, c0, c1 in self.panels:
+            cols = self.gCOLS[S][p][c0:c1]; M = c1-c0
+            self._pack2(S, p, x, P, JC, cols, M); self._fold2(S, p, P, y, JC, M)
+
+    def matvec_flycanon(self, x, y, timed=False):
+        """Layout3Fly with the pair operator on the canonical entries only (pack, pairc, unpack as before)."""
+        cp = self.cp; sync = cp.cuda.Stream.null.synchronize; T = self.times; g = self.g
+        def tick(key, t):
+            if timed: sync(); T[key] = T.get(key, 0.0) + time.perf_counter()-t
+            return time.perf_counter()
+        t = time.perf_counter(); y.fill(0.0); t = tick('zero', t)
+        Nc, nG, half = np.int32(self.Nc), np.int32(self.nG), np.int32(self.half)
+        for S in range(3):
+            n = self.nexp[S]; X, Y = self.gX[:n], self.gY[:n]
+            for p, nrow, M in self._blocks(S):
+                b0 = int(self.BASE[S][p]); self._pack(S, p, x, X[b0:b0+nrow*M], self.gCOLS[S][p], M)
+            t = tick('pack', t)
+            for p, nrow, M in self._blocks(S):
+                b0 = int(self.BASE[S][p]); cnt = nrow*M
+                self.kpairc(((cnt+255)//256,), (256,), (X[b0:b0+cnt], Y[b0:b0+cnt], self.gW[p], self.gCOLS[S][p], self.gOFF[p], g['IDX'],
+                            self.gMASK[S], np.int32(len(self.MASK[S])), np.float64(self.J), g['GT'], g['STN3'], g['STOFF3'], g['STL3'],
+                            np.int32(S), np.int32(M), np.int64(cnt), Nc, nG))
+            t = tick('pairc', t)
+            self.kunpack(((self.dim+255)//256,), (256,), (Y, y, g['WCAT'], g['WOFF'], g['GT'], g['REP'], g['GIF'], g['COL'], g['OFFT'], g['IDX'],
+                         g['CSTART'], g['BP'], g['BREP'], g['BTRIV'], g['BSEL'], g['SEL'], g['SELSZ'], self.gBASE[S], self.gM[S],
+                         np.int32(S), np.int64(self.dim), np.int32(len(self.blocks)), Nc, nG, half))
+            t = tick('unpack', t)
 
     def counts(self):
         """(entries, off-diagonal contributions) over all expanded entries and over the canonical ones only."""
