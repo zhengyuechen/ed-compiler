@@ -39,6 +39,32 @@ SUB_CACHE_ENTRIES = max(0, int(os.environ.get('EDC_SUB_CACHE_ENTRIES', '4')))
 SUB_CACHE_BYTES = max(0, int(os.environ.get('EDC_SUB_CACHE_BYTES', str(1 << 30))))
 
 
+
+# ------------------------------------------------------------------ products of single-spin operators
+_COMP = {'z': [(1.0, 'z')], '+': [(1.0, '+')], '-': [(1.0, '-')],
+         'x': [(0.5, '+'), (0.5, '-')], 'y': [(-0.5j, '+'), (0.5j, '-')]}
+
+
+def expand_product(c, factors):
+    """c prod S^o_a over factors [(site a, o)], o in x y z + -, on distinct sites, as terms [(coef, [(a, o)])] with o in
+    z + - only (S^x = (S^+ + S^-)/2, S^y = (S^+ - S^-)/(2i)).  Terms of any S_z change are kept; sum several products and
+    pass the result to SubEngine.product_operator, which requires every remaining term to conserve S_z."""
+    sites = [a for a, _ in factors]
+    assert len(set(sites)) == len(sites), 'one operator per site'
+    out = [(complex(c), [])]
+    for a, o in factors:
+        out = [(cf*w, ops+[(a, q)]) for cf, ops in out for w, q in _COMP[o]]
+    return out
+
+
+def collect_terms(terms, tol=1e-14):
+    """Sum equal products: {tuple(sorted((a, o))): coef}, coefficients below tol dropped."""
+    acc = {}
+    for c, ops in terms:
+        k = tuple(sorted((int(a), o) for a, o in ops))
+        acc[k] = acc.get(k, 0.0) + c
+    return {k: v for k, v in acc.items() if abs(v) > tol}
+
 class _LRU:
     def __init__(self, entries, budget):
         self.entries, self.budget = entries, budget
@@ -1195,6 +1221,77 @@ class SubEngine:
                 self._bind_cpu(lib, cpl)
                 lib.mv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
                        ctypes.c_int(1 if accumulate else 0))
+                return y
+        return apply
+
+    def product_operator(self, terms):
+        """y (+)= O x for O = sum_t c_t prod_{(a, o) in t} S^o_a, a sum of products of S^z, S^+, S^- on distinct sites
+        (three-spin probes such as S^z_a S_b.S_c, scalar chirality, ring terms), in this sector, reusing this engine's
+        tables (one device, no spin flip).  terms: [(c, [(site, o), ...]), ...] on the model's site labels (expand_product
+        turns x and y components into + and -); every term must conserve S_z and O must commute with every element of the
+        sector's group (checked on the collected terms).  Row s, term t: the column state is s ^ (+ and - sites of t), allowed
+        when the + sites are up and the - sites down in s; the z factors give 2^-nz (-1)^(number of z sites down in s)."""
+        assert not (self.devices and len(self.devices) > 1), 'product_operator: one device only'
+        assert not self.flip, 'product_operator: no spin-flip sectors'
+        new = self._new
+        acc = collect_terms([(c, [(new[int(a)], o) for a, o in ops]) for c, ops in terms])
+        for k in acc:
+            assert all(o in ('z', '+', '-') for _, o in k), 'use expand_product for x and y components'
+            assert len({a for a, _ in k}) == len(k), 'one operator per site in a term'
+            assert sum(o == '+' for _, o in k) == sum(o == '-' for _, o in k), 'a term changes S_z'
+        big = max([abs(v) for v in acc.values()] + [1.0])
+        for p in self._perms:
+            for k, v in acc.items():
+                img = tuple(sorted((p[a], o) for a, o in k))
+                assert abs(acc.get(img, 0.0)-v) <= 1e-10*big, 'operator not invariant under the group'
+        keys = sorted(acc)
+        cf = np.array([complex(acc[k]) for k in keys], complex)
+        if self.real:
+            assert np.all(np.abs(cf.imag) <= 1e-12*big), 'complex coefficients in a real sector'
+        msk = lambda k, w: sum(1 << a for a, o in k if o == w)
+        PM = np.array([msk(k, '+') for k in keys] or [0], np.uint64)
+        MMk = np.array([msk(k, '-') for k in keys] or [0], np.uint64)
+        ZM = np.array([msk(k, 'z') for k in keys] or [0], np.uint64)
+        CR = np.ascontiguousarray(cf.real if len(keys) else np.zeros(1)); CI = np.ascontiguousarray(cf.imag if len(keys) else np.zeros(1))
+        nt = len(keys)
+        target = 'cuda' if self.device == 'gpu' else 'c'
+        coef = 'CR[t]' if self.real else ('vt(CR[t], CI[t])' if target == 'cuda' else '(CR[t] + CI[t] * I)')
+        body = ('DEV vt prow(i64 i, const vt* x, int nt, const u64* PM, const u64* MM, const u64* ZM, const double* CR, const double* CI) {'
+                ' st_t s = STOREF ? ST[i] : state_of_row(i); vt d = 0.0; vt acc = 0.0;'
+                ' for (int t = 0; t < nt; t++) { u64 pm = PM[t], mm = MM[t]; if (((u64)s & pm) != pm || ((u64)s & mm)) continue;'
+                ' u64 zm = ZM[t]; int nz = POPC64(zm); int dn = nz - POPC64((u64)s & zm);'
+                f' vt c = {coef} * (ldexp(1.0, -nz) * ((dn & 1) ? -1.0 : 1.0)); u64 fm = pm | mm;'
+                ' if (!fm) { d += c; continue; }'
+                ' int sj; vt ph; st_t r = rep_of(s ^ (st_t)fm, &sj, &ph); u64 f = (u64)index_of(r); u64 wd = BITS[f >> 6];'
+                ' if (!((wd >> (f & 63)) & 1ull)) continue; i64 j = (i64)RANK[f >> 6] + POPC64(wd & ((1ull << (f & 63)) - 1));'
+                ' acc += c * sqrt((double)sj) * ph * x[j]; }'
+                ' int st; vt ph; rep_of(s, &st, &ph); return d * x[i] + acc / sqrt((double)st); }')
+        args = 'int nt, const u64* PM, const u64* MM, const u64* ZM, const double* CR, const double* CI'
+        if target == 'cuda':
+            kern_src = (body + '\nextern "C" __global__ void pmv(const vt* __restrict__ x, vt* __restrict__ y, i64 n, int accumulate, ' + args + ') {'
+                        ' i64 i = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;'
+                        ' vt r = prow(i, x, nt, PM, MM, ZM, CR, CI); y[i] = accumulate ? y[i] + r : r; }\n')
+        else:
+            kern_src = (body + '\nvoid pmv(const vt* x, vt* y, i64 n, int accumulate, ' + args + ') {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                        ' for (i64 i = 0; i < n; i++) { vt r = prow(i, x, nt, PM, MM, ZM, CR, CI); y[i] = accumulate ? y[i] + r : r; } }\n')
+        src = self._source(self._m2) + kern_src
+        self.product_terms = nt
+        if self.device == 'gpu':
+            import cupy as cp
+            mod = cp.RawModule(code=src, options=('-std=c++17',))
+            kern = mod.get_function('pmv')
+            tabs = [cp.asarray(a) for a in (PM, MMk, ZM, CR, CI)]
+            def apply(x, y, accumulate=False):
+                self._bind_gpu(mod)
+                kern((self.grid,), (self.block,), (x, y, np.int64(self.dim), np.int32(1 if accumulate else 0), np.int32(nt), *tabs))
+                return y
+        else:
+            lib, _, _ = edc.compile_source(src, 'subprod')
+            tabs = [np.ascontiguousarray(a) for a in (PM, MMk, ZM, CR, CI)]
+            def apply(x, y, accumulate=False):
+                self._bind_cpu(lib)
+                lib.pmv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
+                        ctypes.c_int(1 if accumulate else 0), ctypes.c_int(nt), *[a.ctypes.data_as(ctypes.c_void_p) for a in tabs])
                 return y
         return apply
 
