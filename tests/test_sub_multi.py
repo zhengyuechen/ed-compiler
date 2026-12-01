@@ -26,6 +26,7 @@ for name, cl, m, nup in (('triangular (1,4)', L.LatticeCluster('triangular', (1,
                     assert mul.dim == one.dim
                     worst = max(worst, abs(mul.ground_energy(tol=1e-13)[0]-E1)); n += 1
     print(f'{name:18s} N={cl.N}: {n} (sector, device set) pairs, max |E_multi - E_one| {worst:.1e}', flush=True)
+    assert n > 0 and worst < 1e-10, (name, worst)
 
 for name, cl, m, nup, k, ir, fl in (('kagome 36d', L.LatticeCluster('kagome', (2, 2), (-2, 4)), 'h', 18, (0.0, 0.0), 'X0', 1),
                                     ('square 40', el.tilted(6, 2), 'j', 20, (0.0, 0.0), 'A1', 1)):
