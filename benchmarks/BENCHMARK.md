@@ -53,6 +53,10 @@ Which Army (ARO/ARL) and DOE programs might care, current package capabilities a
 
 24, 30, 36a–d: lowest level in each (momentum, S = 0/1) (su2ed), 36d Γ point-group decomposition, 42/48 plan: [results/2026-11-30_kagome-reference/README.md](results/2026-11-30_kagome-reference/README.md).
 
+## kagome probe spectra
+
+Three-spin probe $S^z_A(1/4-\mathbf S_B\cdot\mathbf S_C)$ (cross-cell triple) above the 36d ground state at Γ, all irrep projections; weight of the A2 level 0.174680855 and lowest levels per channel (`SubEngine.product_operator`): [results/2026-12-01_kagome36-threebody-probe/README.md](results/2026-12-01_kagome36-threebody-probe/README.md).
+
 ## Multi-GPU
 
 Measured comparison of five multi-GPU schemes (sector parallel, input replication, two full-block transposes, su2ed multi-GPU, DMRG real-space parallel); two full-block transposes on 4 H100s give 3.65–3.84× per multiply: [results/2026-11-30_multi-gpu/README.md](results/2026-11-30_multi-gpu/README.md).
