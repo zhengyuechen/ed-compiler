@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """H x of a symmetry-free S_z sector on several GPUs of one node, with BULK exchanges between the cards (prototype).
 
-Layout.  The sites are split into four words: two distributed words D2 of n1, n2 sites with NO bond between D1 and
-and the rest, split into RH (nh sites) and RL (nl sites).  The vector is a set of chunks, one per pair (d1, d2) of
+Layout.  The sites are split into four words: two distributed words D1, D2 of n1, n2 sites with NO bond between D1 and
+D2, and the rest, split into RH (nh sites) and RL (nl sites).  The vector is a set of chunks, one per pair (d1, d2) of
 configurations of D1 and D2; a chunk holds every configuration of the rest with k = nup - |d1| - |d2| up spins, ordered
 by sub-classes of the number ph of up spins in RH, then rank(rh), then rank(rl) (rl fastest).  Every chunk with the same
 k has the same internal order.  The vector lives in two layouts:
-    L1: chunk (d1, d2) on card owner1(d1): the bonds that do not touch D1 (, R-R) act inside one card;
-    L2: chunk (d1, d2) on card owner2(d2): the bonds that touch D1 act inside one card.
+    L1: chunk (d1, d2) on card owner1(d1): the bonds that do not touch D1 (D2-D2, D2-R, R-R) act inside one card;
+    L2: chunk (d1, d2) on card owner2(d2): the bonds that touch D1 (D1-D1, D1-R) act inside one card.
 Every bond lies in one of the two sets because no bond joins D1 and D2.  On card g the chunks of L1 are ordered by
 (owner2(d2), d1, d2) and on card h those of L2 by (owner1(d1), d1, d2), so the chunks that go from g to h form ONE
 contiguous range on both sides, in the same order.  One product is
@@ -54,7 +54,7 @@ def _ball(adj, start, size, allowed):
 
 
 def choose_parts(N, bonds, nd, nl=None):
-    """D2 (nd sites each, compact, no bond between them), RH, RL.  Among the starts, the D1 with fewest bonds."""
+    """D1, D2 (nd sites each, compact, no bond between them), RH, RL.  Among the starts, the D1 with fewest bonds."""
     adj = [set() for _ in range(N)]
     for i, j, *_ in bonds:
         adj[i].add(j); adj[j].add(i)
@@ -217,7 +217,7 @@ def _shells(bonds):
 
 
 def generate(plan, lay, T):
-    """CUDA source of the kernel of layout lay (1: bonds without moving word D2; 2: bonds touching moving D1)."""
+    """CUDA source of the kernel of layout lay (1: bonds without D1, moving word D2; 2: bonds touching D1, moving D1)."""
     bonds = plan.bonds1 if lay == 1 else plan.bonds2
     word = {}
     for nm, sites in (('D1', plan.D1), ('D2', plan.D2), ('RH', plan.RH), ('RL', plan.RL)):
