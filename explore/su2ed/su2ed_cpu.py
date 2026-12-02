@@ -20,6 +20,7 @@ import su2ed_gpu as G
 
 _SRC = r'''
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <omp.h>
 typedef void (*dgemm_t)(const char*, const char*, const int64_t*, const int64_t*, const int64_t*, const double*,
@@ -239,6 +240,58 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
         if (BUSY_ON) BUSY[omp_get_thread_num() & 1023] += omp_get_wtime() - tb0;
     }
 }
+/* fused step with multi-output stage 2: the stage-2 GEMMs of a task with the same A and B (the same product B T, one
+   per output intermediate spin t12) form a group; per column tile the product Z is formed once into a thread-local
+   buffer (kept in cache) and alpha_r Z is added into every output of the group.  Groups of one GEMM run as before. */
+void fused_multi(int64_t ntask, const int64_t* o1, const int64_t* gt,
+           const int8_t* ta1, const int8_t* tb1, const int64_t* m1, const int64_t* n1, const int64_t* k1, const int64_t* lda1,
+           const int64_t* ldb1, const int64_t* ldc1, const double* al1, const double* be1, const int64_t* A1, const int64_t* B1,
+           const int64_t* C1, const int32_t* kid1,
+           const int8_t* ta2, const int8_t* tb2, const int64_t* m2, const int64_t* n2, const int64_t* k2, const int64_t* lda2,
+           const int64_t* ldb2, const int64_t* ldc2, const double* al2, const double* be2, const int64_t* A2, const int64_t* B2,
+           const int64_t* C2, const int32_t* kid2, void* fp, int64_t small, int variant, int64_t tile_bytes,
+           const int64_t* goff, const int64_t* gmem) {
+    dgemm_t f = (dgemm_t)fp;
+    int64_t zcap = tile_bytes / 8 > 4096 ? tile_bytes / 8 : 4096;
+    #pragma omp parallel
+    {
+        double* Z = (double*)malloc(sizeof(double) * zcap);
+        #pragma omp for schedule(dynamic, 1)
+        for (int64_t t = 0; t < ntask; t++) {
+            for (int64_t i = o1[t]; i < o1[t + 1]; i++)
+                one_gemm(f, small, variant, kid1[i], ta1[i], tb1[i], m1[i], n1[i], k1[i], al1[i], (const double*)A1[i], lda1[i],
+                         (const double*)B1[i], ldb1[i], be1[i], (double*)C1[i], ldc1[i]);
+            for (int64_t g = gt[t]; g < gt[t + 1]; g++) {
+                int64_t r0 = gmem[goff[g]], nm = goff[g + 1] - goff[g];
+                if (nm == 1 || ta2[r0] || tb2[r0]) {           /* single GEMM, or a transposed form: each on its own */
+                    for (int64_t q = goff[g]; q < goff[g + 1]; q++) {
+                        int64_t r = gmem[q];
+                        one_gemm(f, small, variant, kid2[r], ta2[r], tb2[r], m2[r], n2[r], k2[r], al2[r], (const double*)A2[r],
+                                 lda2[r], (const double*)B2[r], ldb2[r], be2[r], (double*)C2[r], ldc2[r]);
+                    }
+                    continue;
+                }
+                int64_t m = m2[r0], nc = n2[r0];
+                int64_t w = zcap / (m > 0 ? m : 1); if (w < 1) w = 1; if (w > nc) w = nc;
+                for (int64_t j0 = 0; j0 < nc; j0 += w) {
+                    int64_t wj = nc - j0 < w ? nc - j0 : w;
+                    one_gemm(f, small, variant, kid2[r0], ta2[r0], tb2[r0], m, wj, k2[r0], 1.0, (const double*)A2[r0], lda2[r0],
+                             (const double*)B2[r0] + j0 * ldb2[r0], ldb2[r0], 0.0, Z, m);
+                    for (int64_t q = goff[g]; q < goff[g + 1]; q++) {
+                        int64_t r = gmem[q]; double a = al2[r], b = be2[r];
+                        double* Cp = (double*)C2[r] + j0 * ldc2[r];
+                        for (int64_t j = 0; j < wj; j++) {
+                            double* c = Cp + j * ldc2[r]; const double* z = Z + j * m;
+                            if (b == 1.0) { for (int64_t ii = 0; ii < m; ii++) c[ii] += a * z[ii]; }
+                            else { for (int64_t ii = 0; ii < m; ii++) c[ii] = a * z[ii] + b * c[ii]; }
+                        }
+                    }
+                }
+            }
+        }
+        free(Z);
+    }
+}
 /* canonical block (m0, m1, m2), C order <-> layout block with axes (p0, p1, p2); back: dst += src (into canonical) */
 void relayout(const double* src, double* dst, const int64_t* boff, const int32_t* dims, const int32_t* cblk,
               const int64_t* cstart, int64_t nchunk, int p0, int p1, int p2, int back, int64_t chunk) {
@@ -296,6 +349,7 @@ def _bind(lib):
     lib.gemms.argtypes = [I64] + [P] * 14 + [P, I64, ctypes.c_int]
     lib.gemms_by_output.argtypes = [I64, P] + [P] * 14 + [P, I64, ctypes.c_int]
     lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int, I64, P, P, P]
+    lib.fused_multi.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int, I64, P, P]
     lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
     lib.fill0.argtypes = [P, I64]
     lib.csr_mv.argtypes = [I64, P, P, P, P, P, P]
@@ -604,6 +658,8 @@ class SU2CPU(G.SU2GPU):
             t2['off'] = np.r_[0, np.cumsum(np.bincount(rank[c2id], minlength=len(labs)))].astype(np.int64)
             t1['ntask'] = len(labs)
             self._row_tile_info(t1, t2)
+            if self.multi_out:
+                self._multi_groups(t2)
             self.exe3.append((pair, t1, t2))
             tb = np.bincount(rank[c1id], weights=8.0 * c1['m'] * c1['nn'], minlength=len(labs))
             self.fuse_stats.append((len(labs), float(tb.max()), float(np.median(tb))))
@@ -698,8 +754,30 @@ class SU2CPU(G.SU2GPU):
                 t1[key] = np.zeros(t1['ntask'], np.int64)
         return t1[key]
 
+    multi_out = False                    # stage 2: one product B T per (A, B) group, added into each output (S >= 1)
+
+    def _multi_groups(self, t2):
+        """Per task, groups of stage-2 GEMMs with the same A, B and shapes (they differ in C and alpha only)."""
+        off = t2['off']; ntask = len(off) - 1
+        task = np.repeat(np.arange(ntask), np.diff(off))
+        key = np.stack([task, t2['A'], t2['B'], t2['m'], t2['nn'], t2['k'], t2['lda'], t2['ldb'], t2['ta'].astype(np.int64),
+                        t2['tb'].astype(np.int64), t2['kid'].astype(np.int64)], 1)
+        o = np.lexsort(key.T[::-1])
+        ks = key[o]
+        new = np.r_[True, np.any(ks[1:] != ks[:-1], axis=1)]
+        gstart = np.flatnonzero(new)
+        t2['gmem'] = np.ascontiguousarray(o.astype(np.int64))
+        t2['goff'] = np.ascontiguousarray(np.r_[gstart, len(o)].astype(np.int64))
+        gtask = ks[gstart, 0]
+        t2['gt'] = np.ascontiguousarray(np.r_[0, np.cumsum(np.bincount(gtask, minlength=ntask))].astype(np.int64))
+        t2['multi_stats'] = (len(o), len(gstart))
+
     def _run_fused(self, t1, t2):
         keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')
+        if self.multi_out and 'gt' in t2:
+            self._L().fused_multi(t1['ntask'], _p(t1['off']), _p(t2['gt']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
+                                  _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes), _p(t2['goff']), _p(t2['gmem']))
+            return
         self._L().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
                      _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes), _p(t1['tmo']), _p(t1['tmc']),
                      _p(self._tile_widths(t1)))
