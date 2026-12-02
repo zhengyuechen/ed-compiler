@@ -236,7 +236,8 @@ def spectrum(dst, phi, E0, steps=200, fast=True):
 
     fast (real sector only): a source that is real up to a global phase runs as a real Krylov chain ('real'); a truly
     complex one applies H to its two parts in one batched pass ('complex').  fast=False: the complex wrapper with two
-    scalar products for every source."""
+    scalar products for every source.  On the real path dst._lanczos records the chain of u = exp(-i theta) phi
+    (theta in source['phase']); a replay of its vectors must multiply by exp(i theta) to recover phi's (cross spectra)."""
     xp = dst.xp
     if steps < 1 or phi.shape != (dst.dim,):
         raise ValueError('invalid steps or vector shape')
