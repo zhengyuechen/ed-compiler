@@ -364,11 +364,13 @@ def _dotc(x, y):
 
 
 def _ddot(x, y):
-    """x . y for real vectors through cuBLAS, in chunks of 2^30."""
+    """x . y for real vectors through cuBLAS ddot, in chunks of 2^30.  cp.dot, cp.vdot and @ of two 1-D arrays allocate
+    a temporary of the vector's size (CuPy 14), which raised the memory peak of every Lanczos run by one vector."""
+    from cupy import cublas
     n = x.size
     if n <= _CHUNK:
-        return float(cp.dot(x, y))
-    return sum(float(cp.dot(x[i:i+_CHUNK], y[i:i+_CHUNK])) for i in range(0, n, _CHUNK))
+        return float(cublas.dot(x, y))
+    return sum(float(cublas.dot(x[i:i+_CHUNK], y[i:i+_CHUNK])) for i in range(0, n, _CHUNK))
 
 
 _update_c = cp.ElementwiseKernel('complex128 v, complex128 vp, float64 a, float64 b', 'complex128 w',
