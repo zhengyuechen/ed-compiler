@@ -66,6 +66,17 @@ same block our S_z engine (stored table) 39 s in 13.5 GB; one CPU node ≈
 one A100 on 36d, 2.5× slower on 42b:
 [results/2026-12-02_su2ed-cpu-backend/README.md](results/2026-12-02_su2ed-cpu-backend/README.md).
 
+## su2ed with the point group
+
+Point-group sectors without the lift (adapted part bases, structured expansion/fold, CPU, one GPU, several GPUs),
+36d levels against references, 48 per-card memory budgets; q = 0 diagonal and pair-coupled bases: per product on one
+H100 36d S=1 0.390 → 0.231 s, CPU 42b S=1 91.0 → 64.7 s:
+[results/2026-12-02_su2ed-point-group/README.md](results/2026-12-02_su2ed-point-group/README.md).
+
+Start vectors (nearest-neighbour valence-bond and variational starts) against random starts, 15–30 sites: the Lanczos
+saving falls from about 2× at 15 sites to 1.26× at 30:
+[results/2026-12-02_start-vectors/README.md](results/2026-12-02_start-vectors/README.md).
+
 ## Multi-GPU
 
 Measured comparison of five multi-GPU schemes (sector parallel, input replication, two full-block transposes, su2ed multi-GPU, DMRG real-space parallel); two full-block transposes on 4 H100s give 3.65–3.84× per multiply: [results/2026-11-30_multi-gpu/README.md](results/2026-11-30_multi-gpu/README.md).
