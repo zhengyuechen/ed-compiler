@@ -55,10 +55,10 @@ memory.  XDiag's per-iteration time includes its own symmetry work; su2ed has no
 | Case | CPU node (64 cores) | one A100 80 GB | one H100 | 4 H100 (one node) | jobs |
 |---|---|---|---|---|---|
 | 36d S=0 | 0.547 | 0.641 | 0.290 | 0.092 | 4817132, 4815400, 4812976 (one H100), 4806768 (4 H100) |
-| 42b S=0 | 48-52 | 19.46 | queued (4815624) | 2.74-2.75 | 4816129, 4815400, 4806768, 4812021 |
+| 42b S=0 | 48-52 | 19.46 | 10.08 | 2.74-2.75 | 4816129, 4815400, 4815624, 4806768, 4812021 |
 
-One CPU node equals about one A100 on 36d and is 2.5x slower than one A100 on 42b; on 36d it is 1.9x slower than one
-H100 and 6x slower than a 4-H100 node.  On the GPU, 42b runs at 7.05 TF/s per H100 (job 4806768); on the CPU node at
+One CPU node equals about one A100 on 36d and is 2.5x slower than one A100 on 42b; it is 1.9x (36d) and 5x (42b) slower
+than one H100 (36d 0.2908 s, 42b 10.08 s with K = 16, 32.7 GB; job 4815624) and 6x / 18x slower than a 4-H100 node.  On the GPU, 42b runs at 7.05 TF/s per H100 (job 4806768); on the CPU node at
 about 1.5 TF/s (72.0 TFLOP per product).  Memory: 42b needs 72.5 GB of host
 memory on the CPU (two vectors and the layouts), 32.6 GB on one A100 with output chunking (K = 16).
 
