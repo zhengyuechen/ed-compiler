@@ -20,7 +20,7 @@ class SU2Multi:
         self.w = []
         for g in range(ngpu):
             with cp.cuda.Device(g):
-                self.w.append(G.SU2GPU(A1, A2, K=K, Stot=Stot, host=host, owned=own[g], log=lambda *a: None))
+                self.w.append(G.SU2GPU(A1, A2, K=K, Stot=Stot, host=host, owned=own[g], log=lambda *a: None, pair_basis=()))
         for g in range(ngpu):
             with cp.cuda.Device(g):
                 for h in range(ngpu):

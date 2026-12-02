@@ -176,7 +176,7 @@ class SU2Dist:
             cd = self.cards[g]
             with cp.cuda.Device(cd['dev']):
                 ts = time.time()
-                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None)
+                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=())
                 eng.xl, eng.yl = cd['xl'], cd['yl']
                 calls, Tmax = {}, 0
                 for c in ORDER:

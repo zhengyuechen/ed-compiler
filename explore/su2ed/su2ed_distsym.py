@@ -55,7 +55,7 @@ def _tasks(orbs, dims, task_entries=1 << 15):
 
 class SU2DistSym:
     def __init__(self, A1, A2, K, Stot, irrep, devices=(0, 1), chunks=1, ops=None, log=print, threads=True, part=None, AB=None,
-                 dry=False, osplit=1, isplit=1, q0=None, orient=None):
+                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None):
         """dry=True: layouts and per-card plan sizes only (no GPU; the plans are built by the CPU back end with host
         pointers), for memory budgets before a run (self.budget).
         osplit, isplit: the part-a labels (a = first part of the layout's pair) of the outputs / inputs split into that many
@@ -63,9 +63,14 @@ class SU2DistSym:
         its own stage-1 GEMMs (no recomputation); the chunk output, T and the partial sums shrink by osplit, the chunk input
         by isplit (inputs are sent osplit times)."""
         t0 = time.time()
-        self.q0 = os.environ.get('SU2ED_Q0', '0') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces (default off until the H100 check)
+        self.q0 = os.environ.get('SU2ED_Q0', '1') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces (default on; SU2ED_Q0=0 off)
         # cost-chosen factor order; with output groups (osplit > 1) a b-first T' would be formed once per group, so off there
         self.orient = (os.environ.get('SU2ED_ORIENT', '0') != '0' if orient is None else orient) and int(osplit) == 1
+        # pair-coupled bases of the pairs (0, 2), (1, 2): inputs mixed after the transfer into the chunk input, outputs
+        # mixed back before the fold (per card and chunk; whole sibling families stay on one card and chunk)
+        if pairb is None:
+            pairb = os.environ.get('SU2ED_PAIRB_DIST', '0') != '0'
+        self.pairb = ((0, 2), (1, 2)) if pairb is True else (tuple(pairb) if pairb else ())
         self.devices = list(devices); P = self.P = len(self.devices)
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
         AB = AB if AB is not None else AD.AdaptedBasis(E0, log=lambda *x: None)
@@ -258,9 +263,10 @@ class SU2DistSym:
             cd = self.cards[g]
             with cp.cuda.Device(cd['dev']):
                 ts = time.time()
-                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=())
+                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
                 eng.xl, eng.yl = cd['xl'], cd['yl']
                 calls, Tmax = {}, 0
+                cd['mixi'], cd['mixo'] = {}, {}
                 for key in self._keys():
                     c, k, kO, kI = key
                     Li, Lo = self.lin[c, k, kI], self.lout[c, k, kO]
@@ -271,6 +277,12 @@ class SU2DistSym:
                         calls[key] = []; continue
                     Tmax = max(Tmax, eng._plan_fast(pairs=(DI.SPECTATOR_PAIR[c],), finalize=False))
                     calls[key] = eng.calls
+                    if self.pairb and DI.SPECTATOR_PAIR[c] in self.pairb:
+                        tabs = eng.mix_tables(sorted(owned), Li['in_off'][g], Lo['out_blocks'][g], Lo['out_off'][g])
+                        pr = DI.SPECTATOR_PAIR[c]
+                        cd['mixi'][key] = eng.mix_device({(pr, 'in'): tabs[pr, 'in']})
+                        if (c, k, kO) not in cd['mixo']:
+                            cd['mixo'][c, k, kO] = eng.mix_device({(pr, 'out'): tabs[pr, 'out']})
                 T = cp.zeros(max(Tmax, 1))
                 cd['exe'] = {}
                 for key, cl_ in calls.items():
@@ -503,6 +515,8 @@ class SU2DistSym:
                         def gemms(g, key=key):                 # 2. GEMMs of this input group into this output group
                             cd = self.cards[g]
                             with cp.cuda.Device(cd['dev']):
+                                if key in cd.get('mixi', {}):    # inputs into the pair-coupled basis
+                                    cd['eng'].mix_run(cd['mixi'][key], pair, cd['xl'], 0)
                                 for _, c1, c2 in cd['exe'].get(key, []):
                                     G.gg.run(c1)
                                     for cc in c2:
@@ -513,6 +527,8 @@ class SU2DistSym:
                     t = time.time()
                     for h, cd in enumerate(self.cards):        # 3. fold the outputs of this group into partial sums
                         with cp.cuda.Device(cd['dev']):
+                            if (c, k, kO) in cd.get('mixo', {}):    # outputs back into the storage basis first
+                                cd['eng'].mix_run(cd['mixo'][c, k, kO], pair, cd['yl'], 1)
                             f = Lo['fold'][h]
                             if f['n']:
                                 d = cd['fold_d'][c, k, kO]; tb = cd['tab']

@@ -82,7 +82,7 @@ class SU2GPU:
                  q0_diag=False, orient=False, pair_basis=None):
         t0 = time.time()
         if pair_basis is None:                                # pairs whose stage 2 runs in the pair-coupled basis
-            pair_basis = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB', '0') != '0' else ()
+            pair_basis = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB', '1') != '0' else ()   # default on (H100 36d S=1 -35 %)
         self.pair_basis = tuple(tuple(p_) for p_ in pair_basis)
         assert all(p_ in ((0, 2), (1, 2)) for p_ in self.pair_basis), 'pair (0, 1) is already coupled in the storage basis'
         self.q0_diag = q0_diag          # q = 0 terms as a diagonal (host.q0_diag) instead of GEMMs
@@ -150,6 +150,7 @@ class SU2GPU:
         storage-basis coefficients; any orthogonal R gives the same product, the eigenvectors make W' diagonal in the pair
         spin.  Builds the mixing tables of every pair in self.pair_basis ('in': the families of the inputs, 'out': all)."""
         if getattr(self, '_pb', None) is not None:
+            self._own_mix_tables()
             return self._pb
         H = self.host; nb = len(T); tS = H.tS
         fkey = enc(T[:, 0], Kk[:, 0], T[:, 1], Kk[:, 1], T[:, 2], Kk[:, 2], np.full(nb, -4))
@@ -197,30 +198,45 @@ class SU2GPU:
             assert np.all(fcount[fsel] == len(al)), 'a family misses an allowed t12'
             got = T12[o[fstart[fsel][:, None] + np.arange(len(al))[None, :]]]
             assert np.array_equal(got, np.broadcast_to(al, got.shape)), 'sibling order differs from the allowed t12'
-        self._pb = dict(famof=famof, slot=slot, sib=o, fstart=fstart, fcount=fcount, W=Wm, R=Rm, Wc=Wc)
-        # mixing tables (element offsets in the pair layouts; the pair layouts keep the block offsets)
-        assert getattr(self, 'boff_in', None) is None, 'pair-coupled bases with separate input offsets: not yet'
-        self._mixtab = {}
-        multi = np.flatnonzero(fcount > 1)
-        bsize = self.bdims.astype(np.int64).prod(axis=1)
-        if self.owned is not None:
-            own = np.zeros(nb, bool); own[np.array(sorted(self.owned), np.int64)] = True
-            ofam = np.zeros(len(fstart), np.int64); np.add.at(ofam, fam, own.astype(np.int64))
-            assert np.all((ofam == 0) | (ofam == fcount)), 'owned inputs must hold whole sibling families'
-            fin = multi[ofam[multi] > 0]
-        else:
-            fin = multi
+        self._pb = dict(famof=famof, slot=slot, sib=o, fstart=fstart, fcount=fcount, W=Wm, R=Rm, Wc=Wc, fam=fam, spf=spf,
+                        bsize=self.bdims.astype(np.int64).prod(axis=1))
+        self._own_mix_tables()
+        return self._pb
+
+    def _own_mix_tables(self):
+        """Mixing tables of a single engine (inputs and outputs in the pair layouts at the block offsets self.boff).  Engines
+        with separate input offsets (multi-GPU chunks) build theirs with mix_tables per chunk."""
+        if getattr(self, 'boff_in', None) is not None or getattr(self, '_mixtab', None) is not None:
+            return
+        nb = len(self._pb['fam'])
+        ins = np.arange(nb) if self.owned is None else np.array(sorted(self.owned), np.int64)
+        self._mixtab = self.mix_tables(ins, self.boff, np.arange(nb), self.boff)
+        self._mixdev = {}
+
+    def mix_tables(self, in_blocks, in_off, out_blocks, out_off):
+        """Pair-basis mixing tables {(pair, 'in'|'out'): arrays} for the input blocks at element offsets in_off[block] and
+        the output blocks at out_off[block]; both block sets must hold whole sibling families (asserted)."""
+        pb = self._pb; fam, fstart, fcount, o, spf, bsize = pb['fam'], pb['fstart'], pb['fcount'], pb['sib'], pb['spf'], pb['bsize']
+        nf = len(fstart)
+        sides = {}
+        for side, blocks, off in (('in', in_blocks, in_off), ('out', out_blocks, out_off)):
+            blocks = np.asarray(blocks, np.int64)
+            cnt = np.bincount(fam[blocks], minlength=nf) if len(blocks) else np.zeros(nf, np.int64)
+            fl = np.flatnonzero((fcount > 1) & (cnt > 0))
+            assert np.all(cnt[fl] == fcount[fl]), f'{side} blocks must hold whole sibling families'
+            sides[side] = (fl, np.asarray(off, np.int64))
+        tabs = {}
         for pair in self.pair_basis:
             Rpool, Roff = [], {}
-            for side, fl in (('in', fin), ('out', multi)):
+            for side, (fl, off) in sides.items():
                 fn = fcount[fl].astype(np.int32)
                 fsib = (np.cumsum(fcount[fl]) - fcount[fl]).astype(np.int64)
-                soff = self.boff[o[np.concatenate([np.arange(fstart[f_], fstart[f_] + fcount[f_]) for f_ in fl])]] if len(fl) else np.zeros(0, np.int64)
+                soff = off[o[np.concatenate([np.arange(fstart[f_], fstart[f_] + fcount[f_]) for f_ in fl])]] if len(fl) else np.zeros(0, np.int64)
                 fR = np.zeros(len(fl), np.int64)
                 for i_, f_ in enumerate(fl):
                     sp = tuple(int(z) for z in spf[f_])
                     if sp not in Roff:
-                        Roff[sp] = sum(len(r_) for r_ in Rpool); Rpool.append(Rm(pair, sp).ravel())
+                        Roff[sp] = sum(len(r_) for r_ in Rpool); Rpool.append(pb['R'](pair, sp).ravel())
                     fR[i_] = Roff[sp]
                 sz = bsize[o[fstart[fl]]]
                 nt_ = (sz + self.MIX_CHUNK - 1) // self.MIX_CHUNK
@@ -228,13 +244,25 @@ class SU2GPU:
                 tp = (np.arange(len(tf)) - np.repeat(np.cumsum(nt_) - nt_, nt_)) * self.MIX_CHUNK
                 tl = np.minimum(self.MIX_CHUNK, np.repeat(sz, nt_) - tp)
                 assert len(fn) == 0 or fn.max() <= 16
-                self._mixtab[pair, side] = dict(ntask=len(tf), tf=tf.astype(np.int64), tp=tp.astype(np.int64), tl=tl.astype(np.int64),
-                                                fn=fn, fsib=fsib, fR=fR, soff=np.asarray(soff, np.int64))
+                tabs[pair, side] = dict(ntask=len(tf), tf=tf.astype(np.int64), tp=tp.astype(np.int64), tl=tl.astype(np.int64),
+                                        fn=fn, fsib=fsib, fR=fR, soff=np.asarray(soff, np.int64))
             Rp = np.concatenate(Rpool) if Rpool else np.zeros(1)
-            for side in ('in', 'out'):
-                self._mixtab[pair, side]['Rp'] = Rp
-        self._mixdev = {}
-        return self._pb
+            for side in sides:
+                tabs[pair, side]['Rp'] = Rp
+        return tabs
+
+    def mix_device(self, tabs):
+        """Device copies of mix_tables output (current device)."""
+        return {key: dict(ntask=tb['ntask'], **{k_: cp.asarray(v_) for k_, v_ in tb.items() if k_ != 'ntask'}) for key, tb in tabs.items()}
+
+    def mix_run(self, dtabs, pair, v, back):
+        """Apply one side of device mixing tables (mix_device) in place on v (GPU)."""
+        d = dtabs.get((pair, 'out' if back else 'in'))
+        if d is None or not d['ntask']:
+            return
+        if getattr(self, '_mixk', None) is None:
+            self._mixk = cp.RawModule(code=self._MIX).get_function('mix')
+        self._mixk((d['ntask'],), (256,), (d['tf'], d['tp'], d['tl'], d['fn'], d['fsib'], d['fR'], d['soff'], d['Rp'], v, np.int32(back)))
 
     _MIX = r'''
     extern "C" __global__ void mix(const long long* tf, const long long* tp, const long long* tl, const int* fn, const long long* fsib,

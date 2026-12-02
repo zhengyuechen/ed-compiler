@@ -31,7 +31,7 @@ else:
     chars = host.cl.irrep_table(P.ks[K], PG.little)[irr]
     Bk = SF.SymBlocks(host, AB, chars, PG, log=lambda *x: None)
     owned = set(Bk.rep_blocks); group = len(PG.little)
-eng = C.SU2CPU(A1, A2, K=K, Stot=St, host=host, build=False, alloc=False, log=lambda *x: None)
+eng = C.SU2CPU(A1, A2, K=K, Stot=St, host=host, build=False, alloc=False, log=lambda *x: None, pair_basis=())
 eng.xl = eng.yl = np.zeros(1); eng.owned = owned
 eng._plan_fast(finalize=False)
 f1 = f2 = rep = 0.0; n2 = 0; ngr = 0; mult = {}
