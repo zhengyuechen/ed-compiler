@@ -510,6 +510,20 @@ class SU2CPU(G.SU2GPU):
                  k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
                  al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
         c['kid'] = np.full(c['n'], -1, np.int32)          # shape-specialised kernel of each GEMM (-1: inline loops or BLAS)
+        return self._post(c)
+
+    def _prepare_packed(self, s2, Tp, es):
+        """Flat per-GEMM arrays of one stage-2 colour from its packed record (no per-group objects)."""
+        K, sz = s2['keys'], s2['sizes']; N = int(sz.sum())
+        rep = lambda col, dt: np.repeat(K[:, col].astype(dt), sz)
+        m_, k_ = rep(0, np.int64), rep(2, np.int64)
+        c = dict(n=N, ta=np.ones(N, np.int8), tb=np.zeros(N, np.int8), m=m_, nn=rep(1, np.int64), k=k_, lda=rep(3, np.int64),
+                 ldb=k_.copy(), ldc=m_.copy(), al=rep(4, np.float64), be=np.ones(N), A=np.asarray(s2['A'], np.int64),
+                 B=np.asarray(s2['B'], np.int64) * es + Tp, C=np.asarray(s2['C'], np.int64), count=N)
+        c['kid'] = np.full(N, -1, np.int32)
+        return self._post(c)
+
+    def _post(self, c):
         if self.transpose_a and c['n']:
             c = self._to_nn(c)
         if self.sort_gemms and c['n']:

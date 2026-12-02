@@ -65,6 +65,7 @@ def _unique_rows(A):
 
 
 UNIQUE_ROWS = _unique_rows                  # replaceable (tests compare against np.unique)
+PACKED = True                               # stage-2 colours as packed records (False: one dict entry per group)
 
 
 def _split_by(inv, n):
@@ -198,6 +199,12 @@ class SU2GPU:
         """Grouped-GEMM call of one stage (device pointer arrays for cuBLAS; the CPU back end overrides this)."""
         return gg.prepare(groups, gg.CUDA_R_64F)
 
+    def _prepare_packed(self, s2, Tp, es):
+        """Stage-2 call of one colour from its packed record (C += alpha A^T T, A^T from the reduced matrix)."""
+        K = s2['keys']; mbo, n, kk, ld = (K[:, i].astype(np.int64) for i in range(4))
+        return gg.prepare_arrays(1, 0, mbo, n, kk, ld, kk, mbo, K[:, 4], 1.0, s2['sizes'], np.asarray(s2['A'], np.int64),
+                                 np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64), gg.CUDA_R_64F)
+
     def _finalize(self, Tmax, t0, T=None):
         es = 8
         self.T = self.xp.zeros(max(Tmax, 1), np.float64) if T is None else T
@@ -214,6 +221,10 @@ class SU2GPU:
                 g1.append(g); nmm[0] += len(g['A'])
             c2 = []
             for s2 in s2all:                    # one grouped call per colour
+                if s2.get('packed'):
+                    if len(s2['A']):
+                        c2.append(self._prepare_packed(s2, Tp, es)); nmm[1] += len(s2['A'])
+                    continue
                 g2 = []
                 for key, v in s2.items():
                     mbo, n, kk, ldb, al = key
@@ -353,6 +364,10 @@ class SU2GPU:
                         k2 = np.stack([cat['mbo'][m], cat['n'][m], cat['kk'][m], cat['ld'][m], cat['alpha'][m]], 1)
                         u2, inv2 = UNIQUE_ROWS(k2)
                         Am, Bm, Cm = cat['A'][m], cat['B'][m], cat['C'][m]
+                        if PACKED:                                # one record per colour: group keys, sizes, pointers by group
+                            oo = np.argsort(inv2, kind='stable')
+                            s2all.append(dict(packed=True, keys=u2, sizes=np.bincount(inv2, minlength=len(u2)), A=Am[oo], B=Bm[oo], C=Cm[oo]))
+                            continue
                         d = {}
                         for kk, ix in zip(u2, _split_by(inv2, len(u2))):
                             d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])

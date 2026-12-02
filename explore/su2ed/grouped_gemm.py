@@ -41,6 +41,19 @@ def prepare(groups, dtype=CUDA_C_64F, compute=CUBLAS_COMPUTE_64F):
                 count=int(sum(len(g['A']) for g in groups)))
 
 
+def prepare_arrays(ta, tb, m, n, k, lda, ldb, ldc, alpha, beta, sizes, A, B, C, dtype=CUDA_C_64F, compute=CUBLAS_COMPUTE_64F):
+    """prepare() from per-group arrays (scalars broadcast) and pointer arrays already ordered group by group: the same
+    call record without one Python dict per group."""
+    sizes = np.asarray(sizes, np.int64); G = len(sizes)
+    I = lambda v: (ctypes.c_int * G)(*np.broadcast_to(np.asarray(v, np.int64), (G,)).tolist())
+    npdt = {CUDA_C_64F: np.complex128, CUDA_R_64F: np.float64, CUDA_C_32F: np.complex64, CUDA_R_32F: np.float32}[dtype]
+    al = np.ascontiguousarray(np.broadcast_to(np.asarray(alpha), (G,)).astype(npdt))
+    be = np.ascontiguousarray(np.broadcast_to(np.asarray(beta), (G,)).astype(npdt))
+    up = lambda v: cp.asarray(np.ascontiguousarray(np.asarray(v, np.int64)))
+    return dict(G=G, ta=I(ta), tb=I(tb), m=I(m), n=I(n), k=I(k), lda=I(lda), ldb=I(ldb), ldc=I(ldc), size=I(sizes), al=al, be=be,
+                PA=up(A), PB=up(B), PC=up(C), dtype=dtype, compute=compute, count=int(sizes.sum()))
+
+
 def run(c):
     h = cp.cuda.device.get_cublas_handle()
     st = lib().cublasGemmGroupedBatchedEx(ctypes.c_void_p(h), c['ta'], c['tb'], c['m'], c['n'], c['k'],
