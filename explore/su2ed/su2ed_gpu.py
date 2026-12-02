@@ -224,7 +224,9 @@ class SU2GPU:
             return np.where(skeys[pos] == kq, order[pos], -1)
         sel_all = np.arange(len(labs)) if self.owned is None else np.array(sorted(self.owned), np.int64)
         phi = np.asarray(H.phi); xl, yl = self.xl.data.ptr, self.yl.data.ptr
-        d12s = (0,) if H.tS == 0 else (-2, 0, 2)
+        # change of the output intermediate spin relative to the output third spin: all of -2S..2S (step 2); the triangle
+        # filters below keep the allowed ones.  (-2, 0, 2) alone covered only S <= 1.
+        d12s = tuple(range(-H.tS, H.tS + 1, 2))
         wcache = {}
         self.calls = []; Tmax = 0
         for pair in pairs:
