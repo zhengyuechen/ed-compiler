@@ -244,10 +244,32 @@ class Part:
             V = np.asarray(B @ N)
             if self.real:
                 V = self._theta_adapt(V, u)
+            V = self._canonical(V, u, k, tS)
             cols.append(V); sl[k] = slice(o, o + V.shape[1]); o += V.shape[1]
         self.V[tS] = np.hstack(cols) if cols else np.zeros((len(self.sectors[u][0]), 0))
         self.kslice[tS] = sl
         self.m[tS] = o
+
+    def _canonical(self, V, u, k, tS):
+        """The orthonormal basis of span(V) fixed by the subspace alone: V polar(V^+ R) with R a fixed (seeded, Theta-
+        symmetric) set of probe vectors.  Any rotation V -> V O gives the same result, so the basis no longer depends on
+        how null_space / eigh rotated a degenerate subspace (BLAS threading, CPU type); vectors saved by one engine are
+        valid in another.  Theta-symmetric R keeps the basis Theta-invariant (real reduced matrices)."""
+        m = V.shape[1]
+        if m == 0:
+            return V
+        conf, idx = self.sectors[u]
+        R = np.random.default_rng([self.n, u, k, tS, 7]).standard_normal((len(conf), m))
+        if self.real:
+            img = np.array([idx[int(v)] for v in self._invert(conf)])
+            R = 0.5 * (R + R[img, :])                     # Theta R = conj(R[inverted]) = R
+        Cm = V.conj().T @ R
+        if self.real:
+            assert np.abs(Cm.imag).max() < 1e-9 * max(1.0, np.abs(Cm).max())
+            Cm = Cm.real
+        U, sv, Wh = np.linalg.svd(Cm)
+        assert sv.min() > 1e-6 * sv.max(), 'probe vectors nearly orthogonal to the subspace'
+        return V @ (U @ Wh)
 
     def _theta_adapt(self, V, u):
         """Orthonormal basis of span(V) with Theta w = w, Theta = complex conjugation x cell inversion.  Theta commutes with
