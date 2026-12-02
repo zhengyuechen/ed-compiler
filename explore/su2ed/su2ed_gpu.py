@@ -48,6 +48,25 @@ def _ptr(a):
     return a.ctypes.data if isinstance(a, np.ndarray) else a.data.ptr
 
 
+def _unique_rows(A):
+    """np.unique(A, axis=0, return_inverse=True) through a lexicographic sort of the columns (float columns compared by
+    their bit patterns) instead of np.unique's structured-dtype sort, which took half of the plan time at S >= 2.  The
+    order of the unique rows can differ from np.unique's; callers only use them as group keys."""
+    A = np.ascontiguousarray(A)
+    if A.shape[0] == 0:
+        return A[:0], np.zeros(0, np.int64)
+    K = A.view(np.int64) if A.dtype == np.float64 else A.astype(np.int64, copy=False)
+    o = np.lexsort(K.T[::-1])
+    Ks = K[o]
+    new = np.empty(len(o), bool); new[0] = True
+    new[1:] = (Ks[1:] != Ks[:-1]).any(axis=1)
+    inv = np.empty(len(o), np.int64); inv[o] = np.cumsum(new) - 1
+    return A[o[new]], inv
+
+
+UNIQUE_ROWS = _unique_rows                  # replaceable (tests compare against np.unique)
+
+
 def _split_by(inv, n):
     """Index arrays of the entries of each group 0..n-1 (inv: group of every entry), in entry order: one stable sort
     instead of one scan of all entries per group."""
@@ -265,7 +284,7 @@ class SU2GPU:
                     sz = mo * mc * mb; Toff = np.concatenate([[0], np.cumsum(sz)[:-1]]); Tmax = max(Tmax, int(sz.sum()))
                     # stage 1: T^T (mc mb x mo) = X^T (mc mb x mi) @ Asub^T (mi x mo); groups by (m, n, k, ldb)
                     k1 = np.stack([mc * mb, mo, mi, mS[iai]], 1)
-                    u1, inv1 = np.unique(k1, axis=0, return_inverse=True); inv1 = inv1.ravel()
+                    u1, inv1 = UNIQUE_ROWS(k1)
                     A1 = xl + self.boff[bl] * es
                     B1 = Ap + (kst[ia, ka] * mS[iai] + kst[iai, kap]) * es
                     s1g = []
@@ -300,7 +319,7 @@ class SU2GPU:
                                 continue
                             # recoupling factor: one evaluation per distinct spin combination
                             sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t12o[ix], t0i[ix], t1i[ix], t2i[ix], T12[bl[ix]]], 1)
-                            us, inv = np.unique(sk, axis=0, return_inverse=True); inv = inv.ravel()
+                            us, inv = UNIQUE_ROWS(sk)
                             wu = np.empty(len(us))
                             for jj, row in enumerate(us):
                                 kw = (pair,) + tuple(int(v_) for v_ in row)
@@ -332,7 +351,7 @@ class SU2GPU:
                     ncol = int(col.max()) + 1
                     for m in _split_by(col, ncol):                # entries of each colour, in entry order
                         k2 = np.stack([cat['mbo'][m], cat['n'][m], cat['kk'][m], cat['ld'][m], cat['alpha'][m]], 1)
-                        u2, inv2 = np.unique(k2, axis=0, return_inverse=True); inv2 = inv2.ravel()
+                        u2, inv2 = UNIQUE_ROWS(k2)
                         Am, Bm, Cm = cat['A'][m], cat['B'][m], cat['C'][m]
                         d = {}
                         for kk, ix in zip(u2, _split_by(inv2, len(u2))):
