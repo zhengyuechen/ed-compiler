@@ -28,6 +28,7 @@ _POPC = None
 INCREMENTAL = False      # default for SubEngine(incremental=None)
 STORED = 'auto'          # default for SubEngine(stored=None): build the stored connectivity when it fits
 STORED_MIN_DIM = 20000
+CHUNK_ENTRIES = 1 << 27      # entries per chunk when the stored rows of a card are split into column blocks
 SINGLE_MODULE = os.environ.get('EDC_SUB_SINGLE_MODULE', '1') != '0'
 _BOUND = {}     # library or module key -> id of the engine whose tables are bound there (identical sources share one
                 # compiled library, and with it the global table pointers)
@@ -37,6 +38,32 @@ CACHE = os.environ.get('EDC_SUB_CACHE', '1') != '0'
 SUB_CACHE_ENTRIES = max(0, int(os.environ.get('EDC_SUB_CACHE_ENTRIES', '4')))
 SUB_CACHE_BYTES = max(0, int(os.environ.get('EDC_SUB_CACHE_BYTES', str(1 << 30))))
 
+
+
+# ------------------------------------------------------------------ products of single-spin operators
+_COMP = {'z': [(1.0, 'z')], '+': [(1.0, '+')], '-': [(1.0, '-')],
+         'x': [(0.5, '+'), (0.5, '-')], 'y': [(-0.5j, '+'), (0.5j, '-')]}
+
+
+def expand_product(c, factors):
+    """c prod S^o_a over factors [(site a, o)], o in x y z + -, on distinct sites, as terms [(coef, [(a, o)])] with o in
+    z + - only (S^x = (S^+ + S^-)/2, S^y = (S^+ - S^-)/(2i)).  Terms of any S_z change are kept; sum several products and
+    pass the result to SubEngine.product_operator, which requires every remaining term to conserve S_z."""
+    sites = [a for a, _ in factors]
+    assert len(set(sites)) == len(sites), 'one operator per site'
+    out = [(complex(c), [])]
+    for a, o in factors:
+        out = [(cf*w, ops+[(a, q)]) for cf, ops in out for w, q in _COMP[o]]
+    return out
+
+
+def collect_terms(terms, tol=1e-14):
+    """Sum equal products: {tuple(sorted((a, o))): coef}, coefficients below tol dropped."""
+    acc = {}
+    for c, ops in terms:
+        k = tuple(sorted((int(a), o) for a, o in ops))
+        acc[k] = acc.get(k, 0.0) + c
+    return {k: v for k, v in acc.items() if abs(v) > tol}
 
 class _LRU:
     def __init__(self, entries, budget):
@@ -408,6 +435,28 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body + ' }'
                      ' for (int off = 4; off > 0; off >>= 1) ' + red +
                      ' if (lane == 0 && i < n) { vt r = DG[i] * x[i] + acc / sqrt((double)STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
+            # rows r0 .. r0+n-1 only (one part per card): local RP/DG/STR/y, global columns into the card's full copy of x
+            o.append('extern "C" __global__ void scnt_r(unsigned* c, i64 r0, i64 n) {'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (t < n) c[t] = row_cnt(r0 + t); }')
+            o.append(f'extern "C" __global__ void sfill_r(const u64* RP, unsigned* JJ, {mty}* MM, double* DG, unsigned short* STR, i64 r0, i64 n) {{'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (t < n) row_fill(r0 + t, JJ, MM, (i64)RP[t], DG - r0, STR - r0); }')
+            o.append('extern "C" __global__ void spmv_r(const vt* __restrict__ x, vt* __restrict__ y, i64 r0, i64 n, int accumulate,'
+                     f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
+                     ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; i64 i = t >> 3; int lane = (int)(t & 7); vt acc = 0.0;'
+                     ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body + ' }'
+                     ' for (int off = 4; off > 0; off >>= 1) ' + red +
+                     ' if (lane == 0 && i < n) { vt r = DG[i] * x[r0 + i] + acc / sqrt((double)STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
+            # one column block q of the stored rows of a card: columns local to the block (JJ - first row of card q), the
+            # input piece xq of card q; mode 0: y = DG x_own + acc/s, 1: y += DG x_own + acc/s, 2: y += acc/s (later blocks)
+            o.append('extern "C" __global__ void spmv_rb(const vt* __restrict__ xq, const vt* __restrict__ xown, vt* __restrict__ y, i64 n, int mode,'
+                     f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
+                     ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
+                     ' i64 t = (i64)blockIdx.x * blockDim.x + threadIdx.x; i64 i = t >> 3; int lane = (int)(t & 7); vt acc = 0.0;'
+                     ' if (i < n) { for (u64 e = RP[i] + lane; e < RP[i + 1]; e += 8) ' + spmv_body.replace('x[JJ[e]]', 'xq[JJ[e]]') + ' }'
+                     ' for (int off = 4; off > 0; off >>= 1) ' + red +
+                     ' if (lane == 0 && i < n) { vt r = acc / sqrt((double)STR[i]); if (mode < 2) r += DG[i] * xown[i];'
+                     ' y[i] = mode == 0 ? r : y[i] + r; } }')
             o.append('extern "C" __global__ void spmv32(const xt* __restrict__ x, xt* __restrict__ y, i64 n, int accumulate,'
                      f' const u64* __restrict__ RP, const unsigned* __restrict__ JJ, const {mty}* __restrict__ MM,'
                      ' const double* __restrict__ DG, const unsigned short* __restrict__ STR' + vtarg + ') {'
@@ -754,8 +803,12 @@ class SubEngine:
         self.devices = list(devices) if devices else None
         policy = STORED if stored is None else stored
         self._stored_src = None
-        if device == 'gpu' and SINGLE_MODULE and _will_store(policy, self) and not (self.devices and len(self.devices) > 1):
+        multi = bool(self.devices and len(self.devices) > 1)
+        if device == 'gpu' and SINGLE_MODULE and _will_store(policy, self) and not multi:
             self._stored_src = self._stored_source('auto')[0]
+        self._stored_plan = None            # several cards: the stored kernels are compiled into every card's module
+        if multi and _will_store(policy, self) and policy != 'partial':
+            self._stored_plan = self._stored_source('auto')
         nw = (nbits+63)//64
         self.nwd = nw
         if self.devices and len(self.devices) > 1:
@@ -778,6 +831,9 @@ class SubEngine:
                 full = self.stored_bytes; del self._st
                 ok = self.build_stored(float(frac)*full, partial=True)
             assert ok or policy in ('auto', 'partial'), 'stored connectivity does not fit'
+        if self._stored_plan is not None and self.dim >= (STORED_MIN_DIM if policy == 'auto' else 1):
+            ok = self.build_stored_multi()
+            assert ok or policy == 'auto', 'stored connectivity does not fit on the cards'
         # single-precision vectors (double accumulation): the stored product (one vector or several) and the on-the-fly
         # multi-vector product (batched) have them; the on-the-fly product of one vector does not
         assert precision in ('fp64', 'fp32', 'fp16')               # fp16: storage of the vectors of batched() only (GPU)
@@ -908,9 +964,9 @@ class SubEngine:
                 return None
         return bcls, [vals[q] for q in range(len(vals))]
 
-    def _vt_table(self, cpl=None):
+    def _vt_table(self, cpl=None, st=None):
         """Values of the compact codes: VT[((class * NSJ) + stabiliser index) * M + m] = Jxy/2 sqrt(s) exp(2 pi i m / M)."""
-        st = self._st
+        st = self._st if st is None else st
         _, cls = self._coupling_classes(cpl, st['bcls'])
         M, divs = st['M'], st['divs']
         ph = np.exp(2j*np.pi*np.arange(M)/M)
@@ -1168,6 +1224,77 @@ class SubEngine:
                 return y
         return apply
 
+    def product_operator(self, terms):
+        """y (+)= O x for O = sum_t c_t prod_{(a, o) in t} S^o_a, a sum of products of S^z, S^+, S^- on distinct sites
+        (three-spin probes such as S^z_a S_b.S_c, scalar chirality, ring terms), in this sector, reusing this engine's
+        tables (one device, no spin flip).  terms: [(c, [(site, o), ...]), ...] on the model's site labels (expand_product
+        turns x and y components into + and -); every term must conserve S_z and O must commute with every element of the
+        sector's group (checked on the collected terms).  Row s, term t: the column state is s ^ (+ and - sites of t), allowed
+        when the + sites are up and the - sites down in s; the z factors give 2^-nz (-1)^(number of z sites down in s)."""
+        assert not (self.devices and len(self.devices) > 1), 'product_operator: one device only'
+        assert not self.flip, 'product_operator: no spin-flip sectors'
+        new = self._new
+        acc = collect_terms([(c, [(new[int(a)], o) for a, o in ops]) for c, ops in terms])
+        for k in acc:
+            assert all(o in ('z', '+', '-') for _, o in k), 'use expand_product for x and y components'
+            assert len({a for a, _ in k}) == len(k), 'one operator per site in a term'
+            assert sum(o == '+' for _, o in k) == sum(o == '-' for _, o in k), 'a term changes S_z'
+        big = max([abs(v) for v in acc.values()] + [1.0])
+        for p in self._perms:
+            for k, v in acc.items():
+                img = tuple(sorted((p[a], o) for a, o in k))
+                assert abs(acc.get(img, 0.0)-v) <= 1e-10*big, 'operator not invariant under the group'
+        keys = sorted(acc)
+        cf = np.array([complex(acc[k]) for k in keys], complex)
+        if self.real:
+            assert np.all(np.abs(cf.imag) <= 1e-12*big), 'complex coefficients in a real sector'
+        msk = lambda k, w: sum(1 << a for a, o in k if o == w)
+        PM = np.array([msk(k, '+') for k in keys] or [0], np.uint64)
+        MMk = np.array([msk(k, '-') for k in keys] or [0], np.uint64)
+        ZM = np.array([msk(k, 'z') for k in keys] or [0], np.uint64)
+        CR = np.ascontiguousarray(cf.real if len(keys) else np.zeros(1)); CI = np.ascontiguousarray(cf.imag if len(keys) else np.zeros(1))
+        nt = len(keys)
+        target = 'cuda' if self.device == 'gpu' else 'c'
+        coef = 'CR[t]' if self.real else ('vt(CR[t], CI[t])' if target == 'cuda' else '(CR[t] + CI[t] * I)')
+        body = ('DEV vt prow(i64 i, const vt* x, int nt, const u64* PM, const u64* MM, const u64* ZM, const double* CR, const double* CI) {'
+                ' st_t s = STOREF ? ST[i] : state_of_row(i); vt d = 0.0; vt acc = 0.0;'
+                ' for (int t = 0; t < nt; t++) { u64 pm = PM[t], mm = MM[t]; if (((u64)s & pm) != pm || ((u64)s & mm)) continue;'
+                ' u64 zm = ZM[t]; int nz = POPC64(zm); int dn = nz - POPC64((u64)s & zm);'
+                f' vt c = {coef} * (ldexp(1.0, -nz) * ((dn & 1) ? -1.0 : 1.0)); u64 fm = pm | mm;'
+                ' if (!fm) { d += c; continue; }'
+                ' int sj; vt ph; st_t r = rep_of(s ^ (st_t)fm, &sj, &ph); u64 f = (u64)index_of(r); u64 wd = BITS[f >> 6];'
+                ' if (!((wd >> (f & 63)) & 1ull)) continue; i64 j = (i64)RANK[f >> 6] + POPC64(wd & ((1ull << (f & 63)) - 1));'
+                ' acc += c * sqrt((double)sj) * ph * x[j]; }'
+                ' int st; vt ph; rep_of(s, &st, &ph); return d * x[i] + acc / sqrt((double)st); }')
+        args = 'int nt, const u64* PM, const u64* MM, const u64* ZM, const double* CR, const double* CI'
+        if target == 'cuda':
+            kern_src = (body + '\nextern "C" __global__ void pmv(const vt* __restrict__ x, vt* __restrict__ y, i64 n, int accumulate, ' + args + ') {'
+                        ' i64 i = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;'
+                        ' vt r = prow(i, x, nt, PM, MM, ZM, CR, CI); y[i] = accumulate ? y[i] + r : r; }\n')
+        else:
+            kern_src = (body + '\nvoid pmv(const vt* x, vt* y, i64 n, int accumulate, ' + args + ') {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                        ' for (i64 i = 0; i < n; i++) { vt r = prow(i, x, nt, PM, MM, ZM, CR, CI); y[i] = accumulate ? y[i] + r : r; } }\n')
+        src = self._source(self._m2) + kern_src
+        self.product_terms = nt
+        if self.device == 'gpu':
+            import cupy as cp
+            mod = cp.RawModule(code=src, options=('-std=c++17',))
+            kern = mod.get_function('pmv')
+            tabs = [cp.asarray(a) for a in (PM, MMk, ZM, CR, CI)]
+            def apply(x, y, accumulate=False):
+                self._bind_gpu(mod)
+                kern((self.grid,), (self.block,), (x, y, np.int64(self.dim), np.int32(1 if accumulate else 0), np.int32(nt), *tabs))
+                return y
+        else:
+            lib, _, _ = edc.compile_source(src, 'subprod')
+            tabs = [np.ascontiguousarray(a) for a in (PM, MMk, ZM, CR, CI)]
+            def apply(x, y, accumulate=False):
+                self._bind_cpu(lib)
+                lib.pmv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
+                        ctypes.c_int(1 if accumulate else 0), ctypes.c_int(nt), *[a.ctypes.data_as(ctypes.c_void_p) for a in tabs])
+                return y
+        return apply
+
     def _setup_gpu(self, full, nw, block):
         import cupy as cp
         global _POPC
@@ -1217,7 +1344,8 @@ class SubEngine:
             with cp.cuda.Device(a):
                 if _POPC is None:
                     _POPC = cp.ElementwiseKernel('uint64 x', 'uint32 c', 'c = __popcll(x)', 'edc_sub_popc')
-                mod = cp.RawModule(code=self.src, options=('-std=c++17',))
+                src = self._stored_plan[0] if getattr(self, '_stored_plan', None) else self.src
+                mod = cp.RawModule(code=src, options=('-std=c++17',))
                 dev = {nm: cp.asarray(v) for nm, v in self.host.items()}
                 dev.update(BITS=cp.zeros(1, cp.uint64), RANK=cp.zeros(1, self.rtype), ST=cp.zeros(1, cp.uint64))
                 self.mods.append(mod); self.devt.append(dev)
@@ -1263,12 +1391,128 @@ class SubEngine:
                           ('BND1', self.bnd[1], np.int64), ('BND2', self.bnd[2], np.int64), ('BND3', self.bnd[3], np.int64)):
             mod.get_global(nm).copy_from_host(np.array([v], dt).ctypes.data, np.dtype(dt).itemsize)
 
+    def build_stored_multi(self, budget_bytes=None, partial=True):
+        """Stored connectivity split by rows over the cards, and on each card by the card that owns the column (P column
+        blocks, columns relative to that card's first row).  A product passes the input pieces round the cards: each card
+        works on the block whose piece it holds while the next piece arrives (two receive buffers of the largest piece),
+        so no card ever holds the whole input vector.  partial: when a card cannot store all its rows, it stores the
+        first ones that fit (at least 5 %) and computes the rest on the fly from the other cards' pieces (remote reads).
+        Returns True when every card stores at least part of its rows; memory per card in self.multi_memory."""
+        import cupy as cp
+        if self.dim == 0 or self.dim >= 2**32 or self.group_order >= 1024 or self._stored_plan is None:
+            return False
+        src, M, divs, bcls, compact, code8 = self._stored_plan
+        esize = 5 if code8 else 6 if compact else 8
+        mdt = np.uint8 if code8 else np.uint16 if compact else np.uint32
+        n, vsize, blk, P = self.dim, (8 if self.real else 16), self.block, len(self.devices)
+        meta = dict(M=M, divs=divs, bcls=bcls, compact=compact)
+        vt = self._vt_table(st=meta) if compact else None
+        cuts = [r for r, _ in self.rows] + [n]
+        piece = max(nl for _, nl in self.rows)
+        t0 = time.perf_counter(); parts = []
+        self.stored_multi_need = []          # (bytes needed for all rows, budget) per card
+        for di, a in enumerate(self.devices):
+            r0, nl = self.rows[di]
+            with cp.cuda.Device(a):
+                mod = self.mods[di]
+                cnt = cp.empty(max(nl, 1), cp.uint32)
+                mod.get_function('scnt_r')(((max(nl, 1)+blk-1)//blk,), (blk,), (cnt, np.int64(r0), np.int64(nl)))
+                RP = cp.zeros(nl+1, cp.uint64); cp.cumsum(cnt[:nl], dtype=cp.uint64, out=RP[1:]); del cnt
+                free, _ = cp.cuda.runtime.memGetInfo()
+                # resident: the entries in their blocks, per row the diagonal, stabiliser and P block row pointers (u64),
+                # two receive buffers, the Lanczos vectors of the card, and the bounded scratch of the chunked fill
+                scratch = 6*CHUNK_ENTRIES*1.0*8
+                budget = budget_bytes if budget_bytes is not None else \
+                    0.85*free - 2*piece*vsize - float(getattr(self, 'reserve_vectors', 3))*nl*vsize - scratch
+                rowb = 10 + 8*P + 8
+                cost = RP[1:].astype(cp.float64)*esize + cp.arange(1, nl+1, dtype=cp.float64)*rowb
+                need = int(cost[-1]) if nl else 0
+                self.stored_multi_need.append((need, int(budget)))
+                if need <= budget:
+                    ns = nl
+                elif partial:
+                    ns = int(cp.searchsorted(cost, cp.asarray(max(budget, 0.0)), side='right'))
+                else:
+                    ns = 0
+                del cost
+                if nl and ns < 0.05*nl:
+                    del RP; parts.append(None); cp.get_default_memory_pool().free_all_blocks()
+                    break
+                RP = RP[:ns+1].copy(); nnz = int(RP[-1])
+                DG = cp.empty(max(ns, 1), cp.float64); STR = cp.empty(max(ns, 1), cp.uint16)
+                cutv = cp.asarray(np.array(cuts[1:P], np.int64))
+                # chunks of rows with at most CHUNK_ENTRIES entries (one row may exceed it alone)
+                RPh = cp.asnumpy(RP)
+                chunks, c0 = [], 0
+                while c0 < ns:
+                    c1 = int(np.searchsorted(RPh, RPh[c0]+CHUNK_ENTRIES, side='right'))-1
+                    c1 = min(max(c1, c0+1), ns); chunks.append((c0, c1)); c0 = c1
+                fill = mod.get_function('sfill_r')
+
+                def chunk_fill(c0, c1):
+                    """entries of rows c0..c1-1 of this card (owner of every column), the diagonal and stabiliser filled in"""
+                    rp = RP[c0:c1+1] - RP[c0]; m = int(rp[-1])
+                    jj = cp.empty(max(m, 1), cp.uint32); mm = cp.empty(max(m, 1), mdt)
+                    fill(((c1-c0+blk-1)//blk,), (blk,), (rp, jj, mm, DG[c0:], STR[c0:], np.int64(r0+c0), np.int64(c1-c0)))
+                    own = cp.searchsorted(cutv, jj[:m].astype(cp.int64), side='right').astype(cp.uint8)
+                    return rp, jj[:m], mm[:m], own
+                # pass 1: entries per (row, block); pass 2: fill again and scatter into the blocks
+                cntq = [cp.zeros(max(ns, 1), cp.uint32) for _ in range(P)]
+                for c0, c1 in chunks:
+                    rp, jj, mm, own = chunk_fill(c0, c1)
+                    for q in range(P):
+                        cs = cp.zeros(int(rp[-1])+1, cp.int64); cp.cumsum(own == q, dtype=cp.int64, out=cs[1:])
+                        cntq[q][c0:c1] = (cs[rp[1:]] - cs[rp[:-1]]).astype(cp.uint32); del cs
+                    del rp, jj, mm, own
+                blocks = []
+                for q in range(P):
+                    RPq = cp.zeros(ns+1, cp.uint64); cp.cumsum(cntq[q][:ns], dtype=cp.uint64, out=RPq[1:])
+                    nq = int(RPq[-1])
+                    blocks.append(dict(RP=RPq, JJ=cp.empty(max(nq, 1), cp.uint32), MM=cp.empty(max(nq, 1), mdt)))
+                del cntq
+                for c0, c1 in chunks:
+                    rp, jj, mm, own = chunk_fill(c0, c1)
+                    for q in range(P):
+                        mk = own == q; o0, o1 = int(blocks[q]['RP'][c0]), int(blocks[q]['RP'][c1])
+                        if o1 > o0:
+                            blocks[q]['JJ'][o0:o1] = jj[mk] - np.uint32(cuts[q]); blocks[q]['MM'][o0:o1] = mm[mk]
+                        del mk
+                    del rp, jj, mm, own
+                del RP, RPh
+                cp.cuda.Device(a).synchronize(); cp.get_default_memory_pool().free_all_blocks()
+                bufs = [cp.empty(max(piece, 1), cp.float64 if self.real else cp.complex128) for _ in range(2)]
+                sizes = dict(entries=sum(int(b['JJ'].nbytes + b['MM'].nbytes + b['RP'].nbytes) for b in blocks),
+                             rows=int(DG.nbytes + STR.nbytes), buffers=int(sum(b.nbytes for b in bufs)),
+                             tables=int(sum(v.nbytes for v in self.devt[di].values())))
+                parts.append(dict(k=mod.get_function('spmv_rb'), blocks=blocks, DG=DG, STR=STR, ns=ns, nnz=nnz, bufs=bufs,
+                                  VT=cp.asarray(vt) if compact else None, sizes=sizes,
+                                  cs=cp.cuda.Stream(non_blocking=True), ts=cp.cuda.Stream(non_blocking=True)))
+        if len(parts) < P or any(p is None for p in parts):
+            self._stm = None
+            for a in self.devices:
+                with cp.cuda.Device(a):
+                    cp.get_default_memory_pool().free_all_blocks()
+            return False
+        for a in self.devices:
+            cp.cuda.Device(a).synchronize()
+        self._stm = parts
+        self.stored_nnz = sum(p['nnz'] for p in parts); self.stored_format = esize
+        self.stored_rows = sum(p['ns'] for p in parts)
+        self.stored_bytes_per_card = [p['sizes']['entries'] + p['sizes']['rows'] for p in parts]
+        self.stored_bytes = sum(self.stored_bytes_per_card)
+        self.multi_memory = [p['sizes'] for p in parts]
+        self.stored_build_seconds = time.perf_counter()-t0
+        return True
+
     def mv_multi(self, xs, ys, accumulate=False):
         """ys[d] (+)= rows of H x on device d; xs: list of the per-device parts of x."""
         import cupy as cp
         P = len(self.devices)
         for a in self.devices:          # every device reads the others' parts of x: all pending updates must be finished
             cp.cuda.Device(a).synchronize()
+        if getattr(self, '_stm', None):     # stored rows per card, column blocks, input pieces passed round the cards
+            self._ring_product(xs, ys, accumulate)
+            return
         if self.replicate:
             self._gather_full(xs)
             for di, a in enumerate(self.devices):
@@ -1287,6 +1531,56 @@ class SubEngine:
                                (xp4[0], xp4[1], xp4[2], xp4[3], ys[di], np.int64(r0), np.int64(nl), np.int32(1 if accumulate else 0)))
         for a in self.devices:
             cp.cuda.Device(a).synchronize()
+
+    def _ring_product(self, xs, ys, accumulate):
+        """Step s on card d works on column block (d+s) mod P: step 0 uses the card's own piece, later steps a copy of
+        card q's piece in one of two buffers.  The copy for step s+1 runs on the copy stream while step s computes and
+        does not start before step s-1 (the last reader of that buffer) has finished.  Rows that are not stored are
+        computed on the fly afterwards from the pieces in place (remote reads)."""
+        import cupy as cp
+        P, blk = len(self.devices), self.block
+        es = 8 if self.real else 16
+        for di, a in enumerate(self.devices):
+            with cp.cuda.Device(a):
+                p = self._stm[di]; ns = p['ns']; cs, ts = p['cs'], p['ts']
+                done = [None, None]                       # compute-finished events of the last use of each buffer
+                arrived = None
+                for s in range(P):
+                    q = (di+s) % P
+                    nxt = None
+                    if s+1 < P:                           # start the copy for the next step into buffer (s+1) % 2
+                        nq = (di+s+1) % P; bb = (s+1) % 2; ln = self.rows[nq][1]
+                        if done[bb] is not None:
+                            ts.wait_event(done[bb])
+                        if ln:
+                            cp.cuda.runtime.memcpyPeerAsync(p['bufs'][bb].data.ptr, a, xs[nq].data.ptr, self.devices[nq], ln*es, ts.ptr)
+                        nxt = cp.cuda.Event(); nxt.record(ts)
+                    xq = xs[di] if s == 0 else p['bufs'][s % 2]
+                    if s > 0:
+                        cs.wait_event(arrived)
+                    bq = p['blocks'][q]
+                    mode = (1 if accumulate else 0) if s == 0 else 2
+                    args = (xq, xs[di], ys[di], np.int64(ns), np.int32(mode), bq['RP'], bq['JJ'], bq['MM'], p['DG'], p['STR']) + \
+                        ((p['VT'],) if p['VT'] is not None else ())
+                    if ns:
+                        p['k'](((8*ns+blk-1)//blk,), (blk,), args, stream=cs)
+                    ev = cp.cuda.Event(); ev.record(cs)
+                    if s > 0:
+                        done[s % 2] = ev
+                    arrived = nxt
+        for di, a in enumerate(self.devices):
+            with cp.cuda.Device(a):
+                self._stm[di]['cs'].synchronize(); self._stm[di]['ts'].synchronize()
+        rest = [(di, self._stm[di]['ns']) for di in range(P) if self._stm[di]['ns'] < self.rows[di][1]]
+        if rest:                                         # on the fly: the kernel reads the pieces where they are
+            xp4 = list(xs)+[xs[-1]]*(4-P)
+            for di, ns in rest:
+                with cp.cuda.Device(self.devices[di]):
+                    r0, nl = self.rows[di]; m = nl-ns
+                    self.kerns[di](((m+blk-1)//blk,), (blk,), (xp4[0], xp4[1], xp4[2], xp4[3], ys[di][ns:], np.int64(r0+ns),
+                                                              np.int64(m), np.int32(1 if accumulate else 0)))
+            for a in self.devices:
+                cp.cuda.Device(a).synchronize()
 
     def _gather_full(self, xs):
         """Every card's full copy of x from the per-card parts: one bulk peer copy per (card, part)."""

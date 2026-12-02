@@ -4,6 +4,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- GPU Lanczos dot products through cuBLAS ddot: `cp.dot`, `cp.vdot` and `@` of two 1-D arrays allocate a temporary of the vector's size (CuPy 14), which raised the memory peak of every S_z-engine Lanczos run by one vector (`edc_gpu._ddot`, `tests/test_gpu_dot_memory.py`, `bench/lanczos_peak.py`).
+- The compiled-library cache key includes the compiler command and the CPU (model and feature flags): a library built with `-march=native` on one CPU type was loaded on another node type sharing the cache and could stop on an illegal instruction (`edc.host_key`, `tests/test_compile_cache_key.py`).
 - New layout: the modules are in `src/` (install with `pip install -e .`, or set `PYTHONPATH=src`), the tests and their data in `tests/`, the benchmark records in `bench/data/`, research drivers in `explore/`, documentation in `docs/`. Module names and imports are unchanged.
 - New engines from the development tree: SU(2) × momentum exact diagonalization of the kagome Heisenberg model (`explore/su2ed`); uniform MPS, plane-wave excitations and probe spectra on the GPU (`edc_umps_gpu`, `edc_uexc_gpu`, `edc_uprobe` and helpers); the excitation product on two GPUs or nodes (`edc_uexc_dist`, `edc_link`); dynamical structure factor (`edc_dsf`); twisted boundaries (`edc_twist`); gap certificates (`gapcert/`).
 - The GPU DMRG versions have descriptive names (`docs/VERSIONS.md`); the old module names remain as aliases.
@@ -13,6 +15,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 - Layout real form: an operation that does not keep the model is no longer used to make a block real (checked bond by bond; `tests/test_glayout_realform_model.py`).
 - Merged the automatic layout and execution selection (`edc_autolayout`, `edc_execution`, `edc_execution_cache`, CPU batched layout products, layout shards, DMRG contraction plans, streamed Krylov updates) with its reports in `benchmarks/results/`. The policies select double-precision layouts without real form.
 - Multi-GPU: the bulk-transpose S_z product (`edc_mgpu`, 3.65–3.84× on 4 H100s), replicated input (`edc_sub` replicate=True), su2ed on several cards and the point group in reference form (`explore/su2ed`), sector-parallel scans; real-space parallel DMRG as an experimental module (`edc_dmrg_rsp`).
+- Several GPUs for symmetric sectors (`edc_sub`, `devices=[...]`): the stored connectivity is split over the cards by rows and column blocks, the input pieces are passed round the cards (no full copy), and a card that cannot store all its rows stores part of them (square 40: 12.3× per product on 4 H100s against one card; `bench/mgpu_stored.py`).
+- `edc_sub.SubEngine.product_operator`: any translation-invariant sum of products of S^z, S^+, S^- on distinct sites (three-spin probes, scalar chirality, ring terms) applied in a symmetric sector on the CPU or GPU, with `expand_product` for x and y components (`tests/test_product_operator.py`); three-spin probes `three:<irrep>` and `three:all` in `bench/probe_run.py`.
+- `edc_mgpu`: two-stage dot products in Lanczos (a one-block full reduction took 1.6 s per call on 1.9e9 entries).
 - Triangular XXZ thermodynamics with odd N (`bench/thermo_run.py`, `bench/thermo_post.py`, `tests/test_thermo_xxz.py`).
 - `benchmarks/`: the measurement records and reports.
 - README with measured comparisons against XDiag, SciPy, TeNPy, ITensor, block2 and a GPU FTLM code ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)); MIT license; citation file; CPU tests in continuous integration.

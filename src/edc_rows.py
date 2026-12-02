@@ -1320,7 +1320,7 @@ void rows_spmv(int64_t n, const int64_t *rp, const int32_t *ci, {vals.replace('u
 def _compile_c(src):
     import edc
     cache = os.environ.get('EDC_CACHE', os.path.expanduser('~/.cache/edc')); os.makedirs(cache, exist_ok=True)
-    name = 'rows_'+hashlib.sha1((src+' '.join(edc.CC)).encode()).hexdigest()[:16]
+    name = 'rows_'+hashlib.sha1((src+'\0'+edc.host_key()).encode()).hexdigest()[:16]
     so = os.path.join(cache, name+('.dylib' if sys.platform == 'darwin' else '.so'))
     if not os.path.exists(so):
         c = os.path.join(cache, name+'.c'); open(c, 'w').write(src)
