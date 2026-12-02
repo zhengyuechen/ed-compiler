@@ -4,6 +4,7 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- The compiled-library cache key includes the compiler command and the CPU (model and feature flags): a library built with `-march=native` on one CPU type was loaded on another node type sharing the cache and could stop on an illegal instruction (`edc.host_key`, `tests/test_compile_cache_key.py`).
 - New layout: the modules are in `src/` (install with `pip install -e .`, or set `PYTHONPATH=src`), the tests and their data in `tests/`, the benchmark records in `bench/data/`, research drivers in `explore/`, documentation in `docs/`. Module names and imports are unchanged.
 - New engines from the development tree: SU(2) × momentum exact diagonalization of the kagome Heisenberg model (`explore/su2ed`); uniform MPS, plane-wave excitations and probe spectra on the GPU (`edc_umps_gpu`, `edc_uexc_gpu`, `edc_uprobe` and helpers); the excitation product on two GPUs or nodes (`edc_uexc_dist`, `edc_link`); dynamical structure factor (`edc_dsf`); twisted boundaries (`edc_twist`); gap certificates (`gapcert/`).
 - The GPU DMRG versions have descriptive names (`docs/VERSIONS.md`); the old module names remain as aliases.

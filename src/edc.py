@@ -17,7 +17,7 @@ Terms (spin-1/2 operators S = sigma/2):
 Symmetry: total Sz (number of up spins) and, optionally, a group of site permutations at momentum zero
 (trivial representation), handled with a lookup table over the full Sz sector.
 """
-import os, sys, math, time, ctypes, hashlib, subprocess
+import os, sys, math, time, ctypes, hashlib, subprocess, platform
 from collections import defaultdict
 import numpy as np
 
@@ -398,9 +398,35 @@ class Gen:
         return '\n'.join(o)+'\n'
 
 
+_HOST_KEY = None
+
+
+def host_key():
+    """What a native build depends on besides the source: the compiler command and the CPU (model and feature flags).
+    Part of the compiled-library cache key, so a library built with -march=native on one CPU type is never loaded on
+    another (the cache directory is often shared between cluster nodes with different CPUs)."""
+    global _HOST_KEY
+    if _HOST_KEY is None:
+        cpu = platform.machine()
+        try:
+            lines = open('/proc/cpuinfo').read().splitlines()
+            for field in ('model name', 'flags', 'Features'):
+                v = next((l.split(':', 1)[1].strip() for l in lines if l.split(':', 1)[0].strip() == field), '')
+                cpu += '|' + v
+        except OSError:
+            if sys.platform == 'darwin':
+                try:
+                    cpu += '|' + subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True,
+                                                text=True, timeout=5).stdout.strip()
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        _HOST_KEY = ' '.join(CC) + '\0' + cpu
+    return _HOST_KEY
+
+
 def compile_source(src, tag='k'):
     os.makedirs(CACHE, exist_ok=True)
-    key = hashlib.sha1(src.encode()).hexdigest()[:16]
+    key = hashlib.sha1((src + '\0' + host_key()).encode()).hexdigest()[:16]
     so = os.path.join(CACHE, f'{tag}_{key}.so')
     t0 = time.perf_counter()
     if not os.path.exists(so):
