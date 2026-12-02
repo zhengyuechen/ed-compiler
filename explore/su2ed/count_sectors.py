@@ -36,7 +36,18 @@ def run(name, smax, irreps_up_to):
     polys = [(fixed_counts(p, N), (i, j), nm) for p, (i, j), nm in G]
     tr = lambda poly, S: (poly[N//2+S] if N//2+S < len(poly) else 0) - (poly[N//2+S+1] if N//2+S+1 < len(poly) else 0)
     out = dict(cluster=name, N=N, cells=Nc, group_order=len(G), stars=[])
-    for st in ct.stars(cl):
+    if irreps_up_to >= 0:
+        stars = ct.stars(cl)
+    else:                                        # momentum stars only (corr_tools' irrep tables assume mirrors)
+        key = lambda k: tuple(round((float(v) % (2*math.pi))/(2*math.pi)*4*Nc) % (4*Nc) for v in k)
+        seen, stars = set(), []
+        for k in cl.momenta():
+            if key(k) in seen:
+                continue
+            orbit = {key(cl.act_k(o, k)) for o in cl.point_ops()}; seen |= orbit
+            stars.append(dict(name='k%d' % len(stars), k=tuple(float(v) for v in k), size=len(orbit), little=cl.little_group(k)))
+        assert sum(s['size'] for s in stars) == Nc
+    for st in stars:
         k = st['k']; lg = set(st['little']); rec = dict(name=st['name'], k_over_pi=[x/math.pi for x in k], size=st['size'],
                                                        little_order=len(lg), S={})
         for S in range(smax+1):
@@ -52,5 +63,5 @@ def run(name, smax, irreps_up_to):
 
 
 if __name__ == '__main__':
-    for name, smax, irr in (('36d', 18, 3), ('42b', 21, 21), ('48', 24, 3)):
+    for name, smax, irr in (('36d', 18, 3), ('42b', 21, -1), ('48', 24, 3)):
         print(json.dumps(run(name, smax, irr)), flush=True)
