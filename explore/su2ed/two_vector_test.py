@@ -32,10 +32,7 @@ def mem():
 
 
 def start(M):
-    v = M.empty()
-    for g, cd in enumerate(M.cards):
-        with cp.cuda.Device(cd['dev']):
-            v[g][:M.home_n[g]] = cp.asarray(np.random.default_rng(100 + g).standard_normal(M.home_n[g]))
+    v = M.empty(); M._random_fill(v, 100)
     return v
 
 

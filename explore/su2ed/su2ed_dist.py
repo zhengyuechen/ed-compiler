@@ -322,6 +322,22 @@ class SU2Dist:
         return ys
 
     _AXPBY = cp.ElementwiseKernel('float64 x, float64 a, float64 b', 'float64 y', 'y = a * x + b * y', 'su2dist_axpby')
+    # y = a y with y as the only (output) argument: an elementwise call whose input aliases its output makes CuPy copy
+    # the input first, a temporary of a whole vector piece
+    _SCALE = cp.ElementwiseKernel('float64 a', 'float64 y', 'y = a * y', 'su2dist_scale')
+
+    def _scale(self, a, y):
+        for g, cd in enumerate(self.cards):
+            with cp.cuda.Device(cd['dev']):
+                self._SCALE(float(a), y[g][:self.home_n[g]])
+
+    def _random_fill(self, v, seed):
+        """home pieces of a random start vector, uploaded in pieces of 2^24 (same numbers as one draw per card)"""
+        for g, cd in enumerate(self.cards):
+            with cp.cuda.Device(cd['dev']):
+                n = self.home_n[g]; rng = np.random.default_rng(seed + g)
+                for s in range(0, n, 1 << 24):
+                    e = min(n, s + (1 << 24)); v[g][s:e] = cp.asarray(rng.standard_normal(e - s))
 
     def _axpby(self, a, x, b, y):
         """y = a x + b y on every card, in place and without a temporary vector"""
@@ -336,11 +352,9 @@ class SU2Dist:
         seconds, alphas, betas)."""
         v = self.empty() if start is None else start
         if start is None:
-            for g, cd in enumerate(self.cards):
-                with cp.cuda.Device(cd['dev']):
-                    v[g][:self.home_n[g]] = cp.asarray(np.random.default_rng(seed + g).standard_normal(self.home_n[g]))
+            self._random_fill(v, seed)
         u = self.empty()
-        nrm = np.sqrt(self.dot(v, v)); self._axpby(0.0, v, 1.0 / nrm, v)
+        nrm = np.sqrt(self.dot(v, v)); self._scale(1.0 / nrm, v)
         al, be = [], []; b = 0.0; last = None; t0 = time.time(); tmv = 0.0
         n = steps if steps else maxit
         for it in range(n):

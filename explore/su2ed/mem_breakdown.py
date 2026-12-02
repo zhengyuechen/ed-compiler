@@ -82,12 +82,7 @@ for g, cd in enumerate(M.cards):
     rec['cards_detail'].append(comp)
 rec['pool_after_setup'] = after_setup
 # two-vector Lanczos from a start vector written in place
-v = M.empty()
-for g, cd in enumerate(M.cards):
-    with cp.cuda.Device(cd['dev']):
-        n = M.home_n[g]; rng = np.random.default_rng(100 + g); CH = 1 << 24
-        for s in range(0, n, CH):
-            e = min(n, s + CH); v[g][s:e] = cp.asarray(rng.standard_normal(e - s))
+v = M.empty(); M._random_fill(v, 100)
 e, n, tl, tmv, al, be = M.lanczos2(steps=steps, start=v)
 rec['pool_after_lanczos'] = [pool(g) for g in range(P)]
 rec['lowest_ritz_after_steps'] = float(e)
