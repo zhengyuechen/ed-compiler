@@ -304,7 +304,7 @@ def _gen_kernels(classes):
     names = []
     for fam, a, b in classes:
         if fam == 2:
-            M, K = a, b; Q, R = M // 8, M % 8; JB = 4 if Q <= 3 else 2 if Q <= 6 else 1
+            M, K = a, b; Q, R = M // 8, M % 8; JB = max(1, min(4, 24 // max(Q, 1)))   # JB*Q vector accumulators <= 24 of 32 registers
             nm = f's2_{M}_{K}'; names.append(nm)
             L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
                  '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
@@ -495,7 +495,7 @@ class SU2CPU(G.SU2GPU):
     specialize = True                    # generate shape-specialised kernels for the plan's most frequent small dimensions
     spec_cover = 0.97                    # ... until they cover this share of the specialisable flops
     spec_max = 160                       # ... at most this many kernels
-    spec_mk = 48                         # family 2: m, k constant and <= this (n at run time)
+    spec_mk = 80                         # family 2: m, k constant and <= this (n at run time); 42b: m, k ~ 44-74
     spec_nk = 28                         # family 1: n <= this and k <= spec_mk constant (m at run time); 28 + 2 of 32 zmm registers
 
     def _L(self):

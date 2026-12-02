@@ -7,7 +7,8 @@ import numpy as np
 import su2ed_cpu as C
 
 classes = [(2, M, K) for M in (1, 3, 7, 8, 9, 15, 16, 17, 24, 31, 32, 33, 40, 48) for K in (1, 2, 5, 8, 13)] + \
-          [(1, N, K) for N in (1, 2, 3, 6, 9, 16, 24) for K in (1, 3, 8, 17, 48)]
+          [(2, M, K) for M in (44, 47, 56, 69, 73, 74, 80) for K in (3, 44, 73, 80)] + \
+          [(1, N, K) for N in (1, 2, 3, 6, 9, 16, 24, 26, 28) for K in (1, 3, 8, 17, 48)]
 lib = C._klib(C._gen_kernels(classes))
 rng = np.random.default_rng(0)
 worst = 0.0; count = 0
