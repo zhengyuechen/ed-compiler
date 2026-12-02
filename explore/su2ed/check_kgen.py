@@ -22,10 +22,29 @@ for kid, (fam, a, b) in enumerate(classes):
             al = float(rng.standard_normal())
             ref = al * (A[:, :m].T @ B[:, :k].T) + (be * Cm[:, :m].T if be else 0.0)     # m x n
             out = Cm.copy()
-            lib.kcall(kid, m, n, k, al, P(A), lda, P(B), ldb, be, P(out), ldc)
+            lib.kcall(kid, m, n, k, al, P(A), lda, P(B), ldb, be, P(out), ldc, 1, 0)
             got = out[:, :m].T
             err = np.abs(got - ref).max() / max(1.0, np.abs(ref).max())
             pad = np.abs(out[:, m:] - Cm[:, m:]).max() if ldc > m else 0.0                 # rows beyond m untouched
             worst = max(worst, err, pad); count += 1
             assert err < 1e-13 and pad == 0.0, (fam, a, b, rt, be, err, pad)
+# column groups (family 2): ng groups of n columns starting gs columns apart; columns between groups untouched
+for kid, (fam, a, b) in enumerate(classes):
+    if fam != 2:
+        continue
+    for rt, ng in ((1, 4), (3, 3), (9, 2)):
+        m, n, k = a, rt, b
+        gs = n + 2; ncol = (ng - 1) * gs + n
+        lda, ldb, ldc = m + 3, k + 2, m + 5
+        A = rng.standard_normal((k, lda)); B = rng.standard_normal((ncol, ldb)); Cm = rng.standard_normal((ncol, ldc))
+        al, be = float(rng.standard_normal()), 1.0
+        out = Cm.copy()
+        lib.kcall(kid, m, n, k, al, P(A), lda, P(B), ldb, be, P(out), ldc, ng, gs)
+        ref = Cm.copy()
+        for g in range(ng):
+            cols = slice(g * gs, g * gs + n)
+            ref[cols, :m] = (al * (A[:, :m].T @ B[cols, :k].T) + Cm[cols, :m].T).T
+        err = np.abs(out - ref).max() / max(1.0, np.abs(ref).max())
+        worst = max(worst, err); count += 1
+        assert err < 1e-13, (a, b, rt, ng, err)
 print(f'check_kgen: {len(classes)} kernels, {count} cases, worst {worst:.1e}: ok', flush=True)

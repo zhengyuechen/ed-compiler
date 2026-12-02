@@ -91,18 +91,21 @@ static void small_gemm(int variant, int ta, int tb, int64_t m, int64_t n, int64_
     if (variant == 1) gemm_tn_simd(m, n, k, al, A, lda, B, ldb, be, C, ldc);
     else gemm_tn_block4(m, n, k, al, A, lda, B, ldb, be, C, ldc);
 }
-typedef void (*kfun_t)(int64_t, int64_t, int64_t, double, const double*, int64_t, const double*, int64_t, double, double*, int64_t);
+typedef void (*kfun_t)(int64_t, int64_t, int64_t, double, const double*, int64_t, const double*, int64_t, double, double*, int64_t,
+                       int64_t, int64_t);   /* ..., ng, gs: ng groups of n columns, group g starts at column g gs */
 /*KERNELS*/
 static void k_none(int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B, int64_t ldb,
-                   double be, double* C, int64_t ldc) { (void)m; (void)n; (void)k; (void)al; (void)A; (void)lda; (void)B; (void)ldb; (void)be; (void)C; (void)ldc; }
+                   double be, double* C, int64_t ldc, int64_t ng, int64_t gs) { (void)m; (void)n; (void)k; (void)al; (void)A; (void)lda; (void)B; (void)ldb; (void)be; (void)C; (void)ldc; (void)ng; (void)gs; }
 static const kfun_t KT_DEFAULT[] = {k_none};
+static const int KF_DEFAULT[] = {0};
 #ifndef KT
 #define KT KT_DEFAULT
+#define KF KF_DEFAULT
 #endif
 /*END KERNELS*/
 /* call kernel id of the table (tests) */
 void kcall(int id, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B, int64_t ldb, double be,
-           double* C, int64_t ldc) { KT[id](m, n, k, al, A, lda, B, ldb, be, C, ldc); }
+           double* C, int64_t ldc, int64_t ng, int64_t gs) { KT[id](m, n, k, al, A, lda, B, ldb, be, C, ldc, ng, gs); }
 /* one grouped call: GEMMs with disjoint outputs, run concurrently; m n k <= small: inline kernel, else the BLAS dgemm */
 void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn, const int64_t* k,
            const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al, const double* be,
@@ -111,7 +114,7 @@ void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, cons
     #pragma omp parallel for schedule(dynamic, 8)
     for (int64_t i = 0; i < n; i++) {
         if (kid[i] >= 0) { KT[kid[i]](m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
-                                      (double*)C[i], ldc[i]); continue; }
+                                      (double*)C[i], ldc[i], 1, 0); continue; }
         if (m[i] * nn[i] * k[i] <= small) {
             small_gemm(variant, ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
                        (double*)C[i], ldc[i]);
@@ -133,7 +136,7 @@ void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const i
     for (int64_t s = 0; s < nseg; s++)
         for (int64_t i = seg[s]; i < seg[s + 1]; i++) {
             if (kid[i] >= 0) { KT[kid[i]](m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
-                                          (double*)C[i], ldc[i]); continue; }
+                                          (double*)C[i], ldc[i], 1, 0); continue; }
             if (m[i] * nn[i] * k[i] <= small) {
                 small_gemm(variant, ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i],
                            ldb[i], be[i], (double*)C[i], ldc[i]);
@@ -148,6 +151,16 @@ void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const i
 static double BUSY[1024]; static int BUSY_ON = 0;
 void busy_reset(int on) { BUSY_ON = on; for (int i = 0; i < 1024; i++) BUSY[i] = 0.0; }
 double busy_get(int i) { return BUSY[i]; }
+/* one GEMM through a kernel (kid >= 0), the inline loops or the BLAS dgemm */
+static inline void one_gemm(dgemm_t f, int64_t small, int variant, int kid, int ta, int tb, int64_t m, int64_t n, int64_t k,
+                            double al, const double* A, int64_t lda, const double* B, int64_t ldb, double be, double* C,
+                            int64_t ldc) {
+    if (m == 0 || n == 0) return;
+    if (kid >= 0) { KT[kid](m, n, k, al, A, lda, B, ldb, be, C, ldc, 1, 0); return; }
+    if (m * n * k <= small) { small_gemm(variant, ta, tb, m, n, k, al, A, lda, B, ldb, be, C, ldc); return; }
+    char a = ta ? 'T' : 'N', b = tb ? 'T' : 'N';
+    f(&a, &b, &m, &n, &k, &al, A, &lda, B, &ldb, &be, C, &ldc);
+}
 /* fused step: task t runs its stage-1 GEMMs (producing T blocks) and then the stage-2 GEMMs that consume them, in
    order; tasks write disjoint outputs (dependency analysis at plan time), so one thread per task and T stays in cache */
 void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
@@ -156,14 +169,42 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
            const int64_t* C1, const int32_t* kid1,
            const int8_t* ta2, const int8_t* tb2, const int64_t* m2, const int64_t* n2, const int64_t* k2, const int64_t* lda2,
            const int64_t* ldb2, const int64_t* ldc2, const double* al2, const double* be2, const int64_t* A2, const int64_t* B2,
-           const int64_t* C2, const int32_t* kid2, void* fp, int64_t small, int variant, int64_t tile_bytes) {
+           const int64_t* C2, const int32_t* kid2, void* fp, int64_t small, int variant, int64_t tile_bytes,
+           const int64_t* tmo, const int64_t* tmc, const int64_t* tw) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
         double tb0 = BUSY_ON ? omp_get_wtime() : 0.0;
+        if (tw[t] > 0) {
+            /* row tiles: the task's T blocks all have mo columns and mc row groups of mb_tau rows (row r = ic mb + ib); for
+               ic in [i0, i0 + w) the stage-1 rows of every T block are computed and at once consumed by the stage-2 GEMMs,
+               whose columns j = ic + mc s are mo groups of w columns, mc apart.  X is read once, T stays in cache. */
+            int64_t mo = tmo[t], mc = tmc[t], w = tw[t];
+            for (int64_t i0 = 0; i0 < mc; i0 += w) {
+                int64_t wi = mc - i0 < w ? mc - i0 : w;
+                for (int64_t i = o1[t]; i < o1[t + 1]; i++) {
+                    int64_t mb = m1[i] / mc;
+                    int kk = (kid1[i] >= 0 && KF[kid1[i]] == 1) ? kid1[i] : -1;    /* family 1: m at run time */
+                    one_gemm(f, small, variant, kk, ta1[i], tb1[i], wi * mb, n1[i], k1[i], al1[i], (const double*)A1[i] + i0 * mb,
+                             lda1[i], (const double*)B1[i], ldb1[i], be1[i], (double*)C1[i] + i0 * mb, ldc1[i]);
+                }
+                for (int64_t r = o2[t]; r < o2[t + 1]; r++) {
+                    const double* Bp = (const double*)B2[r] + i0 * ldb2[r]; double* Cp = (double*)C2[r] + i0 * ldc2[r];
+                    if (kid2[r] >= 0 && KF[kid2[r]] == 2) {                          /* family 2: groups inside the kernel */
+                        KT[kid2[r]](m2[r], wi, k2[r], al2[r], (const double*)A2[r], lda2[r], Bp, ldb2[r], be2[r], Cp, ldc2[r], mo, mc);
+                        continue;
+                    }
+                    for (int64_t g = 0; g < mo; g++)
+                        one_gemm(f, small, variant, -1, ta2[r], tb2[r], m2[r], wi, k2[r], al2[r], (const double*)A2[r], lda2[r],
+                                 Bp + g * mc * ldb2[r], ldb2[r], be2[r], Cp + g * mc * ldc2[r], ldc2[r]);
+                }
+            }
+            if (BUSY_ON) BUSY[omp_get_thread_num() & 1023] += omp_get_wtime() - tb0;
+            continue;
+        }
         for (int64_t i = o1[t]; i < o1[t + 1]; i++) {
             if (kid1[i] >= 0) { KT[kid1[i]](m1[i], n1[i], k1[i], al1[i], (const double*)A1[i], lda1[i], (const double*)B1[i], ldb1[i],
-                                            be1[i], (double*)C1[i], ldc1[i]); continue; }
+                                            be1[i], (double*)C1[i], ldc1[i], 1, 0); continue; }
             if (m1[i] * n1[i] * k1[i] <= small) { small_gemm(variant, ta1[i], tb1[i], m1[i], n1[i], k1[i], al1[i], (const double*)A1[i],
                                                              lda1[i], (const double*)B1[i], ldb1[i], be1[i], (double*)C1[i], ldc1[i]); continue; }
             char a = ta1[i] ? 'T' : 'N', b = tb1[i] ? 'T' : 'N';
@@ -185,7 +226,7 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
                 int64_t w = nc - j0 < nt ? nc - j0 : nt;
                 for (int64_t r = i; r < e; r++) {
                     const double* Bp = (const double*)B2[r] + j0 * ldb2[r]; double* Cp = (double*)C2[r] + j0 * ldc2[r];
-                    if (kid2[r] >= 0) { KT[kid2[r]](m2[r], w, k2[r], al2[r], (const double*)A2[r], lda2[r], Bp, ldb2[r], be2[r], Cp, ldc2[r]);
+                    if (kid2[r] >= 0) { KT[kid2[r]](m2[r], w, k2[r], al2[r], (const double*)A2[r], lda2[r], Bp, ldb2[r], be2[r], Cp, ldc2[r], 1, 0);
                                         continue; }
                     if (m2[r] * w * k2[r] <= small) { small_gemm(variant, ta2[r], tb2[r], m2[r], w, k2[r], al2[r], (const double*)A2[r],
                                                                  lda2[r], Bp, ldb2[r], be2[r], Cp, ldc2[r]); continue; }
@@ -244,7 +285,7 @@ def _bind(lib):
     P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
     lib.gemms.argtypes = [I64] + [P] * 14 + [P, I64, ctypes.c_int]
     lib.gemms_by_output.argtypes = [I64, P] + [P] * 14 + [P, I64, ctypes.c_int]
-    lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int, I64]
+    lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int, I64, P, P, P]
     lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
     lib.fill0.argtypes = [P, I64]
     lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
@@ -252,7 +293,7 @@ def _bind(lib):
     lib.scal.argtypes = [D, P, I64]
     lib.max_threads.restype = ctypes.c_int
     lib.set_threads.argtypes = [ctypes.c_int]
-    lib.kcall.argtypes = [ctypes.c_int, I64, I64, I64, D, P, I64, P, I64, D, P, I64]
+    lib.kcall.argtypes = [ctypes.c_int, I64, I64, I64, D, P, I64, P, I64, D, P, I64, I64, I64]
     lib.busy_reset.argtypes = [ctypes.c_int]
     lib.busy_get.argtypes = [ctypes.c_int]; lib.busy_get.restype = D
     return lib
@@ -338,15 +379,17 @@ def _gen_kernels(classes):
             JW = jw(max(v for _, v in chunks))
             nm = f's2_{M}_{K}'; names.append(nm)
             L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
-                 '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
+                 '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc, int64_t ng, int64_t gs) {',
                  '    (void)m; (void)k;',
                  f'    double ap[{K * W8}] __attribute__((aligned(64)));      /* al A, column p at ap + p {W8}, zero rows {M}..{W8 - 1} */',
                  f'    for (int p = 0; p < {K}; p++) {{ for (int i = 0; i < {M}; i++) ap[p * {W8} + i] = A[i + p * lda] * al;'
                  f' for (int i = {M}; i < {W8}; i++) ap[p * {W8} + i] = 0.0; }}',
+                 '    for (int64_t g = 0; g < ng; g++) {',
+                 '    const double* Bg = B + g * gs * ldb; double* Cg = C + g * gs * ldc;',
                  '    int64_t j = 0;']
             for jwb in ((JW, 1) if JW > 1 else (1,)):
                 L.append(f'    for (; j + {jwb} <= n; j += {jwb}) {{')
-                L.append(f'        const double* bc[{jwb}]; _Pragma("GCC unroll 8") for (int t = 0; t < {jwb}; t++) bc[t] = B + (j + t) * ldb;')
+                L.append(f'        const double* bc[{jwb}]; _Pragma("GCC unroll 8") for (int t = 0; t < {jwb}; t++) bc[t] = Bg + (j + t) * ldb;')
                 for (q0, v) in chunks:
                     L.append('        {')
                     L.append(f'            v8 acc[{v}][{jwb}];')
@@ -361,15 +404,16 @@ def _gen_kernels(classes):
                     L.append(f'            _Pragma("GCC unroll 8") for (int t = 0; t < {jwb}; t++) {{')
                     if full:
                         L.append(f'                _Pragma("GCC unroll 12") for (int q = 0; q < {full}; q++) {{')
-                        L.append(f'                    v8u* cq = (v8u*)(C + (j + t) * ldc + {8 * q0} + 8 * q);')
+                        L.append(f'                    v8u* cq = (v8u*)(Cg + (j + t) * ldc + {8 * q0} + 8 * q);')
                         L.append('                    if (be == 0.0) *cq = acc[q][t]; else if (be == 1.0) *cq += acc[q][t]; else *cq = acc[q][t] + *cq * be;')
                         L.append('                }')
                     if full < v:                          # last vector: only R valid rows
-                        L.append(f'                double* cr = C + (j + t) * ldc + {8 * (V - 1)};')
+                        L.append(f'                double* cr = Cg + (j + t) * ldc + {8 * (V - 1)};')
                         L.append(f'                _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) cr[r] = be == 0.0 ? acc[{v - 1}][t][r] : acc[{v - 1}][t][r] + be * cr[r];')
                     L.append('            }')
                     L.append('        }')
                 L.append('    }')
+            L.append('    }')
             L.append('}')
         else:
             N, K = a, b
@@ -377,8 +421,8 @@ def _gen_kernels(classes):
             cols = [(c0, min(w0, N - c0)) for c0 in range(0, N, w0)]
             nm = f's1_{N}_{K}'; names.append(nm)
             L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
-                 '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
-                 '    (void)n; (void)k;',
+                 '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc, int64_t ng, int64_t gs) {',
+                 '    (void)n; (void)k; (void)ng; (void)gs;',
                  f'    double bp[{K}][{N}];',
                  f'    for (int p = 0; p < {K}; p++) for (int j = 0; j < {N}; j++) bp[p][j] = B[p + j * ldb] * al;',
                  '    int64_t i = 0;']
@@ -408,7 +452,9 @@ def _gen_kernels(classes):
                   '}']
         out += L
     out.append('static const kfun_t KT_GEN[] = {' + ', '.join(names) + '};')
+    out.append('static const int KF_GEN[] = {' + ', '.join(str(c[0]) for c in classes) + '};')
     out.append('#define KT KT_GEN')
+    out.append('#define KF KF_GEN')
     return '\n'.join(out) + '\n'
 
 
@@ -528,6 +574,7 @@ class SU2CPU(G.SU2GPU):
             t1['off'] = np.r_[0, np.cumsum(np.bincount(rank[c1id], minlength=len(labs)))].astype(np.int64)
             t2['off'] = np.r_[0, np.cumsum(np.bincount(rank[c2id], minlength=len(labs)))].astype(np.int64)
             t1['ntask'] = len(labs)
+            self._row_tile_info(t1, t2)
             self.exe3.append((pair, t1, t2))
             tb = np.bincount(rank[c1id], weights=8.0 * c1['m'] * c1['nn'], minlength=len(labs))
             self.fuse_stats.append((len(labs), float(tb.max()), float(np.median(tb))))
@@ -584,10 +631,49 @@ class SU2CPU(G.SU2GPU):
 
     tile_bytes = 262144                  # fused stage 2: output tiles of about this size take all their contributions in turn (0: off)
 
+    rows_bytes = 1048576                 # fused tasks: stage-1 rows and the stage-2 columns they feed in tiles of about this size (0: off)
+
+    def _row_tile_info(self, t1, t2):
+        """Per task: whether row tiles apply (all GEMMs NN; every T block mo columns, rows mc mb_tau with ld = rows; every
+        stage-2 GEMM n = mo mc, k = ldb = mb), mo, mc and the bytes per row group ic (T rows, X rows, output columns)."""
+        nt = t1['ntask']; o1, o2 = t1['off'], t2['off']
+        c1n, c2n = np.diff(o1), np.diff(o2)
+        ok = (c1n > 0) & (c2n > 0)
+        mo = np.zeros(nt, np.int64); mc = np.zeros(nt, np.int64); per = np.zeros(nt)
+        if ok.any():
+            s1, s2 = o1[:-1][ok], o2[:-1][ok]
+            n1min = np.minimum.reduceat(t1['nn'], s1); n1max = np.maximum.reduceat(t1['nn'], s1)
+            n2min = np.minimum.reduceat(t2['nn'], s2); n2max = np.maximum.reduceat(t2['nn'], s2)
+            good = (n1min == n1max) & (n2min == n2max) & (n1min > 0) & (n2min % np.maximum(n1min, 1) == 0)
+            mo_ = n1min; mc_ = np.where(good, n2min // np.maximum(n1min, 1), 0)
+            mo[ok] = mo_; mc[ok] = mc_
+            mc1 = np.repeat(mc, c1n); mc2 = np.repeat(mc, c2n)
+            g1 = ((t1['ta'] == 0) & (t1['tb'] == 0) & (t1['ldc'] == t1['m']) & (t1['lda'] == t1['m'])
+                  & (mc1 > 0) & (t1['m'] % np.maximum(mc1, 1) == 0))
+            g2 = (t2['ta'] == 0) & (t2['tb'] == 0) & (t2['ldb'] == t2['k'])
+            good &= (np.minimum.reduceat(g1.astype(np.int8), s1) == 1) & (np.minimum.reduceat(g2.astype(np.int8), s2) == 1)
+            mb1 = t1['m'] // np.maximum(mc1, 1)
+            b1 = np.add.reduceat(8.0 * mb1 * (t1['nn'] + t1['k']), s1)               # T and X rows per ic
+            b2 = np.add.reduceat(8.0 * t2['m'] * (t2['nn'] // np.maximum(mc2, 1)), s2)  # output columns per ic
+            per[ok] = b1 + b2
+            ok[np.flatnonzero(ok)[~good]] = False
+        t1['rt_ok'] = ok & (mc > 1); t1['tmo'] = mo; t1['tmc'] = mc; t1['per_ic'] = per
+
+    def _tile_widths(self, t1):
+        key = ('tw', int(self.rows_bytes))
+        if key not in t1:
+            if self.rows_bytes > 0:
+                w = np.maximum(1, (self.rows_bytes // np.maximum(t1['per_ic'], 1.0)).astype(np.int64))
+                t1[key] = np.ascontiguousarray(np.where(t1['rt_ok'] & (w < t1['tmc']), w, 0).astype(np.int64))
+            else:
+                t1[key] = np.zeros(t1['ntask'], np.int64)
+        return t1[key]
+
     def _run_fused(self, t1, t2):
         keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')
         self._L().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
-                     _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes))
+                     _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes), _p(t1['tmo']), _p(t1['tmc']),
+                     _p(self._tile_widths(t1)))
 
     def _run_by_output(self, c):
         if c['nseg']:
