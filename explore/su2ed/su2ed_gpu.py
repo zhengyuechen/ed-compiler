@@ -78,8 +78,16 @@ def _split_by(inv, n):
 class SU2GPU:
     xp = cp                             # array module of the vectors and plan buffers (NumPy in the CPU back end)
 
-    def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast', alloc=True):
+    def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast', alloc=True,
+                 q0_diag=False, orient=False, pair_basis=None):
         t0 = time.time()
+        if pair_basis is None:                                # pairs whose stage 2 runs in the pair-coupled basis
+            pair_basis = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB') else ()
+        self.pair_basis = tuple(tuple(p_) for p_ in pair_basis)
+        assert all(p_ in ((0, 2), (1, 2)) for p_ in self.pair_basis), 'pair (0, 1) is already coupled in the storage basis'
+        self.q0_diag = q0_diag          # q = 0 terms as a diagonal (host.q0_diag) instead of GEMMs
+        self.orient = orient            # per (pair, input block, q) the cheaper order of the two factors (b-first steps)
+        self.orient_ratio = float(os.environ.get('SU2ED_ORIENT_RATIO', '0.98'))   # b-first only when it costs < ratio x a-first
         self.host = H = host if host is not None else S.KagomeSU2(A1, A2, K=K, J=J, xp=np, real=True, Stot=Stot, part=part)
         self.owned = owned              # multi-GPU: only these input blocks (stage 1 and the stage-2 GEMMs they feed)
         self.P, self.N, self.dim = H.part, H.N, H.dim
@@ -131,6 +139,131 @@ class SU2GPU:
             cb, cs = self._d_in
         self._k((len(cb),), (256,), (src, dst, self.d_boff, self.d_dims, cb, cs,
                                                np.int32(perm[0]), np.int32(perm[1]), np.int32(perm[2]), np.int32(back), np.int32(self.chunk)))
+
+    # ------------------------------------------------------------------ pair-coupled bases
+    MIX_CHUNK = 8192
+
+    def _pair_families(self, T, Kk, T12, tval, enc):
+        """Sibling families (blocks with the same (t, k) of all three parts, every allowed t12; slot = position by t12) and,
+        per (pair, spin triple), the orthogonal R whose rows are the eigenvectors of the pair's own dS = 0 coefficient
+        matrix over the allowed t12: the pair-coupled basis.  W(pair, spins_out, spins_in) = R_o W R_i^T, with W the
+        storage-basis coefficients; any orthogonal R gives the same product, the eigenvectors make W' diagonal in the pair
+        spin.  Builds the mixing tables of every pair in self.pair_basis ('in': the families of the inputs, 'out': all)."""
+        if getattr(self, '_pb', None) is not None:
+            return self._pb
+        H = self.host; nb = len(T); tS = H.tS
+        fkey = enc(T[:, 0], Kk[:, 0], T[:, 1], Kk[:, 1], T[:, 2], Kk[:, 2], np.full(nb, -4))
+        o = np.lexsort((T12, fkey)); fs = fkey[o]
+        new = np.r_[True, fs[1:] != fs[:-1]]
+        fid = np.cumsum(new) - 1
+        fam = np.empty(nb, np.int64); fam[o] = fid
+        fstart = np.flatnonzero(new); fcount = np.diff(np.r_[fstart, nb])
+        slot = np.empty(nb, np.int64); slot[o] = np.arange(nb) - fstart[fid]
+        fk = fs[new]
+
+        def famof(kq):
+            pos = np.clip(np.searchsorted(fk, kq), 0, len(fk) - 1)
+            return np.where(fk[pos] == kq, pos, -1)
+
+        def allowed(sp):
+            t0, t1, t2 = sp
+            return [t for t in range(abs(t0 - t1), t0 + t1 + 1, 2) if abs(t - t2) <= tS <= t + t2]
+        Rc, Wc = {}, {}
+
+        def Rm(pair, sp):
+            key = (pair,) + sp
+            if key not in Rc:
+                s12 = allowed(sp)
+                W0 = np.array([[S.wcoup(pair, sp + (x,), sp + (y,), tS) for y in s12] for x in s12], float).reshape(len(s12), len(s12))
+                assert np.abs(W0 - W0.T).max() < 1e-12, 'dS = 0 coefficient matrix not symmetric'
+                Rc[key] = np.ascontiguousarray(np.linalg.eigh(W0)[1].T)
+            return Rc[key]
+
+        def Wm(pair, spo, spi):
+            key = (pair,) + spo + spi
+            if key not in Wc:
+                so, si = allowed(spo), allowed(spi)
+                W = np.array([[S.wcoup(pair, spo + (x,), spi + (y,), tS) for y in si] for x in so], float).reshape(len(so), len(si))
+                Wp = Rm(pair, spo) @ W @ Rm(pair, spi).T
+                Wp[np.abs(Wp) < 1e-13] = 0.0
+                Wc[key] = Wp
+            return Wc[key]
+        # every family holds exactly the allowed t12 of its spin triple, in the order of R's columns
+        spf = tval[T[o[fstart]]]
+        us, inv = np.unique(spf, axis=0, return_inverse=True); inv = inv.ravel()
+        for u_, sp in enumerate(us):
+            al = np.array(allowed(tuple(int(z) for z in sp)), np.int64)
+            fsel = np.flatnonzero(inv == u_)
+            assert np.all(fcount[fsel] == len(al)), 'a family misses an allowed t12'
+            got = T12[o[fstart[fsel][:, None] + np.arange(len(al))[None, :]]]
+            assert np.array_equal(got, np.broadcast_to(al, got.shape)), 'sibling order differs from the allowed t12'
+        self._pb = dict(famof=famof, slot=slot, sib=o, fstart=fstart, fcount=fcount, W=Wm, R=Rm, Wc=Wc)
+        # mixing tables (element offsets in the pair layouts; the pair layouts keep the block offsets)
+        assert getattr(self, 'boff_in', None) is None, 'pair-coupled bases with separate input offsets: not yet'
+        self._mixtab = {}
+        multi = np.flatnonzero(fcount > 1)
+        bsize = self.bdims.astype(np.int64).prod(axis=1)
+        if self.owned is not None:
+            own = np.zeros(nb, bool); own[np.array(sorted(self.owned), np.int64)] = True
+            ofam = np.zeros(len(fstart), np.int64); np.add.at(ofam, fam, own.astype(np.int64))
+            assert np.all((ofam == 0) | (ofam == fcount)), 'owned inputs must hold whole sibling families'
+            fin = multi[ofam[multi] > 0]
+        else:
+            fin = multi
+        for pair in self.pair_basis:
+            Rpool, Roff = [], {}
+            for side, fl in (('in', fin), ('out', multi)):
+                fn = fcount[fl].astype(np.int32)
+                fsib = (np.cumsum(fcount[fl]) - fcount[fl]).astype(np.int64)
+                soff = self.boff[o[np.concatenate([np.arange(fstart[f_], fstart[f_] + fcount[f_]) for f_ in fl])]] if len(fl) else np.zeros(0, np.int64)
+                fR = np.zeros(len(fl), np.int64)
+                for i_, f_ in enumerate(fl):
+                    sp = tuple(int(z) for z in spf[f_])
+                    if sp not in Roff:
+                        Roff[sp] = sum(len(r_) for r_ in Rpool); Rpool.append(Rm(pair, sp).ravel())
+                    fR[i_] = Roff[sp]
+                sz = bsize[o[fstart[fl]]]
+                nt_ = (sz + self.MIX_CHUNK - 1) // self.MIX_CHUNK
+                tf = np.repeat(np.arange(len(fl)), nt_)
+                tp = (np.arange(len(tf)) - np.repeat(np.cumsum(nt_) - nt_, nt_)) * self.MIX_CHUNK
+                tl = np.minimum(self.MIX_CHUNK, np.repeat(sz, nt_) - tp)
+                assert len(fn) == 0 or fn.max() <= 16
+                self._mixtab[pair, side] = dict(ntask=len(tf), tf=tf.astype(np.int64), tp=tp.astype(np.int64), tl=tl.astype(np.int64),
+                                                fn=fn, fsib=fsib, fR=fR, soff=np.asarray(soff, np.int64))
+            Rp = np.concatenate(Rpool) if Rpool else np.zeros(1)
+            for side in ('in', 'out'):
+                self._mixtab[pair, side]['Rp'] = Rp
+        self._mixdev = {}
+        return self._pb
+
+    _MIX = r'''
+    extern "C" __global__ void mix(const long long* tf, const long long* tp, const long long* tl, const int* fn, const long long* fsib,
+                                   const long long* fR, const long long* soff, const double* Rp, double* x, int trans) {
+        long long t = blockIdx.x; long long f = tf[t], p0 = tp[t], len = tl[t];
+        int n = fn[f]; const double* R = Rp + fR[f]; const long long* so = soff + fsib[f];
+        double v[16], w[16];
+        for (long long p = threadIdx.x; p < len; p += blockDim.x) {
+            for (int i = 0; i < n; i++) v[i] = x[so[i] + p0 + p];
+            for (int j = 0; j < n; j++) { double s = 0.0; for (int i = 0; i < n; i++) s += (trans ? R[i * n + j] : R[j * n + i]) * v[i]; w[j] = s; }
+            for (int j = 0; j < n; j++) x[so[j] + p0 + p] = w[j];
+        }
+    }'''
+
+    def _mix(self, pair, v, back):
+        """In place: inputs (back = 0) X'_j = sum_i R[j, i] X_i over the siblings of every input family; outputs
+        (back = 1) Y_i = sum_j R[j, i] Y'_j over every family."""
+        if pair not in self.pair_basis:
+            return
+        side = 'out' if back else 'in'
+        tb = self._mixtab[pair, side]
+        if not tb['ntask']:
+            return
+        if (pair, side) not in self._mixdev:
+            if getattr(self, '_mixk', None) is None:
+                self._mixk = cp.RawModule(code=self._MIX).get_function('mix')
+            self._mixdev[pair, side] = {k_: cp.asarray(v_) for k_, v_ in tb.items() if k_ != 'ntask'}
+        d = self._mixdev[pair, side]
+        self._mixk((tb['ntask'],), (256,), (d['tf'], d['tp'], d['tl'], d['fn'], d['fsib'], d['fR'], d['soff'], d['Rp'], v, np.int32(back)))
 
     # ------------------------------------------------------------------ plan
     def _plan(self):
@@ -236,6 +369,15 @@ class SU2GPU:
                 g1.append(g); nmm[0] += len(g['A'])
             c2 = []
             for s2 in s2all:                    # one grouped call per colour
+                if s2.get('generic'):           # b-first stage 2': operand A is the T scratch
+                    g2 = []
+                    for g in s2['groups']:
+                        g = dict(g); g['A'] = np.asarray(g['A'], np.int64) * es + Tp
+                        g['B'] = np.asarray(g['B'], np.int64); g['C'] = np.asarray(g['C'], np.int64)
+                        g2.append(g); nmm[1] += len(g['A'])
+                    if g2:
+                        c2.append(self._prepare(g2))
+                    continue
                 if s2.get('packed'):
                     if len(s2['A']):
                         c2.append(self._prepare_packed(s2, Tp, es)); nmm[1] += len(s2['A'])
@@ -291,18 +433,133 @@ class SU2GPU:
         d12s = tuple(range(-H.tS, H.tS + 1, 2))
         wcache = {}
         self.calls = []; Tmax = 0
+        skip_q0 = getattr(self, 'q0_diag', False)           # q = 0 applied as a diagonal by the caller (proto.q0_diag)
+        oa_tab = getattr(self, 'out_a_ok', None)
+        pb = self._pair_families(T, Kk, T12, tval, enc) if getattr(self, 'pair_basis', ()) else None
+
+        def targets(pair, bl, To, Ko, v0):
+            """Outputs of the valid inputs v0 of bl with output labels To, Ko (t12 aside): list of (ix into bl, output block,
+            recoupling coefficient).  Storage basis: one entry per allowed output t12.  Pair-coupled basis (pairs in
+            self.pair_basis): slot j of the input family to the slots j' of the output family with W'[j', j] != 0, W' = R_o W
+            R_i^T (one entry per (dSa, dSb) when W' is diagonal in the pair spin)."""
+            t0o, t1o, t2o = tval[To[:, 0]], tval[To[:, 1]], tval[To[:, 2]]
+            t0i, t1i, t2i = tval[T[bl, 0]], tval[T[bl, 1]], tval[T[bl, 2]]
+            out = []
+            if pb is not None and pair in self.pair_basis:
+                fo = pb['famof'](enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], np.full(len(bl), -4)))
+                ix = np.nonzero(v0 & (fo >= 0))[0]
+                if len(ix) == 0:
+                    return out
+                sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t0i[ix], t1i[ix], t2i[ix], pb['slot'][bl[ix]]], 1)
+                us, inv = UNIQUE_ROWS(sk)
+                cols = [pb['W'](pair, tuple(int(z) for z in r[:3]), tuple(int(z) for z in r[3:6]))[:, int(r[6])] for r in us]
+                L = max(int(np.count_nonzero(c_)) for c_ in cols)
+                jp = np.full((len(us), max(L, 1)), -1, np.int64); wv = np.zeros((len(us), max(L, 1)))
+                for u_, c_ in enumerate(cols):
+                    nzj = np.flatnonzero(c_); jp[u_, :len(nzj)] = nzj; wv[u_, :len(nzj)] = c_[nzj]
+                for r in range(L):
+                    j_ = jp[inv, r]; ok = j_ >= 0
+                    if ok.any():
+                        ixr = ix[ok]
+                        out.append((ixr, pb['sib'][pb['fstart'][fo[ixr]] + j_[ok]], wv[inv, r][ok]))
+                return out
+            for d12 in d12s:
+                t12o = t2o + d12
+                v = v0 & (t12o >= np.abs(t0o - t1o)) & (t12o <= t0o + t1o) & (np.abs(t12o - t2o) <= H.tS) & (t12o + t2o >= H.tS)
+                if not v.any():
+                    continue
+                bo = lookup(enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], t12o))
+                v &= bo >= 0
+                ix = np.nonzero(v)[0]
+                if len(ix) == 0:
+                    continue
+                # recoupling factor: one evaluation per distinct spin combination
+                sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t12o[ix], t0i[ix], t1i[ix], t2i[ix], T12[bl[ix]]], 1)
+                us, inv = UNIQUE_ROWS(sk)
+                wu = np.empty(len(us))
+                for jj, row in enumerate(us):
+                    kw = (pair,) + tuple(int(v_) for v_ in row)
+                    val = wcache.get(kw)
+                    if val is None:
+                        val = wcache[kw] = S.wcoup(pair, kw[1:5], kw[5:9], H.tS)
+                    wu[jj] = val
+                w = wu[inv]; nz = np.abs(w) >= 1e-14
+                ix, w = ix[nz], w[nz]
+                if len(ix):
+                    out.append((ix, bo[ix], w))
+            return out
+
+        def outs(pair, q, bl, dSa, dSb):
+            """Outputs of the input blocks bl for (q, dSa, dSb): (ix into bl, output block, alpha = cterm W, ia, ka, ib, kb)
+            with nonzero recoupling coefficient (the same rules as the a-first code below)."""
+            a, b = pair; c = 3 - a - b
+            iai, kap, ibi, kbp = T[bl, a], Kk[bl, a], T[bl, b], Kk[bl, b]
+            ia = iai + dSa; ib = ibi + dSb
+            oka = (ia >= 1) & (ia <= nt); okb = (ib >= 1) & (ib <= nt)
+            iac, ibc = np.clip(ia, 0, NT - 1), np.clip(ib, 0, NT - 1)
+            ka, kb = P.add[kap, q], P.add[kbp, P.neg[q]]
+            v0 = oka & okb & (Aptr[a][iac, iai] != 0) & (Aptr[b][ibc, ibi] != 0) & (mtab[iac, ka] > 0) & (mtab[ibc, kb] > 0)
+            if oa_tab is not None:
+                v0 &= oa_tab[iac, ka]
+            To = T[bl].copy(); To[:, a] = iac; To[:, b] = ibc
+            Ko = Kk[bl].copy(); Ko[:, a] = ka; Ko[:, b] = kb
+            t0o, t1o, t2o = tval[To[:, 0]], tval[To[:, 1]], tval[To[:, 2]]
+            t0i, t1i, t2i = tval[T[bl, 0]], tval[T[bl, 1]], tval[T[bl, 2]]
+            ph = H.coef[pair][q] * np.exp(-1j * (phi[a][ka] - phi[a][kap] + phi[b][kb] - phi[b][kbp]))
+            res = []
+            for ix, bo_, w in targets(pair, bl, To, Ko, v0):
+                assert np.abs(ph[ix].imag).max() < 1e-10 * max(1.0, np.abs(ph[ix]).max())
+                res.append((ix, bo_, ph[ix].real * w, iac[ix], ka[ix], ibc[ix], kb[ix]))
+            return res
+
+        # orientation: for every (pair, input block, q) the cheaper order of the two factors (counted as the plan
+        # executes them, one stage-2 GEMM per output t12); bfirst[pair, q] marks the blocks done part b first
+        bfirst = {}
+        if getattr(self, 'orient', False):
+            self.orient_stats = [0, 0, 0.0, 0.0]
+            for pair in pairs:
+                a, b = pair; c = 3 - a - b
+                cq = H.coef.get(pair)
+                for q in range(nk):
+                    if cq is None or abs(cq[q]) < 1e-14 or (skip_q0 and q == P.zero):
+                        continue
+                    bl = sel_all
+                    mai, mbi, mc_ = mtab[T[bl, a], Kk[bl, a]], mtab[T[bl, b], Kk[bl, b]], mtab[T[bl, c], Kk[bl, c]]
+                    s1a = np.zeros(len(bl)); s1b = np.zeros(len(bl)); s2a = np.zeros(len(bl)); s2b = np.zeros(len(bl))
+                    anyA = np.zeros((3, len(bl)), bool); anyB = np.zeros((3, len(bl)), bool)
+                    for i_, dSa in enumerate((-1, 0, 1)):
+                        for j_, dSb in enumerate((-1, 0, 1)):
+                            for ix, bo, al, ia, ka, ib, kb in outs(pair, q, bl, dSa, dSb):
+                                mao, mbo = mtab[ia, ka], mtab[ib, kb]
+                                np.add.at(s2a, ix, 2.0 * mbo * mbi[ix] * mao * mc_[ix])
+                                np.add.at(s2b, ix, 2.0 * mao * mai[ix] * mbo * mc_[ix])
+                                anyA[i_, ix] = True; anyB[j_, ix] = True
+                    for i_, dSa in enumerate((-1, 0, 1)):
+                        ia = np.clip(T[bl, a] + dSa, 0, NT - 1); ka = P.add[Kk[bl, a], q]
+                        s1a += np.where(anyA[i_], 2.0 * mtab[ia, ka] * mai * mc_ * mbi, 0.0)
+                    for j_, dSb in enumerate((-1, 0, 1)):
+                        ib = np.clip(T[bl, b] + dSb, 0, NT - 1); kb = P.add[Kk[bl, b], P.neg[q]]
+                        s1b += np.where(anyB[j_], 2.0 * mtab[ib, kb] * mbi * mc_ * mai, 0.0)
+                    ca, cb = s1a + s2a, s1b + s2b
+                    mk = np.zeros(len(labs), bool); mk[bl] = cb < self.orient_ratio * ca
+                    bfirst[pair, q] = mk
+                    self.orient_stats[0] += int(mk.sum()); self.orient_stats[1] += int((ca > 0).sum())
+                    self.orient_stats[2] += float(ca.sum()); self.orient_stats[3] += float(np.where(mk[bl], cb, ca).sum())
         for pair in pairs:
             a, b = pair; c = 3 - a - b
             cq = H.coef.get(pair)
             for q in range(nk):
-                if cq is None or abs(cq[q]) < 1e-14:
+                if cq is None or abs(cq[q]) < 1e-14 or (skip_q0 and q == P.zero):
                     continue
                 for dSa in (-1, 0, 1):
-                    bl = sel_all
+                    bl = sel_all if (pair, q) not in bfirst else sel_all[~bfirst[pair, q][sel_all]]
                     iai = T[bl, a]; ia = iai + dSa; kap = Kk[bl, a]; ka = P.add[kap, q]
                     Ap = Aptr[a][np.clip(ia, 0, NT - 1), iai] * ((ia >= 0) & (ia < NT))
                     mo = mtab[np.clip(ia, 0, NT - 1), ka] * ((ia >= 0) & (ia < NT))
                     keep = (Ap != 0) & (mo > 0)
+                    oa = getattr(self, 'out_a_ok', None)       # only outputs whose part-a label is allowed (sub-chunks)
+                    if oa is not None:
+                        keep &= oa[np.clip(ia, 0, NT - 1), ka]
                     if not keep.any():
                         continue
                     bl, iai, ia, kap, ka, Ap, mo = bl[keep], iai[keep], ia[keep], kap[keep], ka[keep], Ap[keep], mo[keep]
@@ -334,34 +591,10 @@ class SU2GPU:
                         ph = cq[q] * np.exp(-1j * (phi[a][ka] - phi[a][kap] + phi[b][kb] - phi[b][kbp]))
                         assert np.abs(ph.imag).max() < 1e-10 * max(1.0, np.abs(ph).max())
                         ct = ph.real
-                        for d12 in d12s:
-                            t12o = t2o + d12
-                            v = v0 & (t12o >= np.abs(t0o - t1o)) & (t12o <= t0o + t1o) & (np.abs(t12o - t2o) <= H.tS) & (t12o + t2o >= H.tS)
-                            if not v.any():
-                                continue
-                            bo = lookup(enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], t12o))
-                            v &= bo >= 0
-                            ix = np.nonzero(v)[0]
-                            if len(ix) == 0:
-                                continue
-                            # recoupling factor: one evaluation per distinct spin combination
-                            sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t12o[ix], t0i[ix], t1i[ix], t2i[ix], T12[bl[ix]]], 1)
-                            us, inv = UNIQUE_ROWS(sk)
-                            wu = np.empty(len(us))
-                            for jj, row in enumerate(us):
-                                kw = (pair,) + tuple(int(v_) for v_ in row)
-                                val = wcache.get(kw)
-                                if val is None:
-                                    val = wcache[kw] = S.wcoup(pair, kw[1:5], kw[5:9], H.tS)
-                                wu[jj] = val
-                            w = wu[inv]
-                            nz = np.abs(w) >= 1e-14
-                            ix, w = ix[nz], w[nz]
-                            if len(ix) == 0:
-                                continue
-                            parts.append(dict(dsb=dSb, ix=ix, bo=bo[ix], alpha=ct[ix] * w, mbo=mbo[ix], n=mo[ix] * mc[ix], kk=mb[ix],
+                        for ix, bo_, w in targets(pair, bl, To, Ko, v0):
+                            parts.append(dict(dsb=dSb, ix=ix, bo=bo_, alpha=ct[ix] * w, mbo=mbo[ix], n=mo[ix] * mc[ix], kk=mb[ix],
                                               ld=mS[ibi[ix]], A=Bp[ix] + (kst[ibc[ix], kb[ix]] * mS[ibi[ix]] + kst[ibi[ix], kbp[ix]]) * es,
-                                              B=Toff[ix], C=yl + self.boff[bo[ix]] * es, row=ix))
+                                              B=Toff[ix], C=yl + self.boff[bo_] * es, row=ix))
                     if not parts:
                         self.calls.append((pair, s1g, [])); continue
                     # colours: the k-th appearance of an output block, counted in the order of _plan (dSb, then row, then t12)
@@ -389,9 +622,72 @@ class SU2GPU:
                             d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
                         s2all.append(d)
                     self.calls.append((pair, s1g, s2all))
+                if (pair, q) in bfirst and bfirst[pair, q].any():
+                    Tmax = max(Tmax, self._bfirst_steps(pair, q, sel_all[bfirst[pair, q][sel_all]], outs, T, Kk, mtab, kst, mS, Aptr, NT, xl, yl, es))
         if not finalize:
             return Tmax
         self._finalize(Tmax, t0)
+
+    def _bfirst_steps(self, pair, q, bl, outs, T, Kk, mtab, kst, mS, Aptr, NT, xl, yl, es):
+        """Steps (pair, q, dSb) for input blocks done part b first, in the same pair layout (a, c, b):
+        stage 1': T' (mbo x mai mc) = B (mbo x mbi) X (mbi x mai mc)   [the stage-2 form, beta 0, into T scratch];
+        stage 2': C (mc mbo x mao) += alpha T' (mc mbo x mai) A^T (mai x mao)   [the stage-1 form, into the output block].
+        Records: stage 1' as ordinary stage-1 groups; stage 2' as {'generic': True, 'groups': [...]} per colour, A = T
+        offset.  Returns the T size."""
+        P = self.P
+        a, b = pair; c = 3 - a - b
+        boff_in = self.boff if getattr(self, 'boff_in', None) is None else self.boff_in
+        Tneed = 0
+        for dSb in (-1, 0, 1):
+            per = [outs(pair, q, bl, dSa, dSb) for dSa in (-1, 0, 1)]
+            used = np.zeros(len(bl), bool)
+            for res in per:
+                for ix, *_ in res:
+                    used[ix] = True
+            if not used.any():
+                continue
+            u = np.flatnonzero(used); bu = bl[u]
+            iai, kap, ibi, kbp = T[bu, a], Kk[bu, a], T[bu, b], Kk[bu, b]
+            ib = np.clip(ibi + dSb, 0, NT - 1); kb = P.add[kbp, P.neg[q]]
+            mai, mbi, mc = mtab[iai, kap], mtab[ibi, kbp], mtab[T[bu, c], Kk[bu, c]]
+            mbo = mtab[ib, kb]
+            sz = mbo * mai * mc; Toff = np.concatenate([[0], np.cumsum(sz)[:-1]]); Tneed = max(Tneed, int(sz.sum()))
+            pos = np.full(len(bl), -1, np.int64); pos[u] = np.arange(len(u))
+            # stage 1': ta = 1 on the row-major reduced matrix of part b (ld = its row length mS[ibi])
+            A1 = Aptr[b][ib, ibi] + (kst[ib, kb] * mS[ibi] + kst[ibi, kbp]) * es
+            B1 = xl + boff_in[bu] * es
+            k1 = np.stack([mbo, mai * mc, mbi, mS[ibi]], 1)
+            u1, inv1 = UNIQUE_ROWS(k1)
+            s1g = []
+            for kk, ixg in zip(u1, _split_by(inv1, len(u1))):
+                s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[3]), ldb=int(kk[2]), ldc=int(kk[0]), alpha=1.0,
+                                beta=0.0, ta=1, tb=0, A=A1[ixg], B=B1[ixg], C=Toff[ixg]))
+            # stage 2': per (dSa, t12) output; colours = k-th appearance of an output block in this step
+            ent = []
+            for res in per:
+                for ix, bo, al, ia, ka, ibo, kbo in res:
+                    r = pos[ix]
+                    mao = mtab[ia, ka]; mcr = mc[r]; mbor = mbo[r]
+                    ent.append(dict(bo=bo, m=mcr * mbor, n=mao, k=mai[r], lda=mcr * mbor, ldb=mS[iai[r]], al=al,
+                                    A=Toff[r], B=Aptr[a][ia, iai[r]] + (kst[ia, ka] * mS[iai[r]] + kst[iai[r], kap[r]]) * es,
+                                    C=yl + self.boff[bo] * es))
+            cat = {k_: np.concatenate([e[k_] for e in ent]) for k_ in ent[0]}
+            so = np.argsort(cat['bo'], kind='stable'); bo_s = cat['bo'][so]
+            first = np.r_[True, bo_s[1:] != bo_s[:-1]]
+            col = np.empty(len(so), np.int64)
+            col[so] = np.arange(len(so)) - np.maximum.accumulate(np.where(first, np.arange(len(so)), 0))
+            s2all = []
+            for msel in _split_by(col, int(col.max()) + 1):
+                key = np.stack([cat['m'][msel], cat['n'][msel], cat['k'][msel], cat['lda'][msel], cat['ldb'][msel], cat['al'][msel]], 1)
+                u2, inv2 = UNIQUE_ROWS(key)
+                groups = []
+                for kk, ixg in zip(u2, _split_by(inv2, len(u2))):
+                    ixg = msel[ixg]
+                    groups.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[3]), ldb=int(kk[4]), ldc=int(kk[0]),
+                                       alpha=float(kk[5]), beta=1.0, ta=0, tb=0, A=cat['A'][ixg], B=cat['B'][ixg], C=cat['C'][ixg]))
+                s2all.append(dict(generic=True, groups=groups))
+            self.calls.append((pair, s1g, s2all))
+        return Tneed
 
     def _split_ld(self, tblocks, lab_of, pair):
         """Stage-1 groups keyed by (m, n, k, ld of the A block)."""
@@ -426,16 +722,37 @@ class SU2GPU:
         for pair, c1, c2 in self.exe:
             if pair != cur:
                 if cur is not None:
+                    self._mix(cur, self.yl, 1)
                     hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1)
                 hooks[0](pair, self.xl) if hooks else self._relayout(x, self.xl, pair, 0)
+                self._mix(pair, self.xl, 0)
                 self.yl.fill(0)
                 cur = pair
             gg.run(c1)
             for c in c2:
                 gg.run(c)
         if cur is not None:
+            self._mix(cur, self.yl, 1)
             hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1)
+        if hooks is None and getattr(self, 'q0_diag', False):
+            self._diag_add(x, y)
         return y
+
+    _DIAG = r'''
+    extern "C" __global__ void diag_add(const double* x, double* y, const long long* boff, const int* dims, const int* cblk,
+                                        const long long* cstart, const double* d, int chunk) {
+        int b = cblk[blockIdx.x]; long long o = boff[b], s0 = cstart[blockIdx.x];
+        long long n = (long long)dims[3 * b] * dims[3 * b + 1] * dims[3 * b + 2];
+        double v = d[b];
+        for (long long i = s0 + threadIdx.x; i < s0 + chunk && i < n; i += blockDim.x) y[o + i] += v * x[o + i];
+    }'''
+
+    def _diag_add(self, x, y):
+        """y += d_b x on every block (q = 0 terms, host.q0_diag), canonical layout."""
+        if getattr(self, '_dk', None) is None:
+            d = self.host.q0_diag(); assert d is not None
+            self._dd = cp.asarray(d); self._dk = cp.RawModule(code=self._DIAG).get_function('diag_add')
+        self._dk((len(self.d_cblk),), (256,), (x, y, self.d_boff, self.d_dims, self.d_cblk, self.d_cstart, self._dd, np.int32(self.chunk)))
 
     def lanczos(self, tol=1e-12, maxit=400, seed=7, nev=1):
         """Lowest nev Ritz values (no vectors kept)."""

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""q = 0 terms as a diagonal in the planned engines: (1) momentum engine with q0_diag against the host product
+(12: S = 0..3, 24: S = 0, 1; Gamma and K = 1; adapted bases); (2) point-group product (su2ed_symfast, fused) with q0
+against the same without it (12, every momentum and real 1D irrep, S = 0..2).
+
+    python explore/su2ed/check_q0eng.py cpu|gpu"""
+import sys
+import numpy as np
+import su2ed_proto as S, su2ed_adapt as AD, su2ed_pg as PGm, su2ed_symfast as SF
+
+backend = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
+if backend == 'cpu':
+    import su2ed_cpu as C
+    make = lambda A1, A2, St, H: C.SU2CPU(A1, A2, host=H, Stot=St, log=lambda *a: None, q0_diag=True)
+    arr, get = (lambda x: x), (lambda y: y)
+else:
+    import cupy as cp, su2ed_gpu as G
+    make = lambda A1, A2, St, H: G.SU2GPU(A1, A2, host=H, Stot=St, log=lambda *a: None, q0_diag=True)
+    arr, get = cp.asarray, cp.asnumpy
+worst = 0.0
+for A1, A2, Ss in (((2, 0), (0, 2), (0, 1, 2, 3)), ((1, 2), (-3, 2), (0, 1))):
+    E0 = S.KagomeSU2(A1, A2); AB = AD.AdaptedBasis(E0, log=lambda *x: None); Ap = AB.reduced()
+    for St in Ss:
+        for K in (None, 1):
+            H = S.KagomeSU2(A1, A2, K=K, Stot=St, part=E0.part, Apart=Ap)
+            if H.dim == 0:
+                continue
+            x = np.random.default_rng(4).standard_normal(H.dim)
+            yh = H.matvec(x)
+            y = get(make(A1, A2, St, H).matvec(arr(x)))
+            d = float(np.abs(y - yh).max() / np.abs(yh).max()); worst = max(worst, d)
+            print(f'{E0.N} sites S={St} K={K}: engine with q0 diagonal vs host {d:.1e}', flush=True)
+            assert d < 1e-12
+A1, A2 = (2, 0), (0, 2)
+for St in (0, 1, 2):
+    E0 = S.KagomeSU2(A1, A2, Stot=St); P = E0.part; AB = AD.AdaptedBasis(E0, log=lambda *x: None)
+    for K in range(P.nk):
+        H = S.KagomeSU2(A1, A2, K=K, Stot=St, part=P, Apart=AB.reduced())
+        PG = PGm.PointGroup(H, log=lambda *x: None)
+        tab = H.cl.irrep_table(P.ks[K], PG.little)
+        for ir, chars in tab.items():
+            if any(abs(complex(chars[g]).imag) > 1e-12 for g in PG.little):
+                continue
+            Ma = SF.SU2SymFast(A1, A2, K, St, ir, part=P, AB=AB, backend=backend, q0=False, log=lambda *x: None)
+            Mb = SF.SU2SymFast(A1, A2, K, St, ir, part=P, AB=AB, backend=backend, q0=True, log=lambda *x: None)
+            if Ma.n == 0:
+                continue
+            v = Ma.symmetric(np.random.default_rng(2).standard_normal(Ma.n))
+            ya, yb = get(Ma.matvec(v)), get(Mb.matvec(v))
+            d = float(np.abs(ya - yb).max() / max(np.abs(ya).max(), 1e-300)); worst = max(worst, d)
+            assert d < 1e-12, (St, K, ir, d)
+    print(f'12 sites S={St}: point-group product with q0 = without, every momentum and real 1D irrep', flush=True)
+print(f'ok, worst {worst:.1e}')

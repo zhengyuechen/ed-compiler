@@ -151,6 +151,10 @@ void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const i
 /* optional busy-time accounting of fused(): seconds per OpenMP thread spent inside tasks */
 static double BUSY[1024]; static int BUSY_ON = 0;
 void busy_reset(int on) { BUSY_ON = on; for (int i = 0; i < 1024; i++) BUSY[i] = 0.0; }
+/* fused stage 2: runs whose GEMMs are all NN with a common m and run-time m (BLAS, inline loops or family-1 kernels,
+   e.g. the b-first steps C += alpha T' A^T) go in row tiles of about tile_bytes instead of column tiles (1: on) */
+static int ROWT2 = 0;
+void set_rowt2(int on) { ROWT2 = on; }
 double busy_get(int i) { return BUSY[i]; }
 /* one GEMM through a kernel (kid >= 0), the inline loops or the BLAS dgemm */
 static inline void one_gemm(dgemm_t f, int64_t small, int variant, int kid, int ta, int tb, int64_t m, int64_t n, int64_t k,
@@ -220,8 +224,24 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
             int64_t e = i + 1;
             while (e < o2[t + 1] && C2[e] == C2[i] && n2[e] == n2[i] && ldc2[e] == ldc2[i]) e++;
             int64_t nc = n2[i], nt = tile_bytes > 0 ? tile_bytes / (8 * (m2[i] > 0 ? m2[i] : 1)) : nc;
+            if (ROWT2 && tile_bytes > 0 && e - i >= 2) {
+                int rows = 1;
+                for (int64_t r = i; r < e; r++)
+                    if (ta2[r] || tb2[r] || m2[r] != m2[i] || (kid2[r] >= 0 && KF[kid2[r]] != 1)) { rows = 0; break; }
+                int64_t mr = m2[i], mt = tile_bytes / (8 * (nc > 0 ? nc : 1));
+                mt = (mt / 8) * 8; if (mt < 8) mt = 8;
+                if (rows && mr > nc && mt < mr) {                         /* tall outputs only; wide ones keep column tiles */
+                    for (int64_t i0 = 0; i0 < mr; i0 += mt) {
+                        int64_t w = mr - i0 < mt ? mr - i0 : mt;
+                        for (int64_t r = i; r < e; r++)
+                            one_gemm(f, small, variant, kid2[r], 0, 0, w, nc, k2[r], al2[r], (const double*)A2[r] + i0, lda2[r],
+                                     (const double*)B2[r], ldb2[r], be2[r], (double*)C2[r] + i0, ldc2[r]);
+                    }
+                    i = e; continue;
+                }
+            }
             if (nt < 8) nt = 8;
-            for (int64_t r = i; r < e; r++) if (tb2[r]) nt = nc;           /* column offsets below assume op(B) = B */
+            for (int64_t r = i; r < e; r++) if (tb2[r] || (kid2[r] >= 0 && KF[kid2[r]] == 1)) nt = nc;   /* op(B) = B; family-1 kernels: n fixed */
             if (e - i < 2 || nt >= nc) nt = nc;
             for (int64_t j0 = 0; j0 < nc; j0 += nt) {
                 int64_t w = nc - j0 < nt ? nc - j0 : nt;
@@ -273,6 +293,15 @@ void fused_multi(int64_t ntask, const int64_t* o1, const int64_t* gt,
                 }
                 int64_t m = m2[r0], nc = n2[r0];
                 int64_t w = zcap / (m > 0 ? m : 1); if (w < 1) w = 1; if (w > nc) w = nc;
+                if (kid2[r0] >= 0 && KF[kid2[r0]] == 1) w = nc;   /* family-1 kernel: n fixed at compile time */
+                if (m * w > zcap) {                                   /* does not fit the buffer: each on its own */
+                    for (int64_t q = goff[g]; q < goff[g + 1]; q++) {
+                        int64_t r = gmem[q];
+                        one_gemm(f, small, variant, kid2[r], ta2[r], tb2[r], m2[r], n2[r], k2[r], al2[r], (const double*)A2[r],
+                                 lda2[r], (const double*)B2[r], ldb2[r], be2[r], (double*)C2[r], ldc2[r]);
+                    }
+                    continue;
+                }
                 for (int64_t j0 = 0; j0 < nc; j0 += w) {
                     int64_t wj = nc - j0 < w ? nc - j0 : w;
                     one_gemm(f, small, variant, kid2[r0], ta2[r0], tb2[r0], m, wj, k2[r0], 1.0, (const double*)A2[r0], lda2[r0],
@@ -318,8 +347,40 @@ void csr_mv(int64_t nrow, const int64_t* indptr, const int64_t* idx, const doubl
         y[rowmap ? rowmap[r] : r] = s;
     }
 }
+/* y += d[b] x on every block b (q = 0 terms as a diagonal) */
+void diag_add(int64_t nb, const int64_t* boff, const int32_t* dims, const double* d, const double* x, double* y) {
+    #pragma omp parallel for schedule(dynamic, 16)
+    for (int64_t b = 0; b < nb; b++) {
+        int64_t o = boff[b], n = (int64_t)dims[3 * b] * dims[3 * b + 1] * dims[3 * b + 2]; double v = d[b];
+        for (int64_t i = 0; i < n; i++) y[o + i] += v * x[o + i];
+    }
+}
 int max_threads(void) { return omp_get_max_threads(); }
 void set_threads(int n) { omp_set_num_threads(n); }
+/* pair-coupled basis: in place over the siblings of every family task (f, p0, len): x_j = sum_i R[j, i] x_i (trans 0) or
+   x_i = sum_j R[j, i] x_j (trans 1), n <= 16 siblings, positions in pieces of MIXC */
+#define MIXC 512
+void mix(int64_t ntask, const int64_t* tf, const int64_t* tp, const int64_t* tl, const int32_t* fn, const int64_t* fsib,
+         const int64_t* fR, const int64_t* soff, const double* Rp, double* x, int trans) {
+    #pragma omp parallel for schedule(dynamic, 4)
+    for (int64_t t = 0; t < ntask; t++) {
+        int64_t f = tf[t], p0 = tp[t], len = tl[t]; int n = fn[f];
+        const double* R = Rp + fR[f]; const int64_t* so = soff + fsib[f];
+        double v[16][MIXC], w[MIXC];
+        for (int64_t q0 = 0; q0 < len; q0 += MIXC) {
+            int64_t m = len - q0 < MIXC ? len - q0 : MIXC;
+            for (int i = 0; i < n; i++) memcpy(v[i], x + so[i] + p0 + q0, sizeof(double) * m);
+            for (int j = 0; j < n; j++) {
+                for (int64_t p = 0; p < m; p++) w[p] = 0.0;
+                for (int i = 0; i < n; i++) {
+                    double r = trans ? R[i * n + j] : R[j * n + i];
+                    for (int64_t p = 0; p < m; p++) w[p] += r * v[i][p];
+                }
+                memcpy(x + so[j] + p0 + q0, w, sizeof(double) * m);
+            }
+        }
+    }
+}
 void fill0(double* x, int64_t n) {
     #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < n; i++) x[i] = 0.0;
@@ -353,6 +414,7 @@ def _bind(lib):
     lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
     lib.fill0.argtypes = [P, I64]
     lib.csr_mv.argtypes = [I64, P, P, P, P, P, P]
+    lib.diag_add.argtypes = [I64, P, P, P, P, P]
     lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
     lib.axpby.argtypes = [D, P, D, P, I64]
     lib.scal.argtypes = [D, P, I64]
@@ -361,6 +423,8 @@ def _bind(lib):
     lib.kcall.argtypes = [ctypes.c_int, I64, I64, I64, D, P, I64, P, I64, D, P, I64, I64, I64]
     lib.busy_reset.argtypes = [ctypes.c_int]
     lib.busy_get.argtypes = [ctypes.c_int]; lib.busy_get.restype = D
+    lib.set_rowt2.argtypes = [ctypes.c_int]
+    lib.mix.argtypes = [I64, P, P, P, P, P, P, P, P, P, ctypes.c_int]
     return lib
 
 
@@ -636,9 +700,13 @@ class SU2CPU(G.SU2GPU):
             s2 = {k_: np.concatenate([c[k_] for c in c2]) for k_ in keys}
             r0 = c1['C']; r1 = r0 + c1['m'] * c1['nn'] * 8         # T region of every stage-1 GEMM (ldc = m)
             o = np.argsort(r0); rs, re_ = r0[o], r1[o]
-            j = np.searchsorted(rs, s2['B'], side='right') - 1
-            assert np.all((j >= 0) & (s2['B'] < re_[j])), 'a stage-2 GEMM reads outside every T block'
-            reg = o[j]                                            # stage-1 GEMM (T block) read by each stage-2 GEMM
+            def inside(ptr):
+                j_ = np.searchsorted(rs, ptr, side='right') - 1
+                ok = (j_ >= 0) & (ptr < re_[np.clip(j_, 0, None)])
+                return ok, j_
+            okB, jB = inside(s2['B']); okA, jA = inside(s2['A'])          # b-first steps read T as operand A
+            assert np.all(okB | okA), 'a stage-2 GEMM reads outside every T block'
+            reg = o[np.where(okB, jB, jA)]                        # stage-1 GEMM (T block) read by each stage-2 GEMM
             outs, out_id = np.unique(s2['C'], return_inverse=True)
             n1, no = len(r0), len(outs)
             # connected components of the bipartite graph (T block, output block), vectorised (scipy)
@@ -755,6 +823,7 @@ class SU2CPU(G.SU2GPU):
         return t1[key]
 
     multi_out = False                    # stage 2: one product B T per (A, B) group, added into each output (S >= 1)
+    rowt2 = bool(os.environ.get('SU2CPU_ROWT2'))   # fused stage 2: tall NN runs (b-first steps) in row tiles (A/B switch)
 
     def _multi_groups(self, t2):
         """Per task, groups of stage-2 GEMMs with the same A, B and shapes (they differ in C and alpha only)."""
@@ -778,7 +847,8 @@ class SU2CPU(G.SU2GPU):
             self._L().fused_multi(t1['ntask'], _p(t1['off']), _p(t2['gt']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
                                   _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes), _p(t2['goff']), _p(t2['gmem']))
             return
-        self._L().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
+        L = self._L(); L.set_rowt2(int(self.rowt2))
+        L.fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
                      _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes), _p(t1['tmo']), _p(t1['tmc']),
                      _p(self._tile_widths(t1)))
 
@@ -835,8 +905,10 @@ class SU2CPU(G.SU2GPU):
             if pair != cur:
                 t = clock()
                 if cur is not None:
+                    self._mix(cur, self.yl, 1)
                     hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1)
                 hooks[0](pair, self.xl) if hooks else self._relayout(x, self.xl, pair, 0)
+                self._mix(pair, self.xl, 0)
                 lap('relayout', t); t = clock()
                 self.zero(self.yl)
                 lap('fill', t)
@@ -859,8 +931,20 @@ class SU2CPU(G.SU2GPU):
                     self._run(c)
             lap('stage2', t)
         if cur is not None:
-            t = clock(); hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1); lap('relayout', t)
+            t = clock(); self._mix(cur, self.yl, 1); hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1); lap('relayout', t)
+        if hooks is None and getattr(self, 'q0_diag', False):
+            if getattr(self, '_dd', None) is None:
+                d = self.host.q0_diag(); assert d is not None; self._dd = np.ascontiguousarray(d)
+            t = clock(); _lib().diag_add(len(self._dd), _p(self.boff), _p(self.bdims), _p(self._dd), _p(x), _p(y)); lap('diag', t)
         return y
+
+    def _mix(self, pair, v, back):
+        """Pair-coupled basis changes in place (su2ed_gpu.SU2GPU._mix), C/OpenMP."""
+        if pair not in self.pair_basis:
+            return
+        tb = self._mixtab[pair, 'out' if back else 'in']
+        if tb['ntask']:
+            _lib().mix(tb['ntask'], *[_p(tb[k_]) for k_ in ('tf', 'tp', 'tl', 'fn', 'fsib', 'fR', 'soff', 'Rp')], _p(v), int(back))
 
     def random(self, seed=7):
         v = np.empty(self.dim); self.zero(v)          # first touch by all threads: pages spread over the sockets

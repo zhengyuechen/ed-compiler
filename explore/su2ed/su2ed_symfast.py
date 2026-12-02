@@ -88,6 +88,18 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
         }
     }
 }
+/* out[orbit o] += d[o] v[orbit o] (q = 0 terms; one value per orbit) */
+void sym_diag(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const int64_t* t_hi, const int64_t* odims,
+              const int64_t* on12, const int64_t* ovoff, const double* dorb, const double* v, double* out) {
+    #pragma omp parallel for schedule(dynamic, 1)
+    for (int64_t t = 0; t < ntask; t++) {
+        int64_t o = t_orb[t], ne = odims[3 * o] * odims[3 * o + 1] * odims[3 * o + 2]; double d = dorb[o];
+        for (int64_t j = 0; j < on12[o]; j++) {
+            const double* a = v + ovoff[o] + j * ne; double* b = out + ovoff[o] + j * ne;
+            for (int64_t e = t_lo[t]; e < t_hi[t]; e++) b[e] += d * a[e];
+        }
+    }
+}
 /* expand: w[block j of orbit o] = v[orbit o, t12 j] * f[o] */
 void sym_expand(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const int64_t* t_hi, const int64_t* odims,
                 const int64_t* on12, const int64_t* ovoff, const double* ofac, const int64_t* oblk, int n12max,
@@ -140,6 +152,13 @@ extern "C" __global__ void sym_fold(const i64* t_orb, const i64* t_lo, const i64
         }
     }
 }
+extern "C" __global__ void sym_diag(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* odims, const i64* on12,
+        const i64* ovoff, const double* dorb, const double* v, double* out) {
+    i64 t = blockIdx.x, o = t_orb[t], ne = odims[3 * o] * odims[3 * o + 1] * odims[3 * o + 2];
+    double d = dorb[o];
+    for (i64 e = t_lo[t] + threadIdx.x; e < t_hi[t]; e += blockDim.x)
+        for (i64 j = 0; j < on12[o]; j++) out[ovoff[o] + j * ne + e] += d * v[ovoff[o] + j * ne + e];
+}
 extern "C" __global__ void sym_expand(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* odims, const i64* on12,
         const i64* ovoff, const double* ofac, const i64* oblk, int n12max, const double* v, double* w, int l0, int l1, int l2) {
     i64 t = blockIdx.x, o = t_orb[t];
@@ -160,7 +179,7 @@ def _cuk():
     if _CUK is None:
         import cupy as cp
         mod = cp.RawModule(code=_CUSRC)
-        _CUK = (mod.get_function('sym_fold'), mod.get_function('sym_expand'))
+        _CUK = (mod.get_function('sym_fold'), mod.get_function('sym_expand'), mod.get_function('sym_diag'))
     return _CUK
 
 
@@ -175,6 +194,7 @@ def _lib():
         C = ctypes.c_int
         lib.sym_fold.argtypes = [I64, P, P, P] + [P] * 5 + [P] * 5 + [P, P, P, C, P, P, C, C, C, C]
         lib.sym_expand.argtypes = [I64, P, P, P, P, P, P, P, P, C, P, P, C, C, C]
+        lib.sym_diag.argtypes = [I64, P, P, P, P, P, P, P, P, P]
         _LIB = lib
     return _LIB
 
@@ -264,6 +284,8 @@ class SymBlocks:
                 to.append(o); tl.append(lo); th.append(min(ne, lo + task_entries))
         self.t_orb, self.t_lo, self.t_hi = i64(to), i64(tl), i64(th)
         self.rep_blocks = sorted(rep_blocks)
+        dq = E.q0_diag()                                     # q = 0 diagonal per block (None if not applicable)
+        self.dorb = None if dq is None else np.ascontiguousarray([dq[bases[b][min(bases[b])]] for b in orb_rep])
         self.setup_s = time.time() - t0
         log(f'symmetric blocks: {self.norb} orbits, {self.n:,} stored numbers (redundant), {len(dchi):,} fold descriptors, '
             f'tables {tot:,} entries, {len(self.t_orb):,} tasks; {self.setup_s:.1f} s')
@@ -272,7 +294,7 @@ class SymBlocks:
         """Copies of the descriptor arrays on the current GPU (for fold_gpu / expand_gpu)."""
         import cupy as cp
         names = ('t_orb', 't_lo', 't_hi', 'optr', 'odims', 'on12', 'ovoff', 'oscale', 'ofac', 'oblk', 'dsig', 'dtab', 'dsrc',
-                 'dR', 'dchi', 'pinv', 'psgn', 'Rpool')
+                 'dR', 'dchi', 'pinv', 'psgn', 'Rpool') + (('dorb',) if self.dorb is not None else ())
         self.dev = {k: cp.asarray(getattr(self, k)) for k in names}
         return self
 
@@ -296,6 +318,14 @@ class SymBlocks:
                         _p(self.dchi), _p(self.pinv), _p(self.psgn), _p(self.Rpool), self.n12max, _p(z), _p(v), int(accumulate),
                         *layout)
 
+    def diag(self, v, out):
+        _lib().sym_diag(len(self.t_orb), _p(self.t_orb), _p(self.t_lo), _p(self.t_hi), _p(self.odims), _p(self.on12),
+                        _p(self.ovoff), _p(self.dorb), _p(v), _p(out))
+
+    def diag_gpu(self, v, out):
+        d = self.dev
+        _cuk()[2]((len(self.t_orb),), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['odims'], d['on12'], d['ovoff'], d['dorb'], v, out))
+
     def expand(self, v, w, layout=(0, 1, 2)):
         """Representative blocks of w (axes in the order `layout`) from v; other blocks untouched."""
         assert v.flags.c_contiguous and w.flags.c_contiguous and v.dtype == np.float64 and w.dtype == np.float64
@@ -306,9 +336,11 @@ class SymBlocks:
 class SU2SymFast:
     """H on one point-group sector in redundant coordinates; product by the planned CPU engine with representative inputs."""
 
-    def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print, backend='cpu'):
+    def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print, backend='cpu', q0=None, orient=None):
         t0 = time.time()
         self.backend = backend
+        self.q0 = bool(os.environ.get('SU2ED_Q0')) if q0 is None else q0   # q = 0 as a per-orbit diagonal
+        self.orient = bool(os.environ.get('SU2ED_ORIENT')) if orient is None else orient   # cost-chosen factor order
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part)
         P = E0.part
         self.AB = AB = AB if AB is not None else AD.AdaptedBasis(E0, log=log)
@@ -322,14 +354,16 @@ class SU2SymFast:
         self.B = SymBlocks(host, AB, chars, PG, log=log)
         owned = set(self.B.rep_blocks)
         if eng is not None:
-            assert set(eng.owned) == owned
+            assert set(eng.owned) == owned and bool(getattr(eng, 'q0_diag', False)) == self.q0
+        if self.q0:
+            assert self.B.dorb is not None, 'q = 0 coefficients of the three pairs differ'
         if backend == 'cpu':
             import su2ed_cpu as C
-            self.eng = eng if eng is not None else C.SU2CPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log)
+            self.eng = eng if eng is not None else C.SU2CPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log, q0_diag=self.q0, orient=self.orient)
             self.xp = np
         else:
             import cupy as cp, su2ed_gpu as G
-            self.eng = eng if eng is not None else G.SU2GPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log)
+            self.eng = eng if eng is not None else G.SU2GPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log, q0_diag=self.q0, orient=self.orient)
             self.xp = cp
             self.B.to_device()
         self.n = self.B.n
@@ -355,6 +389,8 @@ class SU2SymFast:
                 t['F'] += time.time() - s
             s0 = time.time(); e0, f0 = t['E'], t['F']
             self.eng.matvec(None, hooks=(fill, take))
+            if self.q0:
+                self.B.diag(v, out)
             t['H'] += (time.time() - s0) - (t['E'] - e0) - (t['F'] - f0); t['n'] += 1
             return out
         if self._z is None:
@@ -380,7 +416,10 @@ class SU2SymFast:
             sync(); s = time.time(); self.B.fold_gpu(yl, out, accumulate=not first[0], layout=lay(pair)); sync(); first[0] = False
             t['F'] += time.time() - s
         sync(); s0 = time.time(); e0, f0 = t['E'], t['F']
-        self.eng.matvec(None, hooks=(fill, take)); sync()
+        self.eng.matvec(None, hooks=(fill, take))
+        if self.q0:
+            self.B.diag_gpu(v, out)
+        sync()
         t['H'] += (time.time() - s0) - (t['E'] - e0) - (t['F'] - f0); t['n'] += 1
         return out
 

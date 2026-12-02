@@ -368,7 +368,7 @@ class KagomeSU2:
             P.reduced()
         self.Apart = list(Apart) if Apart is not None else [P.A, P.A, P.A]
         self.K = P.zero if K is None else K
-        self.tS = 2 * Stot
+        self.tS = int(round(2 * Stot))          # doubled total spin (Stot may be half-integer for odd N)
         self.xp = xp
         # bonds -> (pair, cell_i, cell_j); coefficient c_ab(q) = sum J w_q(c_i) conj(w_q(c_j))
         self.coef = {}
@@ -469,6 +469,18 @@ class KagomeSU2:
                                 _, sh2, o2 = self.blocks[j]
                                 y[o2:o2 + sh2[0] * sh2[1] * sh2[2]] += (self.cterm((a, b), q, kap, kbp) * w) * Z.reshape((-1,) + x.shape[1:])
         return y
+
+    def q0_diag(self):
+        """Per block the value of the q = 0 terms of the three pairs: for kagome (equal q = 0 coefficient c0 of the three
+        pairs) they add up to (c0 / (2 Nc^2)) [S(S+1) - S_A(S_A+1) - S_B(S_B+1) - S_C(S_C+1)], diagonal in the coupled
+        blocks (S_a = total spin of part a, a block label).  Returns None if the three c0 differ."""
+        P = self.part
+        c0 = [complex(self.coef[pr][P.zero]) for pr in ((0, 1), (0, 2), (1, 2))]
+        if max(abs(v - c0[0]) for v in c0) > 1e-12 * max(1.0, abs(c0[0])) or abs(c0[0].imag) > 1e-12:
+            return None
+        cz, Nc, s = c0[0].real, P.n, self.tS / 2
+        return np.array([cz / (2.0 * Nc * Nc) * (s * (s + 1) - sum(lab[a][0] / 2 * (lab[a][0] / 2 + 1) for a in range(3)))
+                         for lab, _, _ in self.blocks])
 
     def dense(self):
         """H in the coupled basis (x may be a matrix: matvec acts on its columns)."""
