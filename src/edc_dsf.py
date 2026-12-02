@@ -170,11 +170,26 @@ def spm_q(src, dst, q, psi, sign=+1, coeff=None):
 
 
 class _ComplexEngine:
-    """Complex-linear wrapper for a real-kernel sector (no reinterpretation of buffers)."""
-    def __init__(self, eng):
+    """Complex-linear wrapper for a real-kernel sector: H (u + i v) = H u + i H v.
+
+    A real FP64 one-device engine with a batched product applies H to the real and imaginary parts as two interleaved
+    columns of one pass: the complex128 buffers are viewed as (dim, 2) float64 arrays (no copy) and the connectivity
+    (representatives, indices, phases) is computed once for both parts.  Other engines, or batched=False, use two
+    scalar products on copies of the parts."""
+    def __init__(self, eng, batched=None):
         self.eng, self.xp, self.dim, self.real = eng, eng.xp, eng.dim, False
+        ok = (hasattr(eng, 'batched') and not getattr(eng, 'fp32', False) and not getattr(eng, 'fp16', False)
+              and not getattr(eng, 'antiunitary', False) and not (getattr(eng, 'devices', None) and len(eng.devices) > 1))
+        self._apply = eng.batched(2) if (ok if batched is None else (batched and ok)) else None
+
     def matvec(self, x, y, accumulate=False):
         xp = self.xp
+        if self._apply is not None and y.dtype == xp.complex128 and y.flags.c_contiguous and y.shape == (self.dim,):
+            a = xp.ascontiguousarray(x, dtype=xp.complex128)
+            if a is y or xp.may_share_memory(a, y):        # the generated kernels assume input and output do not overlap
+                a = a.copy()
+            self._apply(a.view(xp.float64).reshape(self.dim, 2), y.view(xp.float64).reshape(self.dim, 2), accumulate=accumulate)
+            return y
         for part in ('real', 'imag'):
             a = xp.ascontiguousarray(getattr(x, part)); b = xp.empty_like(a)
             self.eng.matvec(a, b)
@@ -183,18 +198,55 @@ class _ComplexEngine:
         return y
 
 
-def spectrum(dst, phi, E0, steps=200):
-    """Return poles, weights, norm2, two first moments, and Lanczos A/B."""
+def phase_real(phi, tol=1e-13):
+    """(u, record): phi = exp(i theta) u with u real, up to a relative imaginary norm <= tol (u is then returned, else
+    None).  theta = arg(phi^T phi) / 2 minimises the imaginary norm of exp(-i theta) phi.  For a real Hamiltonian the
+    spectral function of phi equals that of u (|exp(i theta)| = 1), so the Krylov chain can run on real vectors.
+    Computed from three real inner products of the parts (no complex temporary)."""
+    xp = np if isinstance(phi, np.ndarray) else __import__('cupy')
+    if not xp.iscomplexobj(phi):
+        return phi, dict(path='real', phase=0.0, imag_rel=0.0)
+    re, im = phi.real, phi.imag
+    rr = float(xp.vdot(re, re).item()); ii = float(xp.vdot(im, im).item()); ri = float(xp.vdot(re, im).item())
+    if rr + ii == 0:
+        return None, dict(path='complex', phase=0.0, imag_rel=0.0)
+    theta = 0.5*float(np.arctan2(2*ri, rr - ii))          # arg(phi^T phi), phi^T phi = rr - ii + 2 i ri
+    c, s_ = float(np.cos(theta)), float(np.sin(theta))
+    # Im(exp(-i theta) phi) = c im - s re
+    imag2 = max(0.0, c*c*ii + s_*s_*rr - 2*c*s_*ri)
+    rec = dict(phase=theta, imag_rel=float(np.sqrt(imag2/(rr + ii))))
+    if rec['imag_rel'] > tol:
+        return None, dict(rec, path='complex')
+    u = re*c                                               # Re(exp(-i theta) phi) = c re + s im
+    if s_ != 0.0:
+        u += im*s_
+    return xp.ascontiguousarray(u), dict(rec, path='real')
+
+
+def spectrum(dst, phi, E0, steps=200, fast=True):
+    """Return poles, weights, norm2, two first moments, Lanczos A/B, and the source path.
+
+    fast (real sector only): a source that is real up to a global phase runs as a real Krylov chain ('real'); a truly
+    complex one applies H to its two parts in one batched pass ('complex').  fast=False: the complex wrapper with two
+    scalar products for every source."""
     xp = dst.xp
     if steps < 1 or phi.shape != (dst.dim,):
         raise ValueError('invalid steps or vector shape')
     norm2 = float(xp.vdot(phi, phi).real.item())
     if norm2 == 0:
-        return dict(poles=np.array([]), weights=np.array([]), norm2=0., first_moment=0., direct_first_moment=0., A=np.array([]), B=np.array([]))
-    eng = _ComplexEngine(dst) if dst.real else dst
-    v = xp.ascontiguousarray(phi, dtype=xp.complex128)
+        return dict(poles=np.array([]), weights=np.array([]), norm2=0., first_moment=0., direct_first_moment=0., A=np.array([]), B=np.array([]),
+                    source=dict(path='zero'))
+    u, src = (phase_real(phi) if (fast and dst.real) else (None, dict(path='complex')))
+    if u is not None:
+        eng, v = dst, xp.ascontiguousarray(u, dtype=xp.float64)
+    else:
+        eng = _ComplexEngine(dst, batched=fast) if dst.real else dst
+        v = xp.ascontiguousarray(phi, dtype=xp.complex128)
+        if dst.real:
+            src['batched'] = eng._apply is not None
     hv = xp.empty_like(v); eng.matvec(v, hv)
     direct = float((xp.vdot(v, hv).real - E0*norm2).item())
+    del hv
     hs.lanczos(eng, tol=-1, stable=steps+1, small=0, maxit=steps, v0=v/np.sqrt(norm2))
     if eng is not dst: dst._lanczos = eng._lanczos
     A = np.asarray(eng._lanczos['A'], float); B = np.asarray(eng._lanczos['B'], float)
@@ -202,7 +254,7 @@ def spectrum(dst, phi, E0, steps=200):
     else: theta, U = eigh_tridiagonal(A, B[:-1])
     poles = theta-E0; weights = norm2*abs(U[0])**2
     return dict(poles=poles, weights=weights, norm2=norm2, first_moment=float(poles @ weights),
-                direct_first_moment=direct, A=A, B=B)
+                direct_first_moment=direct, A=A, B=B, source=src)
 
 
 def broaden(poles, weights, omega, eta, kind='lorentz'):
