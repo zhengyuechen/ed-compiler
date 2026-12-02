@@ -75,7 +75,7 @@ class Mover:
 
 
 class SU2Dist:
-    def __init__(self, A1, A2, K=None, Stot=0, devices=(0, 1), log=print, threads=True):
+    def __init__(self, A1, A2, K=None, Stot=0, devices=(0, 1), log=print, threads=True, chunks=1):
         t0 = time.time()
         self.devices = list(devices); P = self.P = len(self.devices)
         H = self.host = S.KagomeSU2(A1, A2, K=K, xp=np, real=True, Stot=Stot)
@@ -88,14 +88,22 @@ class SU2Dist:
         nb = len(labs)
         t_host = time.time() - t0
         # owners of every block in each layout
-        own = {}
+        own = {}; chunk_of = {}
+        nK = self.nchunks = max(1, int(chunks))
         for c in range(3):
             wt = {}
             for lab, s in zip(labs, sizes):
                 wt[lab[c]] = wt.get(lab[c], 0) + int(s)
             o, _ = greedy(wt, P)
             own[c] = np.array([o[lab[c]] for lab in labs], np.int64)
-        self.own = own
+            # chunks: the part-c labels of each card split into nK groups (greedy by size).  The pair of layout c keeps
+            # the part-c label, so the product of one chunk needs the input of that chunk only.
+            ch = {}
+            for h in range(P):
+                oh, _ = greedy({l_: w for l_, w in wt.items() if o[l_] == h}, nK)
+                ch.update(oh)
+            chunk_of[c] = np.array([ch[lab[c]] for lab in labs], np.int64)
+        self.own, self.chunk_of = own, chunk_of
         # home layout L_1: card g holds the blocks it owns in L_1, in block order
         self.home_blocks = [np.nonzero(own[1] == g)[0] for g in range(P)]
         self.home_off = []
@@ -104,46 +112,53 @@ class SU2Dist:
             off[hb] = np.concatenate([[0], np.cumsum(sizes[hb])[:-1]]) if len(hb) else []
             self.home_off.append(off)
         self.home_n = [int(sizes[hb].sum()) for hb in self.home_blocks]
-        # layouts L_c: card h holds own[c] == h ordered by (home card, block); pack segments on the home cards
+        # layouts L_c, chunk k: card h holds its blocks of chunk k ordered by (home card, block); pack segments per chunk
         self.lay = {}
         for c in range(3):
-            L = dict(blocks=[], off=[], n=[], seg={}, pack_off=[np.zeros(nb, np.int64) for _ in range(P)], pack_seg={})
-            for h in range(P):
-                hb = np.nonzero(own[c] == h)[0]
-                hb = hb[np.lexsort((hb, own[1][hb]))]
-                off = np.zeros(nb, np.int64)
-                if len(hb):
-                    off[hb] = np.concatenate([[0], np.cumsum(sizes[hb])[:-1]])
-                L['blocks'].append(hb); L['off'].append(off); L['n'].append(int(sizes[hb].sum()))
-                for g in range(P):          # segment of the blocks coming from home card g
-                    sel = hb[own[1][hb] == g]
-                    L['seg'][g, h] = (int(off[sel[0]]) if len(sel) else 0, int(sizes[sel].sum()), sel)
-            for g in range(P):              # pack order on home card g: by destination card, then block
-                hb = self.home_blocks[g]
-                hb = hb[np.lexsort((hb, own[c][hb]))]
-                if len(hb):
-                    L['pack_off'][g][hb] = np.concatenate([[0], np.cumsum(sizes[hb])[:-1]])
+            for k in range(nK):
+                inch = chunk_of[c] == k
+                L = dict(blocks=[], off=[], n=[], seg={}, pack_off=[np.zeros(nb, np.int64) for _ in range(P)], pack_seg={},
+                         pack_blocks=[], pack_n=[])
                 for h in range(P):
-                    sel = hb[own[c][hb] == h]
-                    L['pack_seg'][g, h] = (int(L['pack_off'][g][sel[0]]) if len(sel) else 0, int(sizes[sel].sum()))
-            self.lay[c] = L
-        lmax = [max(self.lay[c]['n'][g] for c in range(3)) for g in range(P)]
-        # per card: buffers, movers, plans
+                    hb = np.nonzero((own[c] == h) & inch)[0]
+                    hb = hb[np.lexsort((hb, own[1][hb]))]
+                    off = np.zeros(nb, np.int64)
+                    if len(hb):
+                        off[hb] = np.concatenate([[0], np.cumsum(sizes[hb])[:-1]])
+                    L['blocks'].append(hb); L['off'].append(off); L['n'].append(int(sizes[hb].sum()))
+                    for g in range(P):      # segment of the blocks coming from home card g
+                        sel = hb[own[1][hb] == g]
+                        L['seg'][g, h] = (int(off[sel[0]]) if len(sel) else 0, int(sizes[sel].sum()), sel)
+                for g in range(P):          # pack order on home card g: by destination card, then block
+                    hb = self.home_blocks[g]; hb = hb[inch[hb]]
+                    hb = hb[np.lexsort((hb, own[c][hb]))]
+                    if len(hb):
+                        L['pack_off'][g][hb] = np.concatenate([[0], np.cumsum(sizes[hb])[:-1]])
+                    L['pack_blocks'].append(hb); L['pack_n'].append(int(sizes[hb].sum()))
+                    for h in range(P):
+                        sel = hb[own[c][hb] == h]
+                        L['pack_seg'][g, h] = (int(L['pack_off'][g][sel[0]]) if len(sel) else 0, int(sizes[sel].sum()))
+                self.lay[c, k] = L
+        lmax = [max(max(self.lay[c, k]['n'][g] for c in range(3) for k in range(nK)), 1) for g in range(P)]
+        bmax = [max([self.lay[c, k]['pack_n'][g] for c in (0, 2) for k in range(nK)] + [1]) for g in range(P)]
+        # per card: chunk buffers, movers, plans
         self.cards = []
         for g, d in enumerate(self.devices):
             with cp.cuda.Device(d):
                 kern = cp.RawModule(code=_MOVE).get_function('move')
-                cd = dict(dev=d, xl=cp.zeros(max(lmax[g], 1)), yl=cp.zeros(max(lmax[g], 1)), buf=cp.zeros(max(self.home_n[g], 1)),
+                cd = dict(dev=d, xl=cp.zeros(lmax[g]), yl=cp.zeros(lmax[g]), buf=cp.zeros(bmax[g]),
                           stream=cp.cuda.Stream(non_blocking=True), mv={})
-                hb = self.home_blocks[g]
                 for c in range(3):
-                    L = self.lay[c]
-                    if c == 1:              # home: relayout in place order (layout offsets = home offsets)
-                        cd['mv'][c, 'in'] = Mover(kern, hb, sizes, dims, self.home_off[g][hb], L['off'][g][hb])
-                        cd['mv'][c, 'out'] = Mover(kern, hb, sizes, dims, L['off'][g][hb], self.home_off[g][hb])
-                    else:                   # pack x into buf (pack order), unpack the returned product from buf
-                        cd['mv'][c, 'in'] = Mover(kern, hb, sizes, dims, self.home_off[g][hb], L['pack_off'][g][hb])
-                        cd['mv'][c, 'out'] = Mover(kern, hb, sizes, dims, L['pack_off'][g][hb], self.home_off[g][hb])
+                    for k in range(nK):
+                        L = self.lay[c, k]
+                        if c == 1:          # home layout: relayout of the card's own chunk blocks
+                            hb = L['blocks'][g]
+                            cd['mv'][c, k, 'in'] = Mover(kern, hb, sizes, dims, self.home_off[g][hb], L['off'][g][hb])
+                            cd['mv'][c, k, 'out'] = Mover(kern, hb, sizes, dims, L['off'][g][hb], self.home_off[g][hb])
+                        else:               # pack x into buf (pack order), unpack the returned product from buf
+                            hb = L['pack_blocks'][g]
+                            cd['mv'][c, k, 'in'] = Mover(kern, hb, sizes, dims, self.home_off[g][hb], L['pack_off'][g][hb])
+                            cd['mv'][c, k, 'out'] = Mover(kern, hb, sizes, dims, L['pack_off'][g][hb], self.home_off[g][hb])
                 self.cards.append(cd)
         for g, a in enumerate(self.devices):
             with cp.cuda.Device(a):
@@ -164,19 +179,20 @@ class SU2Dist:
                 eng.xl, eng.yl = cd['xl'], cd['yl']
                 calls, Tmax = {}, 0
                 for c in ORDER:
-                    L = self.lay[c]
-                    eng.owned = set(int(b) for b in L['blocks'][g])
-                    eng.boff = L['off'][g]
-                    if not eng.owned:
-                        calls[c] = []; continue
-                    Tmax = max(Tmax, eng._plan_fast(pairs=(SPECTATOR_PAIR[c],), finalize=False))
-                    calls[c] = eng.calls
+                    for k in range(self.nchunks):
+                        L = self.lay[c, k]
+                        eng.owned = set(int(b) for b in L['blocks'][g])
+                        eng.boff = L['off'][g]
+                        if not eng.owned:
+                            calls[c, k] = []; continue
+                        Tmax = max(Tmax, eng._plan_fast(pairs=(SPECTATOR_PAIR[c],), finalize=False))
+                        calls[c, k] = eng.calls
                 T = cp.zeros(max(Tmax, 1))
                 cd['exe'] = {}
-                for c in ORDER:
-                    eng.calls = calls[c]
+                for key, cl_ in calls.items():
+                    eng.calls = cl_
                     eng._finalize(Tmax, ts, T=T)
-                    cd['exe'][c] = eng.exe
+                    cd['exe'][key] = eng.exe
                 cd['T'], cd['eng'] = T, eng
                 cp.cuda.Device().synchronize()
                 self.plan_seconds[g] = time.time() - ts
@@ -238,73 +254,110 @@ class SU2Dist:
         th = [threading.Thread(target=f, args=(g,)) for g in range(self.P)]
         [t.start() for t in th]; [t.join() for t in th]
 
-    def matvec(self, xs, ys, timing=None):
-        """ys = H xs (home pieces).  timing: dict to fill with seconds per phase."""
+    def matvec(self, xs, ys, timing=None, accumulate=False):
+        """ys = H xs (accumulate: ys += H xs) on the home pieces, one chunk of one layout at a time."""
         tm = timing if timing is not None else {}
+        if not accumulate:
+            for g, cd in enumerate(self.cards):
+                with cp.cuda.Device(cd['dev']):
+                    ys[g].fill(0)
         for g, cd in enumerate(self.cards):
             with cp.cuda.Device(cd['dev']):
-                ys[g].fill(0)
                 cp.cuda.Device().synchronize()
         for c in ORDER:
             pair = SPECTATOR_PAIR[c]; a, b = pair; perm = (a, c, b)
-            L = self.lay[c]
-            t = time.time()
-            # input: relayout (home) or pack, then bulk copies to the owners in L_c
+            for k in range(self.nchunks):
+                L = self.lay[c, k]
+                t = time.time()
+                for g, cd in enumerate(self.cards):
+                    with cp.cuda.Device(cd['dev']):
+                        dst = cd['xl'] if c == 1 else cd['buf']
+                        cd['mv'][c, k, 'in'](xs[g], dst, perm, 0, stream=cd['stream'])
+                        cd['yl'][:max(L['n'][g], 1)].fill(0)
+                self._sync()
+                if c != 1:
+                    for g, cg in enumerate(self.cards):
+                        for h, ch in enumerate(self.cards):
+                            so, n = L['pack_seg'][g, h]
+                            do, n2, _ = L['seg'][g, h]
+                            assert n == n2
+                            if n:
+                                with cp.cuda.Device(ch['dev']):
+                                    cp.cuda.runtime.memcpyPeerAsync(ch['xl'].data.ptr + do * 8, ch['dev'], cg['buf'].data.ptr + so * 8,
+                                                                    cg['dev'], n * 8, ch['stream'].ptr)
+                    self._sync()
+                tm['in', c] = tm.get(('in', c), 0.0) + time.time() - t
+                t = time.time()
+
+                def gemms(g, c=c, k=k):
+                    cd = self.cards[g]
+                    with cp.cuda.Device(cd['dev']):
+                        for _, c1, c2 in cd['exe'].get((c, k), []):
+                            G.gg.run(c1)
+                            for cc in c2:
+                                G.gg.run(cc)
+                        cp.cuda.Device().synchronize()
+                self._par(gemms)
+                tm['gemm', c] = tm.get(('gemm', c), 0.0) + time.time() - t
+                t = time.time()
+                if c == 1:
+                    for g, cd in enumerate(self.cards):
+                        with cp.cuda.Device(cd['dev']):
+                            cd['mv'][c, k, 'out'](cd['yl'], ys[g], perm, 1, stream=cd['stream'])
+                else:                       # product back to the home cards, into buf, then added into ys
+                    for g, cg in enumerate(self.cards):
+                        for h, ch in enumerate(self.cards):
+                            so, n = L['pack_seg'][g, h]
+                            do, _, _ = L['seg'][g, h]
+                            if n:
+                                with cp.cuda.Device(cg['dev']):
+                                    cp.cuda.runtime.memcpyPeerAsync(cg['buf'].data.ptr + so * 8, cg['dev'], ch['yl'].data.ptr + do * 8,
+                                                                    ch['dev'], n * 8, cg['stream'].ptr)
+                    self._sync()
+                    for g, cd in enumerate(self.cards):
+                        with cp.cuda.Device(cd['dev']):
+                            cd['mv'][c, k, 'out'](cd['buf'], ys[g], perm, 1, stream=cd['stream'])
+                self._sync()
+                tm['out', c] = tm.get(('out', c), 0.0) + time.time() - t
+        return ys
+
+    _AXPBY = cp.ElementwiseKernel('float64 x, float64 a, float64 b', 'float64 y', 'y = a * x + b * y', 'su2dist_axpby')
+
+    def _axpby(self, a, x, b, y):
+        """y = a x + b y on every card, in place and without a temporary vector"""
+        for g, cd in enumerate(self.cards):
+            with cp.cuda.Device(cd['dev']):
+                n = self.home_n[g]
+                self._AXPBY(x[g][:n], float(a), float(b), y[g][:n])
+
+    def lanczos2(self, tol=1e-12, maxit=500, seed=7, steps=None, start=None):
+        """Two-vector Lanczos: u <- H v - beta u (the product accumulates into the buffer of the previous vector).
+        steps: run exactly that many steps (no convergence test).  Returns (lowest Ritz value, steps, seconds, product
+        seconds, alphas, betas)."""
+        v = self.empty() if start is None else start
+        if start is None:
             for g, cd in enumerate(self.cards):
                 with cp.cuda.Device(cd['dev']):
-                    dst = cd['xl'] if c == 1 else cd['buf']
-                    cd['mv'][c, 'in'](xs[g], dst, perm, 0, stream=cd['stream'])
-                    if c == 1:
-                        cd['yl'].fill(0)
-            self._sync()
-            if c != 1:
-                for g, cg in enumerate(self.cards):
-                    for h, ch in enumerate(self.cards):
-                        so, n = L['pack_seg'][g, h]
-                        do, n2, _ = L['seg'][g, h]
-                        assert n == n2
-                        if n:
-                            with cp.cuda.Device(ch['dev']):
-                                cp.cuda.runtime.memcpyPeerAsync(ch['xl'].data.ptr + do * 8, ch['dev'], cg['buf'].data.ptr + so * 8,
-                                                                cg['dev'], n * 8, ch['stream'].ptr)
-                for cd in self.cards:
-                    with cp.cuda.Device(cd['dev']):
-                        cd['yl'].fill(0)
-                self._sync()
-            tm['in', c] = tm.get(('in', c), 0.0) + time.time() - t
-            t = time.time()
-
-            def gemms(g):
-                cd = self.cards[g]
-                with cp.cuda.Device(cd['dev']):
-                    for _, c1, c2 in cd['exe'][c]:
-                        G.gg.run(c1)
-                        for cc in c2:
-                            G.gg.run(cc)
-                    cp.cuda.Device().synchronize()
-            self._par(gemms)
-            tm['gemm', c] = tm.get(('gemm', c), 0.0) + time.time() - t
-            t = time.time()
-            if c == 1:
-                for g, cd in enumerate(self.cards):
-                    with cp.cuda.Device(cd['dev']):
-                        cd['mv'][c, 'out'](cd['yl'], ys[g], perm, 1, stream=cd['stream'])
-            else:                           # product back to the home cards, into buf, then added into ys
-                for g, cg in enumerate(self.cards):
-                    for h, ch in enumerate(self.cards):
-                        so, n = L['pack_seg'][g, h]
-                        do, _, _ = L['seg'][g, h]
-                        if n:
-                            with cp.cuda.Device(cg['dev']):
-                                cp.cuda.runtime.memcpyPeerAsync(cg['buf'].data.ptr + so * 8, cg['dev'], ch['yl'].data.ptr + do * 8,
-                                                                ch['dev'], n * 8, cg['stream'].ptr)
-                self._sync()
-                for g, cd in enumerate(self.cards):
-                    with cp.cuda.Device(cd['dev']):
-                        cd['mv'][c, 'out'](cd['buf'], ys[g], perm, 1, stream=cd['stream'])
-            self._sync()
-            tm['out', c] = tm.get(('out', c), 0.0) + time.time() - t
-        return ys
+                    v[g][:self.home_n[g]] = cp.asarray(np.random.default_rng(seed + g).standard_normal(self.home_n[g]))
+        u = self.empty()
+        nrm = np.sqrt(self.dot(v, v)); self._axpby(0.0, v, 1.0 / nrm, v)
+        al, be = [], []; b = 0.0; last = None; t0 = time.time(); tmv = 0.0
+        n = steps if steps else maxit
+        for it in range(n):
+            if b:
+                self._axpby(0.0, v, -b, u)          # u = -beta q_{j-1}
+            t = time.time(); self.matvec(v, u, accumulate=True); tmv += time.time() - t
+            a = self.dot(v, u); self._axpby(-a, v, 1.0, u)
+            al.append(a); b = np.sqrt(self.dot(u, u)); be.append(b)
+            if not steps and it >= 3:
+                e = np.linalg.eigvalsh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))[0]
+                if last is not None and abs(e - last) < tol:
+                    return e, it + 1, time.time() - t0, tmv, al, be
+                last = e
+            self._axpby(0.0, v, 1.0 / b, u)         # u = q_{j+1}
+            v, u = u, v
+        e = np.linalg.eigvalsh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))[0]
+        return e, n, time.time() - t0, tmv, al, be
 
     def lanczos(self, tol=1e-12, maxit=500, seed=7):
         rng = np.random.default_rng(seed)
@@ -370,7 +423,7 @@ def main():
                 best, tm = s, t
         rec['product_seconds'] = best
         fl = lambda c: sum(2.0 * c['m'][i] * c['n'][i] * c['k'][i] * c['size'][i] for i in range(c['G']))
-        flop = [sum(fl(c1) + sum(fl(cc) for cc in c2) for cdx in ORDER for _, c1, c2 in cd['exe'][cdx]) for cd in M.cards]
+        flop = [sum(fl(c1) + sum(fl(cc) for cc in c2) for key in cd['exe'] for _, c1, c2 in cd['exe'][key]) for cd in M.cards]
         gem = sum(v for k, v in tm.items() if k[0] == 'gemm')
         rec['flop_per_product'] = sum(flop); rec['flop_per_card'] = flop
         rec['tflops_total'] = sum(flop) / best / 1e12; rec['tflops_per_card_in_gemm'] = max(flop) / gem / 1e12
