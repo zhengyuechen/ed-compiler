@@ -14,6 +14,7 @@ vs = [int(v) for v in a[6].split(',')] if len(a) > 6 else [0]
 import os
 C.SU2CPU.sort_gemms = os.environ.get('SU2CPU_SORT', '0') == '1'
 C.SU2CPU.by_output = os.environ.get('SU2CPU_BYOUT', '0') == '1'
+C.SU2CPU.transpose_a = os.environ.get('SU2CPU_TRANSA', '0') == '1'
 t0 = time.time(); E = C.SU2CPU(A1, A2, Stot=St, log=lambda *x: None); setup = time.time() - t0
 calls = [c for _, c1, c2 in E.exe for c in [c1] + list(c2)]
 m = np.concatenate([c['m'] for c in calls]); n = np.concatenate([c['nn'] for c in calls]); k = np.concatenate([c['k'] for c in calls])
@@ -32,7 +33,7 @@ for th, var in [(t, v) for v in vs for t in ths]:
     else:
         d = float(np.abs(y - ref).max() / np.abs(ref).max())
     sel = mnk <= th
-    print(json.dumps(dict(by_output=C.SU2CPU.by_output, sort=C.SU2CPU.sort_gemms, numa=os.environ.get('SU2CPU_NUMA', ''), blas_threads=C._blas()[3], cluster=[A1, A2], S=St, dim=int(E.dim), setup_s=round(setup, 1), small=th, variant=var, product_s=round(best, 4),
+    print(json.dumps(dict(transpose_a=C.SU2CPU.transpose_a, by_output=C.SU2CPU.by_output, sort=C.SU2CPU.sort_gemms, numa=os.environ.get('SU2CPU_NUMA', ''), blas_threads=C._blas()[3], cluster=[A1, A2], S=St, dim=int(E.dim), setup_s=round(setup, 1), small=th, variant=var, product_s=round(best, 4),
                           phases={kk: round(v, 4) for kk, v in ph.items()}, rel_diff_vs_first=d, gemms=int(len(mnk)),
                           share_gemms_small=float(sel.mean()), share_flops_small=float((2 * mnk[sel]).sum() / (2 * mnk).sum()),
                           gflop=float(2 * mnk.sum() / 1e9))), flush=True)

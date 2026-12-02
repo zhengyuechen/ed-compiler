@@ -206,6 +206,39 @@ def _p(a):
 class SU2CPU(G.SU2GPU):
     xp = np
 
+    transpose_a = False                  # stage 2 as NN GEMMs on pre-transposed reduced matrices (contiguous, vectorisable)
+
+    def _transposed_tables(self):
+        """Copies A^T of every reduced matrix (row-major), and sorted base pointers to map an address into A to A^T."""
+        if getattr(self, '_AT', None) is None:
+            keys = list(self.Adev)
+            self._AT = {kk: np.ascontiguousarray(self.Adev[kk].T) for kk in keys}
+            base = np.array([_p(self.Adev[kk]) for kk in keys], np.int64); o = np.argsort(base)
+            self._ATkeys = [keys[i] for i in o]; self._ATbase = base[o]
+            self._ATend = np.array([_p(self.Adev[kk]) + self.Adev[kk].nbytes for kk in self._ATkeys], np.int64)
+            self._ATrows = np.array([self.Adev[kk].shape[0] for kk in self._ATkeys], np.int64)
+            self._ATcols = np.array([self.Adev[kk].shape[1] for kk in self._ATkeys], np.int64)
+            self._ATptr = np.array([_p(self._AT[kk]) for kk in self._ATkeys], np.int64)
+        return self
+
+    def _to_nn(self, c):
+        """ta=1 GEMMs whose A points into a reduced matrix (row-major, ld = its columns): rewrite as ta=0 on A^T."""
+        sel = np.flatnonzero(c['ta'] == 1)
+        if not len(sel):
+            return c
+        self._transposed_tables()
+        A = c['A'][sel]
+        j = np.searchsorted(self._ATbase, A, side='right') - 1
+        inside = (j >= 0) & (A < self._ATend[np.clip(j, 0, None)])
+        sel, A, j = sel[inside], A[inside], j[inside]
+        off = (A - self._ATbase[j]) // 8
+        row, col = off // self._ATcols[j], off % self._ATcols[j]
+        assert np.all(c['lda'][sel] == self._ATcols[j]), 'unexpected leading dimension'
+        c['A'][sel] = self._ATptr[j] + (col * self._ATrows[j] + row) * 8
+        c['lda'][sel] = self._ATrows[j]
+        c['ta'][sel] = 0
+        return c
+
     def _prepare(self, groups):
         cnt = [len(g['A']) for g in groups]
         rep = lambda key, dt: np.repeat(np.array([g[key] for g in groups], dt), cnt)
@@ -213,6 +246,8 @@ class SU2CPU(G.SU2GPU):
         c = dict(n=int(sum(cnt)), ta=rep('ta', np.int8), tb=rep('tb', np.int8), m=rep('m', np.int64), nn=rep('n', np.int64),
                  k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
                  al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
+        if self.transpose_a and c['n']:
+            c = self._to_nn(c)
         if self.sort_gemms and c['n']:
             o = np.argsort(-(c['m'] * c['nn'] * c['k']), kind='stable')
             for key in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C'):
