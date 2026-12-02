@@ -22,7 +22,7 @@ for pb in (False, True):
         if pb:
             os.environ['SU2ED_PAIRB'] = '1'
         else:
-            os.environ.pop('SU2ED_PAIRB', None)
+            os.environ['SU2ED_PAIRB'] = '0'
         t0 = time.time()
         M = SF.SU2SymFast(A1, A2, K, St, irr, part=P, AB=AB, ops=ops, backend=backend, q0=q0, orient=False, log=lambda *z: None)
         setup = time.time() - t0
@@ -43,5 +43,5 @@ for pb in (False, True):
         del M, y; gc.collect()
         if backend != 'cpu':
             import cupy as cp; cp.get_default_memory_pool().free_all_blocks()
-os.environ.pop('SU2ED_PAIRB', None)
+os.environ['SU2ED_PAIRB'] = '0'
 print(json.dumps(dict(cluster=[A1, A2], S=St, K=Kname, irrep=irr, ops=ops, results=out)), flush=True)

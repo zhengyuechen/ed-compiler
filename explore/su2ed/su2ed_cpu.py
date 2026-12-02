@@ -596,6 +596,10 @@ class SU2CPU(G.SU2GPU):
         # first engine of a process (built before the library) and later engines use different, equally valid bases,
         # so products of one vector across engines differ (seen at 36d: relative difference 0.82, energies equal).
         _lib()
+        # pair-coupled bases on by default on the CPU (42b S=1: -24 % per product; checked on 12-24 sites, odd and even N);
+        # SU2ED_PAIRB=0 turns them off, an explicit pair_basis argument wins
+        if kwargs.get('pair_basis') is None:
+            kwargs['pair_basis'] = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB', '1') != '0' else ()
         super().__init__(*args, **kwargs)
 
     transpose_a = True                   # stage 2 as NN GEMMs on pre-transposed reduced matrices (contiguous, vectorisable); 36d S=0 fused 0.94 -> 0.77 s (job 4815372)

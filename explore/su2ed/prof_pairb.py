@@ -20,7 +20,7 @@ for pb in (False, True):
     if pb:
         os.environ['SU2ED_PAIRB'] = '1'
     else:
-        os.environ.pop('SU2ED_PAIRB', None)
+        os.environ['SU2ED_PAIRB'] = '0'
     M = SF.SU2SymFast(A1, A2, K, St, irr, part=P, AB=AB, ops=ops, backend='cpu', q0=True, orient=False, log=lambda *z: None)
     eng = M.eng
     x = M.symmetric(np.random.default_rng(5).standard_normal(M.n))
@@ -48,5 +48,5 @@ for pb in (False, True):
         GFs_fused=round((fl1 + fl2) / 1e9 / max(float(st.sum()), 1e-9), 1),
         fam_tasks={f'{p[0]}{p[1]}-{sd}': int(tb['ntask']) for (p, sd), tb in getattr(eng, '_mixtab', {}).items()})
     del M, eng
-os.environ.pop('SU2ED_PAIRB', None)
+os.environ['SU2ED_PAIRB'] = '0'
 print(json.dumps(dict(cluster=[A1, A2], S=St, K=Kname, irrep=irr, ops=ops, results=out)), flush=True)
