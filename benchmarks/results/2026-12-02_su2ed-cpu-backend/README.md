@@ -41,14 +41,22 @@ modes incl. 8-column tiles, worst 9.0e-16).  Coverage 97 / 99.5 / 100 % gives 0.
 
 | Run | per step | ground state in all | memory | E0 | job |
 |---|---|---|---|---|---|
-| su2ed CPU, 36d S=0 Gamma, dim 39,815,544 | 0.555 s | 177 s (set-up 13.5 s, 279 Lanczos steps 159.6 s) | 3.48 GB | -15.78155511898697 | 4816056 |
+| su2ed CPU, 36d S=0 Gamma, dim 39,815,544, current builder | 0.548 s | 156 s (set-up 3.8 s, 265 steps 151.8 s) | 3.5 GB | -15.781555118985207 | 4819264 |
+| su2ed CPU, same, before the plan-builder change | 0.555 s | 177 s (set-up 13.5 s, 279 steps 159.6 s) | 3.48 GB | -15.78155511898697 | 4816056 |
 | su2ed CPU, first version | 5.14 s | 1463 s (278 steps 1448.9 s) | 3.32 GB | -15.781555118987491 | 4814396 |
-| XDiag 0.6, 36d S_z=0, full space group (144), dim 63,044,766 | 3.70 s | 877 s (set-up 348 s, 143 iterations 529 s) | 38.2 GB | -15.781555118964535 | 4814703 |
-| XDiag 0.6, 36d S_z=0, translations (12), dim 756,273,594 | 18.4 s | 5048 s (set-up 79 s, 270 iterations 4969 s) | 59.0 GB | -15.781555118909354 | 4814703 |
+| XDiag 0.6, 36d S_z=0, full space group (144), dim 63,044,766, backend auto, on the fly | 3.70 s | 877 s (set-up 348 s, 143 iterations 529 s) | 38.2 GB | -15.781555118964535 | 4814703 |
+| same, backend 3sublattice, on the fly | 7.98 s | 1145 s (set-up 3.9 s, 143 iterations 1141 s) | 4.8 GB | -15.781555118964535 | 4819014 |
+| same, backend auto, stored CSR matrix (6.87e9 nonzeros) | 0.979 s | 502 s (set-up 348 s, matrix 14 s, 143 iterations 140 s) | 141.5 GB | -15.781555118964574 | 4819015 |
+| same, backend 3sublattice, stored CSR matrix | 0.975 s | 173 s (set-up 3.8 s, matrix 29.9 s, 143 iterations 139.4 s) | 108.1 GB | -15.781555118964574 | 4819192 |
+| XDiag 0.6, 36d S_z=0, translations (12), dim 756,273,594, backend auto, on the fly | 18.4 s | 5048 s (set-up 79 s, 270 iterations 4969 s) | 59.0 GB | -15.781555118909354 | 4814703 |
 
-With the same lattice symmetry (translations), su2ed's SU(2) basis and executor give the ground state 28x faster
-than XDiag in 17x less memory on the same node; against XDiag's best setting (full space group) 5x faster in 11x less
-memory.  XDiag's per-iteration time includes its own symmetry work; su2ed has no point group yet.
+Against XDiag's fastest single-node setting (sublattice coding and a stored CSR matrix), su2ed's step is 1.8x faster in
+31x less memory, and the ground state takes about the same time (156 vs 173 s).  The step counts differ for a physical
+reason: XDiag's sector is the A1 irrep of the full space group, su2ed's is S=0 at Gamma with every point-group irrep, which
+holds nearly degenerate low singlets, so its Lanczos needs more steps (energy error after 100 / 143 / 180 steps: 2.8e-3 /
+3.4e-5 / 1.3e-6; XDiag after 143 steps: 2.6e-11; job 4819264).  su2ed has no point group yet; restricting it to A1 cuts
+both the dimension and the step count.  Against XDiag with the same lattice symmetry (translations, on the fly) su2ed is
+32x faster; the translation sector with sublattice coding is in job 4819016.
 
 ## 3. CPU node against GPUs (same su2ed plan, seconds per product)
 
