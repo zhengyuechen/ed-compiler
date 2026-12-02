@@ -30,6 +30,10 @@ class PhaseRealAlgebra(unittest.TestCase):
         self.assertEqual(rec['path'], 'real'); self.assertIs(v, v)
         v, rec = dsf.phase_real(np.zeros(5, complex))
         self.assertIsNone(v)
+        big = rng.standard_normal(200000)                  # long vectors: the imaginary norm must not lose precision
+        for th in (0.7, 2.3):
+            v, rec = dsf.phase_real(big*np.exp(1j*th))
+            self.assertEqual(rec['path'], 'real'); self.assertLess(rec['imag_rel'], 1e-14)
 
 
 class ComplexSources(unittest.TestCase):
@@ -100,7 +104,7 @@ class ComplexSources(unittest.TestCase):
             a = dsf.spectrum(dst, phi, E0, steps=30)
             b = dsf.spectrum(dst, phi, E0, steps=30, fast=False)
             self.assertTrue(close(moments(a), moments(b)), str(k))
-            self.assertIn(a['source']['path'], ('real', 'complex'))
+            self.assertIn(a['source']['path'], ('real', 'complex', 'zero'))   # S^z(q=0) |psi> = 0 at S_z = 0
 
 
 class ComplexSourcesGPU(ComplexSources):

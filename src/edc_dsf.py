@@ -202,7 +202,7 @@ def phase_real(phi, tol=1e-13):
     """(u, record): phi = exp(i theta) u with u real, up to a relative imaginary norm <= tol (u is then returned, else
     None).  theta = arg(phi^T phi) / 2 minimises the imaginary norm of exp(-i theta) phi.  For a real Hamiltonian the
     spectral function of phi equals that of u (|exp(i theta)| = 1), so the Krylov chain can run on real vectors.
-    Computed from three real inner products of the parts (no complex temporary)."""
+    Real temporaries of half the source's size only."""
     xp = np if isinstance(phi, np.ndarray) else __import__('cupy')
     if not xp.iscomplexobj(phi):
         return phi, dict(path='real', phase=0.0, imag_rel=0.0)
@@ -212,9 +212,13 @@ def phase_real(phi, tol=1e-13):
         return None, dict(path='complex', phase=0.0, imag_rel=0.0)
     theta = 0.5*float(np.arctan2(2*ri, rr - ii))          # arg(phi^T phi), phi^T phi = rr - ii + 2 i ri
     c, s_ = float(np.cos(theta)), float(np.sin(theta))
-    # Im(exp(-i theta) phi) = c im - s re
-    imag2 = max(0.0, c*c*ii + s_*s_*rr - 2*c*s_*ri)
-    rec = dict(phase=theta, imag_rel=float(np.sqrt(imag2/(rr + ii))))
+    # |Im(exp(-i theta) phi)| = |c im - s re|, formed as a vector: the scalar form c^2 ii + s^2 rr - 2 c s ri cancels
+    # catastrophically (precision only ~1e-8 relative)
+    w = im*c
+    if s_ != 0.0:
+        w -= re*s_
+    rec = dict(phase=theta, imag_rel=float(xp.linalg.norm(w).item())/float(np.sqrt(rr + ii)))
+    del w
     if rec['imag_rel'] > tol:
         return None, dict(rec, path='complex')
     u = re*c                                               # Re(exp(-i theta) phi) = c re + s im
