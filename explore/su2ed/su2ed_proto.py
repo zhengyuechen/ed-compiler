@@ -259,10 +259,14 @@ class Part:
         if m == 0:
             return V
         conf, idx = self.sectors[u]
-        R = np.random.default_rng([self.n, u, k, tS, 7]).standard_normal((len(conf), m))
+        rng = np.random.default_rng([self.n, u, k, tS, 7])
+        R = rng.standard_normal((len(conf), m))
         if self.real:
+            # Theta-invariant probes: s + i t with s inversion-symmetric and t antisymmetric (both real); a Theta-invariant
+            # subspace can hold directions i t (zero overlap with every real symmetric probe), so both kinds are needed
             img = np.array([idx[int(v)] for v in self._invert(conf)])
-            R = 0.5 * (R + R[img, :])                     # Theta R = conj(R[inverted]) = R
+            T = rng.standard_normal((len(conf), m))
+            R = 0.5 * (R + R[img, :]) + 0.5j * (T - T[img, :])
         Cm = V.conj().T @ R
         if self.real:
             assert np.abs(Cm.imag).max() < 1e-9 * max(1.0, np.abs(Cm).max())
