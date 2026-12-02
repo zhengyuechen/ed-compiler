@@ -71,9 +71,36 @@ memory on the CPU (two vectors and the layouts), 32.6 GB on one A100 with output
   for an engine whose bases were built in the same BLAS state.
 - NumPy's OpenBLAS is built with MAX_THREADS = 64; 128 concurrent callers ended in a segmentation fault.  The OpenMP
   thread count is capped at that value (the 128-thread nodes have 64 physical cores, 128 threads gave no gain).
-- Not helpful: ordering GEMMs by size (36d 1.29 -> 1.37 s); merging GEMMs (A100 census: < 0.5 % mergeable).
+- Not helpful: ordering GEMMs by size (36d 1.29 -> 1.37 s); merging GEMMs (A100 census: < 0.5 % mergeable); row tiles
+  that let stage 2 consume each stage-1 row group at once (42b 47.4 -> 49.3 s, 36d S=1 1.64 -> 1.76 s; option
+  `rows_bytes`, off); first-touch memory instead of interleaving (36d 0.545 -> 0.66 s, 42b 51.7 -> 60.6 s).
+- One node of the cluster ran the bandwidth-bound 42b product 2.4x slower than the others (107-124 s, 36d normal); timing
+  jobs exclude it.
+- Same-node efficiency of the fused product (busy seconds / threads x wall): 0.97-1.0; 42b is bound by memory traffic
+  (stage 2 has about 6 flop per byte; 1.5 TF/s corresponds to about 250 GB/s).
 
-## 5. Reproduce
+## 5. Plan set-up (shared by the CPU and GPU engines)
+
+The plan builder grows with the number of GEMMs, which grows faster than the dimension with S (36d: 4.1 M GEMMs at S=0,
+39.9 M at S=4).  Profile of 36d S=4 (job 4818657, 241 s): `np.unique(axis=0)` on row keys 130 s (structured-dtype sort),
+one Python dict per (shape, alpha) group and the split into 9.4 M group arrays ~45 s.  Changes: row keys grouped by
+`lexsort` (float alpha by its bit pattern), stage-2 colours stored as packed records (group keys, sizes, pointers in
+group order; CPU flat arrays, GPU grouped call built from arrays).  Products are bit-identical to the previous builder
+(difference 0.0, jobs 4818744, 4818775); GPU high-spin checks fast = loop = host 2.5e-16 (job 4818776).
+
+| Case | before | after | job |
+|---|---|---|---|
+| 36d S=0, CPU | 13.3 s | 9.1 s | 4818744 |
+| 36d S=1, CPU | 72.3 s | 14.9 s | 4818775 |
+| 36d S=4, CPU | 212.8 s | 45.5 s | 4818775 |
+| 36d S=0, one A100 (engine set-up) | 19.5-22.6 s | 7.6 s | 4815400, 4818776 |
+| 42b S=0, CPU | 29.8 s | 14.3 s | 4818748 |
+| 42b S=8 K=1, 4 A100 | 781.5 s | 259.0 s | 4818860, 4818859 |
+| 42b S=3 K=0, 4 cards | 830 s (4 H100, 4812035) | 227.8 s (4 A100) | 4818859 |
+
+For the 176 (S, k-star) sectors of a 42b FTLM this is about 39 h -> 11 h of plan set-up.
+
+## 6. Reproduce
 
 ```
 export PYTHONPATH=src:explore/su2ed OMP_NUM_THREADS=64 OMP_PROC_BIND=spread OMP_PLACES=cores
