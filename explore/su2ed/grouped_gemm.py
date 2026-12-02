@@ -3,7 +3,10 @@
 groups: list of dicts with m, n, k, lda, ldb, ldc, alpha, beta, transa, transb and device pointer arrays A, B, C."""
 import ctypes, os, glob
 import numpy as np
-import cupy as cp
+try:
+    import cupy as cp
+except ImportError:                     # CPU-only installs (su2ed_cpu does not use this module)
+    cp = None
 
 CUDA_C_64F, CUDA_R_64F, CUDA_C_32F, CUDA_R_32F = 5, 1, 4, 0
 CUBLAS_COMPUTE_64F, CUBLAS_COMPUTE_32F = 70, 68

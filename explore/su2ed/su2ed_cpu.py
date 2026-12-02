@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""su2ed on the CPU: the plan of su2ed_gpu (built by the same code, host addresses instead of device pointers), executed
+by C/OpenMP code generated and compiled through edc.compile_source.  Every GEMM calls the ILP64 dgemm of the OpenBLAS
+bundled with NumPy, found at run time and passed to the C code as a function address (no link step, no extra package);
+OpenBLAS runs single-threaded inside the OpenMP loop.  Relayouts, zero fills and the Lanczos vector operations are C/OpenMP
+too (no NumPy temporaries).
+
+    python explore/su2ed/su2ed_cpu.py A1x A1y A2x A2y S [K|-] [maxit|steps:N]   ground state (two-vector Lanczos), one JSON line
+"""
+import ctypes, glob, json, math, os, resource, sys, time
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'src'))
+import edc
+import su2ed_gpu as G
+
+_SRC = r'''
+#include <stdint.h>
+#include <string.h>
+#include <omp.h>
+typedef void (*dgemm_t)(const char*, const char*, const int64_t*, const int64_t*, const int64_t*, const double*,
+                        const double*, const int64_t*, const double*, const int64_t*, const double*, double*, const int64_t*);
+/* one grouped call: GEMMs with disjoint outputs, run concurrently */
+void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn, const int64_t* k,
+           const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al, const double* be,
+           const int64_t* A, const int64_t* B, const int64_t* C, void* fp) {
+    dgemm_t f = (dgemm_t)fp;
+    #pragma omp parallel for schedule(dynamic, 8)
+    for (int64_t i = 0; i < n; i++) {
+        char a = ta[i] ? 'T' : 'N', b = tb[i] ? 'T' : 'N';
+        f(&a, &b, &m[i], &nn[i], &k[i], &al[i], (const double*)A[i], &lda[i], (const double*)B[i], &ldb[i], &be[i],
+          (double*)C[i], &ldc[i]);
+    }
+}
+/* canonical block (m0, m1, m2), C order <-> layout block with axes (p0, p1, p2); back: dst += src (into canonical) */
+void relayout(const double* src, double* dst, const int64_t* boff, const int32_t* dims, const int32_t* cblk,
+              const int64_t* cstart, int64_t nchunk, int p0, int p1, int p2, int back, int64_t chunk) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t c = 0; c < nchunk; c++) {
+        int b = cblk[c]; int64_t o = boff[b], s0 = cstart[c];
+        int64_t m[3] = {dims[3 * b], dims[3 * b + 1], dims[3 * b + 2]};
+        int64_t n = m[0] * m[1] * m[2], e = s0 + chunk < n ? s0 + chunk : n;
+        for (int64_t i = s0; i < e; i++) {
+            int64_t r = i, a[3];
+            a[2] = r % m[2]; r /= m[2]; a[1] = r % m[1]; a[0] = r / m[1];
+            int64_t j = (a[p0] * m[p1] + a[p1]) * m[p2] + a[p2];
+            if (back) dst[o + i] += src[o + j]; else dst[o + j] = src[o + i];
+        }
+    }
+}
+void fill0(double* x, int64_t n) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) x[i] = 0.0;
+}
+double dot(const double* x, const double* y, int64_t n) {
+    double s = 0.0;
+    #pragma omp parallel for schedule(static) reduction(+:s)
+    for (int64_t i = 0; i < n; i++) s += x[i] * y[i];
+    return s;
+}
+void axpby(double a, const double* x, double b, double* y, int64_t n) {   /* y = a x + b y */
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) y[i] = a * x[i] + b * y[i];
+}
+void scal(double a, double* y, int64_t n) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) y[i] *= a;
+}
+'''
+
+_LIB = None
+_BLAS = None
+
+
+def _lib():
+    global _LIB
+    if _LIB is None:
+        lib, _, _ = edc.compile_source(_SRC, tag='su2cpu')
+        P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
+        lib.gemms.argtypes = [I64] + [P] * 13 + [P]
+        lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
+        lib.fill0.argtypes = [P, I64]
+        lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
+        lib.axpby.argtypes = [D, P, D, P, I64]
+        lib.scal.argtypes = [D, P, I64]
+        _LIB = lib
+    return _LIB
+
+
+def _blas():
+    """(address of the ILP64 dgemm, library) of the OpenBLAS bundled with NumPy; its own threading set to one thread."""
+    global _BLAS
+    if _BLAS is None:
+        d = os.path.join(os.path.dirname(np.__file__), '..', 'numpy.libs')
+        cands = sorted(glob.glob(os.path.join(d, '*openblas*.so*')))
+        if not cands:
+            raise RuntimeError('no OpenBLAS bundled with NumPy found in ' + d)
+        L = ctypes.CDLL(cands[0])
+        fp = ctypes.cast(L.scipy_dgemm_64_, ctypes.c_void_p).value
+        for name in ('scipy_openblas_set_num_threads64_', 'scipy_openblas_set_num_threads_64_'):
+            if hasattr(L, name):
+                getattr(L, name)(ctypes.c_int(1)); break
+        _BLAS = (fp, L, cands[0])
+    return _BLAS
+
+
+def _p(a):
+    return a.ctypes.data
+
+
+class SU2CPU(G.SU2GPU):
+    xp = np
+
+    def _prepare(self, groups):
+        cnt = [len(g['A']) for g in groups]
+        rep = lambda key, dt: np.repeat(np.array([g[key] for g in groups], dt), cnt)
+        cat = lambda key: np.concatenate([np.asarray(g[key], np.int64) for g in groups]) if groups else np.zeros(0, np.int64)
+        return dict(n=int(sum(cnt)), ta=rep('ta', np.int8), tb=rep('tb', np.int8), m=rep('m', np.int64), nn=rep('n', np.int64),
+                    k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
+                    al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
+
+    def _run(self, c):
+        if c['n']:
+            _lib().gemms(c['n'], *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')],
+                         _blas()[0])
+
+    def _relayout(self, src, dst, pair, back):
+        a, b = pair; c = 3 - a - b
+        perm = (a, c, b)
+        _lib().relayout(_p(src), _p(dst), _p(self.boff), _p(self.bdims), _p(self.h_cblk), _p(self.h_cstart), len(self.h_cblk),
+                        perm[0], perm[1], perm[2], int(back), self.chunk)
+
+    def zero(self, x):
+        _lib().fill0(_p(x), x.size)
+
+    def matvec(self, x, y=None, accumulate=False, timing=None):
+        if y is None:
+            y = np.empty(self.dim); accumulate = False
+        if not accumulate:
+            self.zero(y)
+        cur = None
+        for pair, c1, c2 in self.exe:
+            if pair != cur:
+                if cur is not None:
+                    self._relayout(self.yl, y, cur, 1)
+                self._relayout(x, self.xl, pair, 0)
+                self.zero(self.yl)
+                cur = pair
+            self._run(c1)
+            for c in c2:
+                self._run(c)
+        if cur is not None:
+            self._relayout(self.yl, y, cur, 1)
+        return y
+
+    def random(self, seed=7):
+        v = np.empty(self.dim); rng = np.random.default_rng(seed)
+        for s in range(0, self.dim, 1 << 24):
+            e = min(self.dim, s + (1 << 24)); v[s:e] = rng.standard_normal(e - s)
+        return v
+
+    def lanczos2(self, tol=1e-12, maxit=600, seed=7, steps=None):
+        """Two-vector Lanczos (as su2ed_dist.SU2Dist.lanczos2): u <- H v - beta u, the product accumulating into u."""
+        L = _lib(); n = self.dim
+        v = self.random(seed); u = np.empty(n); self.zero(u)
+        L.scal(1.0 / math.sqrt(L.dot(_p(v), _p(v), n)), _p(v), n)
+        al, be = [], []; b = 0.0; last = None; t0 = time.time(); tmv = 0.0
+        nit = steps if steps else maxit
+        for it in range(nit):
+            if b:
+                L.scal(-b, _p(u), n)
+            t = time.time(); self.matvec(v, u, accumulate=True); tmv += time.time() - t
+            a = L.dot(_p(v), _p(u), n); L.axpby(-a, _p(v), 1.0, _p(u), n)
+            al.append(a); b = math.sqrt(L.dot(_p(u), _p(u), n)); be.append(b)
+            if not steps and it >= 3:
+                e = np.linalg.eigvalsh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))[0]
+                if last is not None and abs(e - last) < tol:
+                    return e, it + 1, time.time() - t0, tmv
+                last = e
+            L.scal(1.0 / b, _p(u), n)
+            v, u = u, v
+        e = np.linalg.eigvalsh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))[0]
+        return e, nit, time.time() - t0, tmv
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    A1, A2, St = (int(a[0]), int(a[1])), (int(a[2]), int(a[3])), int(a[4])
+    K = int(a[5]) if len(a) > 5 and a[5] != '-' else None
+    mode = a[6] if len(a) > 6 else '600'          # maximum steps to convergence, or 'steps:N' for exactly N steps (timing)
+    t0 = time.time()
+    E = SU2CPU(A1, A2, K=K, Stot=St, log=lambda *x: None)
+    setup = time.time() - t0
+    x = E.random(1); y = E.matvec(x)
+    best = math.inf
+    for _ in range(3):
+        s = time.time(); E.matvec(x, y); best = min(best, time.time() - s)
+    del x, y
+    e, it, tl, tmv = E.lanczos2(steps=int(mode[6:])) if mode.startswith('steps:') else E.lanczos2(maxit=int(mode))
+    gemms = sum(c1['n'] + sum(c['n'] for c in c2) for _, c1, c2 in E.exe)
+    print(json.dumps(dict(cluster=[A1, A2], S=St, K=K, dim=int(E.dim), threads=int(os.environ.get('OMP_NUM_THREADS', '0') or 0),
+                          blas=os.path.basename(_blas()[2]), setup_s=round(setup, 2), product_s=round(best, 4), gemms=int(gemms),
+                          energy=float(e), steps=it, lanczos_s=round(tl, 2), product_s_in_lanczos=round(tmv, 2),
+                          max_rss_GB=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6, 2))), flush=True)

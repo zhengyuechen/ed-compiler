@@ -12,7 +12,10 @@ pointer arrays, shapes, coefficients) is built once.  Y is added back into canon
 """
 import ctypes, itertools, math, os, sys, time
 import numpy as np
-import cupy as cp
+try:
+    import cupy as cp
+except ImportError:                     # CPU back end only (su2ed_cpu)
+    cp = None
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import su2ed_proto as S
@@ -40,6 +43,11 @@ extern "C" __global__ void relayout(const T* __restrict__ src, T* __restrict__ d
 '''
 
 
+def _ptr(a):
+    """Address of an array's data: device pointer (CuPy) or host pointer (NumPy, for the CPU back end)."""
+    return a.ctypes.data if isinstance(a, np.ndarray) else a.data.ptr
+
+
 def _split_by(inv, n):
     """Index arrays of the entries of each group 0..n-1 (inv: group of every entry), in entry order: one stable sort
     instead of one scan of all entries per group."""
@@ -48,6 +56,8 @@ def _split_by(inv, n):
 
 
 class SU2GPU:
+    xp = cp                             # array module of the vectors and plan buffers (NumPy in the CPU back end)
+
     def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast', alloc=True):
         t0 = time.time()
         self.host = H = host if host is not None else S.KagomeSU2(A1, A2, K=K, J=J, xp=np, real=True, Stot=Stot, part=part)
@@ -56,7 +66,7 @@ class SU2GPU:
         self.log = log
         P = self.P
         # reduced matrices on the device (C order m(S) x m(S'))
-        self.Adev = {key: cp.asarray(np.ascontiguousarray(v), dtype=cp.float64) for key, v in P.A.items()}
+        self.Adev = {key: self.xp.asarray(np.ascontiguousarray(v), dtype=np.float64) for key, v in P.A.items()}
         nb = len(H.blocks)
         self.boff = np.array([o for _, _, o in H.blocks], np.int64)
         self.bdims = np.array([sh for _, sh, _ in H.blocks], np.int32)
@@ -67,14 +77,16 @@ class SU2GPU:
             for s0 in range(0, n, chunk):
                 cb.append(b); cs.append(s0)
         self.chunk = chunk
-        self.d_boff, self.d_dims = cp.asarray(self.boff), cp.asarray(self.bdims.ravel())
-        self.d_cblk, self.d_cstart = cp.asarray(np.array(cb, np.int32)), cp.asarray(np.array(cs, np.int64))
-        self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
+        self.h_cblk, self.h_cstart = np.array(cb, np.int32), np.array(cs, np.int64)
+        if self.xp is cp:
+            self.d_boff, self.d_dims = cp.asarray(self.boff), cp.asarray(self.bdims.ravel())
+            self.d_cblk, self.d_cstart = cp.asarray(self.h_cblk), cp.asarray(self.h_cstart)
+            self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
         self.log(f'su2ed: kagome {self.N}, S = {Stot}, K = {P.ks[H.K]}, blocks {nb}, dim {self.dim:,} ({self.dim * 8 / 2**30:.2f} GiB per vector); '
                  f'part: n = {P.n}, m(S) = {dict(P.m)}; host set-up {time.time() - t0:.1f} s')
         if alloc:                                         # alloc=False: the caller (su2ed_dist) sets xl, yl and boff
-            self.xl = cp.zeros(self.dim, cp.float64)      # pair layout of x
-            self.yl = cp.zeros(self.dim, cp.float64)      # pair layout of the product
+            self.xl = self.xp.zeros(self.dim, np.float64)      # pair layout of x
+            self.yl = self.xp.zeros(self.dim, np.float64)      # pair layout of the product
         if build:
             self._plan_fast() if plan == 'fast' else self._plan()
 
@@ -91,7 +103,7 @@ class SU2GPU:
         H, P = self.host, self.P
         lab_of = [lab for lab, _, _ in H.blocks]
         index = H.index
-        ptr = lambda arr: arr.data.ptr
+        ptr = _ptr
         es = 8
         self.calls = []                 # list of (stage1 groups, [stage2 groups ...], Tsize)
         Tmax = 0
@@ -163,11 +175,15 @@ class SU2GPU:
                     self.calls.append((pair, s1g, s2all))
         self._finalize(Tmax, t0)
 
+    def _prepare(self, groups):
+        """Grouped-GEMM call of one stage (device pointer arrays for cuBLAS; the CPU back end overrides this)."""
+        return gg.prepare(groups, gg.CUDA_R_64F)
+
     def _finalize(self, Tmax, t0, T=None):
         es = 8
-        self.T = cp.zeros(max(Tmax, 1), cp.float64) if T is None else T
+        self.T = self.xp.zeros(max(Tmax, 1), np.float64) if T is None else T
         assert self.T.size >= Tmax
-        Tp = self.T.data.ptr
+        Tp = _ptr(self.T)
         # finalize: T offsets -> addresses, device pointer arrays, ctypes group arrays
         self.exe = []
         nmm = [0, 0]
@@ -187,9 +203,9 @@ class SU2GPU:
                                    C=np.asarray(v[2], np.int64)))
                     nmm[1] += len(v[0])
                 if g2:
-                    c2.append(gg.prepare(g2, gg.CUDA_R_64F))
+                    c2.append(self._prepare(g2))
             if g1:
-                self.exe.append((pair, gg.prepare(g1, gg.CUDA_R_64F), c2))
+                self.exe.append((pair, self._prepare(g1), c2))
         self.log(f'su2ed plan: {len(self.exe)} (pair, q, dS) steps, {nmm[0]:,} + {nmm[1]:,} GEMMs, T buffer {Tmax * 8 / 2**30:.2f} GiB, {sum(len(c2) for _, _, c2 in self.exe)} stage-2 calls, '
                  f'{time.time() - t0:.1f} s')
 
@@ -210,7 +226,7 @@ class SU2GPU:
         tval = np.full(nt + 2, -10**6, np.int64); tval[1:nt + 1] = tl
         Aptr = np.zeros((nt + 2, nt + 2), np.int64)
         for (t, tp), arr in self.Adev.items():
-            Aptr[tl.index(t) + 1, tl.index(tp) + 1] = arr.data.ptr
+            Aptr[tl.index(t) + 1, tl.index(tp) + 1] = _ptr(arr)
         labs = [lab for lab, _, _ in H.blocks]
         T = np.array([[tl.index(l[j][0]) + 1 for j in range(3)] for l in labs], np.int64)
         Kk = np.array([[l[j][1] for j in range(3)] for l in labs], np.int64)
@@ -223,7 +239,7 @@ class SU2GPU:
             pos = np.clip(np.searchsorted(skeys, kq), 0, len(skeys) - 1)
             return np.where(skeys[pos] == kq, order[pos], -1)
         sel_all = np.arange(len(labs)) if self.owned is None else np.array(sorted(self.owned), np.int64)
-        phi = np.asarray(H.phi); xl, yl = self.xl.data.ptr, self.yl.data.ptr
+        phi = np.asarray(H.phi); xl, yl = _ptr(self.xl), _ptr(self.yl)
         # change of the output intermediate spin relative to the output third spin: all of -2S..2S (step 2); the triangle
         # filters below keep the allowed ones.  (-2, 0, 2) alone covered only S <= 1.
         d12s = tuple(range(-H.tS, H.tS + 1, 2))
@@ -340,8 +356,8 @@ class SU2GPU:
             mi = sap.stop - sap.start
             key = (mc * mb, mo, mi, P.m[tap])
             g = groups.setdefault(key, ([], [], []))
-            g[0].append(self.xl.data.ptr + int(self.boff[bi]) * es)
-            g[1].append(self.Adev[ta, tap].data.ptr + (sa.start * P.m[tap] + sap.start) * es)
+            g[0].append(_ptr(self.xl) + int(self.boff[bi]) * es)
+            g[1].append(_ptr(self.Adev[ta, tap]) + (sa.start * P.m[tap] + sap.start) * es)
             g[2].append(To)
         # T^T (mc mb x mo) = X^T (mc mb x mi) [ld mc mb] @ Asub^T (mi x mo) [col-major view of row-major Asub: ld m(S')]
         return [dict(m=k[0], n=k[1], k=k[2], lda=k[0], ldb=k[3], ldc=k[0], alpha=1.0, beta=0.0, ta=0, tb=0, A=v[0], B=v[1], C=v[2])
