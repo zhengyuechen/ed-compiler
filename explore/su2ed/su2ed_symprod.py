@@ -179,6 +179,10 @@ class SU2Sym:
             self.eng = eng if eng is not None else G.SU2GPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log)
             self.xp = cp
             self.Em, self.Fm = cps.csr_matrix(self.maps.Emat), cps.csr_matrix(self.maps.Fmat)
+            # E only over its nonzero rows, scattered into a persistent w (a CSR with 4e7 mostly empty rows is slow)
+            Ec = self.maps.Emat.tocsr(); nz = np.flatnonzero(np.diff(Ec.indptr) > 0)
+            self._Er, self._Erow = cps.csr_matrix(Ec[nz]), cp.asarray(nz)
+            self._w = cp.zeros(host.dim)
         self.n = self.maps.n
         self.little, self.irrep = PG.little, irrep
         self.setup_s = time.time() - t0
@@ -200,7 +204,7 @@ class SU2Sym:
             s2 = time.time(); r = np.empty(self.n); nr, ip, ix, va = self._F; L.csr_mv(nr, P_(ip), P_(ix), P_(va), P_(z), P_(r), None)
             t['E'] += s1 - s0; t['H'] += s2 - s1; t['F'] += time.time() - s2; t['n'] += 1
             return r
-        s0 = time.time(); w = self.Em @ c; self._sync()
+        s0 = time.time(); self._w[self._Erow] = self._Er @ c; w = self._w; self._sync()
         s1 = time.time(); z = self.eng.matvec(w); self._sync()
         s2 = time.time(); r = self.Fm @ z; self._sync()
         t['E'] += s1 - s0; t['H'] += s2 - s1; t['F'] += time.time() - s2; t['n'] += 1
@@ -228,6 +232,50 @@ class SU2Sym:
             last = e
             vp, v = v, w / b
         return (list(map(float, last)) if nev > 1 else last), it + 1, tm / (it + 1)
+
+    def ground_state(self, steps=400, tol=1e-12, seed=7):
+        """Lowest eigenpair in compact coordinates (Lanczos keeping the Krylov vectors on the host; fine up to ~1e7 x a
+        few hundred).  Returns (E, vector, residual |Hv - Ev|, steps)."""
+        xp = self.xp
+        rng = np.random.default_rng(seed)
+        v = xp.asarray(rng.standard_normal(self.n)); v /= xp.linalg.norm(v)
+        V, al, be, last = [], [], [], None
+        vp, b = None, 0.0
+        for it in range(min(steps, self.n)):
+            V.append(v)
+            w = self.matvec(v)
+            a = float(xp.dot(v, w)); w = w - a * v
+            if vp is not None:
+                w = w - b * vp
+            al.append(a); b = float(xp.linalg.norm(w)); be.append(b)
+            ev, U = np.linalg.eigh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))
+            if (last is not None and abs(ev[0] - last) < tol) or b < 1e-12:
+                break
+            last = ev[0]
+            vp, v = v, w / b
+        x = sum(float(U[j, 0]) * V[j] for j in range(len(V)))
+        x /= xp.linalg.norm(x)
+        r = float(xp.linalg.norm(self.matvec(x) - ev[0] * x))
+        return float(ev[0]), x, r, it + 1
+
+    def spectrum(self, start, steps=300):
+        """Poles and weights of <start| delta(w - H) |start> from `steps` Lanczos steps (no reorthogonalisation)."""
+        xp = self.xp
+        W = float(xp.dot(start, start))
+        if W == 0.0:
+            return W, np.zeros(0), np.zeros(0)
+        v = start / np.sqrt(W); vp, b = None, 0.0; al, be = [], []
+        for it in range(min(steps, self.n)):
+            w = self.matvec(v)
+            a = float(xp.dot(v, w)); w = w - a * v
+            if vp is not None:
+                w = w - b * vp
+            al.append(a); b = float(xp.linalg.norm(w)); be.append(b)
+            if b < 1e-12:
+                break
+            vp, v = v, w / b
+        ev, U = np.linalg.eigh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))
+        return W, ev, W * U[0, :] ** 2
 
 
 if __name__ == '__main__':
