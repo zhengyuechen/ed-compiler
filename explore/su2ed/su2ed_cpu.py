@@ -190,12 +190,18 @@ class SU2CPU(G.SU2GPU):
         cnt = [len(g['A']) for g in groups]
         rep = lambda key, dt: np.repeat(np.array([g[key] for g in groups], dt), cnt)
         cat = lambda key: np.concatenate([np.asarray(g[key], np.int64) for g in groups]) if groups else np.zeros(0, np.int64)
-        return dict(n=int(sum(cnt)), ta=rep('ta', np.int8), tb=rep('tb', np.int8), m=rep('m', np.int64), nn=rep('n', np.int64),
-                    k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
-                    al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
+        c = dict(n=int(sum(cnt)), ta=rep('ta', np.int8), tb=rep('tb', np.int8), m=rep('m', np.int64), nn=rep('n', np.int64),
+                 k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
+                 al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
+        if self.sort_gemms and c['n']:
+            o = np.argsort(-(c['m'] * c['nn'] * c['k']), kind='stable')
+            for key in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C'):
+                c[key] = np.ascontiguousarray(c[key][o])
+        return c
 
-    small = 0                            # GEMMs with m n k <= small use the inline kernel instead of the BLAS call
-    variant = 0                          # inline kernel variant (see the C source)
+    small = 262144                       # GEMMs with m n k <= small use the inline kernel instead of the BLAS call
+    variant = 2                          # inline kernel variant (see the C source); 2 measured fastest (job 4814570)
+    sort_gemms = False                   # order the GEMMs of each call by decreasing m n k (set before the plan is built)
 
     def _run(self, c):
         if c['n']:
@@ -244,7 +250,8 @@ class SU2CPU(G.SU2GPU):
         return y
 
     def random(self, seed=7):
-        v = np.empty(self.dim); rng = np.random.default_rng(seed)
+        v = np.empty(self.dim); self.zero(v)          # first touch by all threads: pages spread over the sockets
+        rng = np.random.default_rng(seed)
         for s in range(0, self.dim, 1 << 24):
             e = min(self.dim, s + (1 << 24)); v[s:e] = rng.standard_normal(e - s)
         return v
