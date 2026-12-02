@@ -352,7 +352,9 @@ class Part:
 class KagomeSU2:
     """Singlet sector of momentum K (index into part.ks) of the kagome Heisenberg model on a torus."""
 
-    def __init__(self, A1, A2, K=None, J=1.0, xp=np, real=True, Stot=0, part=None):
+    def __init__(self, A1, A2, K=None, J=1.0, xp=np, real=True, Stot=0, part=None, Apart=None):
+        """Apart: per-part reduced matrices (list of three dicts like Part.A) when the parts use different multiplet bases
+        (su2ed_adapt); default: the shared basis of the Part for all three."""
         cl = L.LatticeCluster('kagome', A1, A2)
         self.cl, self.N, self.Nc = cl, cl.N, cl.Nc
         cells = [cl.cell_of[c] for c in range(cl.Nc)]
@@ -364,6 +366,7 @@ class KagomeSU2:
         self.phi = np.array([[-(k[0] * float(d[0]) + k[1] * float(d[1])) if real else 0.0 for k in P.ks] for d in cl.basis])
         if not hasattr(P, 'A'):
             P.reduced()
+        self.Apart = list(Apart) if Apart is not None else [P.A, P.A, P.A]
         self.K = P.zero if K is None else K
         self.tS = 2 * Stot
         self.xp = xp
@@ -425,12 +428,13 @@ class KagomeSU2:
     def matvec(self, x):
         xp, P = self.xp, self.part
         y = xp.zeros_like(x)
-        Ad = {key: xp.asarray(v) for key, v in P.A.items()}
+        Ap = [{key: xp.asarray(v) for key, v in Aa.items()} for Aa in self.Apart]
         for (a, b) in ((0, 1), (0, 2), (1, 2)):
             c = 3 - a - b
             cq = self.coef.get((a, b))
             if cq is None:
                 continue
+            Ada, Adb = Ap[a], Ap[b]
             for lab, sh, o in self.blocks:
                 X = x[o:o + sh[0] * sh[1] * sh[2]].reshape(sh + x.shape[1:])
                 (tap, kap), (tbp, kbp) = lab[a], lab[b]
@@ -439,14 +443,14 @@ class KagomeSU2:
                         continue
                     ka, kb = P.add[kap, q], P.add[kbp, P.neg[q]]
                     for ta in (tap - 2, tap, tap + 2):
-                        if (ta, tap) not in Ad:
+                        if (ta, tap) not in Ada:
                             continue
-                        Aa = Ad[ta, tap][P.kslice[ta][ka], P.kslice[tap][kap]]
+                        Aa = Ada[ta, tap][P.kslice[ta][ka], P.kslice[tap][kap]]
                         if Aa.size == 0:
                             continue
                         Y = xp.moveaxis(xp.tensordot(Aa, X, axes=([1], [a])), 0, a)
                         for tb in (tbp - 2, tbp, tbp + 2):
-                            if (tb, tbp) not in Ad:
+                            if (tb, tbp) not in Adb:
                                 continue
                             tS = [0, 0, 0]; tS[a], tS[b], tS[c] = ta, tb, lab[c][0]
                             tSp = [0, 0, 0]; tSp[a], tSp[b], tSp[c] = tap, tbp, lab[c][0]
@@ -460,7 +464,7 @@ class KagomeSU2:
                                 if w == 0.0:
                                     continue
                                 if Z is None:
-                                    Bb = Ad[tb, tbp][P.kslice[tb][kb], P.kslice[tbp][kbp]]
+                                    Bb = Adb[tb, tbp][P.kslice[tb][kb], P.kslice[tbp][kbp]]
                                     Z = xp.moveaxis(xp.tensordot(Bb, Y, axes=([1], [b])), 0, b)
                                 _, sh2, o2 = self.blocks[j]
                                 y[o2:o2 + sh2[0] * sh2[1] * sh2[2]] += (self.cterm((a, b), q, kap, kbp) * w) * Z.reshape((-1,) + x.shape[1:])

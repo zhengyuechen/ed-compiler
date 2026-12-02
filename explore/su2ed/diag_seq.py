@@ -19,7 +19,7 @@ for i, (ta, mode) in enumerate([(False, 'colours'), (False, 'colours'), (True, '
     if ref is None:
         ref = y.copy()
     print(json.dumps(dict(i=i, transpose_a=ta, mode=mode, rel_diff=float(np.abs(y - ref).max() / np.abs(ref).max()),
-                          repeat_diff=float(np.abs(y - y2).max()), host_part_id=id(E.P), adev0=int(next(iter(E.Adev.values())).ctypes.data))), flush=True)
+                          repeat_diff=float(np.abs(y - y2).max()), host_part_id=id(E.P), adev0=int(next(iter(E.Adev[0].values())).ctypes.data))), flush=True)
     del E, y, y2
     if i == 3:
         gc.collect()

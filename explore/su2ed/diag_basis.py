@@ -15,6 +15,6 @@ setn = getattr(Lb, 'scipy_openblas_set_num_threads64_')
 setn(ctypes.c_int(nA)); EA = C.SU2CPU(A1, A2, Stot=St, log=lambda *z: None)
 setn(ctypes.c_int(1));  EB = C.SU2CPU(A1, A2, Stot=St, log=lambda *z: None)
 x = EB.random(1); ya = EA.matvec(x); yb = EB.matvec(x)
-dA = max(float(np.abs(EA.Adev[k] - EB.Adev[k]).max()) for k in EA.Adev)
+dA = max(float(np.abs(EA.Adev[0][k] - EB.Adev[0][k]).max()) for k in EA.Adev[0])
 print(json.dumps(dict(cluster=[A1, A2], S=St, dim=int(EA.dim), blas_threads_A=nA, reduced_matrix_max_diff=dA,
                       product_rel_diff=float(np.abs(ya - yb).max() / np.abs(yb).max()))), flush=True)

@@ -48,7 +48,7 @@ def main():
     rec = dict(N=E.N, S=St, dim=int(E.dim), blocks=len(E.boff), host_seconds=t_host, plan_seconds=t_plan,
                product_seconds=min(ts), flop_per_product=tot_flop, tflops=tot_flop / min(ts) / 1e12,
                memory=dict(vector_GB=E.dim * 8 / 1e9, xl_yl_GB=2 * E.dim * 8 / 1e9, T_GB=E.T.nbytes / 1e9,
-                           A_GB=sum(v.nbytes for v in E.Adev.values()) / 1e9, plan_and_T_GB=m_plan / 1e9,
+                           A_GB=sum({id(v): v.nbytes for Ad in E.Adev for v in Ad.values()}.values()) / 1e9, plan_and_T_GB=m_plan / 1e9,
                            pool_used_GB=pool.used_bytes() / 1e9, pool_total_GB=pool.total_bytes() / 1e9),
                phases=ph)
     print(json.dumps(rec), flush=True)

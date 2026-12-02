@@ -85,8 +85,16 @@ class SU2GPU:
         self.P, self.N, self.dim = H.part, H.N, H.dim
         self.log = log
         P = self.P
-        # reduced matrices on the device (C order m(S) x m(S'))
-        self.Adev = {key: self.xp.asarray(np.ascontiguousarray(v), dtype=np.float64) for key, v in P.A.items()}
+        # reduced matrices on the device (C order m(S) x m(S')), per part (the parts may use different multiplet bases,
+        # su2ed_adapt); parts that share a host matrix share the device copy
+        dev = {}
+        Ah = getattr(H, 'Apart', None) or [P.A, P.A, P.A]
+        self.Adev = [{} for _ in range(3)]
+        for pa in range(3):
+            for key, v in Ah[pa].items():
+                if id(v) not in dev:
+                    dev[id(v)] = self.xp.asarray(np.ascontiguousarray(v), dtype=np.float64)
+                self.Adev[pa][key] = dev[id(v)]
         nb = len(H.blocks)
         self.boff = np.array([o for _, _, o in H.blocks], np.int64)
         self.bdims = np.array([sh for _, sh, _ in H.blocks], np.int32)
@@ -114,7 +122,14 @@ class SU2GPU:
     def _relayout(self, src, dst, pair, back):
         a, b = pair; c = 3 - a - b
         perm = (a, c, b)
-        self._k((len(self.d_cblk),), (256,), (src, dst, self.d_boff, self.d_dims, self.d_cblk, self.d_cstart,
+        cb, cs = self.d_cblk, self.d_cstart
+        if not back and self.owned is not None:          # inputs: only the owned blocks are read by stage 1
+            if getattr(self, '_in_src', None) is not self.owned:
+                self._in_src = self.owned
+                keep = np.isin(self.h_cblk, np.array(sorted(self.owned), np.int32))
+                self._d_in = (cp.asarray(self.h_cblk[keep]), cp.asarray(self.h_cstart[keep]))
+            cb, cs = self._d_in
+        self._k((len(cb),), (256,), (src, dst, self.d_boff, self.d_dims, cb, cs,
                                                np.int32(perm[0]), np.int32(perm[1]), np.int32(perm[2]), np.int32(back), np.int32(self.chunk)))
 
     # ------------------------------------------------------------------ plan
@@ -141,7 +156,7 @@ class SU2GPU:
                             continue
                         (tap, kap), (tc, kc), (tbp, kbp) = lab[a], lab[c], lab[b]
                         ta, ka = tap + dSa, P.add[kap, q]
-                        if (ta, tap) not in self.Adev:
+                        if (ta, tap) not in self.Adev[a]:
                             continue
                         sa, sap = P.kslice[ta][ka], P.kslice[tap][kap]
                         mo, mi = sa.stop - sa.start, sap.stop - sap.start
@@ -164,7 +179,7 @@ class SU2GPU:
                             lab = lab_of[bi]
                             (tap, kap), (tc, kc), (tbp, kbp) = lab[a], lab[c], lab[b]
                             tb, kb = tbp + dSb, P.add[kbp, P.neg[q]]
-                            if (tb, tbp) not in self.Adev:
+                            if (tb, tbp) not in self.Adev[b]:
                                 continue
                             tS = [0, 0, 0]; tS[a], tS[b], tS[c] = ta, tb, tc
                             tSp = [0, 0, 0]; tSp[a], tSp[b], tSp[c] = tap, tbp, tc
@@ -182,7 +197,7 @@ class SU2GPU:
                                 alpha = ct * w
                                 sb, sbp = P.kslice[tb][kb], P.kslice[tbp][kbp]
                                 mbo = sb.stop - sb.start
-                                Bm = self.Adev[tb, tbp]
+                                Bm = self.Adev[b][tb, tbp]
                                 # Z^T (mbo x mo mc) = Bsub (mbo x mb) @ T^T (mb x mo mc); Bsub row-major in Bm (ld m(Sb')) -> op T
                                 key = (mbo, mo * mc, mb, P.m[tbp], alpha)
                                 col = seen.get(bo, 0); seen[bo] = col + 1
@@ -254,9 +269,10 @@ class SU2GPU:
                 sl = P.kslice[t][k]; mtab[i + 1, k] = sl.stop - sl.start; kst[i + 1, k] = sl.start
         mS = np.zeros(nt + 2, np.int64); mS[1:nt + 1] = [P.m[t] for t in tl]
         tval = np.full(nt + 2, -10**6, np.int64); tval[1:nt + 1] = tl
-        Aptr = np.zeros((nt + 2, nt + 2), np.int64)
-        for (t, tp), arr in self.Adev.items():
-            Aptr[tl.index(t) + 1, tl.index(tp) + 1] = _ptr(arr)
+        Aptr = np.zeros((3, nt + 2, nt + 2), np.int64)              # per part
+        for pa in range(3):
+            for (t, tp), arr in self.Adev[pa].items():
+                Aptr[pa, tl.index(t) + 1, tl.index(tp) + 1] = _ptr(arr)
         labs = [lab for lab, _, _ in H.blocks]
         T = np.array([[tl.index(l[j][0]) + 1 for j in range(3)] for l in labs], np.int64)
         Kk = np.array([[l[j][1] for j in range(3)] for l in labs], np.int64)
@@ -284,7 +300,7 @@ class SU2GPU:
                 for dSa in (-1, 0, 1):
                     bl = sel_all
                     iai = T[bl, a]; ia = iai + dSa; kap = Kk[bl, a]; ka = P.add[kap, q]
-                    Ap = Aptr[np.clip(ia, 0, NT - 1), iai] * ((ia >= 0) & (ia < NT))
+                    Ap = Aptr[a][np.clip(ia, 0, NT - 1), iai] * ((ia >= 0) & (ia < NT))
                     mo = mtab[np.clip(ia, 0, NT - 1), ka] * ((ia >= 0) & (ia < NT))
                     keep = (Ap != 0) & (mo > 0)
                     if not keep.any():
@@ -307,7 +323,7 @@ class SU2GPU:
                     for dSb in (-1, 0, 1):
                         ib = ibi + dSb; okb = (ib >= 0) & (ib < NT); ibc = np.clip(ib, 0, NT - 1)
                         kb = P.add[kbp, P.neg[q]]
-                        Bp = Aptr[ibc, ibi] * okb; mbo = mtab[ibc, kb] * okb
+                        Bp = Aptr[b][ibc, ibi] * okb; mbo = mtab[ibc, kb] * okb
                         v0 = (Bp != 0) & (mbo > 0)
                         if not v0.any():
                             continue
@@ -391,7 +407,7 @@ class SU2GPU:
             key = (mc * mb, mo, mi, P.m[tap])
             g = groups.setdefault(key, ([], [], []))
             g[0].append(_ptr(self.xl) + int(self.boff[bi]) * es)
-            g[1].append(_ptr(self.Adev[ta, tap]) + (sa.start * P.m[tap] + sap.start) * es)
+            g[1].append(_ptr(self.Adev[a][ta, tap]) + (sa.start * P.m[tap] + sap.start) * es)
             g[2].append(To)
         # T^T (mc mb x mo) = X^T (mc mb x mi) [ld mc mb] @ Asub^T (mi x mo) [col-major view of row-major Asub: ld m(S')]
         return [dict(m=k[0], n=k[1], k=k[2], lda=k[0], ldb=k[3], ldc=k[0], alpha=1.0, beta=0.0, ta=0, tb=0, A=v[0], B=v[1], C=v[2])

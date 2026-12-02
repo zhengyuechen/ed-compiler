@@ -255,6 +255,16 @@ void relayout(const double* src, double* dst, const int64_t* boff, const int32_t
         }
     }
 }
+/* y[rowmap ? rowmap[r] : r] = sum_j val[j] x[idx[j]] over the CSR rows r (point-group expansion and fold) */
+void csr_mv(int64_t nrow, const int64_t* indptr, const int64_t* idx, const double* val, const double* x, double* y,
+            const int64_t* rowmap) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t r = 0; r < nrow; r++) {
+        double s = 0.0;
+        for (int64_t j = indptr[r]; j < indptr[r + 1]; j++) s += val[j] * x[idx[j]];
+        y[rowmap ? rowmap[r] : r] = s;
+    }
+}
 int max_threads(void) { return omp_get_max_threads(); }
 void set_threads(int n) { omp_set_num_threads(n); }
 void fill0(double* x, int64_t n) {
@@ -288,6 +298,7 @@ def _bind(lib):
     lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int, I64, P, P, P]
     lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
     lib.fill0.argtypes = [P, I64]
+    lib.csr_mv.argtypes = [I64, P, P, P, P, P, P]
     lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
     lib.axpby.argtypes = [D, P, D, P, I64]
     lib.scal.argtypes = [D, P, I64]
@@ -474,13 +485,17 @@ class SU2CPU(G.SU2GPU):
     def _transposed_tables(self):
         """Copies A^T of every reduced matrix (row-major), and sorted base pointers to map an address into A to A^T."""
         if getattr(self, '_AT', None) is None:
-            keys = list(self.Adev)
-            self._AT = {kk: np.ascontiguousarray(self.Adev[kk].T) for kk in keys}
-            base = np.array([_p(self.Adev[kk]) for kk in keys], np.int64); o = np.argsort(base)
+            arrs = {}                                     # distinct reduced matrices of all parts (shared ones once)
+            for Ad in self.Adev:
+                for v in Ad.values():
+                    arrs.setdefault(_p(v), v)
+            keys = list(arrs)
+            self._AT = {kk: np.ascontiguousarray(arrs[kk].T) for kk in keys}
+            base = np.array(keys, np.int64); o = np.argsort(base)
             self._ATkeys = [keys[i] for i in o]; self._ATbase = base[o]
-            self._ATend = np.array([_p(self.Adev[kk]) + self.Adev[kk].nbytes for kk in self._ATkeys], np.int64)
-            self._ATrows = np.array([self.Adev[kk].shape[0] for kk in self._ATkeys], np.int64)
-            self._ATcols = np.array([self.Adev[kk].shape[1] for kk in self._ATkeys], np.int64)
+            self._ATend = np.array([kk + arrs[kk].nbytes for kk in self._ATkeys], np.int64)
+            self._ATrows = np.array([arrs[kk].shape[0] for kk in self._ATkeys], np.int64)
+            self._ATcols = np.array([arrs[kk].shape[1] for kk in self._ATkeys], np.int64)
             self._ATptr = np.array([_p(self._AT[kk]) for kk in self._ATkeys], np.int64)
         return self
 
@@ -702,7 +717,14 @@ class SU2CPU(G.SU2GPU):
     def _relayout(self, src, dst, pair, back):
         a, b = pair; c = 3 - a - b
         perm = (a, c, b)
-        _lib().relayout(_p(src), _p(dst), _p(self.boff), _p(self.bdims), _p(self.h_cblk), _p(self.h_cstart), len(self.h_cblk),
+        cb, cs = self.h_cblk, self.h_cstart
+        if not back and self.owned is not None:          # inputs: only the owned blocks are read by stage 1
+            if getattr(self, '_in_src', None) is not self.owned:      # rebuilt when owned is replaced
+                self._in_src = self.owned
+                keep = np.isin(self.h_cblk, np.array(sorted(self.owned), np.int32))
+                self._in_cblk, self._in_cstart = np.ascontiguousarray(self.h_cblk[keep]), np.ascontiguousarray(self.h_cstart[keep])
+            cb, cs = self._in_cblk, self._in_cstart
+        _lib().relayout(_p(src), _p(dst), _p(self.boff), _p(self.bdims), _p(cb), _p(cs), len(cb),
                         perm[0], perm[1], perm[2], int(back), self.chunk)
 
     def zero(self, x):
