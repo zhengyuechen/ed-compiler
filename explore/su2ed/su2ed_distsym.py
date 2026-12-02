@@ -63,9 +63,9 @@ class SU2DistSym:
         its own stage-1 GEMMs (no recomputation); the chunk output, T and the partial sums shrink by osplit, the chunk input
         by isplit (inputs are sent osplit times)."""
         t0 = time.time()
-        self.q0 = bool(os.environ.get('SU2ED_Q0')) if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces
+        self.q0 = os.environ.get('SU2ED_Q0', '0') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces (default off until the H100 check)
         # cost-chosen factor order; with output groups (osplit > 1) a b-first T' would be formed once per group, so off there
-        self.orient = (bool(os.environ.get('SU2ED_ORIENT')) if orient is None else orient) and int(osplit) == 1
+        self.orient = (os.environ.get('SU2ED_ORIENT', '0') != '0' if orient is None else orient) and int(osplit) == 1
         self.devices = list(devices); P = self.P = len(self.devices)
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
         AB = AB if AB is not None else AD.AdaptedBasis(E0, log=lambda *x: None)
@@ -258,7 +258,7 @@ class SU2DistSym:
             cd = self.cards[g]
             with cp.cuda.Device(cd['dev']):
                 ts = time.time()
-                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None)
+                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=())
                 eng.xl, eng.yl = cd['xl'], cd['yl']
                 calls, Tmax = {}, 0
                 for key in self._keys():
@@ -359,7 +359,7 @@ class SU2DistSym:
         for g in range(P):
             sz = self.card_sizes[g]                             # the same table the GPU allocation uses
             xl, yl, pk, pb, rv = (max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv'))
-            eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None)
+            eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=())
             eng.xl = eng.yl = np.zeros(1)
             Tmax, ngemm, ts = 0, 0, time.time()
             for c, k, kO, kI in self._keys():
@@ -608,7 +608,9 @@ def main():
     ref = x = None
     if check:                       # one-card fused product (su2ed_symfast on the GPU) of a random stored vector
         M1 = SF.SU2SymFast(A1, A2, K, St, irr, part=Pp, AB=AB, ops=ops, backend='gpu', log=lambda *x: None, q0=False)   # unmodified plan
-        x = np.random.default_rng(3).standard_normal(M1.n)
+        # a symmetric stored vector: off the symmetric subspace the q = 0 diagonal and the q = 0 GEMMs act differently
+        # (both are exact on it), so a raw random vector would not compare like with like
+        x = cp.asnumpy(M1.symmetric(cp.asarray(np.random.default_rng(3).standard_normal(M1.n))))
         ref = cp.asnumpy(M1.matvec(cp.asarray(x)))
         del M1; cp.get_default_memory_pool().free_all_blocks()
     for P in cards:

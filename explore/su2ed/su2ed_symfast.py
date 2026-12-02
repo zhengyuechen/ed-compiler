@@ -339,8 +339,8 @@ class SU2SymFast:
     def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print, backend='cpu', q0=None, orient=None):
         t0 = time.time()
         self.backend = backend
-        self.q0 = bool(os.environ.get('SU2ED_Q0')) if q0 is None else q0   # q = 0 as a per-orbit diagonal
-        self.orient = bool(os.environ.get('SU2ED_ORIENT')) if orient is None else orient   # cost-chosen factor order
+        self.q0 = os.environ.get('SU2ED_Q0', '1') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal (default on; SU2ED_Q0=0 off)
+        self.orient = os.environ.get('SU2ED_ORIENT', '0') != '0' if orient is None else orient   # cost-chosen factor order (off: slower on CPU and H100)
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part)
         P = E0.part
         self.AB = AB = AB if AB is not None else AD.AdaptedBasis(E0, log=log)

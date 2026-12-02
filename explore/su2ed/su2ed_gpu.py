@@ -82,7 +82,7 @@ class SU2GPU:
                  q0_diag=False, orient=False, pair_basis=None):
         t0 = time.time()
         if pair_basis is None:                                # pairs whose stage 2 runs in the pair-coupled basis
-            pair_basis = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB') else ()
+            pair_basis = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB', '0') != '0' else ()
         self.pair_basis = tuple(tuple(p_) for p_ in pair_basis)
         assert all(p_ in ((0, 2), (1, 2)) for p_ in self.pair_basis), 'pair (0, 1) is already coupled in the storage basis'
         self.q0_diag = q0_diag          # q = 0 terms as a diagonal (host.q0_diag) instead of GEMMs

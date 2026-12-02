@@ -309,15 +309,24 @@ def main():
     starts['random'] = (rnd / np.linalg.norm(rnd), None, 0)
     Ethr = (1e-4, 1e-6, 1e-8, 1e-10, 1e-12); Rthr = (1e-2, 1e-4, 1e-6, 1e-8, 1e-10)
     res = {}
-    if M.n <= 6000:                                     # small sectors: the lowest levels exactly, overlaps with them
+    # the lowest levels and their vectors (dense for small sectors, else eigsh), to measure the weight of every start in
+    # the whole ground space (the sector ground state can be degenerate: 21 sites, a doublet)
+    if M.n <= 6000:
         Hd = np.column_stack([M.matvec(np.ascontiguousarray(np.eye(M.n)[:, j])) for j in range(M.n)])
         assert np.abs(Hd - Hd.T).max() < 1e-10 * np.abs(Hd).max()
-        ed, Vd = np.linalg.eigh((Hd + Hd.T) / 2)
-        out['lowest_levels'] = [float(v) for v in ed[:6]]
-        for name, (c0, _, _) in starts.items():
-            cn = c0 / np.linalg.norm(c0)
-            out.setdefault('overlap2_lowest', {})[name] = [round(float((Vd[:, j] @ cn) ** 2), 6) for j in range(6)]
-        LOG(f'  lowest levels {out["lowest_levels"]}; overlaps^2 {out["overlap2_lowest"]}')
+        ed, Vd = np.linalg.eigh((Hd + Hd.T) / 2); ed, Vd = ed[:6], Vd[:, :6]
+    else:
+        import scipy.sparse.linalg as spl
+        op = spl.LinearOperator((M.n, M.n), matvec=lambda v: M.matvec(np.ascontiguousarray(v, dtype=np.float64)), dtype=float)
+        ed, Vd = spl.eigsh(op, k=6, which='SA', tol=1e-12, v0=np.random.default_rng(1).standard_normal(M.n), ncv=60)
+        o = np.argsort(ed); ed, Vd = ed[o], Vd[:, o]
+    gsp = np.flatnonzero(np.abs(ed - ed[0]) < 1e-8)
+    out['lowest_levels'] = [float(v) for v in ed]; out['ground_degeneracy'] = int(len(gsp))
+    for name, (c0, _, _) in starts.items():
+        cn = c0 / np.linalg.norm(c0)
+        out.setdefault('overlap2_lowest', {})[name] = [round(float((Vd[:, j] @ cn) ** 2), 6) for j in range(len(ed))]
+        out.setdefault('ground_space_weight', {})[name] = float(sum((Vd[:, j] @ cn) ** 2 for j in gsp))
+    LOG(f'  lowest levels {out["lowest_levels"]}; ground-space weights {out["ground_space_weight"]}')
     for name, (c0, e_start, cost) in starts.items():
         cn = c0 / np.linalg.norm(c0)
         rq = float(cn @ M.matvec(np.ascontiguousarray(cn)))

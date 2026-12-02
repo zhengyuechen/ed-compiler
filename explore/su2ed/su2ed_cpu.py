@@ -823,7 +823,7 @@ class SU2CPU(G.SU2GPU):
         return t1[key]
 
     multi_out = False                    # stage 2: one product B T per (A, B) group, added into each output (S >= 1)
-    rowt2 = bool(os.environ.get('SU2CPU_ROWT2'))   # fused stage 2: tall NN runs (b-first steps) in row tiles (A/B switch)
+    rowt2 = os.environ.get('SU2CPU_ROWT2', '0') != '0'   # fused stage 2: tall NN runs (b-first steps) in row tiles (A/B switch)
 
     def _multi_groups(self, t2):
         """Per task, groups of stage-2 GEMMs with the same A, B and shapes (they differ in C and alpha only)."""
