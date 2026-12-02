@@ -251,6 +251,14 @@ def _p(a):
 class SU2CPU(G.SU2GPU):
     xp = np
 
+    def __init__(self, *args, **kwargs):
+        # Load the C library and set OpenBLAS to one thread before the host builds its multiplet bases: those bases come
+        # from null_space / eigh, and a degenerate subspace's basis depends on the BLAS threading.  Without this the
+        # first engine of a process (built before the library) and later engines use different, equally valid bases,
+        # so products of one vector across engines differ (seen at 36d: relative difference 0.82, energies equal).
+        _lib()
+        super().__init__(*args, **kwargs)
+
     transpose_a = False                  # stage 2 as NN GEMMs on pre-transposed reduced matrices (contiguous, vectorisable)
 
     def _transposed_tables(self):
