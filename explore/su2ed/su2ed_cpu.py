@@ -144,6 +144,10 @@ void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const i
               (double*)C[i], &ldc[i]);
         }
 }
+/* optional busy-time accounting of fused(): seconds per OpenMP thread spent inside tasks */
+static double BUSY[1024]; static int BUSY_ON = 0;
+void busy_reset(int on) { BUSY_ON = on; for (int i = 0; i < 1024; i++) BUSY[i] = 0.0; }
+double busy_get(int i) { return BUSY[i]; }
 /* fused step: task t runs its stage-1 GEMMs (producing T blocks) and then the stage-2 GEMMs that consume them, in
    order; tasks write disjoint outputs (dependency analysis at plan time), so one thread per task and T stays in cache */
 void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
@@ -156,6 +160,7 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
+        double tb0 = BUSY_ON ? omp_get_wtime() : 0.0;
         for (int64_t i = o1[t]; i < o1[t + 1]; i++) {
             if (kid1[i] >= 0) { KT[kid1[i]](m1[i], n1[i], k1[i], al1[i], (const double*)A1[i], lda1[i], (const double*)B1[i], ldb1[i],
                                             be1[i], (double*)C1[i], ldc1[i]); continue; }
@@ -190,6 +195,7 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
             }
             i = e;
         }
+        if (BUSY_ON) BUSY[omp_get_thread_num() & 1023] += omp_get_wtime() - tb0;
     }
 }
 /* canonical block (m0, m1, m2), C order <-> layout block with axes (p0, p1, p2); back: dst += src (into canonical) */
@@ -247,6 +253,8 @@ def _bind(lib):
     lib.max_threads.restype = ctypes.c_int
     lib.set_threads.argtypes = [ctypes.c_int]
     lib.kcall.argtypes = [ctypes.c_int, I64, I64, I64, D, P, I64, P, I64, D, P, I64]
+    lib.busy_reset.argtypes = [ctypes.c_int]
+    lib.busy_get.argtypes = [ctypes.c_int]; lib.busy_get.restype = D
     return lib
 
 
