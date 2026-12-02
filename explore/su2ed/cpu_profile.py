@@ -28,7 +28,7 @@ for th in ths:
     else:
         d = float(np.abs(y - ref).max() / np.abs(ref).max())
     sel = mnk <= th
-    print(json.dumps(dict(cluster=[A1, A2], S=St, dim=int(E.dim), setup_s=round(setup, 1), small=th, product_s=round(best, 4),
+    print(json.dumps(dict(blas_threads=C._blas()[3], cluster=[A1, A2], S=St, dim=int(E.dim), setup_s=round(setup, 1), small=th, product_s=round(best, 4),
                           phases={kk: round(v, 4) for kk, v in ph.items()}, rel_diff_vs_first=d, gemms=int(len(mnk)),
                           share_gemms_small=float(sel.mean()), share_flops_small=float((2 * mnk[sel]).sum() / (2 * mnk).sum()),
                           gflop=float(2 * mnk.sum() / 1e9))), flush=True)

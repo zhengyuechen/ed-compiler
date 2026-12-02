@@ -22,16 +22,41 @@ _SRC = r'''
 #include <omp.h>
 typedef void (*dgemm_t)(const char*, const char*, const int64_t*, const int64_t*, const int64_t*, const double*,
                         const double*, const int64_t*, const double*, const int64_t*, const double*, double*, const int64_t*);
-/* column-major C = al op(A) op(B) + be C for small shapes, without a library call */
+/* column-major C = al op(A) op(B) + be C without a library call; the two forms the plan uses have contiguous inner loops:
+   ta=1 tb=0 (stage 2): C[i,j] = al sum_p A[p + i lda] B[p + j ldb] (+ be C), a dot product of two contiguous columns;
+   ta=0 tb=0 (stage 1): column j of C += (al B[p,j]) times column p of A, a contiguous axpy over i. */
 static void small_gemm(int ta, int tb, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda,
                        const double* B, int64_t ldb, double be, double* C, int64_t ldc) {
-    for (int64_t j = 0; j < n; j++)
-        for (int64_t i = 0; i < m; i++) {
-            double s = 0.0;
-            for (int64_t p = 0; p < k; p++)
-                s += (ta ? A[p + i * lda] : A[i + p * lda]) * (tb ? B[j + p * ldb] : B[p + j * ldb]);
-            C[i + j * ldc] = be == 0.0 ? al * s : al * s + be * C[i + j * ldc];
+    if (ta && !tb) {
+        for (int64_t j = 0; j < n; j++) {
+            const double* b = B + j * ldb; double* c = C + j * ldc;
+            for (int64_t i = 0; i < m; i++) {
+                const double* a = A + i * lda; double s = 0.0;
+                #pragma omp simd reduction(+:s)
+                for (int64_t p = 0; p < k; p++) s += a[p] * b[p];
+                c[i] = be == 0.0 ? al * s : al * s + be * c[i];
+            }
         }
+    } else if (!ta && !tb) {
+        for (int64_t j = 0; j < n; j++) {
+            double* c = C + j * ldc;
+            if (be == 0.0) { for (int64_t i = 0; i < m; i++) c[i] = 0.0; }
+            else if (be != 1.0) { for (int64_t i = 0; i < m; i++) c[i] *= be; }
+            for (int64_t p = 0; p < k; p++) {
+                const double t = al * B[p + j * ldb]; const double* a = A + p * lda;
+                #pragma omp simd
+                for (int64_t i = 0; i < m; i++) c[i] += t * a[i];
+            }
+        }
+    } else {
+        for (int64_t j = 0; j < n; j++)
+            for (int64_t i = 0; i < m; i++) {
+                double s = 0.0;
+                for (int64_t p = 0; p < k; p++)
+                    s += (ta ? A[p + i * lda] : A[i + p * lda]) * (tb ? B[j + p * ldb] : B[p + j * ldb]);
+                C[i + j * ldc] = be == 0.0 ? al * s : al * s + be * C[i + j * ldc];
+            }
+    }
 }
 /* one grouped call: GEMMs with disjoint outputs, run concurrently; m n k <= small: inline kernel, else the BLAS dgemm */
 void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn, const int64_t* k,
@@ -118,7 +143,8 @@ def _blas():
         for name in ('scipy_openblas_set_num_threads64_', 'scipy_openblas_set_num_threads_64_'):
             if hasattr(L, name):
                 getattr(L, name)(ctypes.c_int(1)); break
-        _BLAS = (fp, L, cands[0])
+        nth = L.scipy_openblas_get_num_threads64_() if hasattr(L, 'scipy_openblas_get_num_threads64_') else -1
+        _BLAS = (fp, L, cands[0], nth)
     return _BLAS
 
 
