@@ -486,14 +486,15 @@ if __name__ == '__main__':
     t0 = time.time()
     E = SU2CPU(A1, A2, K=K, Stot=St, log=lambda *x: None)
     setup = time.time() - t0
-    x = E.random(1); y = E.matvec(x)
+    x = E.random(1)
+    s = time.time(); y = E.matvec(x); first = time.time() - s     # includes the lazy plan steps (fused tasks)
     best = math.inf
-    for _ in range(3):
+    for _ in range(int(os.environ.get('SU2CPU_REPS', '3'))):
         s = time.time(); E.matvec(x, y); best = min(best, time.time() - s)
     del x, y
     e, it, tl, tmv = E.lanczos2(steps=int(mode[6:])) if mode.startswith('steps:') else E.lanczos2(maxit=int(mode))
     gemms = sum(c1['n'] + sum(c['n'] for c in c2) for _, c1, c2 in E.exe)
     print(json.dumps(dict(cluster=[A1, A2], S=St, K=K, dim=int(E.dim), threads=int(os.environ.get('OMP_NUM_THREADS', '0') or 0),
-                          blas=os.path.basename(_blas()[2]), setup_s=round(setup, 2), product_s=round(best, 4), gemms=int(gemms),
+                          blas=os.path.basename(_blas()[2]), setup_s=round(setup, 2), first_product_s=round(first, 2), product_s=round(best, 4), gemms=int(gemms),
                           energy=float(e), steps=it, lanczos_s=round(tl, 2), product_s_in_lanczos=round(tmv, 2),
                           max_rss_GB=round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6, 2))), flush=True)
