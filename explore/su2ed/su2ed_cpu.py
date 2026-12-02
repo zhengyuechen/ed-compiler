@@ -645,7 +645,7 @@ class SU2CPU(G.SU2GPU):
 
     tile_bytes = 262144                  # fused stage 2: output tiles of about this size take all their contributions in turn (0: off)
 
-    rows_bytes = 1048576                 # fused tasks: stage-1 rows and the stage-2 columns they feed in tiles of about this size (0: off)
+    rows_bytes = 0                       # fused tasks: stage-1 rows and the stage-2 columns they feed in tiles of about this size (0: off); measured 0.96x on 42b, 0.93x on 36d S=1 (jobs 4818748, 4818552), so off
 
     def _row_tile_info(self, t1, t2):
         """Per task: whether row tiles apply (all GEMMs NN; every T block mo columns, rows mc mb_tau with ld = rows; every
