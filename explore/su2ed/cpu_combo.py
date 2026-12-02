@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CPU back end: product time for the four combinations of transpose_a (stage 2 as NN on transposed reduced matrices,
+"""CPU back end: product time for transpose_a (two plans) x stage-2 mode (colours, by_output, fused) (stage 2 as NN on transposed reduced matrices,
 set before the plan) and by_output (stage 2 grouped by output block), one engine per transpose_a setting.
 
     python explore/su2ed/cpu_combo.py A1x A1y A2x A2y S [reps]
@@ -17,8 +17,9 @@ for ta in (False, True):
     if x is None:
         x = E.random(1)
     y = np.empty(E.dim)
-    for bo in (False, True):
-        E.by_output = bo
+    for mode in ('colours', 'by_output', 'fused'):
+        E.by_output, E.fused_steps = mode == 'by_output', mode == 'fused'
+        bo = mode
         E.matvec(x, y)
         best, ph = np.inf, None
         for _ in range(reps):
@@ -30,6 +31,6 @@ for ta in (False, True):
         else:
             d = float(np.abs(y - ref).max() / np.abs(ref).max())
         print(json.dumps(dict(cluster=[A1, A2], S=St, dim=int(E.dim), threads=int(os.environ.get('OMP_NUM_THREADS', 0) or 0),
-                              transpose_a=ta, by_output=bo, setup_s=round(setup, 1), product_s=round(best, 4),
+                              transpose_a=ta, mode=bo, fuse_stats=(getattr(E, 'fuse_stats', None) or [None])[:3] if bo == 'fused' else None, setup_s=round(setup, 1), product_s=round(best, 4),
                               phases={k: round(v, 4) for k, v in ph.items()}, rel_diff=d)), flush=True)
     del E

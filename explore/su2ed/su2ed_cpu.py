@@ -125,6 +125,34 @@ void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const i
               (double*)C[i], &ldc[i]);
         }
 }
+/* fused step: task t runs its stage-1 GEMMs (producing T blocks) and then the stage-2 GEMMs that consume them, in
+   order; tasks write disjoint outputs (dependency analysis at plan time), so one thread per task and T stays in cache */
+void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
+           const int8_t* ta1, const int8_t* tb1, const int64_t* m1, const int64_t* n1, const int64_t* k1, const int64_t* lda1,
+           const int64_t* ldb1, const int64_t* ldc1, const double* al1, const double* be1, const int64_t* A1, const int64_t* B1,
+           const int64_t* C1,
+           const int8_t* ta2, const int8_t* tb2, const int64_t* m2, const int64_t* n2, const int64_t* k2, const int64_t* lda2,
+           const int64_t* ldb2, const int64_t* ldc2, const double* al2, const double* be2, const int64_t* A2, const int64_t* B2,
+           const int64_t* C2, void* fp, int64_t small, int variant) {
+    dgemm_t f = (dgemm_t)fp;
+    #pragma omp parallel for schedule(dynamic, 1)
+    for (int64_t t = 0; t < ntask; t++) {
+        for (int64_t i = o1[t]; i < o1[t + 1]; i++) {
+            if (m1[i] * n1[i] * k1[i] <= small) { small_gemm(variant, ta1[i], tb1[i], m1[i], n1[i], k1[i], al1[i], (const double*)A1[i],
+                                                             lda1[i], (const double*)B1[i], ldb1[i], be1[i], (double*)C1[i], ldc1[i]); continue; }
+            char a = ta1[i] ? 'T' : 'N', b = tb1[i] ? 'T' : 'N';
+            f(&a, &b, &m1[i], &n1[i], &k1[i], &al1[i], (const double*)A1[i], &lda1[i], (const double*)B1[i], &ldb1[i], &be1[i],
+              (double*)C1[i], &ldc1[i]);
+        }
+        for (int64_t i = o2[t]; i < o2[t + 1]; i++) {
+            if (m2[i] * n2[i] * k2[i] <= small) { small_gemm(variant, ta2[i], tb2[i], m2[i], n2[i], k2[i], al2[i], (const double*)A2[i],
+                                                             lda2[i], (const double*)B2[i], ldb2[i], be2[i], (double*)C2[i], ldc2[i]); continue; }
+            char a = ta2[i] ? 'T' : 'N', b = tb2[i] ? 'T' : 'N';
+            f(&a, &b, &m2[i], &n2[i], &k2[i], &al2[i], (const double*)A2[i], &lda2[i], (const double*)B2[i], &ldb2[i], &be2[i],
+              (double*)C2[i], &ldc2[i]);
+        }
+    }
+}
 /* canonical block (m0, m1, m2), C order <-> layout block with axes (p0, p1, p2); back: dst += src (into canonical) */
 void relayout(const double* src, double* dst, const int64_t* boff, const int32_t* dims, const int32_t* cblk,
               const int64_t* cstart, int64_t nchunk, int p0, int p1, int p2, int back, int64_t chunk) {
@@ -172,6 +200,7 @@ def _lib():
         P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
         lib.gemms.argtypes = [I64] + [P] * 13 + [P, I64, ctypes.c_int]
         lib.gemms_by_output.argtypes = [I64, P] + [P] * 13 + [P, I64, ctypes.c_int]
+        lib.fused.argtypes = [I64, P, P] + [P] * 13 + [P] * 13 + [P, I64, ctypes.c_int]
         lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
         lib.fill0.argtypes = [P, I64]
         lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
@@ -275,6 +304,57 @@ class SU2CPU(G.SU2GPU):
             cat['seg'] = np.r_[starts, len(Cs)].astype(np.int64); cat['nseg'] = len(starts); cat['n'] = len(Cs)
             self.exe2.append((pair, c1, cat))
 
+    fused_steps = False                  # each step as tasks of (stage-1 GEMMs, the stage-2 GEMMs that use their T), see _fuse
+
+    def _fuse(self):
+        """Per step: tasks = connected components of 'T block -> output block' (a stage-2 GEMM reads one T block and writes
+        one output block); each task holds the stage-1 GEMMs that write its T blocks and its stage-2 GEMMs (sorted by
+        output).  Different tasks write disjoint outputs and disjoint T blocks.  Tasks sorted by flops, largest first."""
+        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')
+        self.exe3 = []; self.fuse_stats = []
+        for pair, c1, c2 in self.exe:
+            if not c2:
+                self.exe3.append((pair, c1, None)); continue
+            s2 = {k_: np.concatenate([c[k_] for c in c2]) for k_ in keys}
+            r0 = c1['C']; r1 = r0 + c1['m'] * c1['nn'] * 8         # T region of every stage-1 GEMM (ldc = m)
+            o = np.argsort(r0); rs, re_ = r0[o], r1[o]
+            j = np.searchsorted(rs, s2['B'], side='right') - 1
+            assert np.all((j >= 0) & (s2['B'] < re_[j])), 'a stage-2 GEMM reads outside every T block'
+            reg = o[j]                                            # stage-1 GEMM (T block) read by each stage-2 GEMM
+            outs, out_id = np.unique(s2['C'], return_inverse=True)
+            n1, no = len(r0), len(outs)
+            parent = np.arange(n1 + no)
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]; x = parent[x]
+                return x
+            for a_, b_ in zip(reg, n1 + out_id):
+                ra, rb = find(a_), find(b_)
+                if ra != rb:
+                    parent[ra] = rb
+            root = np.array([find(i) for i in range(n1 + no)])
+            comp1 = root[:n1]; comp2 = root[n1 + out_id]
+            labs, cid = np.unique(np.concatenate([comp1, comp2]), return_inverse=True)
+            c1id, c2id = cid[:n1], cid[n1:]
+            fl1 = np.bincount(c1id, weights=2.0 * c1['m'] * c1['nn'] * c1['k'], minlength=len(labs))
+            fl2 = np.bincount(c2id, weights=2.0 * s2['m'] * s2['nn'] * s2['k'], minlength=len(labs))
+            rank = np.empty(len(labs), np.int64); rank[np.argsort(-(fl1 + fl2), kind='stable')] = np.arange(len(labs))
+            p1 = np.argsort(rank[c1id], kind='stable')
+            p2 = np.lexsort((s2['C'], rank[c2id]))
+            t1 = {k_: np.ascontiguousarray(c1[k_][p1]) for k_ in keys}
+            t2 = {k_: np.ascontiguousarray(s2[k_][p2]) for k_ in keys}
+            t1['off'] = np.r_[0, np.cumsum(np.bincount(rank[c1id], minlength=len(labs)))].astype(np.int64)
+            t2['off'] = np.r_[0, np.cumsum(np.bincount(rank[c2id], minlength=len(labs)))].astype(np.int64)
+            t1['ntask'] = len(labs)
+            self.exe3.append((pair, t1, t2))
+            tb = np.bincount(rank[c1id], weights=8.0 * c1['m'] * c1['nn'], minlength=len(labs))
+            self.fuse_stats.append((len(labs), float(tb.max()), float(np.median(tb))))
+
+    def _run_fused(self, t1, t2):
+        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')
+        _lib().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
+                     _blas()[0], int(self.small), int(self.variant))
+
     def _run_by_output(self, c):
         if c['nseg']:
             _lib().gemms_by_output(c['nseg'], _p(c['seg']), *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al',
@@ -307,9 +387,12 @@ class SU2CPU(G.SU2GPU):
             self.zero(y)
         lap('fill', t)
         cur = None
+        if self.fused_steps and not hasattr(self, 'exe3'):
+            self._fuse()
         if self.by_output and not hasattr(self, 'exe2'):
             self._merge_stage2()
-        for pair, c1, c2 in (self.exe2 if self.by_output else self.exe):
+        steps = self.exe3 if self.fused_steps else (self.exe2 if self.by_output else self.exe)
+        for pair, c1, c2 in steps:
             if pair != cur:
                 t = clock()
                 if cur is not None:
@@ -319,6 +402,14 @@ class SU2CPU(G.SU2GPU):
                 self.zero(self.yl)
                 lap('fill', t)
                 cur = pair
+            if self.fused_steps:
+                t = clock()
+                if c2 is None:
+                    self._run(c1)
+                else:
+                    self._run_fused(c1, c2)
+                lap('fused', t)
+                continue
             t = clock(); self._run(c1); lap('stage1', t)
             t = clock()
             if self.by_output:
