@@ -9,6 +9,8 @@ too (no NumPy temporaries).
 """
 import ctypes, glob, json, math, os, re, resource, sys, time
 import numpy as np
+import scipy.sparse as _sp
+from scipy.sparse.csgraph import connected_components as _cc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -347,16 +349,9 @@ class SU2CPU(G.SU2GPU):
             reg = o[j]                                            # stage-1 GEMM (T block) read by each stage-2 GEMM
             outs, out_id = np.unique(s2['C'], return_inverse=True)
             n1, no = len(r0), len(outs)
-            parent = np.arange(n1 + no)
-            def find(x):
-                while parent[x] != x:
-                    parent[x] = parent[parent[x]]; x = parent[x]
-                return x
-            for a_, b_ in zip(reg, n1 + out_id):
-                ra, rb = find(a_), find(b_)
-                if ra != rb:
-                    parent[ra] = rb
-            root = np.array([find(i) for i in range(n1 + no)])
+            # connected components of the bipartite graph (T block, output block), vectorised (scipy)
+            g = _sp.coo_matrix((np.ones(len(reg), np.int8), (reg, n1 + out_id)), shape=(n1 + no, n1 + no))
+            root = _cc(g, directed=False)[1]
             comp1 = root[:n1]; comp2 = root[n1 + out_id]
             labs, cid = np.unique(np.concatenate([comp1, comp2]), return_inverse=True)
             c1id, c2id = cid[:n1], cid[n1:]
