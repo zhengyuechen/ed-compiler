@@ -61,7 +61,8 @@ Three-spin probe $S^z_A(1/4-\mathbf S_B\cdot\mathbf S_C)$ (cross-cell triple) ab
 
 The su2ed plan on one 64-core CPU node, executed by generated C/OpenMP (fused steps, plan-specialised GEMM kernels,
 output tiles): 36d S=0 0.547 s per product (first version 5.14 s); ground state 156 s against XDiag 0.6 on the same node
-173 s at its fastest setting (space group, sublattice coding, stored matrix: 0.975 s per step, 108 GB); one CPU node ≈
+173 s at its fastest setting (space group, sublattice coding, stored matrix: 0.975 s per step, 108 GB), and on that
+same block our S_z engine (stored table) 39 s in 13.5 GB; one CPU node ≈
 one A100 on 36d, 2.5× slower on 42b:
 [results/2026-12-02_su2ed-cpu-backend/README.md](results/2026-12-02_su2ed-cpu-backend/README.md).
 

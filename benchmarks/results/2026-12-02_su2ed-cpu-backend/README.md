@@ -44,11 +44,19 @@ modes incl. 8-column tiles, worst 9.0e-16).  Coverage 97 / 99.5 / 100 % gives 0.
 | su2ed CPU, 36d S=0 Gamma, dim 39,815,544, current builder | 0.548 s | 156 s (set-up 3.8 s, 265 steps 151.8 s) | 3.5 GB | -15.781555118985207 | 4819264 |
 | su2ed CPU, same, before the plan-builder change | 0.555 s | 177 s (set-up 13.5 s, 279 steps 159.6 s) | 3.48 GB | -15.78155511898697 | 4816056 |
 | su2ed CPU, first version | 5.14 s | 1463 s (278 steps 1448.9 s) | 3.32 GB | -15.781555118987491 | 4814396 |
+| S_z engine (edc_sub), same block as XDiag (36d S_z=0, space group A1, no spin flip, dim 63,044,766), stored table (12.8 GB) | 0.236 s | 39 s (set-up 4.5 s, 145 steps 34.2 s) | 13.5 GB | -15.781555118974525 | 4819357 |
+| S_z engine, same block, on the fly | 2.33 s | 339 s (set-up 0.7 s, 145 steps 338 s) | 1.5 GB | -15.781555118974525 | 4819357 |
 | XDiag 0.6, 36d S_z=0, full space group (144), dim 63,044,766, backend auto, on the fly | 3.70 s | 877 s (set-up 348 s, 143 iterations 529 s) | 38.2 GB | -15.781555118964535 | 4814703 |
 | same, backend 3sublattice, on the fly | 7.98 s | 1145 s (set-up 3.9 s, 143 iterations 1141 s) | 4.8 GB | -15.781555118964535 | 4819014 |
 | same, backend auto, stored CSR matrix (6.87e9 nonzeros) | 0.979 s | 502 s (set-up 348 s, matrix 14 s, 143 iterations 140 s) | 141.5 GB | -15.781555118964574 | 4819015 |
 | same, backend 3sublattice, stored CSR matrix | 0.975 s | 173 s (set-up 3.8 s, matrix 29.9 s, 143 iterations 139.4 s) | 108.1 GB | -15.781555118964574 | 4819192 |
 | XDiag 0.6, 36d S_z=0, translations (12), dim 756,273,594, backend auto, on the fly | 18.4 s | 5048 s (set-up 79 s, 270 iterations 4969 s) | 59.0 GB | -15.781555118909354 | 4814703 |
+
+**Same block, same node (the cleanest comparison of implementations).**  On XDiag's own block the S_z engine with its
+stored table takes 39 s against XDiag's fastest setting 173 s (4.4x; per step 0.236 vs 0.975 s, 4.1x) in 13.5 vs 108 GB;
+on the fly 339 s against 877 s (auto) / 1145 s (sublattice) in 1.5 GB against 38 / 4.8 GB.  At 36d the S_z engine with
+the space group is faster than su2ed without it (39 vs 156 s); su2ed's case is the larger systems, where S_z vectors no
+longer fit.
 
 Against XDiag's fastest single-node setting (sublattice coding and a stored CSR matrix), su2ed's step is 1.8x faster in
 31x less memory, and the ground state takes about the same time (156 vs 173 s).  The step counts differ for a physical
