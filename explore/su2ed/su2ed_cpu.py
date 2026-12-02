@@ -91,13 +91,27 @@ static void small_gemm(int variant, int ta, int tb, int64_t m, int64_t n, int64_
     if (variant == 1) gemm_tn_simd(m, n, k, al, A, lda, B, ldb, be, C, ldc);
     else gemm_tn_block4(m, n, k, al, A, lda, B, ldb, be, C, ldc);
 }
+typedef void (*kfun_t)(int64_t, int64_t, int64_t, double, const double*, int64_t, const double*, int64_t, double, double*, int64_t);
+/*KERNELS*/
+static void k_none(int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B, int64_t ldb,
+                   double be, double* C, int64_t ldc) { (void)m; (void)n; (void)k; (void)al; (void)A; (void)lda; (void)B; (void)ldb; (void)be; (void)C; (void)ldc; }
+static const kfun_t KT_DEFAULT[] = {k_none};
+#ifndef KT
+#define KT KT_DEFAULT
+#endif
+/*END KERNELS*/
+/* call kernel id of the table (tests) */
+void kcall(int id, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B, int64_t ldb, double be,
+           double* C, int64_t ldc) { KT[id](m, n, k, al, A, lda, B, ldb, be, C, ldc); }
 /* one grouped call: GEMMs with disjoint outputs, run concurrently; m n k <= small: inline kernel, else the BLAS dgemm */
 void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn, const int64_t* k,
            const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al, const double* be,
-           const int64_t* A, const int64_t* B, const int64_t* C, void* fp, int64_t small, int variant) {
+           const int64_t* A, const int64_t* B, const int64_t* C, const int32_t* kid, void* fp, int64_t small, int variant) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int64_t i = 0; i < n; i++) {
+        if (kid[i] >= 0) { KT[kid[i]](m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
+                                      (double*)C[i], ldc[i]); continue; }
         if (m[i] * nn[i] * k[i] <= small) {
             small_gemm(variant, ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
                        (double*)C[i], ldc[i]);
@@ -112,11 +126,14 @@ void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, cons
    so the block stays in cache between contributions and no colour barriers are needed */
 void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn,
                      const int64_t* k, const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al,
-                     const double* be, const int64_t* A, const int64_t* B, const int64_t* C, void* fp, int64_t small, int variant) {
+                     const double* be, const int64_t* A, const int64_t* B, const int64_t* C, const int32_t* kid, void* fp, int64_t small,
+                     int variant) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 4)
     for (int64_t s = 0; s < nseg; s++)
         for (int64_t i = seg[s]; i < seg[s + 1]; i++) {
+            if (kid[i] >= 0) { KT[kid[i]](m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
+                                          (double*)C[i], ldc[i]); continue; }
             if (m[i] * nn[i] * k[i] <= small) {
                 small_gemm(variant, ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i],
                            ldb[i], be[i], (double*)C[i], ldc[i]);
@@ -132,14 +149,16 @@ void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const i
 void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
            const int8_t* ta1, const int8_t* tb1, const int64_t* m1, const int64_t* n1, const int64_t* k1, const int64_t* lda1,
            const int64_t* ldb1, const int64_t* ldc1, const double* al1, const double* be1, const int64_t* A1, const int64_t* B1,
-           const int64_t* C1,
+           const int64_t* C1, const int32_t* kid1,
            const int8_t* ta2, const int8_t* tb2, const int64_t* m2, const int64_t* n2, const int64_t* k2, const int64_t* lda2,
            const int64_t* ldb2, const int64_t* ldc2, const double* al2, const double* be2, const int64_t* A2, const int64_t* B2,
-           const int64_t* C2, void* fp, int64_t small, int variant) {
+           const int64_t* C2, const int32_t* kid2, void* fp, int64_t small, int variant) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
         for (int64_t i = o1[t]; i < o1[t + 1]; i++) {
+            if (kid1[i] >= 0) { KT[kid1[i]](m1[i], n1[i], k1[i], al1[i], (const double*)A1[i], lda1[i], (const double*)B1[i], ldb1[i],
+                                            be1[i], (double*)C1[i], ldc1[i]); continue; }
             if (m1[i] * n1[i] * k1[i] <= small) { small_gemm(variant, ta1[i], tb1[i], m1[i], n1[i], k1[i], al1[i], (const double*)A1[i],
                                                              lda1[i], (const double*)B1[i], ldb1[i], be1[i], (double*)C1[i], ldc1[i]); continue; }
             char a = ta1[i] ? 'T' : 'N', b = tb1[i] ? 'T' : 'N';
@@ -147,6 +166,8 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
               (double*)C1[i], &ldc1[i]);
         }
         for (int64_t i = o2[t]; i < o2[t + 1]; i++) {
+            if (kid2[i] >= 0) { KT[kid2[i]](m2[i], n2[i], k2[i], al2[i], (const double*)A2[i], lda2[i], (const double*)B2[i], ldb2[i],
+                                            be2[i], (double*)C2[i], ldc2[i]); continue; }
             if (m2[i] * n2[i] * k2[i] <= small) { small_gemm(variant, ta2[i], tb2[i], m2[i], n2[i], k2[i], al2[i], (const double*)A2[i],
                                                              lda2[i], (const double*)B2[i], ldb2[i], be2[i], (double*)C2[i], ldc2[i]); continue; }
             char a = ta2[i] ? 'T' : 'N', b = tb2[i] ? 'T' : 'N';
@@ -197,21 +218,27 @@ _LIB = None
 _BLAS = None
 
 
+def _bind(lib):
+    P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
+    lib.gemms.argtypes = [I64] + [P] * 14 + [P, I64, ctypes.c_int]
+    lib.gemms_by_output.argtypes = [I64, P] + [P] * 14 + [P, I64, ctypes.c_int]
+    lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int]
+    lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
+    lib.fill0.argtypes = [P, I64]
+    lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
+    lib.axpby.argtypes = [D, P, D, P, I64]
+    lib.scal.argtypes = [D, P, I64]
+    lib.max_threads.restype = ctypes.c_int
+    lib.set_threads.argtypes = [ctypes.c_int]
+    lib.kcall.argtypes = [ctypes.c_int, I64, I64, I64, D, P, I64, P, I64, D, P, I64]
+    return lib
+
+
 def _lib():
     global _LIB
     if _LIB is None:
         lib, _, _ = edc.compile_source(_SRC, tag='su2cpu')
-        P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
-        lib.gemms.argtypes = [I64] + [P] * 13 + [P, I64, ctypes.c_int]
-        lib.gemms_by_output.argtypes = [I64, P] + [P] * 13 + [P, I64, ctypes.c_int]
-        lib.fused.argtypes = [I64, P, P] + [P] * 13 + [P] * 13 + [P, I64, ctypes.c_int]
-        lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
-        lib.fill0.argtypes = [P, I64]
-        lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
-        lib.axpby.argtypes = [D, P, D, P, I64]
-        lib.scal.argtypes = [D, P, I64]
-        lib.max_threads.restype = ctypes.c_int
-        lib.set_threads.argtypes = [ctypes.c_int]
+        _bind(lib)
         # OpenBLAS is called from every OpenMP thread at once; more threads than its build's MAX_THREADS can crash it
         # (seen with 128 threads on the 2 x 32-core Ice Lake nodes: segfault).  Cap the OpenMP threads at that number.
         cap = _blas()[4]
@@ -219,6 +246,21 @@ def _lib():
             lib.set_threads(cap)
         _LIB = lib
     return _LIB
+
+
+_KLIBS = {}
+
+
+def _klib(gen):
+    """The library with generated shape-specialised kernels gen (C source defining them and KT), compiled once per source."""
+    if not gen:
+        return _lib()
+    if gen not in _KLIBS:
+        _lib()
+        src = _SRC.replace('/*KERNELS*/', gen)
+        lib, _, _ = edc.compile_source(src, tag='su2cpuk')
+        _KLIBS[gen] = _bind(lib)
+    return _KLIBS[gen]
 
 
 def _blas():
@@ -248,6 +290,86 @@ def _blas():
 
 def _p(a):
     return a.ctypes.data
+
+
+def _gen_kernels(classes):
+    """C source of shape-specialised NN kernels (column-major, C = al A B + be C) and their table KT.
+    (2, M, K): m = M, k = K constant, n at run time; A (M x K) packed with alpha into registers-sized arrays, columns of
+               C four at a time, M split into 8-wide vectors plus a scalar remainder.
+    (1, N, K): n = N, k = K constant, m at run time; B (K x N) packed with alpha, rows of C in blocks of 8 with N vector
+               accumulators, scalar remainder rows.
+    GCC vector extensions (8 doubles), unaligned loads through an aligned(8) type, so the source builds on AVX2 too."""
+    out = ['typedef double v8 __attribute__((vector_size(64)));',
+           'typedef double v8u __attribute__((vector_size(64), aligned(8), may_alias));']
+    names = []
+    for fam, a, b in classes:
+        if fam == 2:
+            M, K = a, b; Q, R = M // 8, M % 8; JB = 4 if Q <= 3 else 2 if Q <= 6 else 1
+            nm = f's2_{M}_{K}'; names.append(nm)
+            L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
+                 '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
+                 '    (void)m; (void)k;']
+            if Q: L.append(f'    v8 av[{K}][{Q}];')
+            if R: L.append(f'    double ar[{K}][{R}];')
+            L.append(f'    for (int p = 0; p < {K}; p++) {{')
+            if Q: L.append(f'        for (int q = 0; q < {Q}; q++) av[p][q] = *(const v8u*)(A + p * lda + 8 * q) * al;')
+            if R: L.append(f'        for (int r = 0; r < {R}; r++) ar[p][r] = A[p * lda + {8 * Q} + r] * al;')
+            L.append('    }')
+            L.append('    int64_t j_ = 0;')
+            for jb in (JB, 1) if JB > 1 else (1,):
+                L.append(f'    for (; j_ + {jb} <= n; j_ += {jb}) {{' if jb == JB else '    for (; j_ < n; j_++) {')
+                if Q: L.append(f'        v8 acc[{jb}][{Q}];')
+                if R: L.append(f'        double accr[{jb}][{R}];')
+                L.append(f'        _Pragma("GCC unroll 8") for (int t = 0; t < {jb}; t++) {{')
+                if Q: L.append(f'            _Pragma("GCC unroll 8") for (int q = 0; q < {Q}; q++) acc[t][q] = (v8){{0}};')
+                if R: L.append(f'            _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) accr[t][r] = 0.0;')
+                L.append('        }')
+                L.append(f'        for (int p = 0; p < {K}; p++) {{')
+                L.append(f'            _Pragma("GCC unroll 8") for (int t = 0; t < {jb}; t++) {{')
+                L.append('                const double x = B[p + (j_ + t) * ldb];')
+                if Q: L.append(f'                _Pragma("GCC unroll 8") for (int q = 0; q < {Q}; q++) acc[t][q] += av[p][q] * x;')
+                if R: L.append(f'                _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) accr[t][r] += ar[p][r] * x;')
+                L.append('            }')
+                L.append('        }')
+                L.append(f'        _Pragma("GCC unroll 8") for (int t = 0; t < {jb}; t++) {{')
+                L.append('            double* c = C + (j_ + t) * ldc;')
+                if Q: L.append(f'            _Pragma("GCC unroll 8") for (int q = 0; q < {Q}; q++) {{ v8u* cq = (v8u*)(c + 8 * q); '
+                               'if (be == 0.0) *cq = acc[t][q]; else if (be == 1.0) *cq += acc[t][q]; else *cq = acc[t][q] + *cq * be; }')
+                if R: L.append(f'            _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) c[{8 * Q} + r] = be == 0.0 ? accr[t][r] : '
+                               f'accr[t][r] + be * c[{8 * Q} + r];')
+                L.append('        }')
+                L.append('    }')
+            L.append('}')
+        else:
+            N, K = a, b
+            nm = f's1_{N}_{K}'; names.append(nm)
+            L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
+                 '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
+                 '    (void)n; (void)k;',
+                 f'    double bp[{K}][{N}];',
+                 f'    for (int p = 0; p < {K}; p++) for (int j = 0; j < {N}; j++) bp[p][j] = B[p + j * ldb] * al;',
+                 '    int64_t i = 0;',
+                 '    for (; i + 8 <= m; i += 8) {',
+                 f'        v8 acc[{N}];',
+                 f'        _Pragma("GCC unroll 32") for (int j = 0; j < {N}; j++) acc[j] = (v8){{0}};',
+                 f'        for (int p = 0; p < {K}; p++) {{',
+                 '            const v8 a = *(const v8u*)(A + i + p * lda);',
+                 f'            _Pragma("GCC unroll 32") for (int j = 0; j < {N}; j++) acc[j] += a * bp[p][j];',
+                 '        }',
+                 f'        _Pragma("GCC unroll 32") for (int j = 0; j < {N}; j++) {{ v8u* cj = (v8u*)(C + i + j * ldc); '
+                 'if (be == 0.0) *cj = acc[j]; else if (be == 1.0) *cj += acc[j]; else *cj = acc[j] + *cj * be; }',
+                 '    }',
+                 '    for (; i < m; i++)',
+                 f'        for (int j = 0; j < {N}; j++) {{',
+                 '            double s = 0.0;',
+                 f'            for (int p = 0; p < {K}; p++) s += A[i + p * lda] * bp[p][j];',
+                 '            C[i + j * ldc] = be == 0.0 ? s : s + be * C[i + j * ldc];',
+                 '        }',
+                 '}']
+        out += L
+    out.append('static const kfun_t KT_GEN[] = {' + ', '.join(names) + '};')
+    out.append('#define KT KT_GEN')
+    return '\n'.join(out) + '\n'
 
 
 class SU2CPU(G.SU2GPU):
@@ -301,11 +423,12 @@ class SU2CPU(G.SU2GPU):
         c = dict(n=int(sum(cnt)), ta=rep('ta', np.int8), tb=rep('tb', np.int8), m=rep('m', np.int64), nn=rep('n', np.int64),
                  k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
                  al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
+        c['kid'] = np.full(c['n'], -1, np.int32)          # shape-specialised kernel of each GEMM (-1: inline loops or BLAS)
         if self.transpose_a and c['n']:
             c = self._to_nn(c)
         if self.sort_gemms and c['n']:
             o = np.argsort(-(c['m'] * c['nn'] * c['k']), kind='stable')
-            for key in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C'):
+            for key in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid'):
                 c[key] = np.ascontiguousarray(c[key][o])
         return c
 
@@ -317,7 +440,7 @@ class SU2CPU(G.SU2GPU):
 
     def _merge_stage2(self):
         """Per step, all stage-2 colours as one list sorted by output pointer, with segment starts (output-centric run)."""
-        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')
+        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')
         self.exe2 = []
         for pair, c1, c2 in self.exe:
             if not c2:
@@ -336,7 +459,7 @@ class SU2CPU(G.SU2GPU):
         """Per step: tasks = connected components of 'T block -> output block' (a stage-2 GEMM reads one T block and writes
         one output block); each task holds the stage-1 GEMMs that write its T blocks and its stage-2 GEMMs (sorted by
         output).  Different tasks write disjoint outputs and disjoint T blocks.  Tasks sorted by flops, largest first."""
-        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')
+        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')
         self.exe3 = []; self.fuse_stats = []
         for pair, c1, c2 in self.exe:
             if not c2:
@@ -369,19 +492,69 @@ class SU2CPU(G.SU2GPU):
             tb = np.bincount(rank[c1id], weights=8.0 * c1['m'] * c1['nn'], minlength=len(labs))
             self.fuse_stats.append((len(labs), float(tb.max()), float(np.median(tb))))
 
+    specialize = True                    # generate shape-specialised kernels for the plan's most frequent small dimensions
+    spec_cover = 0.97                    # ... until they cover this share of the specialisable flops
+    spec_max = 160                       # ... at most this many kernels
+    spec_mk = 48                         # family 2: m, k constant and <= this (n at run time)
+    spec_nk = 28                         # family 1: n <= this and k <= spec_mk constant (m at run time); 28 + 2 of 32 zmm registers
+
+    def _L(self):
+        return _klib(getattr(self, '_kgen', ''))
+
+    def _specialize(self):
+        """Pick the (m, k) and (n, k) classes with most flops among the plan's NN GEMMs, generate one kernel per class
+        with those dimensions as compile-time constants (family 2: C(:, j) for every column j from an A of m x k held in
+        registers; family 1: rows of C in blocks of 8 with n accumulators in registers), compile them into this engine's
+        library and set each GEMM's kernel id."""
+        cs = [c1 for _, c1, _ in self.exe] + [c for _, _, c2 in self.exe for c in c2]
+        cs = [c for c in cs if c['n']]
+        if not cs:
+            self._kgen = ''; self.spec_stats = {}; return
+        m, n, k = (np.concatenate([c[x] for c in cs]) for x in ('m', 'nn', 'k'))
+        nn_ = np.concatenate([(c['ta'] == 0) & (c['tb'] == 0) for c in cs])
+        fl = 2.0 * m * n * k
+        f2 = nn_ & (m <= self.spec_mk) & (k <= self.spec_mk)
+        f1 = nn_ & ~f2 & (n <= self.spec_nk) & (k <= self.spec_mk)
+        cand = {}
+        for fam, sel, d1 in ((2, f2, m), (1, f1, n)):
+            if sel.any():
+                key = d1[sel] * 4096 + k[sel]
+                u, inv = np.unique(key, return_inverse=True)
+                w = np.bincount(inv, weights=fl[sel])
+                for kk, ww in zip(u, w):
+                    cand[(fam, int(kk) // 4096, int(kk) % 4096)] = float(ww)
+        order = sorted(cand, key=lambda c_: -cand[c_])
+        tot = sum(cand.values()); chosen, acc = [], 0.0
+        for c_ in order:
+            if len(chosen) >= self.spec_max or acc >= self.spec_cover * tot:
+                break
+            chosen.append(c_); acc += cand[c_]
+        ids = {c_: i for i, c_ in enumerate(chosen)}
+        for c in cs:
+            sel_nn = (c['ta'] == 0) & (c['tb'] == 0)
+            is2 = sel_nn & (c['m'] <= self.spec_mk) & (c['k'] <= self.spec_mk)
+            is1 = sel_nn & ~is2 & (c['nn'] <= self.spec_nk) & (c['k'] <= self.spec_mk)
+            kid = np.full(c['n'], -1, np.int32)
+            for i in np.flatnonzero(is2 | is1):
+                key = (2, int(c['m'][i]), int(c['k'][i])) if is2[i] else (1, int(c['nn'][i]), int(c['k'][i]))
+                kid[i] = ids.get(key, -1)
+            c['kid'] = kid
+        self._kgen = _gen_kernels(chosen) if chosen else ''
+        self.spec_stats = dict(kernels=len(chosen), flop_share=float(acc / fl.sum()), specialisable_share=float(tot / fl.sum()))
+
     def _run_fused(self, t1, t2):
-        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')
-        _lib().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
+        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')
+        self._L().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
                      _blas()[0], int(self.small), int(self.variant))
 
     def _run_by_output(self, c):
         if c['nseg']:
-            _lib().gemms_by_output(c['nseg'], _p(c['seg']), *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al',
-                                   'be', 'A', 'B', 'C')], _blas()[0], int(self.small), int(self.variant))
+            self._L().gemms_by_output(c['nseg'], _p(c['seg']), *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al',
+                                   'be', 'A', 'B', 'C', 'kid')], _blas()[0], int(self.small), int(self.variant))
 
     def _run(self, c):
         if c['n']:
-            _lib().gemms(c['n'], *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')],
+            self._L().gemms(c['n'], *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')],
                          _blas()[0], int(self.small), int(self.variant))
 
     def _relayout(self, src, dst, pair, back):
@@ -406,6 +579,8 @@ class SU2CPU(G.SU2GPU):
             self.zero(y)
         lap('fill', t)
         cur = None
+        if self.specialize and not hasattr(self, '_kgen'):
+            self._specialize()
         if self.fused_steps and not hasattr(self, 'exe3'):
             self._fuse()
         if self.by_output and not hasattr(self, 'exe2'):
