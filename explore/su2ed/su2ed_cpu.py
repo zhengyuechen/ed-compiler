@@ -7,7 +7,7 @@ too (no NumPy temporaries).
 
     python explore/su2ed/su2ed_cpu.py A1x A1y A2x A2y S [K|-] [maxit|steps:N]   ground state (two-vector Lanczos), one JSON line
 """
-import ctypes, glob, json, math, os, resource, sys, time
+import ctypes, glob, json, math, os, re, resource, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -169,6 +169,8 @@ void relayout(const double* src, double* dst, const int64_t* boff, const int32_t
         }
     }
 }
+int max_threads(void) { return omp_get_max_threads(); }
+void set_threads(int n) { omp_set_num_threads(n); }
 void fill0(double* x, int64_t n) {
     #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < n; i++) x[i] = 0.0;
@@ -206,6 +208,13 @@ def _lib():
         lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
         lib.axpby.argtypes = [D, P, D, P, I64]
         lib.scal.argtypes = [D, P, I64]
+        lib.max_threads.restype = ctypes.c_int
+        lib.set_threads.argtypes = [ctypes.c_int]
+        # OpenBLAS is called from every OpenMP thread at once; more threads than its build's MAX_THREADS can crash it
+        # (seen with 128 threads on the 2 x 32-core Ice Lake nodes: segfault).  Cap the OpenMP threads at that number.
+        cap = _blas()[4]
+        if cap > 0 and lib.max_threads() > cap:
+            lib.set_threads(cap)
         _LIB = lib
     return _LIB
 
@@ -224,7 +233,14 @@ def _blas():
             if hasattr(L, name):
                 getattr(L, name)(ctypes.c_int(1)); break
         nth = L.scipy_openblas_get_num_threads64_() if hasattr(L, 'scipy_openblas_get_num_threads64_') else -1
-        _BLAS = (fp, L, cands[0], nth)
+        cap = -1                                  # MAX_THREADS of the OpenBLAS build (from its configuration string)
+        for name in ('scipy_openblas_get_config64_', 'scipy_openblas_get_config_64_', 'openblas_get_config64_'):
+            if hasattr(L, name):
+                f = getattr(L, name); f.restype = ctypes.c_char_p
+                m_ = re.search(r'MAX_THREADS=(\d+)', (f() or b'').decode(errors='replace'))
+                cap = int(m_.group(1)) if m_ else -1
+                break
+        _BLAS = (fp, L, cands[0], nth, cap)
     return _BLAS
 
 
