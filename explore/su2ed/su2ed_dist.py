@@ -242,7 +242,8 @@ class SU2Dist:
         tot = 0.0
         for g, cd in enumerate(self.cards):
             with cp.cuda.Device(cd['dev']):
-                tot += float(cp.dot(a[g][:self.home_n[g]], b[g][:self.home_n[g]]))
+                # cuBLAS ddot: cp.dot of two 1-D arrays allocates a temporary of the whole piece (seen in mem_trace.py)
+                tot += float(cp.cublas.dot(a[g][:self.home_n[g]], b[g][:self.home_n[g]]))
         return tot
 
     # ------------------------------------------------------------------ product
