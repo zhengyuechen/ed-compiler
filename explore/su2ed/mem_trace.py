@@ -27,5 +27,6 @@ b = np.sqrt(M.dot(u, u)); rec('dot(u,u)')
 M._axpby(0.0, v, 1.0 / b, u); rec('axpby(0, v, 1/b, u)')
 M.matvec(v, u, accumulate=True); rec('matvec again')
 x = cp.dot(v[0], u[0]); rec('cp.dot full arrays (old dot)')
-print('dot agree', float(x), float(cp.cublas.dot(v[0], u[0])))
+from cupy import cublas
+print('dot agree', float(x), float(cublas.dot(v[0], u[0])))
 print(json.dumps(dict(cupy=cp.__version__, trace=out)))
