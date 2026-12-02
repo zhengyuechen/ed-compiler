@@ -30,7 +30,9 @@ CACHE = os.environ.get('EDC_CACHE', os.path.join(os.path.expanduser('~'), '.cach
 if sys.platform == 'darwin':
     # one shared OpenMP runtime for every generated library in this process
     _OMP = ctypes.CDLL(OMP_DYLIB, mode=ctypes.RTLD_GLOBAL)
-    CC = ['clang', '-O3', '-mcpu=native', '-ffp-contract=fast', '-Xpreprocessor', '-fopenmp', f'-I{OMP_INC}',
+    # fast-honor-pragmas: contract everywhere except where the source says '#pragma clang fp contract(off)' (with plain
+    # 'fast' clang ignores that pragma, and arm64 then fuses y -= a*x in the DMRG vector kernels: tests/test_dmrg_vectors)
+    CC = ['clang', '-O3', '-mcpu=native', '-ffp-contract=fast-honor-pragmas', '-Xpreprocessor', '-fopenmp', f'-I{OMP_INC}',
           '-shared', '-fPIC', '-undefined', 'dynamic_lookup']
 else:
     CC = [os.environ.get('EDC_CC', 'gcc'), '-O3', '-march=native', '-ffp-contract=fast', '-fopenmp', '-shared', '-fPIC']
