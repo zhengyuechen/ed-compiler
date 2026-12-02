@@ -22,51 +22,82 @@ _SRC = r'''
 #include <omp.h>
 typedef void (*dgemm_t)(const char*, const char*, const int64_t*, const int64_t*, const int64_t*, const double*,
                         const double*, const int64_t*, const double*, const int64_t*, const double*, double*, const int64_t*);
-/* column-major C = al op(A) op(B) + be C without a library call; the two forms the plan uses have contiguous inner loops:
-   ta=1 tb=0 (stage 2): C[i,j] = al sum_p A[p + i lda] B[p + j ldb] (+ be C), a dot product of two contiguous columns;
-   ta=0 tb=0 (stage 1): column j of C += (al B[p,j]) times column p of A, a contiguous axpy over i. */
-static void small_gemm(int ta, int tb, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda,
+/* column-major C = al op(A) op(B) + be C without a library call.  variant 0: plain triple loop (any ta, tb);
+   1: the plan's two forms with OpenMP simd inner loops (ta=1 tb=0: dot of contiguous columns; ta=0 tb=0: axpy);
+   2: ta=1 tb=0 with four output columns at a time (one load of A feeds four scalar FMA chains), ta=0 tb=0 as in 1. */
+static void gemm_plain(int ta, int tb, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda,
                        const double* B, int64_t ldb, double be, double* C, int64_t ldc) {
-    if (ta && !tb) {
-        for (int64_t j = 0; j < n; j++) {
-            const double* b = B + j * ldb; double* c = C + j * ldc;
-            for (int64_t i = 0; i < m; i++) {
-                const double* a = A + i * lda; double s = 0.0;
-                #pragma omp simd reduction(+:s)
-                for (int64_t p = 0; p < k; p++) s += a[p] * b[p];
-                c[i] = be == 0.0 ? al * s : al * s + be * c[i];
-            }
+    for (int64_t j = 0; j < n; j++)
+        for (int64_t i = 0; i < m; i++) {
+            double s = 0.0;
+            for (int64_t p = 0; p < k; p++)
+                s += (ta ? A[p + i * lda] : A[i + p * lda]) * (tb ? B[j + p * ldb] : B[p + j * ldb]);
+            C[i + j * ldc] = be == 0.0 ? al * s : al * s + be * C[i + j * ldc];
         }
-    } else if (!ta && !tb) {
-        for (int64_t j = 0; j < n; j++) {
-            double* c = C + j * ldc;
-            if (be == 0.0) { for (int64_t i = 0; i < m; i++) c[i] = 0.0; }
-            else if (be != 1.0) { for (int64_t i = 0; i < m; i++) c[i] *= be; }
-            for (int64_t p = 0; p < k; p++) {
-                const double t = al * B[p + j * ldb]; const double* a = A + p * lda;
-                #pragma omp simd
-                for (int64_t i = 0; i < m; i++) c[i] += t * a[i];
-            }
+}
+static void gemm_nn_axpy(int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B,
+                         int64_t ldb, double be, double* C, int64_t ldc) {
+    for (int64_t j = 0; j < n; j++) {
+        double* c = C + j * ldc;
+        if (be == 0.0) { for (int64_t i = 0; i < m; i++) c[i] = 0.0; }
+        else if (be != 1.0) { for (int64_t i = 0; i < m; i++) c[i] *= be; }
+        for (int64_t p = 0; p < k; p++) {
+            const double t = al * B[p + j * ldb]; const double* a = A + p * lda;
+            #pragma omp simd
+            for (int64_t i = 0; i < m; i++) c[i] += t * a[i];
         }
-    } else {
-        for (int64_t j = 0; j < n; j++)
-            for (int64_t i = 0; i < m; i++) {
-                double s = 0.0;
-                for (int64_t p = 0; p < k; p++)
-                    s += (ta ? A[p + i * lda] : A[i + p * lda]) * (tb ? B[j + p * ldb] : B[p + j * ldb]);
-                C[i + j * ldc] = be == 0.0 ? al * s : al * s + be * C[i + j * ldc];
-            }
     }
+}
+static void gemm_tn_simd(int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B,
+                         int64_t ldb, double be, double* C, int64_t ldc) {
+    for (int64_t j = 0; j < n; j++) {
+        const double* b = B + j * ldb; double* c = C + j * ldc;
+        for (int64_t i = 0; i < m; i++) {
+            const double* a = A + i * lda; double s = 0.0;
+            #pragma omp simd reduction(+:s)
+            for (int64_t p = 0; p < k; p++) s += a[p] * b[p];
+            c[i] = be == 0.0 ? al * s : al * s + be * c[i];
+        }
+    }
+}
+static void gemm_tn_block4(int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda, const double* B,
+                           int64_t ldb, double be, double* C, int64_t ldc) {
+    int64_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        const double *b0 = B + j * ldb, *b1 = b0 + ldb, *b2 = b1 + ldb, *b3 = b2 + ldb;
+        double *c0 = C + j * ldc, *c1 = c0 + ldc, *c2 = c1 + ldc, *c3 = c2 + ldc;
+        for (int64_t i = 0; i < m; i++) {
+            const double* a = A + i * lda; double s0 = 0.0, s1 = 0.0, s2 = 0.0, s3 = 0.0;
+            for (int64_t p = 0; p < k; p++) { double ap = a[p]; s0 += ap * b0[p]; s1 += ap * b1[p]; s2 += ap * b2[p]; s3 += ap * b3[p]; }
+            if (be == 0.0) { c0[i] = al * s0; c1[i] = al * s1; c2[i] = al * s2; c3[i] = al * s3; }
+            else { c0[i] = al * s0 + be * c0[i]; c1[i] = al * s1 + be * c1[i]; c2[i] = al * s2 + be * c2[i]; c3[i] = al * s3 + be * c3[i]; }
+        }
+    }
+    for (; j < n; j++) {
+        const double* b = B + j * ldb; double* c = C + j * ldc;
+        for (int64_t i = 0; i < m; i++) {
+            const double* a = A + i * lda; double s = 0.0;
+            for (int64_t p = 0; p < k; p++) s += a[p] * b[p];
+            c[i] = be == 0.0 ? al * s : al * s + be * c[i];
+        }
+    }
+}
+static void small_gemm(int variant, int ta, int tb, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda,
+                       const double* B, int64_t ldb, double be, double* C, int64_t ldc) {
+    if (variant == 0 || (ta && tb) || (!ta && tb)) { gemm_plain(ta, tb, m, n, k, al, A, lda, B, ldb, be, C, ldc); return; }
+    if (!ta) { gemm_nn_axpy(m, n, k, al, A, lda, B, ldb, be, C, ldc); return; }
+    if (variant == 1) gemm_tn_simd(m, n, k, al, A, lda, B, ldb, be, C, ldc);
+    else gemm_tn_block4(m, n, k, al, A, lda, B, ldb, be, C, ldc);
 }
 /* one grouped call: GEMMs with disjoint outputs, run concurrently; m n k <= small: inline kernel, else the BLAS dgemm */
 void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn, const int64_t* k,
            const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al, const double* be,
-           const int64_t* A, const int64_t* B, const int64_t* C, void* fp, int64_t small) {
+           const int64_t* A, const int64_t* B, const int64_t* C, void* fp, int64_t small, int variant) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int64_t i = 0; i < n; i++) {
         if (m[i] * nn[i] * k[i] <= small) {
-            small_gemm(ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
+            small_gemm(variant, ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
                        (double*)C[i], ldc[i]);
             continue;
         }
@@ -120,7 +151,7 @@ def _lib():
     if _LIB is None:
         lib, _, _ = edc.compile_source(_SRC, tag='su2cpu')
         P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
-        lib.gemms.argtypes = [I64] + [P] * 13 + [P, I64]
+        lib.gemms.argtypes = [I64] + [P] * 13 + [P, I64, ctypes.c_int]
         lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
         lib.fill0.argtypes = [P, I64]
         lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
@@ -164,11 +195,12 @@ class SU2CPU(G.SU2GPU):
                     al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
 
     small = 0                            # GEMMs with m n k <= small use the inline kernel instead of the BLAS call
+    variant = 0                          # inline kernel variant (see the C source)
 
     def _run(self, c):
         if c['n']:
             _lib().gemms(c['n'], *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')],
-                         _blas()[0], int(self.small))
+                         _blas()[0], int(self.small), int(self.variant))
 
     def _relayout(self, src, dst, pair, back):
         a, b = pair; c = 3 - a - b
