@@ -33,33 +33,57 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
               const int32_t* dsig, const int64_t* dtab, const int64_t* dsrc, const int64_t* dR, const double* dchi,
               const int32_t* pinv, const double* psgn, const double* Rpool, int n12max,
               const double* z, double* v, int accumulate, int l0, int l1, int l2) {
-    /* z blocks stored with their axes in the order (l0, l1, l2) (identity: canonical; (a, c, b): pair layout) */
-    #pragma omp parallel for schedule(dynamic, 1)
-    for (int64_t t = 0; t < ntask; t++) {
-        int64_t o = t_orb[t];
-        int64_t m0 = odims[3 * o], m1 = odims[3 * o + 1], m2 = odims[3 * o + 2], ne = m0 * m1 * m2;
-        int64_t n12 = on12[o];
-        double acc[8];
-        for (int64_t e = t_lo[t]; e < t_hi[t]; e++) {
-            int64_t ip[3]; ip[2] = e % m2; ip[1] = (e / m2) % m1; ip[0] = e / (m1 * m2);
-            for (int64_t j = 0; j < n12; j++) acc[j] = 0.0;
-            for (int64_t d = optr[o]; d < optr[o + 1]; d++) {
-                /* source axis a holds output axis sig[a]: index pinv(ip[sig[a]]), dims of the source block mb[a] = m[sig[a]] */
-                const int32_t* sg = dsig + 3 * d; const int64_t* tb = dtab + 3 * d;
-                int64_t mb[3] = {odims[3 * o + sg[0]], odims[3 * o + sg[1]], odims[3 * o + sg[2]]};
-                int64_t ii[3] = {pinv[tb[0] + ip[sg[0]]], pinv[tb[1] + ip[sg[1]]], pinv[tb[2] + ip[sg[2]]]};
-                double s = dchi[d] * psgn[tb[0] + ip[sg[0]]] * psgn[tb[1] + ip[sg[1]]] * psgn[tb[2] + ip[sg[2]]];
-                int64_t flat = (ii[l0] * mb[l1] + ii[l1]) * mb[l2] + ii[l2];
-                const double* R = Rpool + dR[d];
-                for (int64_t j = 0; j < n12; j++) {
-                    double zj = s * z[dsrc[d * n12max + j] + flat];
-                    for (int64_t jp = 0; jp < n12; jp++) acc[jp] += R[jp * n12 + j] * zj;
-                }
-            }
+    /* z blocks stored with their axes in the order (l0, l1, l2) (identity: canonical; (a, c, b): pair layout).
+       Row by row along the last output axis: per descriptor the two fixed source indices, the sign of the fixed part and
+       the stride of the moving source axis are computed once per row. */
+    const int lay[3] = {l0, l1, l2};
+    #pragma omp parallel
+    {
+        double accbuf[8 * 512];
+        #pragma omp for schedule(dynamic, 1)
+        for (int64_t t = 0; t < ntask; t++) {
+            int64_t o = t_orb[t];
+            int64_t m0 = odims[3 * o], m1 = odims[3 * o + 1], m2 = odims[3 * o + 2], ne = m0 * m1 * m2;
+            int64_t n12 = on12[o];
             double sc = oscale[o];
-            for (int64_t jp = 0; jp < n12; jp++) {
-                double* dst = v + ovoff[o] + jp * ne + e;
-                if (accumulate) *dst += sc * acc[jp]; else *dst = sc * acc[jp];
+            int64_t e0 = t_lo[t];
+            while (e0 < t_hi[t]) {
+                int64_t ip0 = e0 / (m1 * m2), ip1 = (e0 / m2) % m1, ip2s = e0 % m2;
+                int64_t n = m2 - ip2s; if (e0 + n > t_hi[t]) n = t_hi[t] - e0; if (n > 512) n = 512;
+                int64_t ipf[3] = {ip0, ip1, 0};
+                for (int64_t i = 0; i < n12 * n; i++) accbuf[i] = 0.0;
+                for (int64_t d = optr[o]; d < optr[o + 1]; d++) {
+                    const int32_t* sg = dsig + 3 * d; const int64_t* tb = dtab + 3 * d;
+                    int64_t mb[3] = {odims[3 * o + sg[0]], odims[3 * o + sg[1]], odims[3 * o + sg[2]]};
+                    int a2 = (sg[0] == 2) ? 0 : ((sg[1] == 2) ? 1 : 2);
+                    int64_t ii[3]; double s = dchi[d];
+                    for (int a = 0; a < 3; a++) {
+                        if (a == a2) { ii[a] = 0; continue; }
+                        ii[a] = pinv[tb[a] + ipf[sg[a]]]; s *= psgn[tb[a] + ipf[sg[a]]];
+                    }
+                    int64_t base = (ii[lay[0]] * mb[lay[1]] + ii[lay[1]]) * mb[lay[2]] + ii[lay[2]];
+                    int64_t stride = (lay[2] == a2) ? 1 : ((lay[1] == a2) ? mb[lay[2]] : mb[lay[1]] * mb[lay[2]]);
+                    const int32_t* pv = pinv + tb[a2] + ip2s; const double* ps = psgn + tb[a2] + ip2s;
+                    const double* R = Rpool + dR[d];
+                    for (int64_t j = 0; j < n12; j++) {
+                        const double* zb = z + dsrc[d * n12max + j] + base;
+                        if (n12 == 1) {
+                            double* acc = accbuf; double f = s * R[0];
+                            for (int64_t i = 0; i < n; i++) acc[i] += f * ps[i] * zb[pv[i] * stride];
+                        } else {
+                            for (int64_t i = 0; i < n; i++) {
+                                double zj = s * ps[i] * zb[pv[i] * stride];
+                                for (int64_t jp = 0; jp < n12; jp++) accbuf[jp * n + i] += R[jp * n12 + j] * zj;
+                            }
+                        }
+                    }
+                }
+                for (int64_t jp = 0; jp < n12; jp++) {
+                    double* dst = v + ovoff[o] + jp * ne + e0; const double* acc = accbuf + jp * n;
+                    if (accumulate) { for (int64_t i = 0; i < n; i++) dst[i] += sc * acc[i]; }
+                    else { for (int64_t i = 0; i < n; i++) dst[i] = sc * acc[i]; }
+                }
+                e0 += n;
             }
         }
     }

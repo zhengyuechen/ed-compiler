@@ -45,11 +45,22 @@ def _real(M, tol, what):
     return np.ascontiguousarray(M.real)
 
 
-def _polar(M):
-    """Orthonormal columns spanning range(M) (full column rank), fixed by M alone."""
-    U, s, Vh = np.linalg.svd(M, full_matrices=False)
-    assert s.min() > 1e-6 * s.max(), 'probe nearly orthogonal to a character space'
-    return U @ Vh
+def _canon_space(Pr, r, rng):
+    """Orthonormal basis of the range of the symmetric projector Pr (rank r), fixed by Pr alone: the eigenvectors of
+    Pr G Pr for a seeded random symmetric G (distinct eigenvalues), each with its largest component positive.  (A polar
+    factor of Pr R with an m x r random R was used first: at 48 sites one such r x r frame was nearly singular.)"""
+    m = Pr.shape[0]
+    Gm = rng.standard_normal((m, m)); Gm = Gm + Gm.T
+    lam, U = np.linalg.eigh(Pr @ Gm @ Pr)
+    # the range of Pr: the r eigenvectors with the largest |Pr u| (the others have Pr u = 0, eigenvalue 0)
+    w = np.linalg.norm(Pr @ U, axis=0)
+    idx = np.sort(np.argsort(w)[::-1][:r])
+    B = U[:, idx]
+    assert np.abs(Pr @ B - B).max() < 1e-9, 'character space basis'
+    gaps = np.diff(np.sort(lam[idx])) if r > 1 else np.array([1.0])
+    assert gaps.min() > 1e-9 * max(1.0, np.abs(lam).max()), 'degenerate canonical eigenvalues'
+    j = np.argmax(np.abs(B), axis=0)
+    return B * np.sign(B[j, np.arange(r)])
 
 
 class AdaptedBasis:
@@ -100,8 +111,7 @@ class AdaptedBasis:
                     r = int(round(np.trace(Pr)))
                     if r == 0:
                         continue
-                    R = rng.standard_normal((m, r))
-                    cols.append(_polar(Pr @ R)); colpat += [pat] * r
+                    cols.append(_canon_space(Pr, r, rng)); colpat += [pat] * r
                 W0 = np.hstack(cols)
                 assert W0.shape == (m, m) and np.abs(W0.T @ W0 - np.eye(m)).max() < tol, 'character spaces do not fill'
                 self.chars[a0, k0, t] = colpat

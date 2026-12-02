@@ -7,7 +7,7 @@ import numpy as np
 import su2ed_proto as S, su2ed_pg as PGm, su2ed_adapt as AD
 
 CL = {'12': ((2, 0), (0, 2)), '18b': ((2, -2), (-2, -1)), '24': ((1, 2), (-3, 2)), '36d': ((2, 2), (-2, 4)),
-      '42b': None}
+      '42b': ((2, 3), (-4, 1)), '48': ((4, 0), (0, 4))}
 names = sys.argv[1].split(',') if len(sys.argv) > 1 else ['12', '18b', '24', '36d']
 dense_for = {'12': (0, 1, 2), '18b': (0, 1)}
 for name in names:
