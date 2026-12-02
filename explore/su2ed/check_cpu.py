@@ -2,7 +2,10 @@
 """CPU back end (su2ed_cpu) against the host prototype (su2ed_proto) for S = 0..3 on kagome 12 (Gamma and K=1) and S = 0, 1
 on 24: relative max-norm difference of one product; asserts 1e-12."""
 import numpy as np
+import os
 import su2ed_cpu as C, su2ed_proto as S
+if os.environ.get('SU2CPU_SMALL'):
+    C.SU2CPU.small = int(os.environ['SU2CPU_SMALL'])
 worst = 0.0
 for A1, A2, Ss in (((2, 0), (0, 2), (0, 1, 2, 3)), ((1, 2), (-3, 2), (0, 1))):
     for St in Ss:
