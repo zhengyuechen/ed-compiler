@@ -375,8 +375,9 @@ def main():
         rec['flop_per_product'] = sum(flop); rec['flop_per_card'] = flop
         rec['tflops_total'] = sum(flop) / best / 1e12; rec['tflops_per_card_in_gemm'] = max(flop) / gem / 1e12
         rec['phases'] = {f'{k[0]}{k[1]}': round(v, 4) for k, v in tm.items()}
-        e, it, tl, tmv = M.lanczos()
-        rec.update(energy=float(e), steps=it, lanczos_seconds=tl, product_seconds_in_lanczos=tmv)
+        if 'nolanczos' not in sys.argv[7:]:
+            e, it, tl, tmv = M.lanczos()
+            rec.update(energy=float(e), steps=it, lanczos_seconds=tl, product_seconds_in_lanczos=tmv)
         print(json.dumps(rec), flush=True)
         del M, xs, ys
         for g in range(P):

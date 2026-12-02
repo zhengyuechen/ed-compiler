@@ -40,6 +40,13 @@ extern "C" __global__ void relayout(const T* __restrict__ src, T* __restrict__ d
 '''
 
 
+def _split_by(inv, n):
+    """Index arrays of the entries of each group 0..n-1 (inv: group of every entry), in entry order: one stable sort
+    instead of one scan of all entries per group."""
+    o = np.argsort(inv, kind='stable')
+    return np.split(o, np.cumsum(np.bincount(inv, minlength=n))[:-1])
+
+
 class SU2GPU:
     def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast', alloc=True):
         t0 = time.time()
@@ -167,8 +174,8 @@ class SU2GPU:
         for pair, s1g, s2all in self.calls:
             g1 = []
             for g in s1g:
-                g['C'] = cp.asarray(np.array(g['C'], np.int64) * es + Tp)
-                g['A'] = cp.asarray(np.array(g['A'], np.int64)); g['B'] = cp.asarray(np.array(g['B'], np.int64))
+                g['C'] = np.asarray(g['C'], np.int64) * es + Tp
+                g['A'] = np.asarray(g['A'], np.int64); g['B'] = np.asarray(g['B'], np.int64)
                 g1.append(g); nmm[0] += len(g['A'])
             c2 = []
             for s2 in s2all:                    # one grouped call per colour
@@ -176,8 +183,8 @@ class SU2GPU:
                 for key, v in s2.items():
                     mbo, n, kk, ldb, al = key
                     g2.append(dict(m=mbo, n=n, k=kk, lda=ldb, ldb=kk, ldc=mbo, alpha=al, beta=1.0, ta=1, tb=0,
-                                   A=cp.asarray(np.array(v[0], np.int64)), B=cp.asarray(np.array(v[1], np.int64) * es + Tp),
-                                   C=cp.asarray(np.array(v[2], np.int64))))
+                                   A=np.asarray(v[0], np.int64), B=np.asarray(v[1], np.int64) * es + Tp,
+                                   C=np.asarray(v[2], np.int64)))
                     nmm[1] += len(v[0])
                 if g2:
                     c2.append(gg.prepare(g2, gg.CUDA_R_64F))
@@ -244,8 +251,7 @@ class SU2GPU:
                     A1 = xl + self.boff[bl] * es
                     B1 = Ap + (kst[ia, ka] * mS[iai] + kst[iai, kap]) * es
                     s1g = []
-                    for gi, kk in enumerate(u1):
-                        ix = np.nonzero(inv1 == gi)[0]
+                    for gi, (kk, ix) in enumerate(zip(u1, _split_by(inv1, len(u1)))):
                         s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[0]), ldb=int(kk[3]), ldc=int(kk[0]), alpha=1.0, beta=0.0,
                                         ta=0, tb=0, A=A1[ix], B=B1[ix], C=Toff[ix]))
                     # stage 2: every dSb and every intermediate spin of the output
@@ -305,14 +311,13 @@ class SU2GPU:
                     col_s = np.arange(len(so)) - grp_start
                     col = np.empty(len(o), np.int64); col[o[so]] = col_s
                     s2all = []
-                    for cc in range(int(col.max()) + 1):
-                        m = col == cc
+                    ncol = int(col.max()) + 1
+                    for m in _split_by(col, ncol):                # entries of each colour, in entry order
                         k2 = np.stack([cat['mbo'][m], cat['n'][m], cat['kk'][m], cat['ld'][m], cat['alpha'][m]], 1)
                         u2, inv2 = np.unique(k2, axis=0, return_inverse=True); inv2 = inv2.ravel()
                         Am, Bm, Cm = cat['A'][m], cat['B'][m], cat['C'][m]
                         d = {}
-                        for gi, kk in enumerate(u2):
-                            ix = np.nonzero(inv2 == gi)[0]
+                        for kk, ix in zip(u2, _split_by(inv2, len(u2))):
                             d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
                         s2all.append(d)
                     self.calls.append((pair, s1g, s2all))

@@ -27,9 +27,12 @@ def prepare(groups, dtype=CUDA_C_64F, compute=CUBLAS_COMPUTE_64F):
     I = lambda key: (ctypes.c_int * G)(*[int(g[key]) for g in groups])
     npdt = {CUDA_C_64F: np.complex128, CUDA_R_64F: np.float64, CUDA_C_32F: np.complex64, CUDA_R_32F: np.float32}[dtype]
     al = np.array([g['alpha'] for g in groups], npdt); be = np.array([g['beta'] for g in groups], npdt)
-    asdev = lambda v: v if isinstance(v, cp.ndarray) else cp.asarray(np.asarray(v, np.int64))
-    PA = cp.concatenate([asdev(g['A']) for g in groups]); PB = cp.concatenate([asdev(g['B']) for g in groups])
-    PC = cp.concatenate([asdev(g['C']) for g in groups])
+    def cat(key):                       # host arrays: concatenated on the host, one upload per call
+        vs = [g[key] for g in groups]
+        if all(isinstance(v, cp.ndarray) for v in vs):
+            return cp.concatenate(vs)
+        return cp.asarray(np.concatenate([cp.asnumpy(v) if isinstance(v, cp.ndarray) else np.asarray(v, np.int64) for v in vs]))
+    PA, PB, PC = cat('A'), cat('B'), cat('C')
     return dict(G=G, ta=I('ta'), tb=I('tb'), m=I('m'), n=I('n'), k=I('k'), lda=I('lda'), ldb=I('ldb'), ldc=I('ldc'),
                 size=(ctypes.c_int * G)(*[len(g['A']) for g in groups]), al=al, be=be, PA=PA, PB=PB, PC=PC, dtype=dtype, compute=compute,
                 count=int(sum(len(g['A']) for g in groups)))
