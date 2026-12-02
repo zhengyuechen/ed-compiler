@@ -259,7 +259,7 @@ class SU2CPU(G.SU2GPU):
         _lib()
         super().__init__(*args, **kwargs)
 
-    transpose_a = False                  # stage 2 as NN GEMMs on pre-transposed reduced matrices (contiguous, vectorisable)
+    transpose_a = True                   # stage 2 as NN GEMMs on pre-transposed reduced matrices (contiguous, vectorisable); 36d S=0 fused 0.94 -> 0.77 s (job 4815372)
 
     def _transposed_tables(self):
         """Copies A^T of every reduced matrix (row-major), and sorted base pointers to map an address into A to A^T."""
@@ -328,7 +328,7 @@ class SU2CPU(G.SU2GPU):
             cat['seg'] = np.r_[starts, len(Cs)].astype(np.int64); cat['nseg'] = len(starts); cat['n'] = len(Cs)
             self.exe2.append((pair, c1, cat))
 
-    fused_steps = False                  # each step as tasks of (stage-1 GEMMs, the stage-2 GEMMs that use their T), see _fuse
+    fused_steps = True                   # each step as tasks of (stage-1 GEMMs, the stage-2 GEMMs that use their T), see _fuse; 36d S=0 1.29 -> 0.94 s, S=1 4.93 -> 3.63 s
 
     def _fuse(self):
         """Per step: tasks = connected components of 'T block -> output block' (a stage-2 GEMM reads one T block and writes
