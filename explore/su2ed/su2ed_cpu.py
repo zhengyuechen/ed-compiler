@@ -22,13 +22,29 @@ _SRC = r'''
 #include <omp.h>
 typedef void (*dgemm_t)(const char*, const char*, const int64_t*, const int64_t*, const int64_t*, const double*,
                         const double*, const int64_t*, const double*, const int64_t*, const double*, double*, const int64_t*);
-/* one grouped call: GEMMs with disjoint outputs, run concurrently */
+/* column-major C = al op(A) op(B) + be C for small shapes, without a library call */
+static void small_gemm(int ta, int tb, int64_t m, int64_t n, int64_t k, double al, const double* A, int64_t lda,
+                       const double* B, int64_t ldb, double be, double* C, int64_t ldc) {
+    for (int64_t j = 0; j < n; j++)
+        for (int64_t i = 0; i < m; i++) {
+            double s = 0.0;
+            for (int64_t p = 0; p < k; p++)
+                s += (ta ? A[p + i * lda] : A[i + p * lda]) * (tb ? B[j + p * ldb] : B[p + j * ldb]);
+            C[i + j * ldc] = be == 0.0 ? al * s : al * s + be * C[i + j * ldc];
+        }
+}
+/* one grouped call: GEMMs with disjoint outputs, run concurrently; m n k <= small: inline kernel, else the BLAS dgemm */
 void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn, const int64_t* k,
            const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al, const double* be,
-           const int64_t* A, const int64_t* B, const int64_t* C, void* fp) {
+           const int64_t* A, const int64_t* B, const int64_t* C, void* fp, int64_t small) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 8)
     for (int64_t i = 0; i < n; i++) {
+        if (m[i] * nn[i] * k[i] <= small) {
+            small_gemm(ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i], ldb[i], be[i],
+                       (double*)C[i], ldc[i]);
+            continue;
+        }
         char a = ta[i] ? 'T' : 'N', b = tb[i] ? 'T' : 'N';
         f(&a, &b, &m[i], &nn[i], &k[i], &al[i], (const double*)A[i], &lda[i], (const double*)B[i], &ldb[i], &be[i],
           (double*)C[i], &ldc[i]);
@@ -79,7 +95,7 @@ def _lib():
     if _LIB is None:
         lib, _, _ = edc.compile_source(_SRC, tag='su2cpu')
         P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
-        lib.gemms.argtypes = [I64] + [P] * 13 + [P]
+        lib.gemms.argtypes = [I64] + [P] * 13 + [P, I64]
         lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
         lib.fill0.argtypes = [P, I64]
         lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
@@ -121,10 +137,12 @@ class SU2CPU(G.SU2GPU):
                     k=rep('k', np.int64), lda=rep('lda', np.int64), ldb=rep('ldb', np.int64), ldc=rep('ldc', np.int64),
                     al=rep('alpha', np.float64), be=rep('beta', np.float64), A=cat('A'), B=cat('B'), C=cat('C'), count=int(sum(cnt)))
 
+    small = 0                            # GEMMs with m n k <= small use the inline kernel instead of the BLAS call
+
     def _run(self, c):
         if c['n']:
             _lib().gemms(c['n'], *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')],
-                         _blas()[0])
+                         _blas()[0], int(self.small))
 
     def _relayout(self, src, dst, pair, back):
         a, b = pair; c = 3 - a - b
@@ -136,23 +154,35 @@ class SU2CPU(G.SU2GPU):
         _lib().fill0(_p(x), x.size)
 
     def matvec(self, x, y=None, accumulate=False, timing=None):
+        """y = H x (accumulate: y += H x).  timing: dict to accumulate seconds per phase (relayout, fill, stage1, stage2)."""
+        tm = timing if timing is not None else {}
+        clock = time.perf_counter
+        def lap(key, t):
+            tm[key] = tm.get(key, 0.0) + clock() - t
         if y is None:
             y = np.empty(self.dim); accumulate = False
+        t = clock()
         if not accumulate:
             self.zero(y)
+        lap('fill', t)
         cur = None
         for pair, c1, c2 in self.exe:
             if pair != cur:
+                t = clock()
                 if cur is not None:
                     self._relayout(self.yl, y, cur, 1)
                 self._relayout(x, self.xl, pair, 0)
+                lap('relayout', t); t = clock()
                 self.zero(self.yl)
+                lap('fill', t)
                 cur = pair
-            self._run(c1)
+            t = clock(); self._run(c1); lap('stage1', t)
+            t = clock()
             for c in c2:
                 self._run(c)
+            lap('stage2', t)
         if cur is not None:
-            self._relayout(self.yl, y, cur, 1)
+            t = clock(); self._relayout(self.yl, y, cur, 1); lap('relayout', t)
         return y
 
     def random(self, seed=7):
