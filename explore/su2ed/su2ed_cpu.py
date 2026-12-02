@@ -106,6 +106,25 @@ void gemms(int64_t n, const int8_t* ta, const int8_t* tb, const int64_t* m, cons
           (double*)C[i], &ldc[i]);
     }
 }
+/* stage 2 by output block: seg[s]..seg[s+1] are the GEMMs that write one output block; one thread runs them in order,
+   so the block stays in cache between contributions and no colour barriers are needed */
+void gemms_by_output(int64_t nseg, const int64_t* seg, const int8_t* ta, const int8_t* tb, const int64_t* m, const int64_t* nn,
+                     const int64_t* k, const int64_t* lda, const int64_t* ldb, const int64_t* ldc, const double* al,
+                     const double* be, const int64_t* A, const int64_t* B, const int64_t* C, void* fp, int64_t small, int variant) {
+    dgemm_t f = (dgemm_t)fp;
+    #pragma omp parallel for schedule(dynamic, 4)
+    for (int64_t s = 0; s < nseg; s++)
+        for (int64_t i = seg[s]; i < seg[s + 1]; i++) {
+            if (m[i] * nn[i] * k[i] <= small) {
+                small_gemm(variant, ta[i], tb[i], m[i], nn[i], k[i], al[i], (const double*)A[i], lda[i], (const double*)B[i],
+                           ldb[i], be[i], (double*)C[i], ldc[i]);
+                continue;
+            }
+            char a = ta[i] ? 'T' : 'N', b = tb[i] ? 'T' : 'N';
+            f(&a, &b, &m[i], &nn[i], &k[i], &al[i], (const double*)A[i], &lda[i], (const double*)B[i], &ldb[i], &be[i],
+              (double*)C[i], &ldc[i]);
+        }
+}
 /* canonical block (m0, m1, m2), C order <-> layout block with axes (p0, p1, p2); back: dst += src (into canonical) */
 void relayout(const double* src, double* dst, const int64_t* boff, const int32_t* dims, const int32_t* cblk,
               const int64_t* cstart, int64_t nchunk, int p0, int p1, int p2, int back, int64_t chunk) {
@@ -152,6 +171,7 @@ def _lib():
         lib, _, _ = edc.compile_source(_SRC, tag='su2cpu')
         P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
         lib.gemms.argtypes = [I64] + [P] * 13 + [P, I64, ctypes.c_int]
+        lib.gemms_by_output.argtypes = [I64, P] + [P] * 13 + [P, I64, ctypes.c_int]
         lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
         lib.fill0.argtypes = [P, I64]
         lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
@@ -203,6 +223,28 @@ class SU2CPU(G.SU2GPU):
     variant = 2                          # inline kernel variant (see the C source); 2 measured fastest (job 4814570)
     sort_gemms = False                   # order the GEMMs of each call by decreasing m n k (set before the plan is built)
 
+    by_output = False                    # stage 2 of each step as one call grouped by output block (else colour by colour)
+
+    def _merge_stage2(self):
+        """Per step, all stage-2 colours as one list sorted by output pointer, with segment starts (output-centric run)."""
+        keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')
+        self.exe2 = []
+        for pair, c1, c2 in self.exe:
+            if not c2:
+                self.exe2.append((pair, c1, None)); continue
+            cat = {k_: np.concatenate([c[k_] for c in c2]) for k_ in keys}
+            o = np.argsort(cat['C'], kind='stable')          # stable: contributions to one block keep their colour order
+            cat = {k_: np.ascontiguousarray(v[o]) for k_, v in cat.items()}
+            Cs = cat['C']
+            starts = np.flatnonzero(np.r_[True, Cs[1:] != Cs[:-1]])
+            cat['seg'] = np.r_[starts, len(Cs)].astype(np.int64); cat['nseg'] = len(starts); cat['n'] = len(Cs)
+            self.exe2.append((pair, c1, cat))
+
+    def _run_by_output(self, c):
+        if c['nseg']:
+            _lib().gemms_by_output(c['nseg'], _p(c['seg']), *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al',
+                                   'be', 'A', 'B', 'C')], _blas()[0], int(self.small), int(self.variant))
+
     def _run(self, c):
         if c['n']:
             _lib().gemms(c['n'], *[_p(c[k]) for k in ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C')],
@@ -230,7 +272,9 @@ class SU2CPU(G.SU2GPU):
             self.zero(y)
         lap('fill', t)
         cur = None
-        for pair, c1, c2 in self.exe:
+        if self.by_output and not hasattr(self, 'exe2'):
+            self._merge_stage2()
+        for pair, c1, c2 in (self.exe2 if self.by_output else self.exe):
             if pair != cur:
                 t = clock()
                 if cur is not None:
@@ -242,8 +286,12 @@ class SU2CPU(G.SU2GPU):
                 cur = pair
             t = clock(); self._run(c1); lap('stage1', t)
             t = clock()
-            for c in c2:
-                self._run(c)
+            if self.by_output:
+                if c2 is not None:
+                    self._run_by_output(c2)
+            else:
+                for c in c2:
+                    self._run(c)
             lap('stage2', t)
         if cur is not None:
             t = clock(); self._relayout(self.yl, y, cur, 1); lap('relayout', t)

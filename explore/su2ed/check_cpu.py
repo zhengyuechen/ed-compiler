@@ -13,7 +13,9 @@ for A1, A2, Ss in (((2, 0), (0, 2), (0, 1, 2, 3)), ((1, 2), (-3, 2), (0, 1))):
             x = np.random.default_rng(3).standard_normal(Eh.dim)
             yh = np.real(Eh.matvec(x.astype(Eh.dtype)))
             E = C.SU2CPU(A1, A2, K=K, Stot=St, log=lambda *a: None)
-            y = E.matvec(x)
-            d = np.abs(y - yh).max() / max(1e-300, np.abs(yh).max()); worst = max(worst, d)
-            print(f'{A1},{A2} S={St} K={K} dim={Eh.dim}: |cpu-host| {d:.1e}', flush=True)
+            for bo in (False, True):
+                E.by_output = bo
+                y = E.matvec(x)
+                d = np.abs(y - yh).max() / max(1e-300, np.abs(yh).max()); worst = max(worst, d)
+                print(f'{A1},{A2} S={St} K={K} dim={Eh.dim} by_output={bo}: |cpu-host| {d:.1e}', flush=True)
 print(f'check_cpu: worst {worst:.1e}'); assert worst < 1e-12; print('check_cpu: ok')
