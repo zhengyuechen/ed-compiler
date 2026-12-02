@@ -57,6 +57,13 @@ Which Army (ARO/ARL) and DOE programs might care, current package capabilities a
 
 Three-spin probe $S^z_A(1/4-\mathbf S_B\cdot\mathbf S_C)$ (cross-cell triple) above the 36d ground state at Γ, all irrep projections; weight of the A2 level 0.174680855 and lowest levels per channel (`SubEngine.product_operator`): [results/2026-12-01_kagome36-threebody-probe/README.md](results/2026-12-01_kagome36-threebody-probe/README.md).
 
+## CPU back end of su2ed
+
+The su2ed plan on one 64-core CPU node, executed by generated C/OpenMP (fused steps, plan-specialised GEMM kernels,
+output tiles): 36d S=0 0.547 s per product (first version 5.14 s), ground state 177 s against XDiag 0.6 on the same node
+877 s (full space group) and 5048 s (translations); one CPU node ≈ one A100 on 36d, 2.5× slower on 42b:
+[results/2026-12-02_su2ed-cpu-backend/README.md](results/2026-12-02_su2ed-cpu-backend/README.md).
+
 ## Multi-GPU
 
 Measured comparison of five multi-GPU schemes (sector parallel, input replication, two full-block transposes, su2ed multi-GPU, DMRG real-space parallel); two full-block transposes on 4 H100s give 3.65–3.84× per multiply: [results/2026-11-30_multi-gpu/README.md](results/2026-11-30_multi-gpu/README.md).
