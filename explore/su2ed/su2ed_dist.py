@@ -17,6 +17,7 @@ GEMM plan of the card's own blocks (built for each card in parallel threads).
 import sys, os, time, threading
 import numpy as np
 import cupy as cp
+from cupy import cublas
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import su2ed_proto as S
