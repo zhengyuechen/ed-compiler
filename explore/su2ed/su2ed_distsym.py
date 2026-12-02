@@ -69,7 +69,7 @@ class SU2DistSym:
         # pair-coupled bases of the pairs (0, 2), (1, 2): inputs mixed after the transfer into the chunk input, outputs
         # mixed back before the fold (per card and chunk; whole sibling families stay on one card and chunk)
         if pairb is None:
-            pairb = os.environ.get('SU2ED_PAIRB_DIST', '0') != '0'
+            pairb = os.environ.get('SU2ED_PAIRB_DIST', '1') != '0'   # default on (2 H100, 36d M S=1 2x2x2: 0.272 -> 0.190 s)
         self.pairb = ((0, 2), (1, 2)) if pairb is True else (tuple(pairb) if pairb else ())
         self.devices = list(devices); P = self.P = len(self.devices)
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
