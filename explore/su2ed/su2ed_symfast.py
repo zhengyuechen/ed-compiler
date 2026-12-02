@@ -32,7 +32,8 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
               const int64_t* optr, const int64_t* odims, const int64_t* on12, const int64_t* ovoff, const double* oscale,
               const int32_t* dsig, const int64_t* dtab, const int64_t* dsrc, const int64_t* dR, const double* dchi,
               const int32_t* pinv, const double* psgn, const double* Rpool, int n12max,
-              const double* z, double* v, int accumulate) {
+              const double* z, double* v, int accumulate, int l0, int l1, int l2) {
+    /* z blocks stored with their axes in the order (l0, l1, l2) (identity: canonical; (a, c, b): pair layout) */
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
         int64_t o = t_orb[t];
@@ -45,10 +46,10 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
             for (int64_t d = optr[o]; d < optr[o + 1]; d++) {
                 /* source axis a holds output axis sig[a]: index pinv(ip[sig[a]]), dims of the source block mb[a] = m[sig[a]] */
                 const int32_t* sg = dsig + 3 * d; const int64_t* tb = dtab + 3 * d;
-                int64_t mb1 = odims[3 * o + sg[1]], mb2 = odims[3 * o + sg[2]];
-                int64_t i0 = pinv[tb[0] + ip[sg[0]]], i1 = pinv[tb[1] + ip[sg[1]]], i2 = pinv[tb[2] + ip[sg[2]]];
+                int64_t mb[3] = {odims[3 * o + sg[0]], odims[3 * o + sg[1]], odims[3 * o + sg[2]]};
+                int64_t ii[3] = {pinv[tb[0] + ip[sg[0]]], pinv[tb[1] + ip[sg[1]]], pinv[tb[2] + ip[sg[2]]]};
                 double s = dchi[d] * psgn[tb[0] + ip[sg[0]]] * psgn[tb[1] + ip[sg[1]]] * psgn[tb[2] + ip[sg[2]]];
-                int64_t flat = (i0 * mb1 + i1) * mb2 + i2;
+                int64_t flat = (ii[l0] * mb[l1] + ii[l1]) * mb[l2] + ii[l2];
                 const double* R = Rpool + dR[d];
                 for (int64_t j = 0; j < n12; j++) {
                     double zj = s * z[dsrc[d * n12max + j] + flat];
@@ -66,18 +67,79 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
 /* expand: w[block j of orbit o] = v[orbit o, t12 j] * f[o] */
 void sym_expand(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const int64_t* t_hi, const int64_t* odims,
                 const int64_t* on12, const int64_t* ovoff, const double* ofac, const int64_t* oblk, int n12max,
-                const double* v, double* w) {
+                const double* v, double* w, int l0, int l1, int l2) {
+    /* w blocks written with their axes in the order (l0, l1, l2) */
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
-        int64_t o = t_orb[t], ne = odims[3 * o] * odims[3 * o + 1] * odims[3 * o + 2];
+        int64_t o = t_orb[t], m[3] = {odims[3 * o], odims[3 * o + 1], odims[3 * o + 2]}, ne = m[0] * m[1] * m[2];
         double f = ofac[o];
+        int ident = (l0 == 0 && l1 == 1 && l2 == 2);
         for (int64_t j = 0; j < on12[o]; j++) {
             const double* src = v + ovoff[o] + j * ne; double* dst = w + oblk[o * n12max + j];
-            for (int64_t e = t_lo[t]; e < t_hi[t]; e++) dst[e] = f * src[e];
+            if (ident) { for (int64_t e = t_lo[t]; e < t_hi[t]; e++) dst[e] = f * src[e]; continue; }
+            for (int64_t e = t_lo[t]; e < t_hi[t]; e++) {
+                int64_t ip[3]; ip[2] = e % m[2]; ip[1] = (e / m[2]) % m[1]; ip[0] = e / (m[1] * m[2]);
+                dst[(ip[l0] * m[l1] + ip[l1]) * m[l2] + ip[l2]] = f * src[e];
+            }
         }
     }
 }
 '''
+_CUSRC = r"""
+typedef long long i64;
+extern "C" __global__ void sym_fold(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* optr, const i64* odims,
+        const i64* on12, const i64* ovoff, const double* oscale, const int* dsig, const i64* dtab, const i64* dsrc,
+        const i64* dR, const double* dchi, const int* pinv, const double* psgn, const double* Rpool, int n12max,
+        const double* z, double* v, int accumulate, int l0, int l1, int l2) {
+    i64 t = blockIdx.x, o = t_orb[t];
+    i64 m0 = odims[3 * o], m1 = odims[3 * o + 1], m2 = odims[3 * o + 2], ne = m0 * m1 * m2, n12 = on12[o];
+    double sc = oscale[o];
+    for (i64 e = t_lo[t] + threadIdx.x; e < t_hi[t]; e += blockDim.x) {
+        i64 ip[3]; ip[2] = e % m2; ip[1] = (e / m2) % m1; ip[0] = e / (m1 * m2);
+        double acc[8];
+        for (int j = 0; j < 8; j++) acc[j] = 0.0;
+        for (i64 d = optr[o]; d < optr[o + 1]; d++) {
+            const int* sg = dsig + 3 * d; const i64* tb = dtab + 3 * d;
+            i64 mb[3] = {odims[3 * o + sg[0]], odims[3 * o + sg[1]], odims[3 * o + sg[2]]};
+            i64 ii[3] = {pinv[tb[0] + ip[sg[0]]], pinv[tb[1] + ip[sg[1]]], pinv[tb[2] + ip[sg[2]]]};
+            double s = dchi[d] * psgn[tb[0] + ip[sg[0]]] * psgn[tb[1] + ip[sg[1]]] * psgn[tb[2] + ip[sg[2]]];
+            i64 flat = (ii[l0] * mb[l1] + ii[l1]) * mb[l2] + ii[l2];
+            const double* R = Rpool + dR[d];
+            for (i64 j = 0; j < n12; j++) {
+                double zj = s * z[dsrc[d * n12max + j] + flat];
+                for (i64 jp = 0; jp < n12; jp++) acc[jp] += R[jp * n12 + j] * zj;
+            }
+        }
+        for (i64 jp = 0; jp < n12; jp++) {
+            double* dst = v + ovoff[o] + jp * ne + e;
+            if (accumulate) *dst += sc * acc[jp]; else *dst = sc * acc[jp];
+        }
+    }
+}
+extern "C" __global__ void sym_expand(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* odims, const i64* on12,
+        const i64* ovoff, const double* ofac, const i64* oblk, int n12max, const double* v, double* w, int l0, int l1, int l2) {
+    i64 t = blockIdx.x, o = t_orb[t];
+    i64 m[3] = {odims[3 * o], odims[3 * o + 1], odims[3 * o + 2]}, ne = m[0] * m[1] * m[2];
+    double f = ofac[o];
+    for (i64 e = t_lo[t] + threadIdx.x; e < t_hi[t]; e += blockDim.x) {
+        i64 ip[3]; ip[2] = e % m[2]; ip[1] = (e / m[2]) % m[1]; ip[0] = e / (m[1] * m[2]);
+        i64 dj = (ip[l0] * m[l1] + ip[l1]) * m[l2] + ip[l2];
+        for (i64 j = 0; j < on12[o]; j++) w[oblk[o * n12max + j] + dj] = f * v[ovoff[o] + j * ne + e];
+    }
+}
+"""
+_CUK = None
+
+
+def _cuk():
+    global _CUK
+    if _CUK is None:
+        import cupy as cp
+        mod = cp.RawModule(code=_CUSRC)
+        _CUK = (mod.get_function('sym_fold'), mod.get_function('sym_expand'))
+    return _CUK
+
+
 _LIB = None
 
 
@@ -86,8 +148,9 @@ def _lib():
     if _LIB is None:
         lib, _, _ = edc.compile_source(_SRC, tag='su2sym')
         P, I64 = ctypes.c_void_p, ctypes.c_int64
-        lib.sym_fold.argtypes = [I64, P, P, P] + [P] * 5 + [P] * 5 + [P, P, P, ctypes.c_int, P, P, ctypes.c_int]
-        lib.sym_expand.argtypes = [I64, P, P, P, P, P, P, P, P, ctypes.c_int, P, P]
+        C = ctypes.c_int
+        lib.sym_fold.argtypes = [I64, P, P, P] + [P] * 5 + [P] * 5 + [P, P, P, C, P, P, C, C, C, C]
+        lib.sym_expand.argtypes = [I64, P, P, P, P, P, P, P, P, C, P, P, C, C, C]
         _LIB = lib
     return _LIB
 
@@ -122,7 +185,7 @@ class SymBlocks:
             return tab_off[key]
         Rpool, Roff = [], {}
         orb_rep, odims, on12, ovoff, oscale, ofac, oblk, optr = [], [], [], [], [], [], [], [0]
-        dsig, dtab, dsrc, dR, dchi = [], [], [], [], []
+        dsig, dtab, dsrc, dR, dchi, dsrcb, oblkb = [], [], [], [], [], [], []
         n12max = max(len(S.couplings(*(b[a][0] for a in range(3)), E.tS)) for b in bases)
         seen, off, rep_blocks = set(), 0, []
         for b0 in sorted(bases):
@@ -140,6 +203,7 @@ class SymBlocks:
             orb_rep.append(b0); odims.append(dims); on12.append(n12); ovoff.append(off); off += n12 * ne
             oscale.append(np.sqrt(len(members))); ofac.append(1.0 / (np.sqrt(len(members)) * len(stab)))
             oblk.append(blk + [-1] * (n12max - n12))
+            oblkb.append([bases[b0][t] for t in t12s] + [-1] * (n12max - n12))
             for g in G:
                 for b in members:
                     if BA.image(g, b) != b0:
@@ -151,6 +215,7 @@ class SymBlocks:
                     dtab.append([table(g, a, b[a][0], b[a][1]) for a in range(3)])
                     src = [int(E.blocks[bases[b][t]][2]) for t in t12b]
                     dsrc.append(src + [-1] * (n12max - n12))
+                    dsrcb.append([bases[b][t] for t in t12b] + [-1] * (n12max - n12))
                     key = R.tobytes()
                     if key not in Roff:
                         Roff[key] = sum(r.size for r in Rpool); Rpool.append(np.ascontiguousarray(R).ravel())
@@ -164,6 +229,8 @@ class SymBlocks:
         self.dtab, self.dsrc, self.dR, self.dchi = i64(np.asarray(dtab).reshape(-1)), i64(np.asarray(dsrc).reshape(-1)), i64(dR), np.asarray(dchi)
         self.pinv, self.psgn = np.ascontiguousarray(np.concatenate(pinv)), np.ascontiguousarray(np.concatenate(psgn))
         self.Rpool, self.n12max = np.ascontiguousarray(np.concatenate(Rpool)), n12max
+        self.dsrcb = np.asarray(dsrcb, np.int64).reshape(-1, n12max)        # block indices (multi-card layouts)
+        self.oblkb = np.asarray(oblkb, np.int64).reshape(-1, n12max)
         assert n12max <= 8
         # tasks: (orbit, entry range) of at most task_entries entries
         to, tl, th = [], [], []
@@ -177,24 +244,47 @@ class SymBlocks:
         log(f'symmetric blocks: {self.norb} orbits, {self.n:,} stored numbers (redundant), {len(dchi):,} fold descriptors, '
             f'tables {tot:,} entries, {len(self.t_orb):,} tasks; {self.setup_s:.1f} s')
 
-    def fold(self, z, v, accumulate=False):
+    def to_device(self):
+        """Copies of the descriptor arrays on the current GPU (for fold_gpu / expand_gpu)."""
+        import cupy as cp
+        names = ('t_orb', 't_lo', 't_hi', 'optr', 'odims', 'on12', 'ovoff', 'oscale', 'ofac', 'oblk', 'dsig', 'dtab', 'dsrc',
+                 'dR', 'dchi', 'pinv', 'psgn', 'Rpool')
+        self.dev = {k: cp.asarray(getattr(self, k)) for k in names}
+        return self
+
+    def fold_gpu(self, z, v, accumulate=False, layout=(0, 1, 2)):
+        import cupy as cp
+        d = self.dev; I = np.int32
+        _cuk()[0]((len(self.t_orb),), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['optr'], d['odims'], d['on12'], d['ovoff'],
+                  d['oscale'], d['dsig'], d['dtab'], d['dsrc'], d['dR'], d['dchi'], d['pinv'], d['psgn'], d['Rpool'], I(self.n12max),
+                  z, v, I(accumulate), I(layout[0]), I(layout[1]), I(layout[2])))
+
+    def expand_gpu(self, v, w, layout=(0, 1, 2)):
+        d = self.dev; I = np.int32
+        _cuk()[1]((len(self.t_orb),), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['odims'], d['on12'], d['ovoff'], d['ofac'],
+                  d['oblk'], I(self.n12max), v, w, I(layout[0]), I(layout[1]), I(layout[2])))
+
+    def fold(self, z, v, accumulate=False, layout=(0, 1, 2)):
+        """v (=, or += with accumulate) the fold of z; z blocks with axes in the order `layout` (pair layout (a, c, b))."""
         assert z.flags.c_contiguous and v.flags.c_contiguous and z.dtype == np.float64 and v.dtype == np.float64
         _lib().sym_fold(len(self.t_orb), _p(self.t_orb), _p(self.t_lo), _p(self.t_hi), _p(self.optr), _p(self.odims),
                         _p(self.on12), _p(self.ovoff), _p(self.oscale), _p(self.dsig), _p(self.dtab), _p(self.dsrc), _p(self.dR),
-                        _p(self.dchi), _p(self.pinv), _p(self.psgn), _p(self.Rpool), self.n12max, _p(z), _p(v), int(accumulate))
+                        _p(self.dchi), _p(self.pinv), _p(self.psgn), _p(self.Rpool), self.n12max, _p(z), _p(v), int(accumulate),
+                        *layout)
 
-    def expand(self, v, w):
+    def expand(self, v, w, layout=(0, 1, 2)):
+        """Representative blocks of w (axes in the order `layout`) from v; other blocks untouched."""
         assert v.flags.c_contiguous and w.flags.c_contiguous and v.dtype == np.float64 and w.dtype == np.float64
         _lib().sym_expand(len(self.t_orb), _p(self.t_orb), _p(self.t_lo), _p(self.t_hi), _p(self.odims), _p(self.on12),
-                          _p(self.ovoff), _p(self.ofac), _p(self.oblk), self.n12max, _p(v), _p(w))
+                          _p(self.ovoff), _p(self.ofac), _p(self.oblk), self.n12max, _p(v), _p(w), *layout)
 
 
 class SU2SymFast:
     """H on one point-group sector in redundant coordinates; product by the planned CPU engine with representative inputs."""
 
-    def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print):
-        import su2ed_cpu as C
+    def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print, backend='cpu'):
         t0 = time.time()
+        self.backend = backend
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part)
         P = E0.part
         self.AB = AB = AB if AB is not None else AD.AdaptedBasis(E0, log=log)
@@ -209,39 +299,89 @@ class SU2SymFast:
         owned = set(self.B.rep_blocks)
         if eng is not None:
             assert set(eng.owned) == owned
-        self.eng = eng if eng is not None else C.SU2CPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log)
+        if backend == 'cpu':
+            import su2ed_cpu as C
+            self.eng = eng if eng is not None else C.SU2CPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log)
+            self.xp = np
+        else:
+            import cupy as cp, su2ed_gpu as G
+            self.eng = eng if eng is not None else G.SU2GPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log)
+            self.xp = cp
+            self.B.to_device()
         self.n = self.B.n
-        self._w = np.zeros(host.dim); self._z = np.empty(host.dim)
+        self._w = self.xp.zeros(host.dim); self._z = None      # w: projection and unfused product only; z: unfused only
         self.timing = dict(E=0.0, H=0.0, F=0.0, n=0)
         self.setup_s = time.time() - t0
 
+    fused = True               # expand straight into the pair layouts and fold straight from them (no w, z, relayouts)
+
     def matvec(self, v, out=None):
+        if self.backend != 'cpu':
+            return self._matvec_gpu(v, out)
         t = self.timing
         v = np.ascontiguousarray(v, dtype=np.float64)
+        out = np.empty(self.n) if out is None else out
+        if self.fused:
+            first = [True]
+            lay = lambda pair: (pair[0], 3 - pair[0] - pair[1], pair[1])
+            def fill(pair, xl):
+                s = time.time(); self.B.expand(v, xl, lay(pair)); t['E'] += time.time() - s
+            def take(pair, yl):
+                s = time.time(); self.B.fold(yl, out, accumulate=not first[0], layout=lay(pair)); first[0] = False
+                t['F'] += time.time() - s
+            s0 = time.time(); e0, f0 = t['E'], t['F']
+            self.eng.matvec(None, hooks=(fill, take))
+            t['H'] += (time.time() - s0) - (t['E'] - e0) - (t['F'] - f0); t['n'] += 1
+            return out
+        if self._z is None:
+            self._z = np.empty(self.eng.dim)
         s0 = time.time(); self.B.expand(v, self._w)
         s1 = time.time(); z = self.eng.matvec(self._w, self._z)
         s2 = time.time()
-        out = np.empty(self.n) if out is None else out
         self.B.fold(z, out)
         t['E'] += s1 - s0; t['H'] += s2 - s1; t['F'] += time.time() - s2; t['n'] += 1
         return out
 
+    def _matvec_gpu(self, v, out=None):
+        import cupy as cp
+        t = self.timing
+        v = cp.ascontiguousarray(cp.asarray(v, dtype=cp.float64))
+        out = cp.empty(self.n) if out is None else out
+        first = [True]
+        lay = lambda pair: (pair[0], 3 - pair[0] - pair[1], pair[1])
+        sync = cp.cuda.runtime.deviceSynchronize
+        def fill(pair, xl):
+            sync(); s = time.time(); self.B.expand_gpu(v, xl, lay(pair)); sync(); t['E'] += time.time() - s
+        def take(pair, yl):
+            sync(); s = time.time(); self.B.fold_gpu(yl, out, accumulate=not first[0], layout=lay(pair)); sync(); first[0] = False
+            t['F'] += time.time() - s
+        sync(); s0 = time.time(); e0, f0 = t['E'], t['F']
+        self.eng.matvec(None, hooks=(fill, take)); sync()
+        t['H'] += (time.time() - s0) - (t['E'] - e0) - (t['F'] - f0); t['n'] += 1
+        return out
+
     def symmetric(self, v):
         """The projection of v onto the symmetric subspace (fold of the expanded v, no Hamiltonian): one product-free pass."""
+        if self.backend != 'cpu':
+            import cupy as cp
+            self.B.expand_gpu(cp.ascontiguousarray(cp.asarray(v, dtype=cp.float64)), self._w)
+            out = cp.empty(self.n); self.B.fold_gpu(self._w, out)
+            return out
         self.B.expand(np.ascontiguousarray(v, dtype=np.float64), self._w)
         out = np.empty(self.n); self.B.fold(self._w, out)
         return out
 
     def lanczos(self, steps=400, tol=1e-12, seed=7):
+        xp = self.xp
         rng = np.random.default_rng(seed)
-        v = self.symmetric(rng.standard_normal(self.n)); v /= np.linalg.norm(v)
+        v = self.symmetric(rng.standard_normal(self.n)); v /= xp.linalg.norm(v)
         vp, b, al, be, last = None, 0.0, [], [], None
         for it in range(steps):
             w = self.matvec(v)
-            a = float(v @ w); w -= a * v
+            a = float(xp.dot(v, w)); w -= a * v
             if vp is not None:
                 w -= b * vp
-            al.append(a); b = float(np.linalg.norm(w)); be.append(b)
+            al.append(a); b = float(xp.linalg.norm(w)); be.append(b)
             e = float(np.linalg.eigvalsh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))[0])
             if (last is not None and abs(e - last) < tol) or b < 1e-12:
                 last = e; break
@@ -254,14 +394,15 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     A1, A2, St, Kname, irr = (int(a[0]), int(a[1])), (int(a[2]), int(a[3])), int(a[4]), a[5], a[6]
     steps = int(a[7]) if len(a) > 7 else 400
-    ops = a[8].split(',') if len(a) > 8 else None
+    ops = a[8].split(',') if len(a) > 8 and a[8] != '-' else None
+    backend = a[9] if len(a) > 9 else 'cpu'
     E0 = S.KagomeSU2(A1, A2, Stot=St); P = E0.part
     K = P.zero if Kname == 'G' else next(i for i in range(P.nk) if i != P.zero and P.add[i, i] == P.zero)
     AB = AD.AdaptedBasis(E0)
     eng = None
     for name in irr.split(','):
         t0 = time.time()
-        M = SU2SymFast(A1, A2, K, St, name, part=P, AB=AB, eng=eng, ops=ops)
+        M = SU2SymFast(A1, A2, K, St, name, part=P, AB=AB, eng=eng, ops=ops, backend=backend)
         eng = M.eng
         e, it = M.lanczos(steps=steps)
         tm = {k: round(v / M.timing['n'], 4) for k, v in M.timing.items() if k != 'n'}

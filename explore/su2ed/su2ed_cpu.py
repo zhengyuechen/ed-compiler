@@ -730,18 +730,21 @@ class SU2CPU(G.SU2GPU):
     def zero(self, x):
         _lib().fill0(_p(x), x.size)
 
-    def matvec(self, x, y=None, accumulate=False, timing=None):
-        """y = H x (accumulate: y += H x).  timing: dict to accumulate seconds per phase (relayout, fill, stage1, stage2)."""
+    def matvec(self, x, y=None, accumulate=False, timing=None, hooks=None):
+        """y = H x (accumulate: y += H x).  timing: dict to accumulate seconds per phase (relayout, fill, stage1, stage2).
+        hooks = (fill_input(pair, xl), take_output(pair, yl)): replace the relayouts of x into the pair layout and of the
+        pair-layout product back into y (point-group sectors expand into / fold from the pair layouts; x, y unused)."""
         tm = timing if timing is not None else {}
         clock = time.perf_counter
         def lap(key, t):
             tm[key] = tm.get(key, 0.0) + clock() - t
-        if y is None:
-            y = np.empty(self.dim); accumulate = False
-        t = clock()
-        if not accumulate:
-            self.zero(y)
-        lap('fill', t)
+        if hooks is None:
+            if y is None:
+                y = np.empty(self.dim); accumulate = False
+            t = clock()
+            if not accumulate:
+                self.zero(y)
+            lap('fill', t)
         cur = None
         if self.specialize and not hasattr(self, '_kgen'):
             self._specialize()
@@ -754,8 +757,8 @@ class SU2CPU(G.SU2GPU):
             if pair != cur:
                 t = clock()
                 if cur is not None:
-                    self._relayout(self.yl, y, cur, 1)
-                self._relayout(x, self.xl, pair, 0)
+                    hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1)
+                hooks[0](pair, self.xl) if hooks else self._relayout(x, self.xl, pair, 0)
                 lap('relayout', t); t = clock()
                 self.zero(self.yl)
                 lap('fill', t)
@@ -778,7 +781,7 @@ class SU2CPU(G.SU2GPU):
                     self._run(c)
             lap('stage2', t)
         if cur is not None:
-            t = clock(); self._relayout(self.yl, y, cur, 1); lap('relayout', t)
+            t = clock(); hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1); lap('relayout', t)
         return y
 
     def random(self, seed=7):

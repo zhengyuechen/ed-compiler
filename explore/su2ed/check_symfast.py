@@ -3,10 +3,13 @@
 S = 0, 1, 2, every momentum and real 1D irrep, and the C2v subgroup at Gamma: on the symmetric subspace (range of the projection,
 whose rank equals the compact size) the redundant operator is symmetric, maps the subspace into itself and has the
 compact spectrum; the projection of a random vector is idempotent."""
+import sys
 import numpy as np
 import su2ed_proto as S, su2ed_pg as PGm, su2ed_adapt as AD, su2ed_symprod as SP, su2ed_symfast as SF
 
 A1, A2 = (2, 0), (0, 2)
+backend = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
+host_np = (lambda a: a.get()) if backend == 'gpu' else (lambda a: a)
 quiet = lambda *x: None
 worst = 0.0
 for St in (0, 1, 2):
@@ -22,12 +25,12 @@ for St in (0, 1, 2):
             for ir, chars in tab.items():
                 if any(abs(complex(chars[g]).imag) > 1e-12 for g in grp):
                     continue
-                Mf = SF.SU2SymFast(A1, A2, K, St, ir, part=P, AB=AB, eng=engf, ops=ops, log=quiet); engf = Mf.eng
+                Mf = SF.SU2SymFast(A1, A2, K, St, ir, part=P, AB=AB, eng=engf, ops=ops, log=quiet, backend=backend); engf = Mf.eng
                 Ms = SP.SU2Sym(A1, A2, K, St, ir, backend='cpu', part=P, AB=AB, eng=engs, log=quiet, ops=ops); engs = Ms.eng
-                Hf = np.stack([Mf.matvec(np.eye(Mf.n)[:, i]) for i in range(Mf.n)], axis=1) if Mf.n else np.zeros((0, 0))
+                Hf = np.stack([host_np(Mf.matvec(np.eye(Mf.n)[:, i])) for i in range(Mf.n)], axis=1) if Mf.n else np.zeros((0, 0))
                 Hs = np.stack([Ms.matvec(np.eye(Ms.n)[:, i]) for i in range(Ms.n)], axis=1) if Ms.n else np.zeros((0, 0))
                 # the redundant operator acts on the symmetric subspace: orthonormal basis Q of it from projected unit vectors
-                Pm = np.stack([Mf.symmetric(np.eye(Mf.n)[:, i]) for i in range(Mf.n)], axis=1) if Mf.n else np.zeros((0, 0))
+                Pm = np.stack([host_np(Mf.symmetric(np.eye(Mf.n)[:, i])) for i in range(Mf.n)], axis=1) if Mf.n else np.zeros((0, 0))
                 U, sv, _ = np.linalg.svd(Pm) if Mf.n else (np.zeros((0, 0)), np.zeros(0), None)
                 Q = U[:, sv > 1e-8]
                 assert Q.shape[1] == Ms.n, (St, K, ir, Q.shape[1], Ms.n)
@@ -39,7 +42,7 @@ for St in (0, 1, 2):
                 d = float(np.abs(ef - es).max()) if Ms.n else 0.0
                 herm = max(herm, stay)
                 r = np.random.default_rng(1).standard_normal(Mf.n)
-                p1 = Mf.symmetric(r); p2 = Mf.symmetric(p1)
+                p1 = host_np(Mf.symmetric(r)); p2 = host_np(Mf.symmetric(p1))
                 idem = float(np.abs(p2 - p1).max()) if Mf.n else 0.0
                 worst = max(worst, herm, d, idem)
                 parts.append(f'{ir}:{Mf.n}/{Ms.n}')

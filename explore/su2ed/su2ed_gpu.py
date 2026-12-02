@@ -312,7 +312,7 @@ class SU2GPU:
                     # stage 1: T^T (mc mb x mo) = X^T (mc mb x mi) @ Asub^T (mi x mo); groups by (m, n, k, ldb)
                     k1 = np.stack([mc * mb, mo, mi, mS[iai]], 1)
                     u1, inv1 = UNIQUE_ROWS(k1)
-                    A1 = xl + self.boff[bl] * es
+                    A1 = xl + (self.boff if getattr(self, 'boff_in', None) is None else self.boff_in)[bl] * es   # inputs may live elsewhere
                     B1 = Ap + (kst[ia, ka] * mS[iai] + kst[iai, kap]) * es
                     s1g = []
                     for gi, (kk, ix) in enumerate(zip(u1, _split_by(inv1, len(u1)))):
@@ -414,24 +414,27 @@ class SU2GPU:
                 for k, v in groups.items()]
 
     # ------------------------------------------------------------------ product
-    def matvec(self, x, y=None):
-        if y is None:
-            y = cp.zeros_like(x)
-        else:
-            y.fill(0)
+    def matvec(self, x, y=None, hooks=None):
+        """y = H x.  hooks = (fill_input(pair, xl), take_output(pair, yl)) replace the relayouts into and out of the pair
+        layouts (point-group sectors expand into / fold from them; x and y are then unused)."""
+        if hooks is None:
+            if y is None:
+                y = cp.zeros_like(x)
+            else:
+                y.fill(0)
         cur = None
         for pair, c1, c2 in self.exe:
             if pair != cur:
                 if cur is not None:
-                    self._relayout(self.yl, y, cur, 1)
-                self._relayout(x, self.xl, pair, 0)
+                    hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1)
+                hooks[0](pair, self.xl) if hooks else self._relayout(x, self.xl, pair, 0)
                 self.yl.fill(0)
                 cur = pair
             gg.run(c1)
             for c in c2:
                 gg.run(c)
         if cur is not None:
-            self._relayout(self.yl, y, cur, 1)
+            hooks[1](cur, self.yl) if hooks else self._relayout(self.yl, y, cur, 1)
         return y
 
     def lanczos(self, tol=1e-12, maxit=400, seed=7, nev=1):
