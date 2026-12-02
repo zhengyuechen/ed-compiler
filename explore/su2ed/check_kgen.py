@@ -8,13 +8,13 @@ import su2ed_cpu as C
 
 classes = [(2, M, K) for M in (1, 3, 7, 8, 9, 15, 16, 17, 24, 31, 32, 33, 40, 48) for K in (1, 2, 5, 8, 13)] + \
           [(2, M, K) for M in (44, 47, 56, 69, 73, 74, 80) for K in (3, 44, 73, 80)] + \
-          [(1, N, K) for N in (1, 2, 3, 6, 9, 16, 24, 26, 28) for K in (1, 3, 8, 17, 48)]
+          [(1, N, K) for N in (1, 2, 3, 6, 9, 12, 13, 16, 24, 26, 28, 44, 73, 80) for K in (1, 3, 8, 17, 48, 73)]
 lib = C._klib(C._gen_kernels(classes))
 rng = np.random.default_rng(0)
 worst = 0.0; count = 0
 P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
 for kid, (fam, a, b) in enumerate(classes):
-    for rt in (1, 3, 4, 5, 8, 37):
+    for rt in (1, 3, 4, 5, 8, 9, 15, 16, 17, 25, 37):
         m, n, k = (a, rt, b) if fam == 2 else (rt, a, b)
         lda, ldb, ldc = m + 3, k + 2, m + 5
         A = rng.standard_normal((k, lda)); B = rng.standard_normal((n, ldb)); Cm = rng.standard_normal((n, ldc))

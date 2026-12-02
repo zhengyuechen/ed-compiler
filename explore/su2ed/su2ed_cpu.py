@@ -294,78 +294,97 @@ def _p(a):
 
 def _gen_kernels(classes):
     """C source of shape-specialised NN kernels (column-major, C = al A B + be C) and their table KT.
-    (2, M, K): m = M, k = K constant, n at run time; A (M x K) packed with alpha into registers-sized arrays, columns of
-               C four at a time, M split into 8-wide vectors plus a scalar remainder.
-    (1, N, K): n = N, k = K constant, m at run time; B (K x N) packed with alpha, rows of C in blocks of 8 with N vector
-               accumulators, scalar remainder rows.
+    (2, M, K): m = M, k = K constant, n at run time; al A packed contiguously (column p at p M); register blocks of
+               24 rows (3 vectors) x 8 columns of C (24 accumulators; per p: 3 vector loads, 8 broadcasts, 24 FMAs),
+               then single columns; rows beyond the vector chunks (M mod 8) as scalars.
+    (1, N, K): n = N, k = K constant, m at run time; al B packed (K x N); register blocks of 16 rows (2 vectors) x up to
+               12 columns (24 accumulators; per p: 2 vector loads, up to 12 broadcasts), then 8-row blocks and scalar rows.
     GCC vector extensions (8 doubles), unaligned loads through an aligned(8) type, so the source builds on AVX2 too."""
     out = ['typedef double v8 __attribute__((vector_size(64)));',
            'typedef double v8u __attribute__((vector_size(64), aligned(8), may_alias));']
     names = []
     for fam, a, b in classes:
         if fam == 2:
-            M, K = a, b; Q, R = M // 8, M % 8; JB = max(1, min(4, 24 // max(Q, 1)))   # JB*Q vector accumulators <= 24 of 32 registers
+            M, K = a, b; Q, R = M // 8, M % 8
+            chunks = []                                   # row chunks of up to 3 vectors (24 rows) then R scalar rows
+            q0 = 0
+            while q0 < Q:
+                v = min(3, Q - q0); chunks.append((8 * q0, v)); q0 += v
             nm = f's2_{M}_{K}'; names.append(nm)
             L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
                  '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
-                 '    (void)m; (void)k;']
-            if Q: L.append(f'    v8 av[{K}][{Q}];')
-            if R: L.append(f'    double ar[{K}][{R}];')
-            L.append(f'    for (int p = 0; p < {K}; p++) {{')
-            if Q: L.append(f'        for (int q = 0; q < {Q}; q++) av[p][q] = *(const v8u*)(A + p * lda + 8 * q) * al;')
-            if R: L.append(f'        for (int r = 0; r < {R}; r++) ar[p][r] = A[p * lda + {8 * Q} + r] * al;')
-            L.append('    }')
-            L.append('    int64_t j_ = 0;')
-            for jb in (JB, 1) if JB > 1 else (1,):
-                L.append(f'    for (; j_ + {jb} <= n; j_ += {jb}) {{' if jb == JB else '    for (; j_ < n; j_++) {')
-                if Q: L.append(f'        v8 acc[{jb}][{Q}];')
-                if R: L.append(f'        double accr[{jb}][{R}];')
-                L.append(f'        _Pragma("GCC unroll 8") for (int t = 0; t < {jb}; t++) {{')
-                if Q: L.append(f'            _Pragma("GCC unroll 8") for (int q = 0; q < {Q}; q++) acc[t][q] = (v8){{0}};')
-                if R: L.append(f'            _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) accr[t][r] = 0.0;')
-                L.append('        }')
-                L.append(f'        for (int p = 0; p < {K}; p++) {{')
-                L.append(f'            _Pragma("GCC unroll 8") for (int t = 0; t < {jb}; t++) {{')
-                L.append('                const double x = B[p + (j_ + t) * ldb];')
-                if Q: L.append(f'                _Pragma("GCC unroll 8") for (int q = 0; q < {Q}; q++) acc[t][q] += av[p][q] * x;')
-                if R: L.append(f'                _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) accr[t][r] += ar[p][r] * x;')
-                L.append('            }')
-                L.append('        }')
-                L.append(f'        _Pragma("GCC unroll 8") for (int t = 0; t < {jb}; t++) {{')
-                L.append('            double* c = C + (j_ + t) * ldc;')
-                if Q: L.append(f'            _Pragma("GCC unroll 8") for (int q = 0; q < {Q}; q++) {{ v8u* cq = (v8u*)(c + 8 * q); '
-                               'if (be == 0.0) *cq = acc[t][q]; else if (be == 1.0) *cq += acc[t][q]; else *cq = acc[t][q] + *cq * be; }')
-                if R: L.append(f'            _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) c[{8 * Q} + r] = be == 0.0 ? accr[t][r] : '
-                               f'accr[t][r] + be * c[{8 * Q} + r];')
-                L.append('        }')
+                 '    (void)m; (void)k;',
+                 f'    double ap[{K * M}] __attribute__((aligned(64)));      /* al A, column p at ap + p M */',
+                 f'    for (int p = 0; p < {K}; p++) for (int i = 0; i < {M}; i++) ap[p * {M} + i] = A[i + p * lda] * al;',
+                 '    int64_t j = 0;']
+            for JW in (8, 1):
+                L.append(f'    for (; j + {JW} <= n; j += {JW}) {{')
+                L.append(f'        const double* bc[{JW}]; _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) bc[t] = B + (j + t) * ldb;')
+                for (r0, v) in chunks:
+                    L.append('        {')
+                    L.append(f'            v8 acc[{v}][{JW}];')
+                    L.append(f'            _Pragma("GCC unroll 8") for (int q = 0; q < {v}; q++) _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) acc[q][t] = (v8){{0}};')
+                    L.append(f'            for (int p = 0; p < {K}; p++) {{')
+                    L.append(f'                const double* a = ap + p * {M} + {r0};')
+                    L.append(f'                v8 av[{v}]; _Pragma("GCC unroll 8") for (int q = 0; q < {v}; q++) av[q] = *(const v8u*)(a + 8 * q);')
+                    L.append(f'                _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) {{ const double x = bc[t][p]; '
+                             f'_Pragma("GCC unroll 8") for (int q = 0; q < {v}; q++) acc[q][t] += av[q] * x; }}')
+                    L.append('            }')
+                    L.append(f'            _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) _Pragma("GCC unroll 8") for (int q = 0; q < {v}; q++) {{')
+                    L.append(f'                v8u* cq = (v8u*)(C + (j + t) * ldc + {r0} + 8 * q);')
+                    L.append('                if (be == 0.0) *cq = acc[q][t]; else if (be == 1.0) *cq += acc[q][t]; else *cq = acc[q][t] + *cq * be;')
+                    L.append('            }')
+                    L.append('        }')
+                if R:
+                    L.append('        {')
+                    L.append(f'            double acc[{R}][{JW}];')
+                    L.append(f'            _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) acc[r][t] = 0.0;')
+                    L.append(f'            for (int p = 0; p < {K}; p++) {{')
+                    L.append(f'                const double* a = ap + p * {M} + {8 * Q};')
+                    L.append(f'                _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) {{ const double x = bc[t][p]; '
+                             f'_Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) acc[r][t] += a[r] * x; }}')
+                    L.append('            }')
+                    L.append(f'            _Pragma("GCC unroll 8") for (int t = 0; t < {JW}; t++) _Pragma("GCC unroll 8") for (int r = 0; r < {R}; r++) {{')
+                    L.append(f'                double* cr = C + (j + t) * ldc + {8 * Q} + r;')
+                    L.append('                *cr = be == 0.0 ? acc[r][t] : acc[r][t] + be * *cr;')
+                    L.append('            }')
+                    L.append('        }')
                 L.append('    }')
             L.append('}')
         else:
             N, K = a, b
+            cols = [(c0, min(12, N - c0)) for c0 in range(0, N, 12)]     # column chunks of up to 12
             nm = f's1_{N}_{K}'; names.append(nm)
             L = [f'static void {nm}(int64_t m, int64_t n, int64_t k, double al, const double* restrict A, int64_t lda,',
                  '        const double* restrict B, int64_t ldb, double be, double* restrict C, int64_t ldc) {',
                  '    (void)n; (void)k;',
                  f'    double bp[{K}][{N}];',
                  f'    for (int p = 0; p < {K}; p++) for (int j = 0; j < {N}; j++) bp[p][j] = B[p + j * ldb] * al;',
-                 '    int64_t i = 0;',
-                 '    for (; i + 8 <= m; i += 8) {',
-                 f'        v8 acc[{N}];',
-                 f'        _Pragma("GCC unroll 32") for (int j = 0; j < {N}; j++) acc[j] = (v8){{0}};',
-                 f'        for (int p = 0; p < {K}; p++) {{',
-                 '            const v8 a = *(const v8u*)(A + i + p * lda);',
-                 f'            _Pragma("GCC unroll 32") for (int j = 0; j < {N}; j++) acc[j] += a * bp[p][j];',
-                 '        }',
-                 f'        _Pragma("GCC unroll 32") for (int j = 0; j < {N}; j++) {{ v8u* cj = (v8u*)(C + i + j * ldc); '
-                 'if (be == 0.0) *cj = acc[j]; else if (be == 1.0) *cj += acc[j]; else *cj = acc[j] + *cj * be; }',
-                 '    }',
-                 '    for (; i < m; i++)',
-                 f'        for (int j = 0; j < {N}; j++) {{',
-                 '            double s = 0.0;',
-                 f'            for (int p = 0; p < {K}; p++) s += A[i + p * lda] * bp[p][j];',
-                 '            C[i + j * ldc] = be == 0.0 ? s : s + be * C[i + j * ldc];',
-                 '        }',
-                 '}']
+                 '    int64_t i = 0;']
+            for RV in (2, 1):                              # row blocks of 16, then 8
+                L.append(f'    for (; i + {8 * RV} <= m; i += {8 * RV}) {{')
+                for (c0, w) in cols:
+                    L.append('        {')
+                    L.append(f'            v8 acc[{RV}][{w}];')
+                    L.append(f'            _Pragma("GCC unroll 16") for (int q = 0; q < {RV}; q++) _Pragma("GCC unroll 16") for (int t = 0; t < {w}; t++) acc[q][t] = (v8){{0}};')
+                    L.append(f'            for (int p = 0; p < {K}; p++) {{')
+                    L.append(f'                v8 av[{RV}]; _Pragma("GCC unroll 16") for (int q = 0; q < {RV}; q++) av[q] = *(const v8u*)(A + i + 8 * q + p * lda);')
+                    L.append(f'                _Pragma("GCC unroll 16") for (int t = 0; t < {w}; t++) {{ const double x = bp[p][{c0} + t]; '
+                             f'_Pragma("GCC unroll 16") for (int q = 0; q < {RV}; q++) acc[q][t] += av[q] * x; }}')
+                    L.append('            }')
+                    L.append(f'            _Pragma("GCC unroll 16") for (int t = 0; t < {w}; t++) _Pragma("GCC unroll 16") for (int q = 0; q < {RV}; q++) {{')
+                    L.append(f'                v8u* cj = (v8u*)(C + i + 8 * q + ({c0} + t) * ldc);')
+                    L.append('                if (be == 0.0) *cj = acc[q][t]; else if (be == 1.0) *cj += acc[q][t]; else *cj = acc[q][t] + *cj * be;')
+                    L.append('            }')
+                    L.append('        }')
+                L.append('    }')
+            L += ['    for (; i < m; i++)',
+                  f'        for (int j = 0; j < {N}; j++) {{',
+                  '            double s = 0.0;',
+                  f'            for (int p = 0; p < {K}; p++) s += A[i + p * lda] * bp[p][j];',
+                  '            C[i + j * ldc] = be == 0.0 ? s : s + be * C[i + j * ldc];',
+                  '        }',
+                  '}']
         out += L
     out.append('static const kfun_t KT_GEN[] = {' + ', '.join(names) + '};')
     out.append('#define KT KT_GEN')
@@ -494,9 +513,9 @@ class SU2CPU(G.SU2GPU):
 
     specialize = True                    # generate shape-specialised kernels for the plan's most frequent small dimensions
     spec_cover = 0.97                    # ... until they cover this share of the specialisable flops
-    spec_max = 160                       # ... at most this many kernels
+    spec_max = 240                       # ... at most this many kernels
     spec_mk = 80                         # family 2: m, k constant and <= this (n at run time); 42b: m, k ~ 44-74
-    spec_nk = 28                         # family 1: n <= this and k <= spec_mk constant (m at run time); 28 + 2 of 32 zmm registers
+    spec_nk = 80                         # family 1: n <= this and k <= spec_mk constant (m at run time); columns in chunks of 12
 
     def _L(self):
         return _klib(getattr(self, '_kgen', ''))
