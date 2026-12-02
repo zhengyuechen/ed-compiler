@@ -181,6 +181,10 @@ class _ComplexEngine:
         ok = (hasattr(eng, 'batched') and not getattr(eng, 'fp32', False) and not getattr(eng, 'fp16', False)
               and not getattr(eng, 'antiunitary', False) and not (getattr(eng, 'devices', None) and len(eng.devices) > 1))
         self._apply = eng.batched(2) if (ok if batched is None else (batched and ok)) else None
+        if eng.xp is np and hasattr(eng, 'lib') and not getattr(eng, 'fp32', False):
+            # the generated library's threaded vdot_re / axpy / scale2 run on the complex vectors as 2 n doubles (real part
+            # of <a|b>, real coefficients), so Lanczos uses them instead of single-threaded complex BLAS
+            self.lib = eng.lib
 
     def matvec(self, x, y, accumulate=False):
         xp = self.xp
