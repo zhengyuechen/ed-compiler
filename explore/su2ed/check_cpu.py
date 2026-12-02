@@ -18,8 +18,9 @@ for A1, A2, Ss in (((2, 0), (0, 2), (0, 1, 2, 3)), ((1, 2), (-3, 2), (0, 1))):
             for ta_ in (False, True):
                 C.SU2CPU.transpose_a = ta_
                 E = C.SU2CPU(A1, A2, K=K, Stot=St, log=lambda *a: None)
-                for mode in ('colours', 'by_output', 'fused'):
-                    E.by_output, E.fused_steps = mode == 'by_output', mode == 'fused'
+                for mode in ('colours', 'by_output', 'fused', 'fused_tiles'):
+                    E.by_output, E.fused_steps = mode == 'by_output', mode in ('fused', 'fused_tiles')
+                    E.tile_bytes = 64 if mode == 'fused_tiles' else C.SU2CPU.tile_bytes      # tiny tiles: every tile path runs
                     y = E.matvec(x)
                     d = np.abs(y - yh).max() / max(1e-300, np.abs(yh).max()); worst = max(worst, d)
                     print(f'{A1},{A2} S={St} K={K} dim={Eh.dim} transpose_a={ta_} {mode}: |cpu-host| {d:.1e}', flush=True)

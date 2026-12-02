@@ -152,7 +152,7 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
            const int64_t* C1, const int32_t* kid1,
            const int8_t* ta2, const int8_t* tb2, const int64_t* m2, const int64_t* n2, const int64_t* k2, const int64_t* lda2,
            const int64_t* ldb2, const int64_t* ldc2, const double* al2, const double* be2, const int64_t* A2, const int64_t* B2,
-           const int64_t* C2, const int32_t* kid2, void* fp, int64_t small, int variant) {
+           const int64_t* C2, const int32_t* kid2, void* fp, int64_t small, int variant, int64_t tile_bytes) {
     dgemm_t f = (dgemm_t)fp;
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
@@ -165,14 +165,30 @@ void fused(int64_t ntask, const int64_t* o1, const int64_t* o2,
             f(&a, &b, &m1[i], &n1[i], &k1[i], &al1[i], (const double*)A1[i], &lda1[i], (const double*)B1[i], &ldb1[i], &be1[i],
               (double*)C1[i], &ldc1[i]);
         }
-        for (int64_t i = o2[t]; i < o2[t + 1]; i++) {
-            if (kid2[i] >= 0) { KT[kid2[i]](m2[i], n2[i], k2[i], al2[i], (const double*)A2[i], lda2[i], (const double*)B2[i], ldb2[i],
-                                            be2[i], (double*)C2[i], ldc2[i]); continue; }
-            if (m2[i] * n2[i] * k2[i] <= small) { small_gemm(variant, ta2[i], tb2[i], m2[i], n2[i], k2[i], al2[i], (const double*)A2[i],
-                                                             lda2[i], (const double*)B2[i], ldb2[i], be2[i], (double*)C2[i], ldc2[i]); continue; }
-            char a = ta2[i] ? 'T' : 'N', b = tb2[i] ? 'T' : 'N';
-            f(&a, &b, &m2[i], &n2[i], &k2[i], &al2[i], (const double*)A2[i], &lda2[i], (const double*)B2[i], &ldb2[i], &be2[i],
-              (double*)C2[i], &ldc2[i]);
+        /* stage 2: runs of GEMMs with the same output block (sorted by output); with tile_bytes > 0 and more than one
+           contribution, the output columns go in tiles of about tile_bytes, every contribution applied to a tile before
+           the next tile, so the tile stays in cache (one output read and write per tile instead of per contribution) */
+        int64_t i = o2[t];
+        while (i < o2[t + 1]) {
+            int64_t e = i + 1;
+            while (e < o2[t + 1] && C2[e] == C2[i] && n2[e] == n2[i] && ldc2[e] == ldc2[i]) e++;
+            int64_t nc = n2[i], nt = tile_bytes > 0 ? tile_bytes / (8 * (m2[i] > 0 ? m2[i] : 1)) : nc;
+            if (nt < 8) nt = 8;
+            for (int64_t r = i; r < e; r++) if (tb2[r]) nt = nc;           /* column offsets below assume op(B) = B */
+            if (e - i < 2 || nt >= nc) nt = nc;
+            for (int64_t j0 = 0; j0 < nc; j0 += nt) {
+                int64_t w = nc - j0 < nt ? nc - j0 : nt;
+                for (int64_t r = i; r < e; r++) {
+                    const double* Bp = (const double*)B2[r] + j0 * ldb2[r]; double* Cp = (double*)C2[r] + j0 * ldc2[r];
+                    if (kid2[r] >= 0) { KT[kid2[r]](m2[r], w, k2[r], al2[r], (const double*)A2[r], lda2[r], Bp, ldb2[r], be2[r], Cp, ldc2[r]);
+                                        continue; }
+                    if (m2[r] * w * k2[r] <= small) { small_gemm(variant, ta2[r], tb2[r], m2[r], w, k2[r], al2[r], (const double*)A2[r],
+                                                                 lda2[r], Bp, ldb2[r], be2[r], Cp, ldc2[r]); continue; }
+                    char a = ta2[r] ? 'T' : 'N', b = tb2[r] ? 'T' : 'N';
+                    f(&a, &b, &m2[r], &w, &k2[r], &al2[r], (const double*)A2[r], &lda2[r], Bp, &ldb2[r], &be2[r], Cp, &ldc2[r]);
+                }
+            }
+            i = e;
         }
     }
 }
@@ -222,7 +238,7 @@ def _bind(lib):
     P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
     lib.gemms.argtypes = [I64] + [P] * 14 + [P, I64, ctypes.c_int]
     lib.gemms_by_output.argtypes = [I64, P] + [P] * 14 + [P, I64, ctypes.c_int]
-    lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int]
+    lib.fused.argtypes = [I64, P, P] + [P] * 14 + [P] * 14 + [P, I64, ctypes.c_int, I64]
     lib.relayout.argtypes = [P, P, P, P, P, P, I64, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, I64]
     lib.fill0.argtypes = [P, I64]
     lib.dot.argtypes = [P, P, I64]; lib.dot.restype = D
@@ -561,10 +577,12 @@ class SU2CPU(G.SU2GPU):
         self._kgen = _gen_kernels(chosen) if chosen else ''
         self.spec_stats = dict(kernels=len(chosen), flop_share=float(acc / fl.sum()), specialisable_share=float(tot / fl.sum()))
 
+    tile_bytes = 262144                  # fused stage 2: output tiles of about this size take all their contributions in turn (0: off)
+
     def _run_fused(self, t1, t2):
         keys = ('ta', 'tb', 'm', 'nn', 'k', 'lda', 'ldb', 'ldc', 'al', 'be', 'A', 'B', 'C', 'kid')
         self._L().fused(t1['ntask'], _p(t1['off']), _p(t2['off']), *[_p(t1[k_]) for k_ in keys], *[_p(t2[k_]) for k_ in keys],
-                     _blas()[0], int(self.small), int(self.variant))
+                     _blas()[0], int(self.small), int(self.variant), int(self.tile_bytes))
 
     def _run_by_output(self, c):
         if c['nseg']:
