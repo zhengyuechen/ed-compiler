@@ -36,6 +36,8 @@ class FakeCupy:
     asarray = staticmethod(np.asarray)
     ascontiguousarray = staticmethod(np.ascontiguousarray)
     empty = staticmethod(np.empty)
+    zeros = staticmethod(np.zeros)
+    concatenate = staticmethod(np.concatenate)
 
 
 class FakeStream:
@@ -215,6 +217,26 @@ class LinkHostTests(unittest.TestCase):
             link.barrier()
             return True
         self.assertEqual(pair(exercise, backend='nccl'), (True, True))
+
+    def test_exchange_slices(self):
+        # pieces of different sizes and types, one empty piece, received in place into slices of one buffer
+        def exercise(link, rank):
+            if link.backend != 'nccl':
+                link.cp = FakeCupy
+                link._fake_ipc = object()
+            a = np.arange(7, dtype=np.float64) + 100 * rank
+            b = np.arange(5, dtype=np.int64) * (rank + 2)
+            buf = np.full(20, -1.0)
+            ib = np.zeros(5, dtype=np.int64)
+            link.exchange([a, b[:0], b], [buf[3:10], ib[:0], ib])
+            np.testing.assert_array_equal(buf[3:10], np.arange(7) + 100 * (1 - rank))
+            np.testing.assert_array_equal(buf[:3], -1.0)
+            np.testing.assert_array_equal(buf[10:], -1.0)
+            np.testing.assert_array_equal(ib, np.arange(5) * (3 - rank))
+            link.barrier()
+            return True
+        self.assertEqual(pair(exercise, backend='nccl', capacity=256), (True, True))
+        self.assertEqual(pair(exercise), (True, True))
 
     def test_nccl_legacy_tuple_uid(self):
         def exercise(link, rank):

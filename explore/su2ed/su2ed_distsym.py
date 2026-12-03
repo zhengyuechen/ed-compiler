@@ -44,6 +44,19 @@ def _dev_arrays(d):
     return {k: cp.asarray(np.ascontiguousarray(v)) for k, v in d.items()}
 
 
+def _fingerprint(H, B):
+    """Hash of the block dimensions and of every table that fixes the meaning of the stored coordinates."""
+    import hashlib
+    h = hashlib.sha256()
+    h.update(np.asarray([sh for _, sh, _ in H.blocks], np.int64).tobytes())
+    for parts in (H.Apart if getattr(H, 'Apart', None) is not None else []):
+        for key in sorted(parts):
+            h.update(repr(key).encode()); h.update(np.ascontiguousarray(parts[key]).tobytes())
+    for name in ('Rpool', 'ofac', 'oscale', 'dtab', 'dR', 'dchi', 'dsig', 'pinv', 'psgn', 'oblkb', 'optr'):
+        h.update(name.encode()); h.update(np.ascontiguousarray(getattr(B, name)).tobytes())
+    return int.from_bytes(h.digest()[:7], 'little')
+
+
 def _tasks(orbs, dims, task_entries=1 << 15):
     to, tl, th = [], [], []
     for i, o in enumerate(orbs):
@@ -55,13 +68,16 @@ def _tasks(orbs, dims, task_entries=1 << 15):
 
 class SU2DistSym:
     def __init__(self, A1, A2, K, Stot, irrep, devices=(0, 1), chunks=1, ops=None, log=print, threads=True, part=None, AB=None,
-                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None):
+                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None):
         """dry=True: layouts and per-card plan sizes only (no GPU; the plans are built by the CPU back end with host
         pointers), for memory budgets before a run (self.budget).
         osplit, isplit: the part-a labels (a = first part of the layout's pair) of the outputs / inputs split into that many
         groups inside each chunk: the stage-1 product T has the part-a label of its output, so an output group needs only
         its own stage-1 GEMMs (no recomputation); the chunk output, T and the partial sums shrink by osplit, the chunk input
-        by isplit (inputs are sent osplit times)."""
+        by isplit (inputs are sent osplit times).
+        link, mine: several processes (e.g. one per node), connected by an edc_link.Link (two ranks).  Every process builds
+        the same layouts for all P cards; it allocates and computes only the cards in mine (devices[g] = local device of
+        card g), and the transfers between its cards and the peer's go through link.exchange (NCCL between nodes)."""
         t0 = time.time()
         self.q0 = os.environ.get('SU2ED_Q0', '1') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces (default on; SU2ED_Q0=0 off)
         # cost-chosen factor order; with output groups (osplit > 1) a b-first T' would be formed once per group, so off there
@@ -72,6 +88,10 @@ class SU2DistSym:
             pairb = os.environ.get('SU2ED_PAIRB_DIST', '1') != '0'   # default on (2 H100, 36d M S=1 2x2x2: 0.272 -> 0.190 s)
         self.pairb = ((0, 2), (1, 2)) if pairb is True else (tuple(pairb) if pairb else ())
         self.devices = list(devices); P = self.P = len(self.devices)
+        self.link = link
+        self.mine = set(range(P)) if mine is None else set(int(g) for g in mine)
+        if link is not None:
+            assert len(self.mine) == 1, 'one card per process with a link (the NCCL communicator has one device)'
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
         AB = AB if AB is not None else AD.AdaptedBasis(E0, log=lambda *x: None)
         H = self.host = S.KagomeSU2(A1, A2, K=K, Stot=Stot, part=Pp, Apart=AB.reduced())
@@ -84,6 +104,12 @@ class SU2DistSym:
         B = self.B = SF.SymBlocks(H, AB, chars, PG, log=lambda *x: None)
         if self.q0:
             assert B.dorb is not None, 'q = 0 coefficients of the three pairs differ'
+        if link is not None:                                   # all processes must use the same adapted bases
+            self.fingerprint = _fingerprint(H, B)
+            f0 = int(link.bcast(np.int64(self.fingerprint), root=0))
+            if f0 != self.fingerprint:
+                raise RuntimeError(f'adapted bases differ between processes ({f0} vs {self.fingerprint}); '
+                                   'set the same BLAS threading on all nodes')
         self.N, self.dim = H.N, H.dim
         labs = [lab for lab, _, _ in H.blocks]
         dims = np.array([sh for _, sh, _ in H.blocks], np.int64)
@@ -227,6 +253,8 @@ class SU2DistSym:
         self.cards = []
         pool = cp.get_default_memory_pool()
         for g, d in enumerate(self.devices):
+            if g not in self.mine:
+                self.cards.append(None); continue
             with cp.cuda.Device(d):
                 sz = self.card_sizes[g]
                 m0 = pool.used_bytes()
@@ -248,9 +276,10 @@ class SU2DistSym:
                 cd['measured'] = dict(buffers=m1 - m0, descriptors=m2 - m1, m2=m2)
                 self.cards.append(cd)
         SF._CUK = None
-        for g, a in enumerate(self.devices):
+        locdev = [self.devices[g] for g in sorted(self.mine)]
+        for a in locdev:
             with cp.cuda.Device(a):
-                for b in self.devices:
+                for b in locdev:
                     if a != b:
                         try:
                             cp.cuda.runtime.deviceEnablePeerAccess(b)
@@ -294,14 +323,22 @@ class SU2DistSym:
                 self.plan_seconds[g] = time.time() - ts
 
         if threads:
-            th = [threading.Thread(target=build, args=(g,)) for g in range(P)]
+            th = [threading.Thread(target=build, args=(g,)) for g in sorted(self.mine)]
             [t.start() for t in th]; [t.join() for t in th]
         else:
-            for g in range(P):
+            for g in sorted(self.mine):
                 build(g)
+        # keys with GEMMs on some card (a global decision: every process makes the same transfers)
+        keys = list(self._keys())
+        act = np.array([any(cd['exe'].get(key) for cd in self.cards if cd is not None) for key in keys], np.int64)
+        if link is not None:
+            act = np.asarray(link.allreduce(act))
+        self.active = {key: bool(v) for key, v in zip(keys, act)}
         self.setup = dict(host=round(t_host, 1), layouts=round(t1 - t0 - t_host, 1), plans_wall=round(time.time() - t1, 1))
         self.memory = []
         for g, cd in enumerate(self.cards):
+            if cd is None:
+                self.memory.append(None); continue
             with cp.cuda.Device(cd['dev']):
                 used = pool.used_bytes(); free, tot = cp.cuda.runtime.memGetInfo()
                 me = cd['measured']
@@ -416,9 +453,15 @@ class SU2DistSym:
                 L['recv'][g] = per_h
 
     # ------------------------------------------------------------------ vectors
+    def _loc(self):
+        """(card, its record) of this process's cards"""
+        return [(g, cd) for g, cd in enumerate(self.cards) if cd is not None]
+
     def empty(self):
         out = []
         for g, cd in enumerate(self.cards):
+            if cd is None:
+                out.append(None); continue
             with cp.cuda.Device(cd['dev']):
                 out.append(cp.zeros(max(self.home_n[g], 1)))
         return out
@@ -426,7 +469,7 @@ class SU2DistSym:
     def scatter(self, v):
         """home pieces of a whole stored vector (su2ed_symfast order)"""
         out = self.empty()
-        for g, cd in enumerate(self.cards):
+        for g, cd in self._loc():
             idx = np.concatenate([np.arange(self.B.ovoff[o], self.B.ovoff[o] + self.B.on12[o] * int(np.prod(self.B.odims.reshape(-1, 3)[o])))
                                   for o in self.home_orbs[g]]) if len(self.home_orbs[g]) else np.zeros(0, np.int64)
             with cp.cuda.Device(cd['dev']):
@@ -434,39 +477,80 @@ class SU2DistSym:
         return out
 
     def gather(self, vs):
+        """the whole stored vector on every process (with a link: the peer's pieces come through it)"""
         v = np.zeros(self.B.n)
+        pieces = {g: cp.asnumpy(vs[g][:self.home_n[g]]) for g, cd in self._loc()}
+        if self.link is not None:
+            mine = np.concatenate([pieces[g] for g in sorted(pieces)]) if pieces else np.zeros(0)
+            with cp.cuda.Device(self.cards[min(self.mine)]['dev']):
+                other = cp.asnumpy(self.link.sendrecv(cp.asarray(mine), tag=41))
+            o_ = 0
+            for g in range(self.P):
+                if g not in self.mine:
+                    pieces[g] = other[o_:o_ + self.home_n[g]]; o_ += self.home_n[g]
         for g in range(self.P):
             idx = np.concatenate([np.arange(self.B.ovoff[o], self.B.ovoff[o] + self.B.on12[o] * int(np.prod(self.B.odims.reshape(-1, 3)[o])))
                                   for o in self.home_orbs[g]]) if len(self.home_orbs[g]) else np.zeros(0, np.int64)
-            v[idx] = cp.asnumpy(vs[g][:len(idx)])
+            v[idx] = pieces[g][:len(idx)]
         return v
 
     def dot(self, a, b):
         tot = 0.0
-        for g, cd in enumerate(self.cards):
+        for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 tot += float(cublas.dot(a[g][:self.home_n[g]], b[g][:self.home_n[g]]))
-        return tot
+        return float(self.link.allreduce(tot)) if self.link is not None else tot
 
     # ------------------------------------------------------------------ product
     def _sync(self):
-        for cd in self.cards:
+        for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 cp.cuda.Device().synchronize()
 
     def _par(self, f):
-        th = [threading.Thread(target=f, args=(g,)) for g in range(self.P)]
+        loc = [g for g, _ in self._loc()]
+        if len(loc) == 1:
+            return f(loc[0])
+        th = [threading.Thread(target=f, args=(g,)) for g in loc]
         [t.start() for t in th]; [t.join() for t in th]
+
+    def _move(self, seg_src, seg_dst, src, dst):
+        """Copy the segments (card g -> card h) of buffer src on g into buffer dst on h: peer copies between this
+        process's cards, one link.exchange for the segments to and from the peer process."""
+        sends, recvs = [], []
+        for g in range(self.P):
+            for h in range(self.P):
+                so, n = seg_src[g, h]; do, _ = seg_dst[g, h]
+                if not n:
+                    continue
+                cg, ch = self.cards[g], self.cards[h]
+                if cg is not None and ch is not None:
+                    with cp.cuda.Device(ch['dev']):
+                        cp.cuda.runtime.memcpyPeerAsync(ch[dst].data.ptr + do * 8, ch['dev'], cg[src].data.ptr + so * 8,
+                                                        cg['dev'], n * 8, ch['stream'].ptr)
+                elif cg is not None:
+                    sends.append(cg[src][so:so + n])
+                elif ch is not None:
+                    recvs.append(ch[dst][do:do + n])
+        t = time.time()
+        if self.link is not None:
+            self.link.exchange(sends, recvs)
+        tl = time.time() - t
+        for g, cd in self._loc():
+            cd['stream'].synchronize()
+        self.link_bytes = sum(int(x.nbytes) for x in sends)      # bytes this process sent to the peer
+        return tl
 
     def matvec(self, xs, ys, timing=None, accumulate=False):
         tm = timing if timing is not None else {}
         I = np.int32
+        loc = self._loc()
         if not accumulate:
-            for g, cd in enumerate(self.cards):
+            for g, cd in loc:
                 with cp.cuda.Device(cd['dev']):
                     ys[g].fill(0)
         if self.q0:                                             # q = 0 terms: ys += d_orbit xs on the home pieces
-            for g, cd in enumerate(self.cards):
+            for g, cd in loc:
                 with cp.cuda.Device(cd['dev']):
                     n_, d = cd['diag']
                     if n_:
@@ -477,7 +561,7 @@ class SU2DistSym:
             for k in range(self.nchunks):
                 for kO in range(self.nosplit):
                     Lo = self.lout[c, k, kO]
-                    for g, cd in enumerate(self.cards):
+                    for g, cd in loc:
                         with cp.cuda.Device(cd['dev']):
                             if self.full_fill:
                                 cd['yl'].fill(0)
@@ -487,11 +571,11 @@ class SU2DistSym:
                                     cd['yl'][:n_].fill(0)
                     for kI in range(self.nisplit):
                         key = (c, k, kO, kI)
-                        if not any(cd['exe'].get(key) for cd in self.cards):
+                        if not self.active[key]:
                             continue
                         Li = self.lin[c, k, kI]
                         t = time.time()
-                        for g, cd in enumerate(self.cards):    # 1. pack (expand) on the home cards
+                        for g, cd in loc:                      # 1. pack (expand) on the home cards
                             with cp.cuda.Device(cd['dev']):
                                 pk = Li['pack'][g]
                                 if pk['n']:
@@ -500,16 +584,11 @@ class SU2DistSym:
                                                                   d['ofac'], d['oblk'], I(self.B.n12max), xs[g], cd['pack'],
                                                                   I(perm[0]), I(perm[1]), I(perm[2])))
                         self._sync()
-                        for g, cg in enumerate(self.cards):
-                            for h, ch in enumerate(self.cards):
-                                so, n = Li['pack_seg'][g, h]; do, n2 = Li['in_seg'][g, h]
-                                if n:
-                                    with cp.cuda.Device(ch['dev']):
-                                        cp.cuda.runtime.memcpyPeerAsync(ch['xl'].data.ptr + do * 8, ch['dev'], cg['pack'].data.ptr + so * 8,
-                                                                        cg['dev'], n * 8, ch['stream'].ptr)
-                        for cd in self.cards:
-                            cd['stream'].synchronize()
+                        tl = self._move(Li['pack_seg'], Li['in_seg'], 'pack', 'xl')
                         tm['in', c] = tm.get(('in', c), 0.0) + time.time() - t
+                        if self.link is not None:
+                            tm['link_in', c] = tm.get(('link_in', c), 0.0) + tl
+                            tm['link_in_GB', c] = tm.get(('link_in_GB', c), 0.0) + self.link_bytes / 1e9
                         t = time.time()
 
                         def gemms(g, key=key):                 # 2. GEMMs of this input group into this output group
@@ -525,7 +604,7 @@ class SU2DistSym:
                         self._par(gemms)
                         tm['gemm', c] = tm.get(('gemm', c), 0.0) + time.time() - t
                     t = time.time()
-                    for h, cd in enumerate(self.cards):        # 3. fold the outputs of this group into partial sums
+                    for h, cd in loc:                          # 3. fold the outputs of this group into partial sums
                         with cp.cuda.Device(cd['dev']):
                             if (c, k, kO) in cd.get('mixo', {}):    # outputs back into the storage basis first
                                 cd['eng'].mix_run(cd['mixo'][c, k, kO], pair, cd['yl'], 1)
@@ -537,16 +616,11 @@ class SU2DistSym:
                                                              tb['psgn'], tb['Rpool'], I(self.B.n12max), cd['yl'], cd['pbuf'], I(0),
                                                              I(perm[0]), I(perm[1]), I(perm[2])))
                     self._sync()
-                    for h, ch in enumerate(self.cards):
-                        for g, cg in enumerate(self.cards):
-                            so, n = Lo['pf_seg'][h, g]; do, n2 = Lo['recv_seg'][h, g]
-                            if n:
-                                with cp.cuda.Device(cg['dev']):
-                                    cp.cuda.runtime.memcpyPeerAsync(cg['recv'].data.ptr + do * 8, cg['dev'], ch['pbuf'].data.ptr + so * 8,
-                                                                    ch['dev'], n * 8, cg['stream'].ptr)
-                    for cd in self.cards:
-                        cd['stream'].synchronize()
-                    for g, cd in enumerate(self.cards):        # 4. add into the home pieces, one launch per source card
+                    tl = self._move(Lo['pf_seg'], Lo['recv_seg'], 'pbuf', 'recv')
+                    if self.link is not None:
+                        tm['link_out', c] = tm.get(('link_out', c), 0.0) + tl
+                        tm['link_out_GB', c] = tm.get(('link_out_GB', c), 0.0) + self.link_bytes / 1e9
+                    for g, cd in loc:                          # 4. add into the home pieces, one launch per source card
                         with cp.cuda.Device(cd['dev']):
                             for dst, src, ln in cd['recv_d'][c, k, kO]:
                                 if len(ln):
@@ -559,12 +633,12 @@ class SU2DistSym:
     _SCALE = cp.ElementwiseKernel('float64 a', 'float64 y', 'y = a * y', 'su2dsym_scale')
 
     def _scale(self, a, y):
-        for g, cd in enumerate(self.cards):
+        for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 self._SCALE(float(a), y[g][:self.home_n[g]])
 
     def _axpby(self, a, x, b, y):
-        for g, cd in enumerate(self.cards):
+        for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 n = self.home_n[g]
                 self._AXPBY(x[g][:n], float(a), float(b), y[g][:n])
@@ -583,11 +657,11 @@ class SU2DistSym:
         """Two-vector Lanczos started from H r (r random; the product lies in the symmetric subspace).  Only two vectors
         are allocated: r lives in the second one.  steps: exactly that many steps, no convergence test."""
         v, u = self.empty(), self.empty()
-        for g, cd in enumerate(self.cards):
+        for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 u[g][:self.home_n[g]] = cp.asarray(np.random.default_rng(seed + g).standard_normal(self.home_n[g]))
         self.matvec(u, v)
-        for g, cd in enumerate(self.cards):
+        for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 u[g].fill(0)
         nrm = np.sqrt(self.dot(v, v)); self._scale(1.0 / nrm, v)
@@ -618,6 +692,14 @@ def main():
     nK, nO, nI = (spl + [1, 1])[:3]
     ops = a[9].split(',') if len(a) > 9 and a[9] != '-' else None
     check = 'check' in a[10:]
+    link = rank = None
+    if 'link' in a[10:]:                # one process per node (srun --ntasks=2), one card each, NCCL between them
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
+        from edc_link import Link
+        rank = int(os.environ.get('SLURM_PROCID', '0'))
+        link = Link.open(rank=rank, device=0, backend=os.environ.get('EDC_LINK_BACKEND', 'auto'))
+        print(json.dumps(dict(rank=rank, link=link.info['backend'], host=link.info['local']['host'],
+                              peer=link.info['peer']['host'], nccl=link.info.get('nccl_version'))), flush=True)
     E0 = S.KagomeSU2(A1, A2, Stot=St); Pp = E0.part
     K = Pp.zero if Kname == 'G' else next(i for i in range(Pp.nk) if i != Pp.zero and Pp.add[i, i] == Pp.zero)
     AB = AD.AdaptedBasis(E0, log=lambda *x: None)
@@ -630,12 +712,19 @@ def main():
         ref = cp.asnumpy(M1.matvec(cp.asarray(x)))
         del M1; cp.get_default_memory_pool().free_all_blocks()
     for P in cards:
-        M = SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI)
+        if link is not None:
+            assert P == 2, 'with a link: two cards, one per process'
+            M = SU2DistSym(A1, A2, K, St, irr, devices=[0 if g == rank else -1 for g in range(P)], chunks=nK, ops=ops, part=Pp,
+                           AB=AB, osplit=nO, isplit=nI, link=link, mine=[rank])
+        else:
+            M = SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI)
         rec = dict(N=M.N, S=St, K=Kname, irrep=irr, group=len(M.little), cards=P, chunks=[nK, nO, nI], stored=M.n, dim=int(M.dim), setup=M.setup,
                    memory_bytes=M.memory)
+        if link is not None:
+            rec.update(rank=rank, link=link.info['backend'], fingerprint=M.fingerprint)
         xs = M.scatter(x) if check else M.empty()
         if not check:
-            for g, cd in enumerate(M.cards):
+            for g, cd in M._loc():
                 with cp.cuda.Device(cd['dev']):
                     xs[g][:M.home_n[g]] = cp.asarray(np.random.default_rng(g).standard_normal(M.home_n[g]))
         ys = M.empty()
@@ -647,6 +736,8 @@ def main():
             t = {}; s = time.time(); M.matvec(xs, ys, timing=t); s = time.time() - s
             if s < best:
                 best, tmb = s, t
+        if link is not None:                                    # the slower process sets the pace
+            best = float(link.allreduce(np.array([best, 0.0]) if rank == 0 else np.array([0.0, best])).max())
         rec['product_seconds'] = round(best, 4)
         rec['phases'] = {f'{kk[0]}{kk[1]}': round(v, 4) for kk, v in tmb.items()}
         if 'abtest' in a[10:]:                                  # per-step time with the old/new scaling and zero fill
@@ -662,10 +753,13 @@ def main():
             e, it, tl, tmv = M.lanczos2()
             rec.update(energy=float(e), steps=it, lanczos_seconds=round(tl, 1), product_seconds_in_lanczos=round(tmv, 1))
         print(json.dumps(rec), flush=True)
+        loc = [cd['dev'] for _, cd in M._loc()]
         del M, xs, ys
-        for g in range(P):
-            with cp.cuda.Device(g):
+        for d in loc:
+            with cp.cuda.Device(d):
                 cp.get_default_memory_pool().free_all_blocks()
+    if link is not None:
+        link.close()
 
 
 if __name__ == '__main__':

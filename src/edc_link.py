@@ -593,6 +593,49 @@ class Link:
         if errors: raise errors[0]
         return result
 
+    def exchange(self, sends, recvs):
+        """Collective bulk exchange of preallocated device slices: every array in sends goes to the peer, every array
+        in recvs is filled in place, both in list order (the peer's recvs must match these sends one by one in
+        size, and the reverse).  The data must be ready on the device (the caller synchronises its streams first).
+        NCCL: one group of raw sends and receives straight from and into the given memory, no headers and no staging.
+        Other backends: one sendrecv of the concatenated pieces (staged)."""
+        def impl():
+            if self.backend == 'nccl':
+                with self._send_lock, self._recv_lock:
+                    self._nccl.groupStart()
+                    try:
+                        for x in sends:
+                            if x.nbytes: self._nccl_transfer(x, True, ready=True)
+                        for y in recvs:
+                            if y.nbytes: self._nccl_transfer(y, False)
+                    finally:
+                        self._nccl.groupEnd()
+                    self._nccl_stream.synchronize()
+                return
+            cp = self.cp
+            x = cp.concatenate([s.reshape(-1).view(cp.uint8) for s in sends]) if sends else cp.zeros(0, cp.uint8)
+            tot = sum(int(y.nbytes) for y in recvs)
+            out = cp.empty(tot, cp.uint8)
+            if x.nbytes or tot:
+                self._sendrecv_unguarded(x, out)
+            o = 0
+            for y in recvs:
+                n = int(y.nbytes)
+                y.reshape(-1).view(cp.uint8)[...] = out[o:o + n]; o += n
+        return self._guard(impl)
+
+    def _sendrecv_unguarded(self, x, out):
+        errors = []
+        def send_worker():
+            try: self._send(x, 31)
+            except Exception as e: errors.append(e)
+        t = threading.Thread(target=send_worker, daemon=True); t.start()
+        try:
+            self._recv(31, out)
+        finally:
+            t.join()
+        if errors: raise errors[0]
+
     def allreduce(self, value, op='sum'):
         def impl():
             if op != 'sum': raise ValueError('only sum is supported')
