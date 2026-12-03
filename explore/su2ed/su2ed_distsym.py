@@ -68,7 +68,7 @@ def _tasks(orbs, dims, task_entries=1 << 15):
 
 class SU2DistSym:
     def __init__(self, A1, A2, K, Stot, irrep, devices=(0, 1), chunks=1, ops=None, log=print, threads=True, part=None, AB=None,
-                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None):
+                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None, overlap=None, group=None):
         """dry=True: layouts and per-card plan sizes only (no GPU; the plans are built by the CPU back end with host
         pointers), for memory budgets before a run (self.budget).
         osplit, isplit: the part-a labels (a = first part of the layout's pair) of the outputs / inputs split into that many
@@ -77,7 +77,12 @@ class SU2DistSym:
         by isplit (inputs are sent osplit times).
         link, mine: several processes (e.g. one per node), connected by an edc_link.Link (two ranks).  Every process builds
         the same layouts for all P cards; it allocates and computes only the cards in mine (devices[g] = local device of
-        card g), and the transfers between its cards and the peer's go through link.exchange (NCCL between nodes)."""
+        card g), and the transfers between its cards and the peer's go through link.exchange (NCCL between nodes).
+        group: an edc_link.CardGroup over all P cards (several cards per process): the transfers to and from the peer's
+        cards go through group.exchange instead (one NCCL group per step); link still carries the dots and checks.
+        overlap: pipelined product (SU2ED_OVERLAP=1): the transfers of one step (inputs of the next GEMM step, partial
+        sums of the previous output group) run while the GEMMs of the current step run; one more buffer per card (the
+        size of the chunk input) receives the next step's inputs."""
         t0 = time.time()
         self.q0 = os.environ.get('SU2ED_Q0', '1') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces (default on; SU2ED_Q0=0 off)
         # cost-chosen factor order; with output groups (osplit > 1) a b-first T' would be formed once per group, so off there
@@ -89,9 +94,11 @@ class SU2DistSym:
         self.pairb = ((0, 2), (1, 2)) if pairb is True else (tuple(pairb) if pairb else ())
         self.devices = list(devices); P = self.P = len(self.devices)
         self.link = link
+        self.overlap = os.environ.get('SU2ED_OVERLAP', '0') != '0' if overlap is None else bool(overlap)
         self.mine = set(range(P)) if mine is None else set(int(g) for g in mine)
-        if link is not None:
-            assert len(self.mine) == 1, 'one card per process with a link (the NCCL communicator has one device)'
+        self.group = group
+        if link is not None and group is None:
+            assert len(self.mine) == 1, 'one card per process with a bare link (several cards need a CardGroup)'
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
         AB = AB if AB is not None else AD.AdaptedBasis(E0, log=lambda *x: None)
         H = self.host = S.KagomeSU2(A1, A2, K=K, Stot=Stot, part=Pp, Apart=AB.reduced())
@@ -162,6 +169,11 @@ class SU2DistSym:
             self.agO_lab[c] = gO
         # ---- inputs per (c, chunk, input group) and outputs per (c, chunk, output group)
         self.lin, self.lout = {}, {}
+        # every segment (the numbers one card sends to another) starts on a multiple of A elements: NCCL moves 16-byte
+        # aligned buffers ~2.8x faster between nodes (8-byte offsets on both sides: 6.9 GB/s, aligned: 19 GB/s)
+        A = int(os.environ.get('SU2ED_SEG_ALIGN', '32'))
+        rup = (lambda n: -(-n // A) * A) if A > 1 else (lambda n: n)
+        self.seg_align = A
         rep_owner = {c: own[c][B.oblkb[:, 0]] for c in range(3)}          # owner of each orbit's rep block in layout c
         rep_chunk = {c: chunk_of[c][B.oblkb[:, 0]] for c in range(3)}
         rep_agI = {c: agI[c][B.oblkb[:, 0]] for c in range(3)}
@@ -175,7 +187,8 @@ class SU2DistSym:
                         orbs = orbs[np.lexsort((orbs, home[orbs]))]          # by home card, then orbit
                         ioff = np.zeros(nb, np.int64); o_ = 0; segs = {}
                         for o in orbs:
-                            segs.setdefault(int(home[o]), [o_, 0])
+                            if int(home[o]) not in segs:
+                                o_ = rup(o_); segs[int(home[o])] = [o_, 0]
                             for j in range(on12[o]):
                                 ioff[B.oblkb[o][j]] = o_; o_ += int(odims[o].prod())
                             segs[int(home[o])][1] = o_ - segs[int(home[o])][0]
@@ -189,7 +202,9 @@ class SU2DistSym:
                         ho = ho[np.lexsort((ho, rep_owner[c][ho]))]
                         poff = []; o_ = 0; segs = {}
                         for o in ho:
-                            h = int(rep_owner[c][o]); segs.setdefault(h, [o_, 0])
+                            h = int(rep_owner[c][o])
+                            if h not in segs:
+                                o_ = rup(o_); segs[h] = [o_, 0]
                             poff.append([o_ + j * int(odims[o].prod()) for j in range(on12[o])] + [-1] * (n12max - on12[o]))
                             o_ += int(osize[o]); segs[h][1] = o_ - segs[h][0]
                         mx['pack'] = max(mx['pack'], o_)
@@ -216,7 +231,9 @@ class SU2DistSym:
                         torbs = torbs[np.lexsort((torbs, home[torbs]))]
                         slot = {}; p_ = 0; psegs = {}
                         for o in torbs:
-                            psegs.setdefault(int(home[o]), [p_, 0]); slot[int(o)] = p_; p_ += int(osize[o])
+                            if int(home[o]) not in psegs:
+                                p_ = rup(p_); psegs[int(home[o])] = [p_, 0]
+                            slot[int(o)] = p_; p_ += int(osize[o])
                             psegs[int(home[o])][1] = p_ - psegs[int(home[o])][0]
                         mx['pbuf'] = max(mx['pbuf'], p_)
                         for g in range(P):
@@ -238,6 +255,8 @@ class SU2DistSym:
                         r_ = 0
                         for h in range(P):
                             pn = L['pf_seg'][h, g][1]
+                            if pn:
+                                r_ = rup(r_)
                             L['recv_seg'][h, g] = (r_, pn); r_ += pn
                         mx['recv'] = max(mx['recv'], r_)
                         L['recv'].append(None)
@@ -261,6 +280,8 @@ class SU2DistSym:
                 cd = dict(dev=d, stream=cp.cuda.Stream(non_blocking=True), xl=cp.zeros(max(sz['xl'], 1)), yl=cp.zeros(max(sz['yl'], 1)),
                           pack=cp.zeros(max(sz['pack'], 1)), pbuf=cp.zeros(max(sz['pbuf'], 1)), recv=cp.zeros(max(sz['recv'], 1)),
                           add=cp.RawModule(code=_ADD).get_function('seg_add'))
+                if self.overlap:
+                    cd['xst'] = cp.zeros(max(sz['xl'], 1))      # the next step's chunk input arrives here
                 m1 = pool.used_bytes()
                 SF._CUK = None                                  # kernels are per device: compile in this context
                 cd['kf'], cd['ke'], cd['kd'] = SF._cuk()
@@ -347,7 +368,9 @@ class SU2DistSym:
                 sz = self.card_sizes[g]
                 self.memory.append(dict(home_piece=self.home_n[g] * 8, xl=cd['xl'].nbytes, yl=cd['yl'].nbytes, pack=cd['pack'].nbytes,
                                         pbuf=cd['pbuf'].nbytes, recv=cd['recv'].nbytes, T=cd['T'].nbytes, pool=used,
-                                        predicted_buffers=8 * sum(max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv')),
+                                        xst=cd['xst'].nbytes if self.overlap else 0,
+                                        predicted_buffers=8 * (sum(max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv'))
+                                                               + (max(sz['xl'], 1) if self.overlap else 0)),
                                         predicted_descriptors=self.desc_bytes[g], measured=dict(me),
                                         old_allocation_buffers=8 * sum(self.mx_old.values())))
         self.n = B.n
@@ -360,13 +383,17 @@ class SU2DistSym:
         chunk output per (c, chunk, output group) and card (for the zero fill)."""
         out = []
         self.yl_used = {ck: [int(sizes[L['out_blocks'][g]].sum()) for g in range(self.P)] for ck, L in self.lout.items()}
-        for g in range(self.P):
+        self.xl_used = {ck: [max([o + n for (s_, d_), (o, n) in L['in_seg'].items() if d_ == g and n] or [0]) for g in range(self.P)]
+                        for ck, L in self.lin.items()}
+        end = lambda segs, keep: max([o_ + n for key, (o_, n) in segs.items() if n and keep(key)] or [0])
+        for g in range(self.P):                                 # extents (segments start on aligned offsets)
             out.append(dict(
-                xl=max(int(sum(int(osize[o]) for o in L['in_orbs'][g])) for L in self.lin.values()),
+                xl=max(end(L['in_seg'], lambda kk: kk[1] == g) for L in self.lin.values()),
                 yl=max(u[g] for u in self.yl_used.values()),
-                pack=max(int(sum(n for (gg_, h), (o_, n) in L['pack_seg'].items() if gg_ == g)) for L in self.lin.values()),
-                pbuf=max(int(sum(n for (h, gg_), (o_, n) in L['pf_seg'].items() if h == g)) for L in self.lout.values()),
-                recv=max(int(sum(n for (h, gg_), (o_, n) in L['recv_seg'].items() if gg_ == g)) for L in self.lout.values())))
+                pack=max(end(L['pack_seg'], lambda kk: kk[0] == g) for L in self.lin.values()),
+                pbuf=max(end(L['pf_seg'], lambda kk: kk[0] == g) for L in self.lout.values()),
+                recv=max(end(L['recv_seg'], lambda kk: kk[1] == g) for L in self.lout.values())))
+            assert out[-1]['xl'] >= max(int(sum(int(osize[o]) for o in L['in_orbs'][g])) for L in self.lin.values())
         return out
 
     def _desc_bytes(self, B):
@@ -424,6 +451,7 @@ class SU2DistSym:
                         for col in s2all:
                             ngemm += len(col['A']) if col.get('packed') else sum(len(v[0]) for v in col.values())
             per.append(dict(home_piece=self.home_n[g] * 8, xl=xl * 8, yl=yl * 8, pack=pk * 8, pbuf=pb * 8, recv=rv * 8, T=max(Tmax, 1) * 8,
+                            xst=xl * 8 if self.overlap else 0,
                             descriptors=self.desc_bytes[g], gemms=ngemm, plan_pointer_bytes_est=ngemm * 3 * 8,
                             plan_seconds=round(time.time() - ts, 1)))
             log(f'dry budget card {g}: {per[-1]}')
@@ -514,10 +542,10 @@ class SU2DistSym:
         th = [threading.Thread(target=f, args=(g,)) for g in loc]
         [t.start() for t in th]; [t.join() for t in th]
 
-    def _move(self, seg_src, seg_dst, src, dst):
-        """Copy the segments (card g -> card h) of buffer src on g into buffer dst on h: peer copies between this
-        process's cards, one link.exchange for the segments to and from the peer process."""
-        sends, recvs = [], []
+    def _local_moves(self, seg_src, seg_dst, src, dst, items):
+        """Peer copies (card g -> card h) of the segments of buffer src into buffer dst between this process's cards, on
+        the receiving card's side stream; the segments to and from the peer process are appended to items as
+        (g, h, slice, sent by this process)."""
         for g in range(self.P):
             for h in range(self.P):
                 so, n = seg_src[g, h]; do, _ = seg_dst[g, h]
@@ -529,22 +557,82 @@ class SU2DistSym:
                         cp.cuda.runtime.memcpyPeerAsync(ch[dst].data.ptr + do * 8, ch['dev'], cg[src].data.ptr + so * 8,
                                                         cg['dev'], n * 8, ch['stream'].ptr)
                 elif cg is not None:
-                    sends.append(cg[src][so:so + n])
+                    items.append((g, h, cg[src][so:so + n], True))
                 elif ch is not None:
-                    recvs.append(ch[dst][do:do + n])
+                    items.append((g, h, ch[dst][do:do + n], False))
+
+    def _exchange(self, items):
+        """One exchange with the peer process (CardGroup or link); returns (seconds, bytes this process sent)."""
+        if not items and self.link is None:
+            return 0.0, 0
         t = time.time()
-        if self.link is not None:
-            self.link.exchange(sends, recvs)
-        tl = time.time() - t
+        if self.group is not None:
+            self.group.exchange([(g, h, a) for g, h, a, _ in items])
+        else:
+            self.link.exchange([a for _, _, a, snd in items if snd], [a for _, _, a, snd in items if not snd])
+        return time.time() - t, sum(int(a.nbytes) for _, _, a, snd in items if snd)
+
+    def _sync_side(self):
         for g, cd in self._loc():
             cd['stream'].synchronize()
-        self.link_bytes = sum(int(x.nbytes) for x in sends)      # bytes this process sent to the peer
+
+    def _move(self, seg_src, seg_dst, src, dst):
+        """Copy the segments (card g -> card h) of buffer src on g into buffer dst on h: peer copies between this
+        process's cards, one link.exchange for the segments to and from the peer process."""
+        items = []
+        self._local_moves(seg_src, seg_dst, src, dst, items)
+        tl, self.link_bytes = self._exchange(items)
+        self._sync_side()
         return tl
+
+    # kernel launches shared by the two product paths (on the current stream of the card's device)
+    def _launch_pack(self, cd, g, c, k, kI):
+        a, b = DI.SPECTATOR_PAIR[c]; perm = (a, c, b); I = np.int32
+        pk = self.lin[c, k, kI]['pack'][g]
+        if pk['n']:
+            d = cd['pack_d'][c, k, kI]
+            cd['ke']((pk['n'],), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['odims'], d['on12'], d['ovoff'],
+                                          d['ofac'], d['oblk'], I(self.B.n12max), self._xs[g], cd['pack'],
+                                          I(perm[0]), I(perm[1]), I(perm[2])))
+
+    def _launch_fold(self, cd, h, c, k, kO):
+        pair = DI.SPECTATOR_PAIR[c]; a, b = pair; perm = (a, c, b); I = np.int32
+        if (c, k, kO) in cd.get('mixo', {}):                    # outputs back into the storage basis first
+            cd['eng'].mix_run(cd['mixo'][c, k, kO], pair, cd['yl'], 1)
+        f = self.lout[c, k, kO]['fold'][h]
+        if f['n']:
+            d = cd['fold_d'][c, k, kO]; tb = cd['tab']
+            cd['kf']((f['n'],), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['optr'], d['odims'], d['on12'], d['ovoff'],
+                                         d['oscale'], d['dsig'], d['dtab'], d['dsrc'], d['dR'], d['dchi'], tb['pinv'],
+                                         tb['psgn'], tb['Rpool'], I(self.B.n12max), cd['yl'], cd['pbuf'], I(0),
+                                         I(perm[0]), I(perm[1]), I(perm[2])))
+
+    def _launch_adds(self, cd, g, c, k, kO, ys):
+        for dst, src, ln in cd['recv_d'][c, k, kO]:
+            if len(ln):
+                cd['add']((len(ln),), (256,), (dst, src, ln, cd['recv'], ys[g]))
+
+    def _launch_gemms(self, cd, key):
+        c = key[0]; pair = DI.SPECTATOR_PAIR[c]
+        if key in cd.get('mixi', {}):                           # inputs into the pair-coupled basis
+            cd['eng'].mix_run(cd['mixi'][key], pair, cd['xl'], 0)
+        for _, c1, c2 in cd['exe'].get(key, []):
+            G.gg.run(c1)
+            for cc in c2:
+                G.gg.run(cc)
+
+    def _zero_yl(self, cd, g, unit):
+        if self.full_fill:
+            cd['yl'].fill(0)
+        else:                                                   # only what this output group writes and the fold reads
+            n_ = self.yl_used[unit][g]
+            if n_:
+                cd['yl'][:n_].fill(0)
 
     def matvec(self, xs, ys, timing=None, accumulate=False):
         tm = timing if timing is not None else {}
-        I = np.int32
         loc = self._loc()
+        self._xs = xs
         if not accumulate:
             for g, cd in loc:
                 with cp.cuda.Device(cd['dev']):
@@ -556,19 +644,17 @@ class SU2DistSym:
                     if n_:
                         cd['kd']((n_,), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['odims'], d['on12'], d['ovoff'], d['dorb'], xs[g], ys[g]))
         self._sync()
+        if self.overlap:
+            self._matvec_overlap(ys, tm)
+            self._xs = None
+            return ys
         for c in DI.ORDER:
-            pair = DI.SPECTATOR_PAIR[c]; a, b = pair; perm = (a, c, b)
             for k in range(self.nchunks):
                 for kO in range(self.nosplit):
                     Lo = self.lout[c, k, kO]
                     for g, cd in loc:
                         with cp.cuda.Device(cd['dev']):
-                            if self.full_fill:
-                                cd['yl'].fill(0)
-                            else:                               # only what this output group writes and the fold reads
-                                n_ = self.yl_used[c, k, kO][g]
-                                if n_:
-                                    cd['yl'][:n_].fill(0)
+                            self._zero_yl(cd, g, (c, k, kO))
                     for kI in range(self.nisplit):
                         key = (c, k, kO, kI)
                         if not self.active[key]:
@@ -577,12 +663,7 @@ class SU2DistSym:
                         t = time.time()
                         for g, cd in loc:                      # 1. pack (expand) on the home cards
                             with cp.cuda.Device(cd['dev']):
-                                pk = Li['pack'][g]
-                                if pk['n']:
-                                    d = cd['pack_d'][c, k, kI]
-                                    cd['ke']((pk['n'],), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['odims'], d['on12'], d['ovoff'],
-                                                                  d['ofac'], d['oblk'], I(self.B.n12max), xs[g], cd['pack'],
-                                                                  I(perm[0]), I(perm[1]), I(perm[2])))
+                                self._launch_pack(cd, g, c, k, kI)
                         self._sync()
                         tl = self._move(Li['pack_seg'], Li['in_seg'], 'pack', 'xl')
                         tm['in', c] = tm.get(('in', c), 0.0) + time.time() - t
@@ -594,27 +675,14 @@ class SU2DistSym:
                         def gemms(g, key=key):                 # 2. GEMMs of this input group into this output group
                             cd = self.cards[g]
                             with cp.cuda.Device(cd['dev']):
-                                if key in cd.get('mixi', {}):    # inputs into the pair-coupled basis
-                                    cd['eng'].mix_run(cd['mixi'][key], pair, cd['xl'], 0)
-                                for _, c1, c2 in cd['exe'].get(key, []):
-                                    G.gg.run(c1)
-                                    for cc in c2:
-                                        G.gg.run(cc)
+                                self._launch_gemms(cd, key)
                                 cp.cuda.Device().synchronize()
                         self._par(gemms)
                         tm['gemm', c] = tm.get(('gemm', c), 0.0) + time.time() - t
                     t = time.time()
                     for h, cd in loc:                          # 3. fold the outputs of this group into partial sums
                         with cp.cuda.Device(cd['dev']):
-                            if (c, k, kO) in cd.get('mixo', {}):    # outputs back into the storage basis first
-                                cd['eng'].mix_run(cd['mixo'][c, k, kO], pair, cd['yl'], 1)
-                            f = Lo['fold'][h]
-                            if f['n']:
-                                d = cd['fold_d'][c, k, kO]; tb = cd['tab']
-                                cd['kf']((f['n'],), (256,), (d['t_orb'], d['t_lo'], d['t_hi'], d['optr'], d['odims'], d['on12'], d['ovoff'],
-                                                             d['oscale'], d['dsig'], d['dtab'], d['dsrc'], d['dR'], d['dchi'], tb['pinv'],
-                                                             tb['psgn'], tb['Rpool'], I(self.B.n12max), cd['yl'], cd['pbuf'], I(0),
-                                                             I(perm[0]), I(perm[1]), I(perm[2])))
+                            self._launch_fold(cd, h, c, k, kO)
                     self._sync()
                     tl = self._move(Lo['pf_seg'], Lo['recv_seg'], 'pbuf', 'recv')
                     if self.link is not None:
@@ -622,12 +690,123 @@ class SU2DistSym:
                         tm['link_out_GB', c] = tm.get(('link_out_GB', c), 0.0) + self.link_bytes / 1e9
                     for g, cd in loc:                          # 4. add into the home pieces, one launch per source card
                         with cp.cuda.Device(cd['dev']):
-                            for dst, src, ln in cd['recv_d'][c, k, kO]:
-                                if len(ln):
-                                    cd['add']((len(ln),), (256,), (dst, src, ln, cd['recv'], ys[g]))
+                            self._launch_adds(cd, g, c, k, kO, ys)
                     self._sync()
                     tm['out', c] = tm.get(('out', c), 0.0) + time.time() - t
+        self._xs = None
         return ys
+
+    def _matvec_overlap(self, ys, tm):
+        """Pipelined product.  Default stream of every card: [fold of the previous output group] [zero the chunk output]
+        copy of the staged inputs into the chunk input, GEMMs.  While those GEMMs run, the host packs the next step's
+        inputs on the side streams and moves them (peer copies, one link.exchange together with the previous output
+        group's partial sums) into the staging buffer, then adds the received partial sums on the side streams.
+        Every buffer has one writer at a time: the staging buffer is refilled only after the copy out of it, the
+        partial-sum buffers only after their transfer and adds (host waits on events and side streams)."""
+        loc = self._loc()
+        steps = [key for key in self._keys() if self.active[key]]
+        if not steps:
+            return
+        unit = lambda key: key[:3]
+        add = lambda name, c, v: tm.__setitem__((name, c), tm.get((name, c), 0.0) + v)
+
+        def pack_and_list(key, items):                          # pack on the side streams, copies into the staging buffer
+            c, k, kO, kI = key
+            for g, cd in loc:
+                with cp.cuda.Device(cd['dev']), cd['stream']:
+                    self._launch_pack(cd, g, c, k, kI)
+            self._sync_side()
+            Li = self.lin[c, k, kI]
+            self._local_moves(Li['pack_seg'], Li['in_seg'], 'pack', 'xst', items)
+
+        t = time.time()
+        items = []
+        pack_and_list(steps[0], items)
+        tl, nb = self._exchange(items)
+        self._sync_side()
+        add('comm', steps[0][0], time.time() - t); add('link', steps[0][0], tl); add('link_GB', steps[0][0], nb / 1e9)
+        pending_fold = pending_out = None
+        gev = []
+
+        def comm_phase(i, c, ready, out_unit, err):
+            # runs in its own thread: GEMM launches may block the main thread until earlier GEMMs finish
+            try:
+                t = time.time()
+                for ev in ready:                                # previous GEMMs, fold and the copy out of xst are done
+                    ev.synchronize()
+                add('wait', c, time.time() - t)
+                t = time.time()
+                items = []
+                if out_unit is not None:                        # partial sums of the previous output group
+                    Lo = self.lout[out_unit]
+                    self._local_moves(Lo['pf_seg'], Lo['recv_seg'], 'pbuf', 'recv', items)
+                if i + 1 < len(steps):                          # inputs of the next step
+                    pack_and_list(steps[i + 1], items)
+                tl, nb = self._exchange(items)
+                self._sync_side()
+                if out_unit is not None:
+                    for g, cd in loc:
+                        with cp.cuda.Device(cd['dev']), cd['stream']:
+                            self._launch_adds(cd, g, *out_unit, ys)
+                add('comm', c, time.time() - t); add('link', c, tl); add('link_GB', c, nb / 1e9)
+            except BaseException as e:
+                err.append(e)
+
+        for i, key in enumerate(steps):
+            c, k, kO, kI = key
+            ready = []
+            for g, cd in loc:
+                with cp.cuda.Device(cd['dev']):
+                    if pending_fold is not None:
+                        self._launch_fold(cd, g, *pending_fold)
+                    if i == 0 or unit(steps[i - 1]) != unit(key):
+                        self._zero_yl(cd, g, unit(key))
+                    n_in = self.xl_used[c, k, kI][g]
+                    if n_in:
+                        cp.cuda.runtime.memcpyAsync(cd['xl'].data.ptr, cd['xst'].data.ptr, n_in * 8,
+                                                    cp.cuda.runtime.memcpyDeviceToDevice, cp.cuda.get_current_stream().ptr)
+                    ev = cp.cuda.Event(disable_timing=True); ev.record(); ready.append(ev)
+            if pending_fold is not None:
+                pending_out, pending_fold = pending_fold, None
+            err = []
+            th = threading.Thread(target=comm_phase, args=(i, c, ready, pending_out, err))
+            th.start()
+            t = time.time()
+
+            def launch(g, key=key, c=c):                        # GEMMs of this step, one thread per card (a launch can
+                cd = self.cards[g]                              # block the host until earlier GEMMs of its card finish)
+                with cp.cuda.Device(cd['dev']):
+                    e0 = cp.cuda.Event(); e0.record()
+                    self._launch_gemms(cd, key)
+                    e1 = cp.cuda.Event(); e1.record(); gev.append((c, e0, e1))
+            self._par(launch)
+            add('launch', c, time.time() - t)
+            th.join()
+            if err:
+                raise err[0]
+            pending_out = None
+            if i + 1 == len(steps) or unit(steps[i + 1]) != unit(key):
+                pending_fold = unit(key)
+        t = time.time()
+        c = pending_fold[0]
+        for g, cd in loc:                                       # the last output group
+            with cp.cuda.Device(cd['dev']):
+                self._launch_fold(cd, g, *pending_fold)
+        self._sync()
+        add('wait', c, time.time() - t)
+        t = time.time()
+        items = []
+        Lo = self.lout[pending_fold]
+        self._local_moves(Lo['pf_seg'], Lo['recv_seg'], 'pbuf', 'recv', items)
+        tl, nb = self._exchange(items)
+        self._sync_side()
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']), cd['stream']:
+                self._launch_adds(cd, g, *pending_fold, ys)
+        self._sync_side()
+        add('comm', c, time.time() - t); add('link', c, tl); add('link_GB', c, nb / 1e9)
+        for c, e0, e1 in gev:
+            add('gemm_gpu', c, cp.cuda.get_elapsed_time(e0, e1) / 1e3)
 
     _AXPBY = cp.ElementwiseKernel('float64 x, float64 a, float64 b', 'float64 y', 'y = a * x + b * y', 'su2dsym_axpby')
     _SCALE = cp.ElementwiseKernel('float64 a', 'float64 y', 'y = a * y', 'su2dsym_scale')
@@ -693,9 +872,9 @@ def main():
     ops = a[9].split(',') if len(a) > 9 and a[9] != '-' else None
     check = 'check' in a[10:]
     link = rank = None
-    if 'link' in a[10:]:                # one process per node (srun --ntasks=2), one card each, NCCL between them
+    if 'link' in a[10:]:                # one process per node (srun --ntasks=2), P / 2 cards each, NCCL between them
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
-        from edc_link import Link
+        from edc_link import Link, CardGroup
         rank = int(os.environ.get('SLURM_PROCID', '0'))
         link = Link.open(rank=rank, device=0, backend=os.environ.get('EDC_LINK_BACKEND', 'auto'))
         print(json.dumps(dict(rank=rank, link=link.info['backend'], host=link.info['local']['host'],
@@ -712,16 +891,22 @@ def main():
         ref = cp.asnumpy(M1.matvec(cp.asarray(x)))
         del M1; cp.get_default_memory_pool().free_all_blocks()
     for P in cards:
-        if link is not None:
-            assert P == 2, 'with a link: two cards, one per process'
-            M = SU2DistSym(A1, A2, K, St, irr, devices=[0 if g == rank else -1 for g in range(P)], chunks=nK, ops=ops, part=Pp,
-                           AB=AB, osplit=nO, isplit=nI, link=link, mine=[rank])
+        group = None
+        if link is not None:                # cards rank*q .. rank*q + q - 1 on this process, local devices 0 .. q - 1
+            assert P % 2 == 0, 'with a link: the same number of cards on both processes'
+            q = P // 2
+            mine = list(range(rank * q, rank * q + q))
+            if q > 1 or os.environ.get('SU2ED_CARDGROUP', '0') != '0':
+                group = CardGroup(link, owner=[g // q for g in range(P)], device=[g % q for g in range(P)],
+                                  priority=os.environ.get('SU2ED_NCCL_PRIORITY'))
+            M = SU2DistSym(A1, A2, K, St, irr, devices=[g - rank * q if g in mine else -1 for g in range(P)], chunks=nK,
+                           ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI, link=link, mine=mine, group=group)
         else:
             M = SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI)
         rec = dict(N=M.N, S=St, K=Kname, irrep=irr, group=len(M.little), cards=P, chunks=[nK, nO, nI], stored=M.n, dim=int(M.dim), setup=M.setup,
-                   memory_bytes=M.memory)
+                   overlap=M.overlap, memory_bytes=M.memory)
         if link is not None:
-            rec.update(rank=rank, link=link.info['backend'], fingerprint=M.fingerprint)
+            rec.update(rank=rank, link=link.info['backend'] if group is None else 'cardgroup', fingerprint=M.fingerprint)
         xs = M.scatter(x) if check else M.empty()
         if not check:
             for g, cd in M._loc():
@@ -755,6 +940,8 @@ def main():
         print(json.dumps(rec), flush=True)
         loc = [cd['dev'] for _, cd in M._loc()]
         del M, xs, ys
+        if group is not None:
+            group.close()
         for d in loc:
             with cp.cuda.Device(d):
                 cp.get_default_memory_pool().free_all_blocks()

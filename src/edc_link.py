@@ -696,3 +696,77 @@ class Link:
             except Exception: pass
         if hasattr(self, '_ipc_raw'):
             self.cp.cuda.runtime.ipcCloseMemHandle(self._ipc_raw)
+
+
+class CardGroup:
+    """One NCCL communicator over the cards of both processes of a Link (several cards per process).
+
+    owner[g] is the Link rank of the process that holds card g, device[g] its local device there (any value for the
+    peer's cards).  Card g is NCCL rank g.  The unique id goes through link.bcast.  exchange() moves many slices
+    between cards of the two processes in one NCCL group; transfers between cards of one process are the caller's
+    (peer copies are faster and need no communicator).
+    """
+
+    def __init__(self, link, owner, device, priority=None):
+        cp = self.cp = link.cp
+        self.link, self.P = link, len(owner)
+        self.owner = [int(o) for o in owner]
+        self.local = [g for g in range(self.P) if self.owner[g] == link.rank]
+        self.device = {g: int(device[g]) for g in self.local}
+        nccl = getattr(cp.cuda, 'nccl', None)
+        if nccl is None:
+            import importlib
+            nccl = importlib.import_module(cp.__name__ + '.cuda.nccl')
+        self._nccl = nccl
+        uid = nccl.get_unique_id() if link.rank == 0 else None
+        raw = np.asarray([v & 255 for v in uid], np.uint8) if uid is not None else None
+        raw = link.bcast(raw, root=0)
+        uid = bytes(np.asarray(raw, np.uint8).tolist())
+        self.comm, self.stream = {}, {}
+        nccl.groupStart()
+        try:
+            for g in self.local:
+                with cp.cuda.Device(self.device[g]):
+                    try:
+                        self.comm[g] = nccl.NcclCommunicator(self.P, uid, g)
+                    except TypeError:
+                        self.comm[g] = nccl.NcclCommunicator(self.P, tuple(uid), g)
+        finally:
+            nccl.groupEnd()
+        for g in self.local:
+            with cp.cuda.Device(self.device[g]):
+                if priority == 'high':
+                    lo, hi = cp.cuda.runtime.deviceGetStreamPriorityRange()
+                    self.stream[g] = cp.cuda.Stream(non_blocking=True, priority=hi)
+                else:
+                    self.stream[g] = cp.cuda.Stream(non_blocking=True)
+        link.barrier()
+
+    def exchange(self, items):
+        """items: (src card, dst card, device array) in the same order on both processes; the array is sent when src is
+        local and received into (in place) when dst is local.  Pairs with both cards local are not allowed."""
+        nccl, cp = self._nccl, self.cp
+        def impl():
+            nccl.groupStart()
+            try:
+                for g, h, a in items:
+                    if not a.nbytes:
+                        continue
+                    if g in self.comm:
+                        assert h not in self.comm, 'both cards local: use a peer copy'
+                        with cp.cuda.Device(self.device[g]):
+                            self.comm[g].send(a.data.ptr, int(a.nbytes), nccl.NCCL_UINT8, h, self.stream[g].ptr)
+                    elif h in self.comm:
+                        with cp.cuda.Device(self.device[h]):
+                            self.comm[h].recv(a.data.ptr, int(a.nbytes), nccl.NCCL_UINT8, g, self.stream[h].ptr)
+            finally:
+                nccl.groupEnd()
+            for g in self.local:
+                self.stream[g].synchronize()
+        return self.link._guard(impl)
+
+    def close(self):
+        for c in self.comm.values():
+            try: c.destroy()
+            except Exception: pass
+        self.comm = {}
