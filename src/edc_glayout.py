@@ -329,25 +329,6 @@ void fold(const T* restrict Y, T* restrict y, const uint32_t* restrict F, const 
         y[r] = (T)((TA)y[r] + v);
     }
 }
-void fold_multi(const T* restrict Y, T* restrict y, const uint32_t* const* F, const CODE_T* const* FC, const TA* restrict TF, int64_t n, int nf, const uint8_t* restrict CJ) {
-    #pragma omp parallel for schedule(static)
-    for (int64_t r = 0; r < n; r++) {
-        TA acc = (TA)y[r];
-        for (int f = 0; f < nf; f++) {
-            CODE_T fc = FC[f][r];
-            TA v = (TA)Y[F[f][r]];
-#if ANTIU
-            uint8_t cj = CJ[fc]; if (cj & 1) v = conj(v);
-#endif
-            v = TF[fc] * v;
-#if ANTIU
-            if (cj & 2) v = creal(v);
-#endif
-            acc += v;
-        }
-        y[r] = (T)acc;
-    }
-}
 void fill0(T* restrict y, int64_t n) {
     #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < n; i++) y[i] = 0;
@@ -1166,15 +1147,10 @@ class LayoutEngine:
                         b0 = int(lay._BASE[n2]); cnt = nrow*Mc; Xc, Yc = X[b0:b0+cnt], Y[b0:b0+cnt]
                         lib.pair(P_(Xc), P_(Yc), P_(self._kW[n2]), P_(self._kOFF[n2]), P_(self._kIDX), P_(b['MASK']), P_(b['JXY']), P_(b['JZ']),
                                  ctypes.c_int(b['nb']), I64(Mc), I64(nrow), ctypes.c_int(self.w), ctypes.c_double(b['dsum']))
-                if len(lay.F) > 1:
-                    if not hasattr(lay, '_Fp'):
-                        nf = len(lay.F)
-                        lay._Fp = (ctypes.c_void_p * nf)(*[F.ctypes.data for F in lay.F])
-                        lay._FCp = (ctypes.c_void_p * nf)(*[FC.ctypes.data for FC in lay.FC])
-                    lib.fold_multi(P_(Y), P_(y), lay._Fp, lay._FCp, P_(self._TF), I64(dim), ctypes.c_int(len(lay.F)), P_(self._CJ))
-                else:
-                    for F, FC in zip(lay.F, lay.FC):
-                        lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim), P_(self._CJ))
+                # one fold per table, as the native batch path does: a fused multi-table fold accumulates in a loop,
+                # where GCC's Zen tuning keeps multiply and add apart, so its rounding differed from fold() by 1 ulp
+                for F, FC in zip(lay.F, lay.FC):
+                    lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim), P_(self._CJ))
         return y
 
     def matvec(self, x, y, accumulate=False):
