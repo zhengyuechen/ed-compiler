@@ -78,6 +78,7 @@ py-modules = [
     "edc_sparse_layers",
     "edc_su2_sym",
     "edc_sub",
+    "edc_tridiag",
     "edc_triplet_source",
     "edc_twist",
     "edc_ubatch",

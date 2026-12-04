@@ -218,9 +218,9 @@ def run(cluster, nup, mom, probes, J2=0.0, steps=300, device='gpu', save_psi='',
         Aa, Bb = np.array(e._lanczos['A']), np.array(e._lanczos['B']); e._lanczos = {}
         del r
         sync()
-        from scipy.linalg import eigh_tridiagonal
+        from edc_tridiag import eigh_full
         m_ = len(Aa)
-        th, U = eigh_tridiagonal(Aa, Bb[:m_-1])
+        th, U = eigh_full(Aa, Bb[:m_-1])
         wts = U[0]**2
         poles = []
         for x, w in zip(th-E0, wts):

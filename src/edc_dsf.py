@@ -12,7 +12,7 @@ computed using the ORIGINAL site labels and includes basis offsets.
 import numpy as np
 import ctypes
 import time
-from scipy.linalg import eigh_tridiagonal
+from edc_tridiag import eigh_full
 import edc_sub
 import edc_hubbard_sym as hs
 
@@ -198,8 +198,7 @@ def spectrum(dst, phi, E0, steps=200):
     hs.lanczos(eng, tol=-1, stable=steps+1, small=0, maxit=steps, v0=v/np.sqrt(norm2))
     if eng is not dst: dst._lanczos = eng._lanczos
     A = np.asarray(eng._lanczos['A'], float); B = np.asarray(eng._lanczos['B'], float)
-    if len(A) == 1: theta, U = A.copy(), np.ones((1, 1))
-    else: theta, U = eigh_tridiagonal(A, B[:-1])
+    theta, U = eigh_full(A, B[:-1])
     poles = theta-E0; weights = norm2*abs(U[0])**2
     return dict(poles=poles, weights=weights, norm2=norm2, first_moment=float(poles @ weights),
                 direct_first_moment=direct, A=A, B=B)

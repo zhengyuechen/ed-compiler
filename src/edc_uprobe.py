@@ -216,11 +216,11 @@ def lanczos(ex, y, p, m=200, env_tol=1e-12, log=None, host=False):
 
 def poles(lz, m=None):
     """Poles and weights of the first m Lanczos steps (all by default)."""
-    from scipy.linalg import eigh_tridiagonal
+    from edc_tridiag import eigh_full
     a = np.array(lz['alpha'][:m] if m else lz['alpha']); b = np.array(lz['beta'][:len(a)-1])
     if len(a) == 1:
         return a.copy(), np.array([lz['norm2']])
-    th, S = eigh_tridiagonal(a, b); return th, lz['norm2']*S[0]**2
+    th, S = eigh_full(a, b); return th, lz['norm2']*S[0]**2
 
 
 def autocorrelation(th, w, t):
