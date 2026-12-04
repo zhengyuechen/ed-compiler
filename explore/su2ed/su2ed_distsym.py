@@ -30,12 +30,30 @@ import su2ed_gpu as G
 import su2ed_dist as DI
 import su2ed_symfast as SF
 
-_ADD = r'''
+def _add_src(fp32):
+    T = 'float' if fp32 else 'double'
+    return f'typedef {T} VT;\n' + r'''
 typedef long long i64;
-extern "C" __global__ void seg_add(const i64* dst_off, const i64* src_off, const i64* len, const double* src, double* dst) {
+extern "C" __global__ void seg_add(const i64* dst_off, const i64* src_off, const i64* len, const VT* src, VT* dst) {
     i64 s = blockIdx.x, n = len[s];
-    const double* a = src + src_off[s]; double* b = dst + dst_off[s];
-    for (i64 i = threadIdx.x; i < n; i += blockDim.x) b[i] += a[i];
+    const VT* a = src + src_off[s]; VT* b = dst + dst_off[s];
+    for (i64 i = threadIdx.x; i < n; i += blockDim.x) b[i] = (VT)((double)b[i] + (double)a[i]);
+}
+'''
+
+_DOT_F32_F64 = r'''
+extern "C" __global__ void dot_f32_f64(long long n, const float* __restrict__ a, const float* __restrict__ b, double* __restrict__ out) {
+    __shared__ double sdata[256];
+    double s = 0.0;
+    for (long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (long long)gridDim.x * blockDim.x)
+        s += (double)a[i] * (double)b[i];
+    sdata[threadIdx.x] = s;
+    __syncthreads();
+    for (int k = 128; k > 0; k >>= 1) {
+        if (threadIdx.x < k) sdata[threadIdx.x] += sdata[threadIdx.x + k];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) out[blockIdx.x] = sdata[0];
 }
 '''
 
@@ -92,7 +110,7 @@ def _arena_layout(sz, Tmax, es, overlap):
 class SU2DistSym:
     def __init__(self, A1, A2, K, Stot, irrep, devices=(0, 1), chunks=1, ops=None, log=print, threads=True, part=None, AB=None,
                  dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None, overlap=None, group=None,
-                 host=None, B=None):
+                 host=None, B=None, fp32=None):
         """dry=True: layouts and per-card plan sizes only (no GPU; the plans are built by the CPU back end with host
         pointers), for memory budgets before a run (self.budget).
         osplit, isplit: the part-a labels (a = first part of the layout's pair) of the outputs / inputs split into that many
@@ -118,6 +136,9 @@ class SU2DistSym:
         self.pairb = ((0, 2), (1, 2)) if pairb is True else (tuple(pairb) if pairb else ())
         self.devices = list(devices); P = self.P = len(self.devices)
         self.link = link
+        self.fp32 = (os.environ.get('SU2ED_FP32', '0') != '0') if fp32 is None else bool(fp32)
+        self.vdtype = np.float32 if self.fp32 else np.float64
+        self.es = 4 if self.fp32 else 8
         self.overlap = os.environ.get('SU2ED_OVERLAP', '1') != '0' if overlap is None else bool(overlap)
         self.use_arena = os.environ.get('SU2ED_ARENA', '1') != '0'
         self.mine = set(range(P)) if mine is None else set(int(g) for g in mine)
@@ -224,7 +245,7 @@ class SU2DistSym:
         self.out_off = [np.zeros(nb, np.int64) for _ in range(3)]
         # every segment (the numbers one card sends to another) starts on a multiple of A elements: NCCL moves 16-byte
         # aligned buffers ~2.8x faster between nodes (8-byte offsets on both sides: 6.9 GB/s, aligned: 19 GB/s)
-        A = int(os.environ.get('SU2ED_SEG_ALIGN', '32'))
+        A = int(os.environ['SU2ED_SEG_ALIGN']) if 'SU2ED_SEG_ALIGN' in os.environ else (256 // self.es)
         rup = (lambda n: -(-n // A) * A) if A > 1 else (lambda n: n)
         self.seg_align = A
         rep_b = B.oblkb[:, 0]
@@ -372,16 +393,19 @@ class SU2DistSym:
                 sz = self.card_sizes[g]
                 m0 = pool.used_bytes()
                 cd = dict(dev=d, stream=cp.cuda.Stream(non_blocking=True),
-                          add=cp.RawModule(code=_ADD).get_function('seg_add'))
+                          add=cp.RawModule(code=_add_src(self.fp32)).get_function('seg_add'))
+                if self.fp32:
+                    cd['dotk'] = cp.RawModule(code=_DOT_F32_F64).get_function('dot_f32_f64')
+                    cd['dot_buf'] = cp.empty(1024, dtype=cp.float64)
                 if not arena_mode:
-                    cd.update(xl=cp.zeros(max(sz['xl'], 1)), yl=cp.zeros(max(sz['yl'], 1)),
-                              pack=cp.zeros(max(sz['pack'], 1)), pbuf=cp.zeros(max(sz['pbuf'], 1)),
-                              recv=cp.zeros(max(sz['recv'], 1)))
+                    cd.update(xl=cp.zeros(max(sz['xl'], 1), dtype=self.vdtype), yl=cp.zeros(max(sz['yl'], 1), dtype=self.vdtype),
+                              pack=cp.zeros(max(sz['pack'], 1), dtype=self.vdtype), pbuf=cp.zeros(max(sz['pbuf'], 1), dtype=self.vdtype),
+                              recv=cp.zeros(max(sz['recv'], 1), dtype=self.vdtype))
                     if self.overlap:
-                        cd['xst'] = cp.zeros(max(sz['xl'], 1))  # the next step's chunk input arrives here
+                        cd['xst'] = cp.zeros(max(sz['xl'], 1), dtype=self.vdtype)  # the next step's chunk input arrives here
                 m1 = pool.used_bytes()
                 SF._CUK = None                                  # kernels are per device: compile in this context
-                cd['kf'], cd['ke'], cd['kd'] = SF._cuk()
+                cd['kf'], cd['ke'], cd['kd'] = SF._cuk(fp32=self.fp32)
                 if self.q0:                                     # per-orbit diagonal on this card's home orbits
                     ho = self.home_orbs[g]; t_o, t_l, t_h = _tasks(ho, odims)
                     cd['diag'] = (len(t_o), _dev_arrays(dict(t_orb=t_o, t_lo=t_l, t_hi=t_h, odims=odims[ho].reshape(-1),
@@ -405,7 +429,7 @@ class SU2DistSym:
                             pass
         t1 = time.time()
         self.plan_seconds = [0.0] * P
-        base_eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
+        base_eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb, fp32=self.fp32)
         shared_meta = base_eng._plan_meta()
         out_tabs = [self._out_ok_tab(c) for c in range(3)]
 
@@ -413,7 +437,7 @@ class SU2DistSym:
             cd = self.cards[g]
             with cp.cuda.Device(cd['dev']):
                 ts = time.time()
-                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
+                eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb, fp32=self.fp32)
                 eng._plan_meta(shared_meta)
                 eng.q0_diag, eng.orient = self.q0, self.orient
                 calls, Tmax = {}, 0
@@ -475,17 +499,17 @@ class SU2DistSym:
                                 cd['mixo'][c, k, kO] = eng.mix_device({(pr, 'out'): tabs_o[pr, 'out']})
                 if arena_mode:
                     sz = self.card_sizes[g]
-                    ab, off = _arena_layout(sz, Tmax, 8, self.overlap)
+                    ab, off = _arena_layout(sz, Tmax, self.es, self.overlap)
                     cd['arena'] = cp.empty(ab, dtype=cp.uint8)
                     names = ('yl', 'xl', 'T', 'pack', 'pbuf', 'recv') + (('xst',) if self.overlap else ())
                     for nm in names:
                         n_el = max(Tmax, 1) if nm == 'T' else max(sz['xl' if nm == 'xst' else nm], 1)
-                        cd[nm] = cp.ndarray((n_el,), dtype=np.float64, memptr=cd['arena'].data + off[nm])
+                        cd[nm] = cp.ndarray((n_el,), dtype=self.vdtype, memptr=cd['arena'].data + off[nm])
                     cd['measured']['buffers'] = ab
                     T = cd['T']
                     xl_off, yl_off = int(cd['xl'].data.ptr), int(cd['yl'].data.ptr)
                 else:
-                    T = cp.zeros(max(Tmax, 1))
+                    T = cp.zeros(max(Tmax, 1), dtype=self.vdtype)
                     xl_off = yl_off = 0
                 eng.xl, eng.yl = cd['xl'], cd['yl']
                 cd['exe'] = {}
@@ -522,17 +546,17 @@ class SU2DistSym:
                           T=cd['T'].nbytes, arena=buf_b, pool_used=used, pool_total=pool.total_bytes(),
                           device_used=tot - free)
                 sz = self.card_sizes[g]
-                self.memory.append(dict(home_piece=self.home_n[g] * 8, xl=cd['xl'].nbytes, yl=cd['yl'].nbytes, pack=cd['pack'].nbytes,
+                self.memory.append(dict(home_piece=self.home_n[g] * self.es, xl=cd['xl'].nbytes, yl=cd['yl'].nbytes, pack=cd['pack'].nbytes,
                                         pbuf=cd['pbuf'].nbytes, recv=cd['recv'].nbytes, T=cd['T'].nbytes, pool=used,
                                         xst=cd['xst'].nbytes if self.overlap else 0,
                                         arena=buf_b if 'arena' in cd else None,
-                                        predicted_buffers=buf_b if 'arena' in cd else 8 * (sum(max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv'))
+                                        predicted_buffers=buf_b if 'arena' in cd else self.es * (sum(max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv'))
                                                                + (max(sz['xl'], 1) if self.overlap else 0)),
                                         predicted_descriptors=self.desc_bytes[g], measured=dict(me),
-                                        old_allocation_buffers=8 * sum(self.mx_old.values())))
+                                        old_allocation_buffers=self.es * sum(self.mx_old.values())))
         self.n = B.n
         log(f'su2ed distsym: kagome {self.N}, S = {Stot}, irrep {irrep} of {len(self.little)} ops, stored {B.n:,} '
-            f'(momentum sector {self.dim:,}), {P} cards, {nK} chunks x {nO} output x {nI} input groups, home pieces {[round(n * 8 / 1e9, 2) for n in self.home_n]} GB, '
+            f'(momentum sector {self.dim:,}), {P} cards, {nK} chunks x {nO} output x {nI} input groups, fp32={self.fp32}, home pieces {[round(n * self.es / 1e9, 2) for n in self.home_n]} GB, '
             f'set-up {self.setup}')
 
     def _card_sizes(self, sizes, osize):
@@ -593,12 +617,12 @@ class SU2DistSym:
                         yield c, k, kO, kI
 
     def _dry_budget(self, A1, A2, K, Stot, H, B, osize, nK, t0, log):
-        """Per-card bytes (FP64) of every buffer of a run, the stage buffer T and the GEMM count of the plan."""
+        """Per-card bytes of every buffer of a run, the stage buffer T and the GEMM count of the plan."""
         import su2ed_cpu as C
         P = self.P; nO, nI = self.nosplit, self.nisplit
-        on12 = B.on12
-        eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
-        eng.xl = eng.yl = np.zeros(1)
+        on12 = B.on12; es = self.es
+        eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb, fp32=self.fp32)
+        eng.xl = eng.yl = np.zeros(1, self.vdtype)
         eng.q0_diag, eng.orient = self.q0, self.orient
         shared_meta = eng._plan_meta()
         out_tabs = [self._out_ok_tab(c) for c in range(3)]
@@ -606,8 +630,8 @@ class SU2DistSym:
         for g in range(P):
             sz = self.card_sizes[g]                             # the same table the GPU allocation uses
             xl, yl, pk, pb, rv = (max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv'))
-            eng_g = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
-            eng_g.xl = eng_g.yl = np.zeros(1)
+            eng_g = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb, fp32=self.fp32)
+            eng_g.xl = eng_g.yl = np.zeros(1, self.vdtype)
             eng_g.q0_diag, eng_g.orient = self.q0, self.orient
             eng_g._plan_meta(shared_meta)
             Tmax, ngemm, ts = 0, 0, time.time()
@@ -639,10 +663,10 @@ class SU2DistSym:
                         ngemm += sum(len(gr['A']) for gr in s1g)
                         for col in s2all:
                             ngemm += len(col['A']) if col.get('packed') else sum(len(v[0]) for v in col.values())
-            aseq, _ = _arena_layout(sz, Tmax, 8, False)
-            aov, _ = _arena_layout(sz, Tmax, 8, True)
-            per.append(dict(home_piece=self.home_n[g] * 8, xl=xl * 8, yl=yl * 8, pack=pk * 8, pbuf=pb * 8, recv=rv * 8, T=max(Tmax, 1) * 8,
-                            xst=xl * 8 if self.overlap else 0,
+            aseq, _ = _arena_layout(sz, Tmax, es, False)
+            aov, _ = _arena_layout(sz, Tmax, es, True)
+            per.append(dict(home_piece=self.home_n[g] * es, xl=xl * es, yl=yl * es, pack=pk * es, pbuf=pb * es, recv=rv * es, T=max(Tmax, 1) * es,
+                            xst=xl * es if self.overlap else 0,
                             arena_seq=aseq, arena_overlap=aov,
                             descriptors=self.desc_bytes[g], gemms=ngemm, plan_pointer_bytes_est=ngemm * 3 * 8,
                             plan_seconds=round(time.time() - ts, 1)))
@@ -698,7 +722,7 @@ class SU2DistSym:
             if cd is None:
                 out.append(None); continue
             with cp.cuda.Device(cd['dev']):
-                out.append(cp.zeros(max(self.home_n[g], 1)))
+                out.append(cp.zeros(max(self.home_n[g], 1), dtype=self.vdtype))
         return out
 
     def scatter(self, v):
@@ -708,15 +732,15 @@ class SU2DistSym:
             idx = np.concatenate([np.arange(self.B.ovoff[o], self.B.ovoff[o] + self.B.on12[o] * int(np.prod(self.B.odims.reshape(-1, 3)[o])))
                                   for o in self.home_orbs[g]]) if len(self.home_orbs[g]) else np.zeros(0, np.int64)
             with cp.cuda.Device(cd['dev']):
-                out[g][:len(idx)] = cp.asarray(v[idx])
+                out[g][:len(idx)] = cp.asarray(v[idx], dtype=self.vdtype)
         return out
 
     def gather(self, vs):
         """the whole stored vector on every process (with a link: the peer's pieces come through it)"""
-        v = np.zeros(self.B.n)
+        v = np.zeros(self.B.n, dtype=self.vdtype)
         pieces = {g: cp.asnumpy(vs[g][:self.home_n[g]]) for g, cd in self._loc()}
         if self.link is not None:
-            mine = np.concatenate([pieces[g] for g in sorted(pieces)]) if pieces else np.zeros(0)
+            mine = np.concatenate([pieces[g] for g in sorted(pieces)]) if pieces else np.zeros(0, dtype=self.vdtype)
             with cp.cuda.Device(self.cards[min(self.mine)]['dev']):
                 other = cp.asnumpy(self.link.sendrecv(cp.asarray(mine), tag=41))
             o_ = 0
@@ -733,7 +757,15 @@ class SU2DistSym:
         tot = 0.0
         for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
-                tot += float(cublas.dot(a[g][:self.home_n[g]], b[g][:self.home_n[g]]))
+                n = self.home_n[g]
+                if not n:
+                    continue
+                if self.fp32:
+                    nb = min(1024, max(1, (n + 255) // 256))
+                    cd['dotk']((nb,), (256,), (np.int64(n), a[g], b[g], cd['dot_buf']))
+                    tot += float(cd['dot_buf'][:nb].sum())
+                else:
+                    tot += float(cublas.dot(a[g][:n], b[g][:n]))
         return float(self.link.allreduce(tot)) if self.link is not None else tot
 
     # ------------------------------------------------------------------ product
@@ -761,8 +793,8 @@ class SU2DistSym:
                 cg, ch = self.cards[g], self.cards[h]
                 if cg is not None and ch is not None:
                     with cp.cuda.Device(ch['dev']):
-                        cp.cuda.runtime.memcpyPeerAsync(ch[dst].data.ptr + do * 8, ch['dev'], cg[src].data.ptr + so * 8,
-                                                        cg['dev'], n * 8, ch['stream'].ptr)
+                        cp.cuda.runtime.memcpyPeerAsync(ch[dst].data.ptr + do * self.es, ch['dev'], cg[src].data.ptr + so * self.es,
+                                                        cg['dev'], n * self.es, ch['stream'].ptr)
                 elif cg is not None:
                     items.append((g, h, cg[src][so:so + n], True))
                 elif ch is not None:
@@ -974,7 +1006,7 @@ class SU2DistSym:
                 with cp.cuda.Device(cd['dev']):
                     n_in = self.xl_used[c, k, kI][g]
                     if n_in:                                    # copy xst -> xl BEFORE fold writes pbuf (xst shares arena with pack/pbuf)
-                        cp.cuda.runtime.memcpyAsync(cd['xl'].data.ptr, cd['xst'].data.ptr, n_in * 8,
+                        cp.cuda.runtime.memcpyAsync(cd['xl'].data.ptr, cd['xst'].data.ptr, n_in * self.es,
                                                     cp.cuda.runtime.memcpyDeviceToDevice, cp.cuda.get_current_stream().ptr)
                     if pending_fold is not None:
                         self._launch_fold(cd, g, *pending_fold)
@@ -1025,17 +1057,21 @@ class SU2DistSym:
 
     _AXPBY = cp.ElementwiseKernel('float64 x, float64 a, float64 b', 'float64 y', 'y = a * x + b * y', 'su2dsym_axpby')
     _SCALE = cp.ElementwiseKernel('float64 a', 'float64 y', 'y = a * y', 'su2dsym_scale')
+    _AXPBY32 = cp.ElementwiseKernel('float32 x, float64 a, float64 b', 'float32 y', 'y = (float)(a * (double)x + b * (double)y)', 'su2dsym_axpby32')
+    _SCALE32 = cp.ElementwiseKernel('float64 a', 'float32 y', 'y = (float)(a * (double)y)', 'su2dsym_scale32')
 
     def _scale(self, a, y):
+        kern = self._SCALE32 if self.fp32 else self._SCALE
         for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
-                self._SCALE(float(a), y[g][:self.home_n[g]])
+                kern(float(a), y[g][:self.home_n[g]])
 
     def _axpby(self, a, x, b, y):
+        kern = self._AXPBY32 if self.fp32 else self._AXPBY
         for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
                 n = self.home_n[g]
-                self._AXPBY(x[g][:n], float(a), float(b), y[g][:n])
+                kern(x[g][:n], float(a), float(b), y[g][:n])
 
     old_scale = bool(os.environ.get('SYMDIST_OLDSCALE'))    # A/B: the pure scalings as axpby(0, v, b, u) (reads v)
     full_fill = bool(os.environ.get('SYMDIST_FULLFILL'))    # A/B: zero the whole output buffer per output group
@@ -1047,13 +1083,15 @@ class SU2DistSym:
         else:
             self._scale(b, u)
 
-    def lanczos2(self, tol=1e-12, maxit=500, seed=7, steps=None):
+    def lanczos2(self, tol=None, maxit=500, seed=7, steps=None):
         """Two-vector Lanczos started from H r (r random; the product lies in the symmetric subspace).  Only two vectors
         are allocated: r lives in the second one.  steps: exactly that many steps, no convergence test."""
+        if tol is None:
+            tol = 1e-6 if self.fp32 else 1e-12
         v, u = self.empty(), self.empty()
         for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
-                u[g][:self.home_n[g]] = cp.asarray(np.random.default_rng(seed + g).standard_normal(self.home_n[g]))
+                u[g][:self.home_n[g]] = cp.asarray(np.random.default_rng(seed + g).standard_normal(self.home_n[g]), dtype=self.vdtype)
         self.matvec(u, v)
         for g, cd in self._loc():
             with cp.cuda.Device(cd['dev']):
@@ -1086,6 +1124,7 @@ def main():
     nK, nO, nI = (spl + [1, 1])[:3]
     ops = a[9].split(',') if len(a) > 9 and a[9] != '-' else None
     check = 'check' in a[10:]
+    fp32 = ('fp32' in a[10:]) or (os.environ.get('SU2ED_FP32', '0') != '0')
     link = rank = None
     if 'link' in a[10:]:                # one process per node (srun --ntasks=2), P / 2 cards each, NCCL between them
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
@@ -1115,18 +1154,18 @@ def main():
                 group = CardGroup(link, owner=[g // q for g in range(P)], device=[g % q for g in range(P)],
                                   priority=os.environ.get('SU2ED_NCCL_PRIORITY'))
             M = SU2DistSym(A1, A2, K, St, irr, devices=[g - rank * q if g in mine else -1 for g in range(P)], chunks=nK,
-                           ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI, link=link, mine=mine, group=group)
+                           ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI, link=link, mine=mine, group=group, fp32=fp32)
         else:
-            M = SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI)
+            M = SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, osplit=nO, isplit=nI, fp32=fp32)
         rec = dict(N=M.N, S=St, K=Kname, irrep=irr, group=len(M.little), cards=P, chunks=[nK, nO, nI], stored=M.n, dim=int(M.dim), setup=M.setup,
-                   overlap=M.overlap, memory_bytes=M.memory)
+                   overlap=M.overlap, fp32=M.fp32, memory_bytes=M.memory)
         if link is not None:
             rec.update(rank=rank, link=link.info['backend'] if group is None else 'cardgroup', fingerprint=M.fingerprint)
         xs = M.scatter(x) if check else M.empty()
         if not check:
             for g, cd in M._loc():
                 with cp.cuda.Device(cd['dev']):
-                    xs[g][:M.home_n[g]] = cp.asarray(np.random.default_rng(g).standard_normal(M.home_n[g]))
+                    xs[g][:M.home_n[g]] = cp.asarray(np.random.default_rng(g).standard_normal(M.home_n[g]), dtype=M.vdtype)
         ys = M.empty()
         M.matvec(xs, ys)
         if check:

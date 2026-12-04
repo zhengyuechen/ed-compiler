@@ -17,6 +17,7 @@ a = sys.argv[1:]
 A1, A2, St, Kname, irr = (int(a[0]), int(a[1])), (int(a[2]), int(a[3])), int(a[4]), a[5], a[6]
 P = int(a[7]); chunks = [([int(y) for y in x.split('x')] + [1, 1])[:3] for x in a[8].split(',')]      # K or KxOxI
 ops = a[9].split(',') if len(a) > 9 and a[9] != '-' else None
+fp32 = ('fp32' in a[10:]) or (os.environ.get('SU2ED_FP32', '0') != '0')
 t0 = time.time()
 E0 = S.KagomeSU2(A1, A2, Stot=St); Pp = E0.part
 K = Pp.zero if Kname == 'G' else next(i for i in range(Pp.nk) if i != Pp.zero and Pp.add[i, i] == Pp.zero)
@@ -26,17 +27,18 @@ host_ = B_ = None
 for nK, nO, nI in chunks:
     t1 = time.time()
     M = DS.SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, dry=True,
-                      log=lambda *x: print(*x, flush=True), osplit=nO, isplit=nI, host=host_, B=B_)
+                      log=lambda *x: print(*x, flush=True), osplit=nO, isplit=nI, host=host_, B=B_, fp32=fp32)
     host_, B_ = M.host, M.B
     per = M.budget
+    es = M.es
     old_peak = [2 * b['home_piece'] + b['xl'] + b['yl'] + b['pack'] + b['pbuf'] + b['recv'] + b['T'] + b['descriptors'] + b['plan_pointer_bytes_est']
                 for b in per]
     peak = [2 * b['home_piece'] + b['arena_seq'] + b['descriptors'] + b['plan_pointer_bytes_est'] for b in per]
     peak_ov = [2 * b['home_piece'] + b['arena_overlap'] + b['descriptors'] + b['plan_pointer_bytes_est'] for b in per]
-    old_buffers = 8 * sum(M.mx_old.values())                 # earlier allocation: every card got the largest of each buffer
+    old_buffers = es * sum(M.mx_old.values())                 # earlier allocation: every card got the largest of each buffer
     g = int(np.argmax(peak))
-    print(json.dumps(dict(cluster=[A1, A2], S=St, K=Kname, irrep=irr, group=len(M.little), cards=P, chunks=[nK, nO, nI], stored=int(M.n),
-                          dim=int(M.dim), stored_GB_per_vector=round(M.n * 8 / 1e9, 2),
+    print(json.dumps(dict(cluster=[A1, A2], S=St, K=Kname, irrep=irr, group=len(M.little), cards=P, chunks=[nK, nO, nI], fp32=fp32, stored=int(M.n),
+                          dim=int(M.dim), stored_GB_per_vector=round(M.n * es / 1e9, 2),
                           fullest_card=g, peak_GB_two_vector=round(peak[g] / 1e9, 2),
                           peak_GB_overlap=round(max(peak_ov) / 1e9, 2),
                           old_separate_peak_GB=round(max(old_peak) / 1e9, 2),

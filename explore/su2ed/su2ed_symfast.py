@@ -170,12 +170,12 @@ void sym_scale2(int64_t n, const double* __restrict__ w, double* __restrict__ v,
     for (int64_t i = 0; i < n; i++) v[i] = invb * w[i];
 }
 '''
-_CUSRC = r"""
+_CUSRC_BODY = r"""
 typedef long long i64;
 extern "C" __global__ void sym_fold(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* optr, const i64* odims,
         const i64* on12, const i64* ovoff, const double* oscale, const int* dsig, const i64* dtab, const i64* dsrc,
         const i64* dR, const double* dchi, const int* pinv, const double* psgn, const double* Rpool, int n12max,
-        const double* z, double* v, int accumulate, int l0, int l1, int l2) {
+        const VT* z, VT* v, int accumulate, int l0, int l1, int l2) {
     i64 t = blockIdx.x, o = t_orb[t];
     i64 m0 = odims[3 * o], m1 = odims[3 * o + 1], m2 = odims[3 * o + 2], ne = m0 * m1 * m2, n12 = on12[o];
     double sc = oscale[o];
@@ -191,45 +191,54 @@ extern "C" __global__ void sym_fold(const i64* t_orb, const i64* t_lo, const i64
             i64 flat = (ii[l0] * mb[l1] + ii[l1]) * mb[l2] + ii[l2];
             const double* R = Rpool + dR[d];
             for (i64 j = 0; j < n12; j++) {
-                double zj = s * z[dsrc[d * n12max + j] + flat];
+                double zj = s * (double)z[dsrc[d * n12max + j] + flat];
                 for (i64 jp = 0; jp < n12; jp++) acc[jp] += R[jp * n12 + j] * zj;
             }
         }
         for (i64 jp = 0; jp < n12; jp++) {
-            double* dst = v + ovoff[o] + jp * ne + e;
-            if (accumulate) *dst += sc * acc[jp]; else *dst = sc * acc[jp];
+            VT* dst = v + ovoff[o] + jp * ne + e;
+            if (accumulate) *dst = (VT)((double)(*dst) + sc * acc[jp]); else *dst = (VT)(sc * acc[jp]);
         }
     }
 }
 extern "C" __global__ void sym_diag(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* odims, const i64* on12,
-        const i64* ovoff, const double* dorb, const double* v, double* out) {
+        const i64* ovoff, const double* dorb, const VT* v, VT* out) {
     i64 t = blockIdx.x, o = t_orb[t], ne = odims[3 * o] * odims[3 * o + 1] * odims[3 * o + 2];
     double d = dorb[o];
     for (i64 e = t_lo[t] + threadIdx.x; e < t_hi[t]; e += blockDim.x)
-        for (i64 j = 0; j < on12[o]; j++) out[ovoff[o] + j * ne + e] += d * v[ovoff[o] + j * ne + e];
+        for (i64 j = 0; j < on12[o]; j++) {
+            i64 idx = ovoff[o] + j * ne + e;
+            out[idx] = (VT)((double)out[idx] + d * (double)v[idx]);
+        }
 }
 extern "C" __global__ void sym_expand(const i64* t_orb, const i64* t_lo, const i64* t_hi, const i64* odims, const i64* on12,
-        const i64* ovoff, const double* ofac, const i64* oblk, int n12max, const double* v, double* w, int l0, int l1, int l2) {
+        const i64* ovoff, const double* ofac, const i64* oblk, int n12max, const VT* v, VT* w, int l0, int l1, int l2) {
     i64 t = blockIdx.x, o = t_orb[t];
     i64 m[3] = {odims[3 * o], odims[3 * o + 1], odims[3 * o + 2]}, ne = m[0] * m[1] * m[2];
     double f = ofac[o];
     for (i64 e = t_lo[t] + threadIdx.x; e < t_hi[t]; e += blockDim.x) {
         i64 ip[3]; ip[2] = e % m[2]; ip[1] = (e / m[2]) % m[1]; ip[0] = e / (m[1] * m[2]);
         i64 dj = (ip[l0] * m[l1] + ip[l1]) * m[l2] + ip[l2];
-        for (i64 j = 0; j < on12[o]; j++) w[oblk[o * n12max + j] + dj] = f * v[ovoff[o] + j * ne + e];
+        for (i64 j = 0; j < on12[o]; j++) w[oblk[o * n12max + j] + dj] = (VT)(f * (double)v[ovoff[o] + j * ne + e]);
     }
 }
 """
 _CUK = None
+_CUK_MAP = {}
 
 
-def _cuk():
+def _cuk(fp32=False):
     global _CUK
-    if _CUK is None:
-        import cupy as cp
-        mod = cp.RawModule(code=_CUSRC)
-        _CUK = (mod.get_function('sym_fold'), mod.get_function('sym_expand'), mod.get_function('sym_diag'))
-    return _CUK
+    import cupy as cp
+    dev = cp.cuda.runtime.getDevice()
+    key = (dev, bool(fp32))
+    if key not in _CUK_MAP:
+        T = 'float' if fp32 else 'double'
+        mod = cp.RawModule(code=f'typedef {T} VT;\n' + _CUSRC_BODY)
+        _CUK_MAP[key] = (mod.get_function('sym_fold'), mod.get_function('sym_expand'), mod.get_function('sym_diag'))
+    if not fp32:
+        _CUK = _CUK_MAP[key]
+    return _CUK_MAP[key]
 
 
 _LIB = None

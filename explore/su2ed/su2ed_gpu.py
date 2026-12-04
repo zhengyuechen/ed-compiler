@@ -23,8 +23,9 @@ import grouped_gemm as gg
 
 PAIRS = ((0, 2), (0, 1), (1, 2))            # bond pairs (a, b); layout (a, c, b)
 
-_RELAYOUT = r'''
-typedef double T;
+def _relayout_src(fp32):
+    T = 'float' if fp32 else 'double'
+    return f'typedef {T} T;\n' + r'''
 extern "C" __global__ void relayout(const T* __restrict__ src, T* __restrict__ dst, const long long* __restrict__ boff,
                                     const int* __restrict__ dims, const int* __restrict__ cblk, const long long* __restrict__ cstart,
                                     int p0, int p1, int p2, int back, int chunk) {
@@ -37,7 +38,7 @@ extern "C" __global__ void relayout(const T* __restrict__ src, T* __restrict__ d
         int a[3]; long long r = i;
         a[2] = r % m[2]; r /= m[2]; a[1] = r % m[1]; a[0] = (int)(r / m[1]);
         long long j = ((long long)a[p0] * m[p1] + a[p1]) * m[p2] + a[p2];
-        if (back) dst[o + i] += src[o + j]; else dst[o + j] = src[o + i];
+        if (back) dst[o + i] = (T)((double)dst[o + i] + (double)src[o + j]); else dst[o + j] = src[o + i];
     }
 }
 '''
@@ -143,7 +144,7 @@ class SU2GPU:
         if self.xp is cp:
             self.d_boff, self.d_dims = cp.asarray(self.boff), cp.asarray(self.bdims.ravel())
             self.d_cblk, self.d_cstart = cp.asarray(self.h_cblk), cp.asarray(self.h_cstart)
-            self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
+            self._k = cp.RawModule(code=_relayout_src(self.fp32)).get_function('relayout')
 
     # ------------------------------------------------------------------ layouts
     def _relayout(self, src, dst, pair, back):
@@ -292,19 +293,21 @@ class SU2GPU:
         if d is None or not d['ntask']:
             return
         if getattr(self, '_mixk', None) is None:
-            self._mixk = cp.RawModule(code=self._MIX).get_function('mix')
+            T = 'float' if self.fp32 else 'double'
+            src = f'typedef {T} VT;\n' + self._MIX
+            self._mixk = cp.RawModule(code=src).get_function('mix')
         self._mixk((d['ntask'],), (256,), (d['tf'], d['tp'], d['tl'], d['fn'], d['fsib'], d['fR'], d['soff'], d['Rp'], v, np.int32(back)))
 
     _MIX = r'''
     extern "C" __global__ void mix(const long long* tf, const long long* tp, const long long* tl, const int* fn, const long long* fsib,
-                                   const long long* fR, const long long* soff, const double* Rp, double* x, int trans) {
+                                   const long long* fR, const long long* soff, const double* Rp, VT* x, int trans) {
         long long t = blockIdx.x; long long f = tf[t], p0 = tp[t], len = tl[t];
         int n = fn[f]; const double* R = Rp + fR[f]; const long long* so = soff + fsib[f];
         double v[16], w[16];
         for (long long p = threadIdx.x; p < len; p += blockDim.x) {
-            for (int i = 0; i < n; i++) v[i] = x[so[i] + p0 + p];
+            for (int i = 0; i < n; i++) v[i] = (double)x[so[i] + p0 + p];
             for (int j = 0; j < n; j++) { double s = 0.0; for (int i = 0; i < n; i++) s += (trans ? R[i * n + j] : R[j * n + i]) * v[i]; w[j] = s; }
-            for (int j = 0; j < n; j++) x[so[j] + p0 + p] = w[j];
+            for (int j = 0; j < n; j++) x[so[j] + p0 + p] = (VT)w[j];
         }
     }'''
 
@@ -319,7 +322,8 @@ class SU2GPU:
             return
         if (pair, side) not in self._mixdev:
             if getattr(self, '_mixk', None) is None:
-                self._mixk = cp.RawModule(code=self._MIX).get_function('mix')
+                T = 'float' if self.fp32 else 'double'
+                self._mixk = cp.RawModule(code=f'typedef {T} VT;\n' + self._MIX).get_function('mix')
             self._mixdev[pair, side] = {k_: cp.asarray(v_) for k_, v_ in tb.items() if k_ != 'ntask'}
         d = self._mixdev[pair, side]
         self._mixk((tb['ntask'],), (256,), (d['tf'], d['tp'], d['tl'], d['fn'], d['fsib'], d['fR'], d['soff'], d['Rp'], v, np.int32(back)))
@@ -404,13 +408,16 @@ class SU2GPU:
 
     def _prepare(self, groups):
         """Grouped-GEMM call of one stage (device pointer arrays for cuBLAS; the CPU back end overrides this)."""
+        if self.fp32:
+            return gg.prepare(groups, gg.CUDA_R_32F, gg.CUBLAS_COMPUTE_32F)
         return gg.prepare(groups, gg.CUDA_R_64F)
 
     def _prepare_packed(self, s2, Tp, es, yl_off=0):
         """Stage-2 call of one colour from its packed record (C += alpha A^T T, A^T from the reduced matrix)."""
         K = s2['keys']; mbo, n, kk, ld = (K[:, i].astype(np.int64) for i in range(4))
+        dt, ct = (gg.CUDA_R_32F, gg.CUBLAS_COMPUTE_32F) if self.fp32 else (gg.CUDA_R_64F, gg.CUBLAS_COMPUTE_64F)
         return gg.prepare_arrays(1, 0, mbo, n, kk, ld, kk, mbo, K[:, 4], 1.0, s2['sizes'], np.asarray(s2['A'], np.int64),
-                                 np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64) + yl_off, gg.CUDA_R_64F)
+                                 np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64) + yl_off, dt, ct)
 
     def _finalize(self, Tmax, t0, T=None, xl_off=0, yl_off=0):
         es = self.es
@@ -993,12 +1000,13 @@ class SU2GPU:
         return y
 
     _DIAG = r'''
-    extern "C" __global__ void diag_add(const double* x, double* y, const long long* boff, const int* dims, const int* cblk,
+    extern "C" __global__ void diag_add(const VT* x, VT* y, const long long* boff, const int* dims, const int* cblk,
                                         const long long* cstart, const double* d, int chunk) {
         int b = cblk[blockIdx.x]; long long o = boff[b], s0 = cstart[blockIdx.x];
         long long n = (long long)dims[3 * b] * dims[3 * b + 1] * dims[3 * b + 2];
         double v = d[b];
-        for (long long i = s0 + threadIdx.x; i < s0 + chunk && i < n; i += blockDim.x) y[o + i] += v * x[o + i];
+        for (long long i = s0 + threadIdx.x; i < s0 + chunk && i < n; i += blockDim.x)
+            y[o + i] = (VT)((double)y[o + i] + v * (double)x[o + i]);
     }'''
 
     def _diag_add(self, x, y):
@@ -1007,25 +1015,26 @@ class SU2GPU:
             self._init_relayout()
         if getattr(self, '_dk', None) is None:
             d = self.host.q0_diag(); assert d is not None
-            self._dd = cp.asarray(d); self._dk = cp.RawModule(code=self._DIAG).get_function('diag_add')
+            T = 'float' if self.fp32 else 'double'
+            self._dd = cp.asarray(d); self._dk = cp.RawModule(code=f'typedef {T} VT;\n' + self._DIAG).get_function('diag_add')
         self._dk((len(self.d_cblk),), (256,), (x, y, self.d_boff, self.d_dims, self.d_cblk, self.d_cstart, self._dd, np.int32(self.chunk)))
 
     def lanczos(self, tol=1e-12, maxit=400, seed=7, nev=1):
         """Lowest nev Ritz values (no vectors kept)."""
         rng = np.random.default_rng(seed)
-        v = cp.asarray(rng.standard_normal(self.dim))
-        v /= cp.linalg.norm(v)
+        v = cp.asarray(rng.standard_normal(self.dim), dtype=self.vdtype)
+        v /= float(cp.linalg.norm(v.astype(cp.float64))) if self.fp32 else float(cp.linalg.norm(v))
         vp = cp.zeros_like(v); w = cp.zeros_like(v)
         al, be = [], []
         b = 0.0; last = None; t0 = time.time()
         for it in range(maxit):
             self.matvec(v, w)
-            a = float(cp.dot(v, w))
+            a = float(cp.dot(v.astype(cp.float64), w.astype(cp.float64))) if self.fp32 else float(cp.dot(v, w))
             w -= a * v
             if b:
                 w -= b * vp
             al.append(a)
-            b = float(cp.linalg.norm(w))
+            b = float(cp.linalg.norm(w.astype(cp.float64))) if self.fp32 else float(cp.linalg.norm(w))
             be.append(b)
             if it >= nev + 2:
                 T = np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1)
