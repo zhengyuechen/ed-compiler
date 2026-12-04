@@ -22,10 +22,12 @@ E0 = S.KagomeSU2(A1, A2, Stot=St); Pp = E0.part
 K = Pp.zero if Kname == 'G' else next(i for i in range(Pp.nk) if i != Pp.zero and Pp.add[i, i] == Pp.zero)
 AB = AD.AdaptedBasis(E0, log=lambda *x: None)
 print(json.dumps(dict(stage='bases', seconds=round(time.time() - t0, 1))), flush=True)
+host_ = B_ = None
 for nK, nO, nI in chunks:
     t1 = time.time()
     M = DS.SU2DistSym(A1, A2, K, St, irr, devices=list(range(P)), chunks=nK, ops=ops, part=Pp, AB=AB, dry=True,
-                      log=lambda *x: print(*x, flush=True), osplit=nO, isplit=nI)
+                      log=lambda *x: print(*x, flush=True), osplit=nO, isplit=nI, host=host_, B=B_)
+    host_, B_ = M.host, M.B
     per = M.budget
     peak = [2 * b['home_piece'] + b['xl'] + b['yl'] + b['pack'] + b['pbuf'] + b['recv'] + b['T'] + b['descriptors'] + b['plan_pointer_bytes_est']
             for b in per]

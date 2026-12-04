@@ -58,17 +58,22 @@ def _fingerprint(H, B):
 
 
 def _tasks(orbs, dims, task_entries=1 << 15):
-    to, tl, th = [], [], []
-    for i, o in enumerate(orbs):
-        ne = int(np.prod(dims[o]))
-        for lo in range(0, ne, task_entries):
-            to.append(i); tl.append(lo); th.append(min(ne, lo + task_entries))
-    return np.asarray(to, np.int64), np.asarray(tl, np.int64), np.asarray(th, np.int64)
+    if len(orbs) == 0:
+        z = np.zeros(0, np.int64)
+        return z, z, z
+    nes = np.prod(dims[orbs], axis=1)
+    nt = (nes + task_entries - 1) // task_entries
+    t_orb = np.repeat(np.arange(len(orbs), dtype=np.int64), nt)
+    starts = np.repeat(np.cumsum(nt) - nt, nt)
+    t_lo = (np.arange(len(t_orb), dtype=np.int64) - starts) * task_entries
+    t_hi = np.minimum(np.repeat(nes, nt), t_lo + task_entries)
+    return t_orb, t_lo, t_hi
 
 
 class SU2DistSym:
     def __init__(self, A1, A2, K, Stot, irrep, devices=(0, 1), chunks=1, ops=None, log=print, threads=True, part=None, AB=None,
-                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None, overlap=None, group=None):
+                 dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None, overlap=None, group=None,
+                 host=None, B=None):
         """dry=True: layouts and per-card plan sizes only (no GPU; the plans are built by the CPU back end with host
         pointers), for memory budgets before a run (self.budget).
         osplit, isplit: the part-a labels (a = first part of the layout's pair) of the outputs / inputs split into that many
@@ -99,16 +104,21 @@ class SU2DistSym:
         self.group = group
         if link is not None and group is None:
             assert len(self.mine) == 1, 'one card per process with a bare link (several cards need a CardGroup)'
-        E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
-        AB = AB if AB is not None else AD.AdaptedBasis(E0, log=lambda *x: None)
-        H = self.host = S.KagomeSU2(A1, A2, K=K, Stot=Stot, part=Pp, Apart=AB.reduced())
-        PG = PGm.PointGroup(H, log=lambda *x: None)
-        if ops is not None:
-            assert ops[0] == 'E' and set(ops) <= set(PG.little), ops
-            PG.little = list(ops)
-        self.little = PG.little
-        chars = H.cl.irrep_table(Pp.ks[K], PG.little)[irrep]
-        B = self.B = SF.SymBlocks(H, AB, chars, PG, log=lambda *x: None)
+        if host is not None and B is not None:
+            H = self.host = host
+            self.little = list(ops) if ops is not None else PGm.PointGroup(H, log=lambda *x: None).little
+            self.B = B
+        else:
+            E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part); Pp = E0.part
+            AB = AB if AB is not None else AD.AdaptedBasis(E0, log=lambda *x: None)
+            H = self.host = S.KagomeSU2(A1, A2, K=K, Stot=Stot, part=Pp, Apart=AB.reduced())
+            PG = PGm.PointGroup(H, log=lambda *x: None)
+            if ops is not None:
+                assert ops[0] == 'E' and set(ops) <= set(PG.little), ops
+                PG.little = list(ops)
+            self.little = PG.little
+            chars = H.cl.irrep_table(Pp.ks[K], PG.little)[irrep]
+            B = self.B = SF.SymBlocks(H, AB, chars, PG, log=lambda *x: None)
         if self.q0:
             assert B.dorb is not None, 'q = 0 coefficients of the three pairs differ'
         if link is not None:                                   # all processes must use the same adapted bases
@@ -125,26 +135,41 @@ class SU2DistSym:
         odims = B.odims.reshape(no, 3); on12 = B.on12
         osize = on12 * odims.prod(1)                          # stored numbers per orbit
         orb_of_block = np.full(nb, -1, np.int64)
-        for o in range(no):
-            orb_of_block[B.oblkb[o][B.oblkb[o] >= 0]] = o
+        valid_ob = B.oblkb >= 0
+        oi_ob, _ = np.nonzero(valid_ob)
+        orb_of_block[B.oblkb[valid_ob]] = oi_ob
         dorb = np.repeat(np.arange(no), np.diff(B.optr))       # orbit of every descriptor
         t_host = time.time() - t0
         # ---- layouts and chunks of su2ed_dist (owners by part-c label), home card of every orbit (greedy by size)
+        Pp_ = H.part; tl_ = list(Pp_.tS); nk_ = Pp_.nk
+        t2i_ = np.full(max(tl_) + 1, -1, np.int64)
+        for i_, t_ in enumerate(tl_):
+            t2i_[t_] = i_
+        T_b = np.array([[t2i_[l[j][0]] for j in range(3)] for l in labs], np.int64)
+        K_b = np.array([[l[j][1] for j in range(3)] for l in labs], np.int64)
         own, chunk_of = {}, {}
         nK = self.nchunks = max(1, int(chunks))
         for c in range(3):
-            wt = {}
-            for lab, s in zip(labs, sizes):
-                wt[lab[c]] = wt.get(lab[c], 0) + int(s)
+            lk = T_b[:, c] * nk_ + K_b[:, c]
+            uk, inv = np.unique(lk, return_inverse=True)
+            wsum = np.bincount(inv, weights=sizes)
+            wt = {(tl_[int(k_) // nk_], int(k_) % nk_): int(round(w_)) for k_, w_ in zip(uk, wsum)}
             o_, _ = DI.greedy(wt, P)
-            own[c] = np.array([o_[lab[c]] for lab in labs], np.int64)
+            o_arr = np.zeros(len(tl_) * nk_, np.int64)
+            for (t_, k_), h_ in o_.items():
+                o_arr[t2i_[t_] * nk_ + k_] = h_
+            own[c] = o_arr[lk]
             if os.environ.get('SYMDIST_OWN') is not None:     # diagnosis: every block computed on one card
                 own[c][:] = int(os.environ['SYMDIST_OWN'])
             ch = {}
             for h in range(P):
                 oh, _ = DI.greedy({l_: w for l_, w in wt.items() if o_[l_] == h}, nK)
                 ch.update(oh)
-            chunk_of[c] = np.array([ch[lab[c]] for lab in labs], np.int64)
+            c_arr = np.zeros(len(tl_) * nk_, np.int64)
+            for (t_, k_), ck_ in ch.items():
+                c_arr[t2i_[t_] * nk_ + k_] = ck_
+            chunk_of[c] = c_arr[lk]
+        self.own, self.chunk_of = own, chunk_of
         home, _ = DI.greedy({o: int(osize[o]) for o in range(no)}, P)
         self.home = home = np.array([home[o] for o in range(no)], np.int64)
         if os.environ.get('SYMDIST_HOME0'):                    # diagnosis: every orbit stored on card 0
@@ -160,53 +185,80 @@ class SU2DistSym:
         agO, agI, self.agO_lab = {}, {}, {}
         for c in range(3):
             a = DI.SPECTATOR_PAIR[c][0]
-            wt = {}
-            for lab, s_ in zip(labs, sizes):
-                wt[lab[a]] = wt.get(lab[a], 0) + int(s_)
+            lk = T_b[:, a] * nk_ + K_b[:, a]
+            uk, inv = np.unique(lk, return_inverse=True)
+            wsum = np.bincount(inv, weights=sizes)
+            wt = {(tl_[int(k_) // nk_], int(k_) % nk_): int(round(w_)) for k_, w_ in zip(uk, wsum)}
             gO, _ = DI.greedy(wt, nO); gI, _ = DI.greedy(wt, nI)
-            agO[c] = np.array([gO[lab[a]] for lab in labs], np.int64)
-            agI[c] = np.array([gI[lab[a]] for lab in labs], np.int64)
+            o_arr = np.zeros(len(tl_) * nk_, np.int64); i_arr = np.zeros(len(tl_) * nk_, np.int64)
+            for (t_, k_), grp_ in gO.items():
+                o_arr[t2i_[t_] * nk_ + k_] = grp_
+            for (t_, k_), grp_ in gI.items():
+                i_arr[t2i_[t_] * nk_ + k_] = grp_
+            agO[c] = o_arr[lk]; agI[c] = i_arr[lk]
             self.agO_lab[c] = gO
+        self.agO, self.agI = agO, agI
         # ---- inputs per (c, chunk, input group) and outputs per (c, chunk, output group)
         self.lin, self.lout = {}, {}
+        self.in_off = [np.zeros(nb, np.int64) for _ in range(3)]
+        self.out_off = [np.zeros(nb, np.int64) for _ in range(3)]
         # every segment (the numbers one card sends to another) starts on a multiple of A elements: NCCL moves 16-byte
         # aligned buffers ~2.8x faster between nodes (8-byte offsets on both sides: 6.9 GB/s, aligned: 19 GB/s)
         A = int(os.environ.get('SU2ED_SEG_ALIGN', '32'))
         rup = (lambda n: -(-n // A) * A) if A > 1 else (lambda n: n)
         self.seg_align = A
-        rep_owner = {c: own[c][B.oblkb[:, 0]] for c in range(3)}          # owner of each orbit's rep block in layout c
-        rep_chunk = {c: chunk_of[c][B.oblkb[:, 0]] for c in range(3)}
-        rep_agI = {c: agI[c][B.oblkb[:, 0]] for c in range(3)}
+        rep_b = B.oblkb[:, 0]
+        rep_owner = {c: own[c][rep_b] for c in range(3)}          # owner of each orbit's rep block in layout c
+        rep_chunk = {c: chunk_of[c][rep_b] for c in range(3)}
+        rep_agI = {c: agI[c][rep_b] for c in range(3)}
         mx = dict(xl=1, yl=1, pack=1, pbuf=1, recv=1)
+        b0_d = B.dsrcb[:, 0]
+        nd_tot = len(dorb)
+        one_off = odims.prod(1)
         for c in range(3):
+            in_off_c = self.in_off[c]; out_off_c = self.out_off[c]
+            # 1. pre-partition all orbits for in_orbs and pack in one lexsort each
+            rc_c, ri_c, ro_c = rep_chunk[c], rep_agI[c], rep_owner[c]
+            ord_in = np.lexsort((np.arange(no), home, ro_c, ri_c, rc_c))
+            key_in = (rc_c[ord_in] * nI + ri_c[ord_in]) * P + ro_c[ord_in]
+            new_in = np.r_[True, key_in[1:] != key_in[:-1]] if no else np.zeros(0, bool)
+            st_in = np.flatnonzero(new_in); en_in = np.r_[st_in[1:], no]
+            in_buckets = {int(k_): ord_in[s0:s1] for k_, s0, s1 in zip(key_in[st_in], st_in, en_in)}
+
+            ord_pk = np.lexsort((np.arange(no), ro_c, home, ri_c, rc_c))
+            key_pk = (rc_c[ord_pk] * nI + ri_c[ord_pk]) * P + home[ord_pk]
+            new_pk = np.r_[True, key_pk[1:] != key_pk[:-1]] if no else np.zeros(0, bool)
+            st_pk = np.flatnonzero(new_pk); en_pk = np.r_[st_pk[1:], no]
+            pk_buckets = {int(k_): ord_pk[s0:s1] for k_, s0, s1 in zip(key_pk[st_pk], st_pk, en_pk)}
+
             for k in range(nK):
                 for kI in range(nI):
-                    L = dict(in_orbs=[], in_off=[], in_seg={}, pack=[], pack_seg={})
+                    L = dict(in_orbs=[], in_off=[in_off_c] * P, in_seg={}, pack=[], pack_seg={})
+                    base_ki = (k * nI + kI) * P
                     for h in range(P):
-                        orbs = np.nonzero((rep_owner[c] == h) & (rep_chunk[c] == k) & (rep_agI[c] == kI))[0]
-                        orbs = orbs[np.lexsort((orbs, home[orbs]))]          # by home card, then orbit
-                        ioff = np.zeros(nb, np.int64); o_ = 0; segs = {}
+                        orbs = in_buckets.get(base_ki + h, np.zeros(0, np.int64))
+                        o_ = 0; segs = {}
                         for o in orbs:
-                            if int(home[o]) not in segs:
-                                o_ = rup(o_); segs[int(home[o])] = [o_, 0]
-                            for j in range(on12[o]):
-                                ioff[B.oblkb[o][j]] = o_; o_ += int(odims[o].prod())
-                            segs[int(home[o])][1] = o_ - segs[int(home[o])][0]
-                        L['in_orbs'].append(orbs); L['in_off'].append(ioff); mx['xl'] = max(mx['xl'], o_)
+                            hg = int(home[o])
+                            if hg not in segs:
+                                o_ = rup(o_); segs[hg] = [o_, 0]
+                            ne_ = int(one_off[o]); n12_ = int(on12[o])
+                            in_off_c[B.oblkb[o, :n12_]] = o_ + np.arange(n12_, dtype=np.int64) * ne_
+                            o_ += n12_ * ne_; segs[hg][1] = o_ - segs[hg][0]
+                        L['in_orbs'].append(orbs); mx['xl'] = max(mx['xl'], o_)
                         for g in range(P):
                             L['in_seg'][g, h] = tuple(segs.get(g, (0, 0)))
                     for g in range(P):
-                        # pack on home g: its orbits whose rep is an input of this group, by destination card then orbit
-                        ho = self.home_orbs[g]
-                        ho = ho[(rep_chunk[c][ho] == k) & (rep_agI[c][ho] == kI)]
-                        ho = ho[np.lexsort((ho, rep_owner[c][ho]))]
-                        poff = []; o_ = 0; segs = {}
-                        for o in ho:
-                            h = int(rep_owner[c][o])
+                        ho = pk_buckets.get(base_ki + g, np.zeros(0, np.int64))
+                        poff = np.full((len(ho), n12max), -1, np.int64) if len(ho) else np.zeros(0, np.int64)
+                        o_ = 0; segs = {}
+                        for idx_o, o in enumerate(ho):
+                            h = int(ro_c[o])
                             if h not in segs:
                                 o_ = rup(o_); segs[h] = [o_, 0]
-                            poff.append([o_ + j * int(odims[o].prod()) for j in range(on12[o])] + [-1] * (n12max - on12[o]))
-                            o_ += int(osize[o]); segs[h][1] = o_ - segs[h][0]
+                            ne_ = int(one_off[o]); n12_ = int(on12[o])
+                            poff[idx_o, :n12_] = o_ + np.arange(n12_, dtype=np.int64) * ne_
+                            o_ += n12_ * ne_; segs[h][1] = o_ - segs[h][0]
                         mx['pack'] = max(mx['pack'], o_)
                         for h in range(P):
                             L['pack_seg'][g, h] = tuple(segs.get(h, (0, 0)))
@@ -214,40 +266,56 @@ class SU2DistSym:
                         t_o, t_l, t_h = _tasks(ho, odims)
                         L['pack'].append(dict(t_orb=t_o, t_lo=t_l, t_hi=t_h, odims=odims[ho].reshape(-1), on12=on12[ho],
                                               ovoff=self.hoff[ho], ofac=B.ofac[ho],
-                                              oblk=np.asarray(poff, np.int64).reshape(-1) if len(ho) else np.zeros(0, np.int64), n=len(t_o)))
+                                              oblk=poff.reshape(-1), n=len(t_o)))
                     self.lin[c, k, kI] = L
+
+            # 2. pre-partition all output blocks and descriptors for fold in one lexsort each
+            ord_ob = np.lexsort((np.arange(nb), own[c], agO[c], chunk_of[c]))
+            key_ob = (chunk_of[c][ord_ob] * nO + agO[c][ord_ob]) * P + own[c][ord_ob]
+            new_ob = np.r_[True, key_ob[1:] != key_ob[:-1]] if nb else np.zeros(0, bool)
+            st_ob = np.flatnonzero(new_ob); en_ob = np.r_[st_ob[1:], nb]
+            ob_buckets = {int(k_): ord_ob[s0:s1] for k_, s0, s1 in zip(key_ob[st_ob], st_ob, en_ob)}
+
+            ck_d, ag_d, ow_d = chunk_of[c][b0_d], agO[c][b0_d], own[c][b0_d]
+            ord_d = np.lexsort((np.arange(nd_tot), dorb, home[dorb], ow_d, ag_d, ck_d))
+            key_d = (ck_d[ord_d] * nO + ag_d[ord_d]) * P + ow_d[ord_d]
+            new_d = np.r_[True, key_d[1:] != key_d[:-1]] if nd_tot else np.zeros(0, bool)
+            st_d = np.flatnonzero(new_d); en_d = np.r_[st_d[1:], nd_tot]
+            d_buckets = {int(k_): ord_d[s0:s1] for k_, s0, s1 in zip(key_d[st_d], st_d, en_d)}
+
+            for k in range(nK):
                 for kO in range(nO):
-                    L = dict(out_blocks=[], out_off=[], fold=[], pf_seg={}, recv=[], recv_seg={})
+                    L = dict(out_blocks=[], out_off=[out_off_c] * P, fold=[], pf_seg={}, recv=[], recv_seg={})
+                    base_ko = (k * nO + kO) * P
                     for h in range(P):
-                        ob = np.nonzero((own[c] == h) & (chunk_of[c] == k) & (agO[c] == kO))[0]
-                        ooff = np.zeros(nb, np.int64)
+                        ob = ob_buckets.get(base_ko + h, np.zeros(0, np.int64))
                         if len(ob):
-                            ooff[ob] = np.concatenate([[0], np.cumsum(sizes[ob])[:-1]])
-                        L['out_blocks'].append(ob); L['out_off'].append(ooff); mx['yl'] = max(mx['yl'], int(sizes[ob].sum()))
-                        # fold on h: descriptors whose source block is an output of this group on h
-                        inout = np.zeros(nb, bool); inout[ob] = True
-                        dsel = np.nonzero(inout[B.dsrcb[:, 0]])[0]
-                        torbs = np.unique(dorb[dsel])
-                        torbs = torbs[np.lexsort((torbs, home[torbs]))]
-                        slot = {}; p_ = 0; psegs = {}
-                        for o in torbs:
-                            if int(home[o]) not in psegs:
-                                p_ = rup(p_); psegs[int(home[o])] = [p_, 0]
-                            slot[int(o)] = p_; p_ += int(osize[o])
-                            psegs[int(home[o])][1] = p_ - psegs[int(home[o])][0]
+                            out_off_c[ob] = np.concatenate([[0], np.cumsum(sizes[ob])[:-1]])
+                        L['out_blocks'].append(ob); mx['yl'] = max(mx['yl'], int(sizes[ob].sum()))
+                        dsel = d_buckets.get(base_ko + h, np.zeros(0, np.int64))
+                        if len(dsel):
+                            do_ = dorb[dsel]
+                            first_o = np.r_[True, do_[1:] != do_[:-1]]
+                            st_o = np.flatnonzero(first_o)
+                            torbs = do_[st_o]
+                            optr = np.r_[st_o, len(dsel)].astype(np.int64)
+                        else:
+                            torbs = np.zeros(0, np.int64)
+                            optr = np.zeros(1, np.int64)
+                        slot_arr = np.empty(len(torbs), np.int64); p_ = 0; psegs = {}
+                        for idx_o, o in enumerate(torbs):
+                            hg = int(home[o])
+                            if hg not in psegs:
+                                p_ = rup(p_); psegs[hg] = [p_, 0]
+                            slot_arr[idx_o] = p_; p_ += int(osize[o])
+                            psegs[hg][1] = p_ - psegs[hg][0]
                         mx['pbuf'] = max(mx['pbuf'], p_)
                         for g in range(P):
                             L['pf_seg'][h, g] = tuple(psegs.get(g, (0, 0)))
-                        order = np.lexsort((dsel, np.array([slot[int(o)] for o in dorb[dsel]], np.int64)))
-                        dsel = dsel[order]
-                        optr = np.zeros(len(torbs) + 1, np.int64)
-                        pos = {int(o): i for i, o in enumerate(torbs)}
-                        cnt = np.bincount([pos[int(o)] for o in dorb[dsel]], minlength=len(torbs)) if len(dsel) else np.zeros(len(torbs), int)
-                        optr[1:] = np.cumsum(cnt)
-                        dsrc = np.where(B.dsrcb[dsel] >= 0, ooff[np.maximum(B.dsrcb[dsel], 0)], -1)
+                        dsrc = np.where(B.dsrcb[dsel] >= 0, out_off_c[np.maximum(B.dsrcb[dsel], 0)], -1)
                         t_o, t_l, t_h = _tasks(torbs, odims)
                         L['fold'].append(dict(t_orb=t_o, t_lo=t_l, t_hi=t_h, optr=optr, odims=odims[torbs].reshape(-1),
-                                              on12=on12[torbs], ovoff=np.array([slot[int(o)] for o in torbs], np.int64),
+                                              on12=on12[torbs], ovoff=slot_arr,
                                               oscale=B.oscale[torbs], dsig=B.dsig.reshape(-1, 3)[dsel].reshape(-1).astype(np.int32),
                                               dtab=B.dtab.reshape(-1, 3)[dsel].reshape(-1), dsrc=dsrc.reshape(-1), dR=B.dR[dsel],
                                               dchi=B.dchi[dsel], n=len(t_o), orbs=torbs))
@@ -261,10 +329,15 @@ class SU2DistSym:
                         mx['recv'] = max(mx['recv'], r_)
                         L['recv'].append(None)
                     self.lout[c, k, kO] = L
+        t_lay0 = time.time()
         self._fold_orbs(B, osize, dorb)
+        t_lay1 = time.time()
         self.card_sizes = self._card_sizes(sizes, osize)       # elements per card: the allocation and the budget use this
         self.mx_old = mx                                        # the earlier allocation: every card got these five maxima
         self.desc_bytes = self._desc_bytes(B)                  # bytes per card of tables and descriptor arrays on the device
+        self.t_host_ = t_host
+        self.t_layouts_ = t_lay0 - t0 - t_host
+        self.t_fold_orbs_ = t_lay1 - t_lay0
         if dry:
             self._dry_budget(A1, A2, K, Stot, H, B, osize, nK, t0, log)
             return
@@ -308,31 +381,71 @@ class SU2DistSym:
                             pass
         t1 = time.time()
         self.plan_seconds = [0.0] * P
+        base_eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
+        shared_meta = base_eng._plan_meta()
+        out_tabs = [self._out_ok_tab(c) for c in range(3)]
 
         def build(g):
             cd = self.cards[g]
             with cp.cuda.Device(cd['dev']):
                 ts = time.time()
                 eng = G.SU2GPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
+                eng._plan_meta(shared_meta)
                 eng.xl, eng.yl = cd['xl'], cd['yl']
+                eng.q0_diag, eng.orient = self.q0, self.orient
                 calls, Tmax = {}, 0
                 cd['mixi'], cd['mixo'] = {}, {}
-                for key in self._keys():
-                    c, k, kO, kI = key
-                    Li, Lo = self.lin[c, k, kI], self.lout[c, k, kO]
-                    owned = set(int(b) for o in Li['in_orbs'][g] for b in B.oblkb[o] if b >= 0)
-                    eng.owned, eng.boff_in, eng.boff, eng.out_a_ok = owned, Li['in_off'][g], Lo['out_off'][g], self._out_ok(c, kO)
-                    eng.q0_diag, eng.orient = self.q0, self.orient
-                    if not owned:
-                        calls[key] = []; continue
-                    Tmax = max(Tmax, eng._plan_fast(pairs=(DI.SPECTATOR_PAIR[c],), finalize=False))
-                    calls[key] = eng.calls
-                    if self.pairb and DI.SPECTATOR_PAIR[c] in self.pairb:
-                        tabs = eng.mix_tables(sorted(owned), Li['in_off'][g], Lo['out_blocks'][g], Lo['out_off'][g])
+                if not self.orient:
+                    for c in DI.ORDER:
                         pr = DI.SPECTATOR_PAIR[c]
-                        cd['mixi'][key] = eng.mix_device({(pr, 'in'): tabs[pr, 'in']})
-                        if (c, k, kO) not in cd['mixo']:
-                            cd['mixo'][c, k, kO] = eng.mix_device({(pr, 'out'): tabs[pr, 'out']})
+                        bl_list = [B.oblkb[o, :on12[o]] for k in range(nK) for kI in range(nI)
+                                   for o in self.lin[c, k, kI]['in_orbs'][g]]
+                        bl_all = np.sort(np.concatenate(bl_list)) if bl_list else np.zeros(0, np.int64)
+                        if len(bl_all):
+                            calls_c, Tc = eng._plan_fast_partitioned(
+                                pr, bl_all, self.chunk_of[c], self.agI[c], out_tabs[c],
+                                self.in_off[c], self.out_off[c], nK, nO, nI, meta=shared_meta)
+                            Tmax = max(Tmax, Tc)
+                            for bid, cl_ in calls_c.items():
+                                k_, rem = divmod(bid, nO * nI)
+                                kO_, kI_ = divmod(rem, nI)
+                                calls[c, k_, kO_, kI_] = cl_
+                        if self.pairb and pr in self.pairb:
+                            for k in range(nK):
+                                for kI in range(nI):
+                                    orbs_i = self.lin[c, k, kI]['in_orbs'][g]
+                                    if len(orbs_i):
+                                        in_b = np.sort(np.concatenate([B.oblkb[o, :on12[o]] for o in orbs_i]))
+                                        tabs = eng.mix_tables(in_b, self.in_off[c], np.zeros(0, np.int64), self.out_off[c],
+                                                              pairs=(pr,), sides_sel=('in',))
+                                        cd['mixi'][c, k, kI] = eng.mix_device({(pr, 'in'): tabs[pr, 'in']})
+                                for kO in range(nO):
+                                    ob = self.lout[c, k, kO]['out_blocks'][g]
+                                    if len(ob):
+                                        tabs = eng.mix_tables(np.zeros(0, np.int64), self.in_off[c], ob, self.out_off[c],
+                                                              pairs=(pr,), sides_sel=('out',))
+                                        cd['mixo'][c, k, kO] = eng.mix_device({(pr, 'out'): tabs[pr, 'out']})
+                else:
+                    for key in self._keys():
+                        c, k, kO, kI = key
+                        Li, Lo = self.lin[c, k, kI], self.lout[c, k, kO]
+                        orbs_i = Li['in_orbs'][g]
+                        owned = set(int(b) for o in orbs_i for b in B.oblkb[o, :on12[o]])
+                        eng.owned, eng.boff_in, eng.boff, eng.out_a_ok = owned, Li['in_off'][g], Lo['out_off'][g], self._out_ok(c, kO)
+                        if not owned:
+                            calls[key] = []; continue
+                        Tmax = max(Tmax, eng._plan_fast(pairs=(DI.SPECTATOR_PAIR[c],), finalize=False))
+                        calls[key] = eng.calls
+                        if self.pairb and DI.SPECTATOR_PAIR[c] in self.pairb:
+                            pr = DI.SPECTATOR_PAIR[c]
+                            if (c, k, kI) not in cd['mixi']:
+                                tabs_i = eng.mix_tables(sorted(owned), Li['in_off'][g], np.zeros(0, np.int64), Lo['out_off'][g],
+                                                        pairs=(pr,), sides_sel=('in',))
+                                cd['mixi'][c, k, kI] = eng.mix_device({(pr, 'in'): tabs_i[pr, 'in']})
+                            if (c, k, kO) not in cd['mixo']:
+                                tabs_o = eng.mix_tables(np.zeros(0, np.int64), Li['in_off'][g], Lo['out_blocks'][g], Lo['out_off'][g],
+                                                        pairs=(pr,), sides_sel=('out',))
+                                cd['mixo'][c, k, kO] = eng.mix_device({(pr, 'out'): tabs_o[pr, 'out']})
                 T = cp.zeros(max(Tmax, 1))
                 cd['exe'] = {}
                 for key, cl_ in calls.items():
@@ -410,6 +523,15 @@ class SU2DistSym:
             out.append(int(n))
         return out
 
+    def _out_ok_tab(self, c):
+        """Integer table (padded spin index, momentum) -> output part-a group kO for layout c."""
+        P_ = self.host.part; tl = list(P_.tS)
+        t2i = {t: i + 1 for i, t in enumerate(tl)}
+        oa = np.full((len(tl) + 2, P_.nk), -1, np.int64)
+        for (t, k), grp in self.agO_lab[c].items():
+            oa[t2i[t], k] = grp
+        return oa
+
     def _out_ok(self, c, kO):
         """Allowed output part-a labels of group kO as a table over (padded spin index, momentum), for the plan."""
         P_ = self.host.part; tl = list(P_.tS)
@@ -429,24 +551,47 @@ class SU2DistSym:
     def _dry_budget(self, A1, A2, K, Stot, H, B, osize, nK, t0, log):
         """Per-card bytes (FP64) of every buffer of a run, the stage buffer T and the GEMM count of the plan."""
         import su2ed_cpu as C
-        P = self.P
-        sizes = np.array([int(np.prod(sh)) for _, sh, _ in H.blocks], np.int64)
+        P = self.P; nO, nI = self.nosplit, self.nisplit
+        on12 = B.on12
+        eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
+        eng.xl = eng.yl = np.zeros(1)
+        eng.q0_diag, eng.orient = self.q0, self.orient
+        shared_meta = eng._plan_meta()
+        out_tabs = [self._out_ok_tab(c) for c in range(3)]
         per = []
         for g in range(P):
             sz = self.card_sizes[g]                             # the same table the GPU allocation uses
             xl, yl, pk, pb, rv = (max(sz[k], 1) for k in ('xl', 'yl', 'pack', 'pbuf', 'recv'))
-            eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=())
-            eng.xl = eng.yl = np.zeros(1)
+            eng_g = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=self.pairb)
+            eng_g.xl = eng_g.yl = np.zeros(1)
+            eng_g.q0_diag, eng_g.orient = self.q0, self.orient
+            eng_g._plan_meta(shared_meta)
             Tmax, ngemm, ts = 0, 0, time.time()
-            for c, k, kO, kI in self._keys():
+            if not self.orient:
+                for c in DI.ORDER:
+                    bl_list = [B.oblkb[o, :on12[o]] for k in range(nK) for kI in range(nI)
+                               for o in self.lin[c, k, kI]['in_orbs'][g]]
+                    bl_all = np.sort(np.concatenate(bl_list)) if bl_list else np.zeros(0, np.int64)
+                    if not len(bl_all):
+                        continue
+                    calls_c, Tc = eng_g._plan_fast_partitioned(
+                        DI.SPECTATOR_PAIR[c], bl_all, self.chunk_of[c], self.agI[c], out_tabs[c],
+                        self.in_off[c], self.out_off[c], nK, nO, nI, meta=shared_meta)
+                    Tmax = max(Tmax, Tc)
+                    for cl_ in calls_c.values():
+                        for _, s1g, s2all in cl_:
+                            ngemm += sum(len(gr['A']) for gr in s1g)
+                            for col in s2all:
+                                ngemm += len(col['A']) if col.get('packed') else sum(len(v[0]) for v in col.values())
+            else:
+                for c, k, kO, kI in self._keys():
                     Li, Lo = self.lin[c, k, kI], self.lout[c, k, kO]
-                    owned = set(int(b) for o in Li['in_orbs'][g] for b in B.oblkb[o] if b >= 0)
+                    owned = set(int(b) for o in Li['in_orbs'][g] for b in B.oblkb[o, :on12[o]])
                     if not owned:
                         continue
-                    eng.owned, eng.boff_in, eng.boff, eng.out_a_ok = owned, Li['in_off'][g], Lo['out_off'][g], self._out_ok(c, kO)
-                    eng.q0_diag, eng.orient = self.q0, self.orient
-                    Tmax = max(Tmax, eng._plan_fast(pairs=(DI.SPECTATOR_PAIR[c],), finalize=False))
-                    for _, s1g, s2all in eng.calls:
+                    eng_g.owned, eng_g.boff_in, eng_g.boff, eng_g.out_a_ok = owned, Li['in_off'][g], Lo['out_off'][g], self._out_ok(c, kO)
+                    Tmax = max(Tmax, eng_g._plan_fast(pairs=(DI.SPECTATOR_PAIR[c],), finalize=False))
+                    for _, s1g, s2all in eng_g.calls:
                         ngemm += sum(len(gr['A']) for gr in s1g)
                         for col in s2all:
                             ngemm += len(col['A']) if col.get('packed') else sum(len(v[0]) for v in col.values())
@@ -457,26 +602,41 @@ class SU2DistSym:
             log(f'dry budget card {g}: {per[-1]}')
         self.budget = per
         self.n = B.n
-        self.setup = dict(total=round(time.time() - t0, 1))
+        self.setup = dict(host=round(self.t_host_, 1), layouts=round(self.t_layouts_, 1),
+                          fold_orbs=round(self.t_fold_orbs_, 1), dry_plan=round(sum(b['plan_seconds'] for b in per), 1),
+                          total=round(time.time() - t0, 1))
 
     def _fold_orbs(self, B, osize, dorb):
         """Receive tables: for every (c, k), home g and source card h, the (dst offset in the piece, src offset in recv,
         length) of each orbit.  One add launch per source card: an orbit can get partial sums from several cards, and
         within one launch every orbit appears once (no two thread blocks add into the same numbers)."""
         for L in self.lout.values():
+            by_h = []
+            for h in range(self.P):
+                f = L['fold'][h]
+                orbs = f['orbs']
+                if len(orbs):
+                    ha = self.home[orbs]
+                    chg = np.flatnonzero(ha[1:] != ha[:-1]) + 1
+                    st = np.r_[0, chg]; en = np.r_[chg, len(orbs)]
+                    mp = {int(ha[s]): (int(s), int(e)) for s, e in zip(st, en)}
+                else:
+                    mp = {}
+                by_h.append((f, mp))
             for g in range(self.P):
                 per_h = []
                 for h in range(self.P):
-                    dst, src, ln = [], [], []
                     r0, pn = L['recv_seg'][h, g]
-                    if pn:
+                    f, mp = by_h[h]
+                    if pn and g in mp:
                         po = L['pf_seg'][h, g][0]
-                        f = L['fold'][h]
-                        for o, so in zip(f['orbs'], f['ovoff']):
-                            if self.home[o] != g:
-                                continue
-                            dst.append(int(self.hoff[o])); src.append(r0 + int(so) - po); ln.append(int(osize[o]))
-                    assert len(set(dst)) == len(dst)
+                        s, e = mp[g]
+                        os_ = f['orbs'][s:e]
+                        dst = self.hoff[os_].tolist()
+                        src = (r0 - po + f['ovoff'][s:e]).tolist()
+                        ln = osize[os_].tolist()
+                    else:
+                        dst, src, ln = [], [], []
                     per_h.append((dst, src, ln))
                 L['recv'][g] = per_h
 
@@ -613,9 +773,9 @@ class SU2DistSym:
                 cd['add']((len(ln),), (256,), (dst, src, ln, cd['recv'], ys[g]))
 
     def _launch_gemms(self, cd, key):
-        c = key[0]; pair = DI.SPECTATOR_PAIR[c]
-        if key in cd.get('mixi', {}):                           # inputs into the pair-coupled basis
-            cd['eng'].mix_run(cd['mixi'][key], pair, cd['xl'], 0)
+        c, k, kO, kI = key; pair = DI.SPECTATOR_PAIR[c]
+        if (c, k, kI) in cd.get('mixi', {}):                   # inputs into the pair-coupled basis
+            cd['eng'].mix_run(cd['mixi'][c, k, kI], pair, cd['xl'], 0)
         for _, c1, c2 in cd['exe'].get(key, []):
             G.gg.run(c1)
             for cc in c2:

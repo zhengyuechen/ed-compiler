@@ -53,14 +53,21 @@ def _unique_rows(A):
     their bit patterns) instead of np.unique's structured-dtype sort, which took half of the plan time at S >= 2.  The
     order of the unique rows can differ from np.unique's; callers only use them as group keys."""
     A = np.ascontiguousarray(A)
-    if A.shape[0] == 0:
+    n = A.shape[0]
+    if n == 0:
         return A[:0], np.zeros(0, np.int64)
+    if n == 1:
+        return A, np.zeros(1, np.int64)
     K = A.view(np.int64) if A.dtype == np.float64 else A.astype(np.int64, copy=False)
+    if n == 2:
+        if np.array_equal(K[0], K[1]):
+            return A[:1], np.zeros(2, np.int64)
+        return (A, np.array([0, 1], np.int64)) if tuple(K[0]) <= tuple(K[1]) else (A[[1, 0]], np.array([1, 0], np.int64))
     o = np.lexsort(K.T[::-1])
     Ks = K[o]
-    new = np.empty(len(o), bool); new[0] = True
+    new = np.empty(n, bool); new[0] = True
     new[1:] = (Ks[1:] != Ks[:-1]).any(axis=1)
-    inv = np.empty(len(o), np.int64); inv[o] = np.cumsum(new) - 1
+    inv = np.empty(n, np.int64); inv[o] = np.cumsum(new) - 1
     return A[o[new]], inv
 
 
@@ -71,6 +78,8 @@ PACKED = True                               # stage-2 colours as packed records 
 def _split_by(inv, n):
     """Index arrays of the entries of each group 0..n-1 (inv: group of every entry), in entry order: one stable sort
     instead of one scan of all entries per group."""
+    if n == 1:
+        return [np.arange(len(inv), dtype=np.int64)]
     o = np.argsort(inv, kind='stable')
     return np.split(o, np.cumsum(np.bincount(inv, minlength=n))[:-1])
 
@@ -109,18 +118,10 @@ class SU2GPU:
         nb = len(H.blocks)
         self.boff = np.array([o for _, _, o in H.blocks], np.int64)
         self.bdims = np.array([sh for _, sh, _ in H.blocks], np.int32)
-        chunk = 4096
-        cb, cs = [], []
-        for b, (_, sh, _) in enumerate(H.blocks):
-            n = sh[0] * sh[1] * sh[2]
-            for s0 in range(0, n, chunk):
-                cb.append(b); cs.append(s0)
-        self.chunk = chunk
-        self.h_cblk, self.h_cstart = np.array(cb, np.int32), np.array(cs, np.int64)
-        if self.xp is cp:
-            self.d_boff, self.d_dims = cp.asarray(self.boff), cp.asarray(self.bdims.ravel())
-            self.d_cblk, self.d_cstart = cp.asarray(self.h_cblk), cp.asarray(self.h_cstart)
-            self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
+        self.chunk = 4096
+        self.h_cblk = self.h_cstart = None
+        if alloc:
+            self._init_relayout()
         self.log(f'su2ed: kagome {self.N}, S = {Stot}, K = {P.ks[H.K]}, blocks {nb}, dim {self.dim:,} ({self.dim * self.es / 2**30:.2f} GiB per vector); '
                  f'part: n = {P.n}, m(S) = {dict(P.m)}; host set-up {time.time() - t0:.1f} s')
         if alloc:                                         # alloc=False: the caller (su2ed_dist) sets xl, yl and boff
@@ -129,8 +130,25 @@ class SU2GPU:
         if build:
             self._plan_fast() if plan == 'fast' else self._plan()
 
+    def _init_relayout(self):
+        """Build chunk tables (and GPU copies) for _relayout / _diag_add; skipped when alloc=False unless called."""
+        if self.h_cblk is not None:
+            return
+        chunk = self.chunk
+        ns = self.bdims.astype(np.int64).prod(axis=1)
+        nt = (ns + chunk - 1) // chunk
+        self.h_cblk = np.repeat(np.arange(len(ns), dtype=np.int32), nt)
+        starts = np.repeat(np.cumsum(nt) - nt, nt)
+        self.h_cstart = (np.arange(len(self.h_cblk), dtype=np.int64) - starts) * chunk
+        if self.xp is cp:
+            self.d_boff, self.d_dims = cp.asarray(self.boff), cp.asarray(self.bdims.ravel())
+            self.d_cblk, self.d_cstart = cp.asarray(self.h_cblk), cp.asarray(self.h_cstart)
+            self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
+
     # ------------------------------------------------------------------ layouts
     def _relayout(self, src, dst, pair, back):
+        if self.h_cblk is None:
+            self._init_relayout()
         a, b = pair; c = 3 - a - b
         perm = (a, c, b)
         cb, cs = self.d_cblk, self.d_cstart
@@ -216,20 +234,30 @@ class SU2GPU:
         self._mixtab = self.mix_tables(ins, self.boff, np.arange(nb), self.boff)
         self._mixdev = {}
 
-    def mix_tables(self, in_blocks, in_off, out_blocks, out_off):
+    def mix_tables(self, in_blocks, in_off, out_blocks, out_off, pairs=None, sides_sel=('in', 'out')):
         """Pair-basis mixing tables {(pair, 'in'|'out'): arrays} for the input blocks at element offsets in_off[block] and
         the output blocks at out_off[block]; both block sets must hold whole sibling families (asserted)."""
         pb = self._pb; fam, fstart, fcount, o, spf, bsize = pb['fam'], pb['fstart'], pb['fcount'], pb['sib'], pb['spf'], pb['bsize']
         nf = len(fstart)
         sides = {}
         for side, blocks, off in (('in', in_blocks, in_off), ('out', out_blocks, out_off)):
+            if side not in sides_sel:
+                continue
             blocks = np.asarray(blocks, np.int64)
-            cnt = np.bincount(fam[blocks], minlength=nf) if len(blocks) else np.zeros(nf, np.int64)
-            fl = np.flatnonzero((fcount > 1) & (cnt > 0))
-            assert np.all(cnt[fl] == fcount[fl]), f'{side} blocks must hold whole sibling families'
+            if len(blocks) == 0:
+                fl = np.zeros(0, np.int64)
+            elif len(blocks) * 4 < nf:
+                uf, cnt = np.unique(fam[blocks], return_counts=True)
+                keep = fcount[uf] > 1
+                assert np.all(cnt[keep] == fcount[uf[keep]]), f'{side} blocks must hold whole sibling families'
+                fl = uf[keep]
+            else:
+                cnt = np.bincount(fam[blocks], minlength=nf)
+                fl = np.flatnonzero((fcount > 1) & (cnt > 0))
+                assert np.all(cnt[fl] == fcount[fl]), f'{side} blocks must hold whole sibling families'
             sides[side] = (fl, np.asarray(off, np.int64))
         tabs = {}
-        for pair in self.pair_basis:
+        for pair in (self.pair_basis if pairs is None else pairs):
             Rpool, Roff = [], {}
             for side, (fl, off) in sides.items():
                 fn = fcount[fl].astype(np.int32)
@@ -427,46 +455,71 @@ class SU2GPU:
         self.log(f'su2ed plan: {len(self.exe)} (pair, q, dS) steps, {nmm[0]:,} + {nmm[1]:,} GEMMs, T buffer {Tmax * es / 2**30:.2f} GiB, {sum(len(c2) for _, _, c2 in self.exe)} stage-2 calls, '
                  f'{time.time() - t0:.1f} s')
 
-    def _plan_fast(self, pairs=PAIRS, finalize=True):
-        """The plan of _plan built with array operations over all blocks at once (same calls, same order of colours).
-        pairs: only these bond pairs; finalize=False: leave self.calls unfinalized and return the T size it needs."""
-        t0 = time.time()
+    def _plan_meta(self, meta=None):
+        """Build and cache block-level metadata, lookup index and pair-coupled tables once per host model."""
+        if meta is not None:
+            self._pmeta = meta
+            if self.pair_basis and getattr(self, '_pb', None) is None and meta.get('pb') is not None:
+                self._pb = meta['pb']
+            return meta
+        if getattr(self, '_pmeta', None) is not None:
+            return self._pmeta
         H, P = self.host, self.P
-        es = self.es
         tl = list(P.tS); nt = len(tl); nk = P.nk
         assert all(tl[i + 1] - tl[i] == 2 for i in range(nt - 1))
-        # spin index i+1 (0 and nt+1 are padding: every table there is zero)
         mtab = np.zeros((nt + 2, nk), np.int64); kst = np.zeros((nt + 2, nk), np.int64)
         for i, t in enumerate(tl):
             for k in range(nk):
                 sl = P.kslice[t][k]; mtab[i + 1, k] = sl.stop - sl.start; kst[i + 1, k] = sl.start
         mS = np.zeros(nt + 2, np.int64); mS[1:nt + 1] = [P.m[t] for t in tl]
         tval = np.full(nt + 2, -10**6, np.int64); tval[1:nt + 1] = tl
-        Aptr = np.zeros((3, nt + 2, nt + 2), np.int64)              # per part
-        for pa in range(3):
-            for (t, tp), arr in self.Adev[pa].items():
-                Aptr[pa, tl.index(t) + 1, tl.index(tp) + 1] = _ptr(arr)
+        t2i = np.full(max(tl) + 1, -1, np.int64)
+        for i, t in enumerate(tl):
+            t2i[t] = i + 1
         labs = [lab for lab, _, _ in H.blocks]
-        T = np.array([[tl.index(l[j][0]) + 1 for j in range(3)] for l in labs], np.int64)
+        T = np.array([[t2i[l[j][0]] for j in range(3)] for l in labs], np.int64)
         Kk = np.array([[l[j][1] for j in range(3)] for l in labs], np.int64)
         T12 = np.array([l[3] for l in labs], np.int64)
         NT, W12 = nt + 2, 4 * P.n + 8
         enc = lambda i0, k0, i1, k1, i2, k2, t12: ((((((i0 * nk + k0) * NT + i1) * nk + k1) * NT + i2) * nk + k2) * W12 + (t12 + 4))
         keys = enc(T[:, 0], Kk[:, 0], T[:, 1], Kk[:, 1], T[:, 2], Kk[:, 2], T12)
         order = np.argsort(keys); skeys = keys[order]
+
         def lookup(kq):
             pos = np.clip(np.searchsorted(skeys, kq), 0, len(skeys) - 1)
             return np.where(skeys[pos] == kq, order[pos], -1)
-        sel_all = np.arange(len(labs)) if self.owned is None else np.array(sorted(self.owned), np.int64)
-        phi = np.asarray(H.phi); xl, yl = _ptr(self.xl), _ptr(self.yl)
-        # change of the output intermediate spin relative to the output third spin: all of -2S..2S (step 2); the triangle
-        # filters below keep the allowed ones.  (-2, 0, 2) alone covered only S <= 1.
-        d12s = tuple(range(-H.tS, H.tS + 1, 2))
-        wcache = {}
+
+        pb = self._pair_families(T, Kk, T12, tval, enc) if getattr(self, 'pair_basis', ()) else None
+        self._pmeta = dict(tl=tl, nt=nt, nk=nk, NT=NT, W12=W12, t2i=t2i, mtab=mtab, kst=kst, mS=mS, tval=tval,
+                           T=T, Kk=Kk, T12=T12, enc=enc, order=order, skeys=skeys, lookup=lookup,
+                           phi=np.asarray(H.phi), d12s=tuple(range(-H.tS, H.tS + 1, 2)), wcache={}, pb=pb)
+        return self._pmeta
+
+    def _Aptr(self, pm):
+        Aptr = np.zeros((3, pm['NT'], pm['NT']), np.int64)
+        t2i = pm['t2i']
+        for pa in range(3):
+            for (t, tp), arr in self.Adev[pa].items():
+                Aptr[pa, t2i[t], t2i[tp]] = _ptr(arr)
+        return Aptr
+
+    def _plan_fast(self, pairs=PAIRS, finalize=True):
+        """The plan of _plan built with array operations over all blocks at once (same calls, same order of colours).
+        pairs: only these bond pairs; finalize=False: leave self.calls unfinalized and return the T size it needs."""
+        t0 = time.time()
+        H, P = self.host, self.P
+        es = self.es
+        pm = self._plan_meta()
+        tl, nt, nk, NT, W12 = pm['tl'], pm['nt'], pm['nk'], pm['NT'], pm['W12']
+        mtab, kst, mS, tval = pm['mtab'], pm['kst'], pm['mS'], pm['tval']
+        T, Kk, T12, enc, lookup = pm['T'], pm['Kk'], pm['T12'], pm['enc'], pm['lookup']
+        phi, d12s, wcache, pb = pm['phi'], pm['d12s'], pm['wcache'], pm['pb']
+        Aptr = self._Aptr(pm)
+        sel_all = np.arange(len(T)) if self.owned is None else np.array(sorted(self.owned), np.int64)
+        xl, yl = _ptr(self.xl), _ptr(self.yl)
         self.calls = []; Tmax = 0
         skip_q0 = getattr(self, 'q0_diag', False)           # q = 0 applied as a diagonal by the caller (proto.q0_diag)
         oa_tab = getattr(self, 'out_a_ok', None)
-        pb = self._pair_families(T, Kk, T12, tval, enc) if getattr(self, 'pair_basis', ()) else None
 
         def targets(pair, bl, To, Ko, v0):
             """Outputs of the valid inputs v0 of bl with output labels To, Ko (t12 aside): list of (ix into bl, output block,
@@ -572,7 +625,7 @@ class SU2GPU:
                         ib = np.clip(T[bl, b] + dSb, 0, NT - 1); kb = P.add[Kk[bl, b], P.neg[q]]
                         s1b += np.where(anyB[j_], 2.0 * mtab[ib, kb] * mbi * mc_ * mai, 0.0)
                     ca, cb = s1a + s2a, s1b + s2b
-                    mk = np.zeros(len(labs), bool); mk[bl] = cb < self.orient_ratio * ca
+                    mk = np.zeros(len(T), bool); mk[bl] = cb < self.orient_ratio * ca
                     bfirst[pair, q] = mk
                     self.orient_stats[0] += int(mk.sum()); self.orient_stats[1] += int((ca > 0).sum())
                     self.orient_stats[2] += float(ca.sum()); self.orient_stats[3] += float(np.where(mk[bl], cb, ca).sum())
@@ -658,6 +711,174 @@ class SU2GPU:
         if not finalize:
             return Tmax
         self._finalize(Tmax, t0)
+
+    def _plan_fast_partitioned(self, pair, bl_all, chunk_of_b, agI_of_b, agO_tab, boff_in, boff_out, nK, nO, nI,
+                               xl_base=None, yl_base=None, meta=None):
+        """Single-pass vectorized planner for one layout pair across all (chunk, kO, kI) buckets.
+        Produces the exact same (s1g, s2all) per bucket and Tmax as calling _plan_fast per (k, kO, kI)."""
+        bl_all = np.asarray(bl_all, np.int64)
+        if len(bl_all) == 0:
+            return {}, 0
+        H, P = self.host, self.P
+        es = self.es
+        pm = self._plan_meta(meta)
+        nt, nk, NT = pm['nt'], pm['nk'], pm['NT']
+        mtab, kst, mS, tval = pm['mtab'], pm['kst'], pm['mS'], pm['tval']
+        T, Kk, T12, enc, lookup = pm['T'], pm['Kk'], pm['T12'], pm['enc'], pm['lookup']
+        phi, d12s, wcache, pb = pm['phi'], pm['d12s'], pm['wcache'], pm['pb']
+        Aptr = self._Aptr(pm)
+        xl = _ptr(self.xl) if xl_base is None else int(xl_base)
+        yl = _ptr(self.yl) if yl_base is None else int(yl_base)
+        skip_q0 = getattr(self, 'q0_diag', False)
+        a, b = pair; c = 3 - a - b
+        cq = H.coef.get(pair)
+        if cq is None:
+            return {}, 0
+
+        def targets(bl, To, Ko, v0):
+            t0o, t1o, t2o = tval[To[:, 0]], tval[To[:, 1]], tval[To[:, 2]]
+            t0i, t1i, t2i = tval[T[bl, 0]], tval[T[bl, 1]], tval[T[bl, 2]]
+            out = []
+            if pb is not None and pair in self.pair_basis:
+                fo = pb['famof'](enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], np.full(len(bl), -4)))
+                ix = np.nonzero(v0 & (fo >= 0))[0]
+                if len(ix) == 0:
+                    return out
+                sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t0i[ix], t1i[ix], t2i[ix], pb['slot'][bl[ix]]], 1)
+                us, inv = UNIQUE_ROWS(sk)
+                cols = [pb['W'](pair, tuple(int(z) for z in r[:3]), tuple(int(z) for z in r[3:6]))[:, int(r[6])] for r in us]
+                L = max(int(np.count_nonzero(c_)) for c_ in cols)
+                jp = np.full((len(us), max(L, 1)), -1, np.int64); wv = np.zeros((len(us), max(L, 1)))
+                for u_, c_ in enumerate(cols):
+                    nzj = np.flatnonzero(c_); jp[u_, :len(nzj)] = nzj; wv[u_, :len(nzj)] = c_[nzj]
+                for r in range(L):
+                    j_ = jp[inv, r]; ok = j_ >= 0
+                    if ok.any():
+                        ixr = ix[ok]
+                        out.append((ixr, pb['sib'][pb['fstart'][fo[ixr]] + j_[ok]], wv[inv, r][ok]))
+                return out
+            for d12 in d12s:
+                t12o = t2o + d12
+                v = v0 & (t12o >= np.abs(t0o - t1o)) & (t12o <= t0o + t1o) & (np.abs(t12o - t2o) <= H.tS) & (t12o + t2o >= H.tS)
+                if not v.any():
+                    continue
+                bo = lookup(enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], t12o))
+                v &= bo >= 0
+                ix = np.nonzero(v)[0]
+                if len(ix) == 0:
+                    continue
+                sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t12o[ix], t0i[ix], t1i[ix], t2i[ix], T12[bl[ix]]], 1)
+                us, inv = UNIQUE_ROWS(sk)
+                wu = np.empty(len(us))
+                for jj, row in enumerate(us):
+                    kw = (pair,) + tuple(int(v_) for v_ in row)
+                    val = wcache.get(kw)
+                    if val is None:
+                        val = wcache[kw] = S.wcoup(pair, kw[1:5], kw[5:9], H.tS)
+                    wu[jj] = val
+                w = wu[inv]; nz = np.abs(w) >= 1e-14
+                ix, w = ix[nz], w[nz]
+                if len(ix):
+                    out.append((ix, bo[ix], w))
+            return out
+
+        calls_by_bid = {}
+        Tmax = 0
+        for q in range(nk):
+            if abs(cq[q]) < 1e-14 or (skip_q0 and q == P.zero):
+                continue
+            for dSa in (-1, 0, 1):
+                iai = T[bl_all, a]; ia = iai + dSa; kap = Kk[bl_all, a]; ka = P.add[kap, q]
+                iac = np.clip(ia, 0, NT - 1); ok_ia = (ia >= 0) & (ia < NT)
+                Ap = Aptr[a][iac, iai] * ok_ia
+                mo = mtab[iac, ka] * ok_ia
+                keep = (Ap != 0) & (mo > 0) & (agO_tab[iac, ka] >= 0)
+                if not keep.any():
+                    continue
+                bl = bl_all[keep]; iai = iai[keep]; ia = ia[keep]; iac = iac[keep]
+                kap = kap[keep]; ka = ka[keep]; Ap = Ap[keep]; mo = mo[keep]
+                bid = (chunk_of_b[bl] * nO + agO_tab[iac, ka]) * nI + agI_of_b[bl]
+                perm = np.argsort(bid, kind='stable')
+                bid = bid[perm]; bl = bl[perm]; iai = iai[perm]; ia = ia[perm]; iac = iac[perm]
+                kap = kap[perm]; ka = ka[perm]; Ap = Ap[perm]; mo = mo[perm]
+                is_new = np.r_[True, bid[1:] != bid[:-1]]
+                bstart = np.flatnonzero(is_new)
+                bend = np.r_[bstart[1:], len(bid)]
+                ubid = bid[bstart]
+                ic, kc = T[bl, c], Kk[bl, c]; ibi, kbp = T[bl, b], Kk[bl, b]
+                mi = mtab[iai, kap]; mc = mtab[ic, kc]; mb = mtab[ibi, kbp]
+                sz = mo * mc * mb
+                cs = np.cumsum(sz)
+                base = np.r_[0, cs[bend[:-1] - 1]] if len(bend) > 1 else np.zeros(1, np.int64)
+                Toff = np.r_[0, cs[:-1]] - np.repeat(base, bend - bstart)
+                Tmax = max(Tmax, int((cs[bend - 1] - base).max()))
+                A1_all = xl + boff_in[bl] * es
+                B1_all = Ap + (kst[iac, ka] * mS[iai] + kst[iai, kap]) * es
+                s1_map = {}
+                for bi_, s0, s1 in zip(ubid, bstart, bend):
+                    k1 = np.stack([mc[s0:s1] * mb[s0:s1], mo[s0:s1], mi[s0:s1], mS[iai[s0:s1]]], 1)
+                    u1, inv1 = UNIQUE_ROWS(k1)
+                    s1g = []
+                    for kk, ix in zip(u1, _split_by(inv1, len(u1))):
+                        ix = ix + s0
+                        s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[0]), ldb=int(kk[3]), ldc=int(kk[0]),
+                                        alpha=1.0, beta=0.0, ta=0, tb=0, A=A1_all[ix], B=B1_all[ix], C=Toff[ix]))
+                    s1_map[int(bi_)] = s1g
+                parts = []
+                for dSb in (-1, 0, 1):
+                    ib = ibi + dSb; okb = (ib >= 0) & (ib < NT); ibc = np.clip(ib, 0, NT - 1)
+                    kb = P.add[kbp, P.neg[q]]
+                    Bp = Aptr[b][ibc, ibi] * okb; mbo = mtab[ibc, kb] * okb
+                    v0 = (Bp != 0) & (mbo > 0)
+                    if not v0.any():
+                        continue
+                    To = T[bl].copy(); To[:, a] = iac; To[:, b] = ibc
+                    Ko = Kk[bl].copy(); Ko[:, a] = ka; Ko[:, b] = kb
+                    ph = cq[q] * np.exp(-1j * (phi[a][ka] - phi[a][kap] + phi[b][kb] - phi[b][kbp]))
+                    assert np.abs(ph.imag).max() < 1e-10 * max(1.0, np.abs(ph).max())
+                    ct = ph.real
+                    for ix, bo_, w in targets(bl, To, Ko, v0):
+                        parts.append(dict(bid=bid[ix], dsb=dSb, ix=ix, bo=bo_, alpha=ct[ix] * w, mbo=mbo[ix],
+                                          n=mo[ix] * mc[ix], kk=mb[ix], ld=mS[ibi[ix]],
+                                          A=Bp[ix] + (kst[ibc[ix], kb[ix]] * mS[ibi[ix]] + kst[ibi[ix], kbp[ix]]) * es,
+                                          B=Toff[ix], C=yl + boff_out[bo_] * es, row=ix))
+                if not parts:
+                    for bi_ in ubid:
+                        calls_by_bid.setdefault(int(bi_), []).append((pair, s1_map[int(bi_)], []))
+                    continue
+                cat = {key: np.concatenate([p[key] for p in parts]) for key in ('bid', 'bo', 'alpha', 'mbo', 'n', 'kk', 'ld', 'A', 'B', 'C', 'row')}
+                seq = np.concatenate([np.full(len(p['ix']), i) for i, p in enumerate(parts)])
+                dsb = np.concatenate([np.full(len(p['ix']), p['dsb']) for p in parts])
+                o = np.lexsort((seq, cat['row'], dsb, cat['bid']))
+                b_o = cat['bid'][o]
+                new2 = np.r_[True, b_o[1:] != b_o[:-1]]
+                st2 = np.flatnonzero(new2); en2 = np.r_[st2[1:], len(b_o)]
+                s2_map = {}
+                for bi_, p0, p1 in zip(b_o[st2], st2, en2):
+                    oo_b = o[p0:p1]
+                    bo_o = cat['bo'][oo_b]
+                    so = np.argsort(bo_o, kind='stable'); first = np.r_[True, bo_o[so][1:] != bo_o[so][:-1]]
+                    grp_start = np.maximum.accumulate(np.where(first, np.arange(len(so)), 0))
+                    col = np.empty(len(oo_b), np.int64); col[so] = np.arange(len(so)) - grp_start
+                    s2all = []
+                    ncol = int(col.max()) + 1
+                    for m in _split_by(col, ncol):
+                        msel = oo_b[m]
+                        k2 = np.stack([cat['mbo'][msel], cat['n'][msel], cat['kk'][msel], cat['ld'][msel], cat['alpha'][msel]], 1)
+                        u2, inv2 = UNIQUE_ROWS(k2)
+                        Am, Bm, Cm = cat['A'][msel], cat['B'][msel], cat['C'][msel]
+                        if PACKED:
+                            oo2 = np.argsort(inv2, kind='stable')
+                            s2all.append(dict(packed=True, keys=u2, sizes=np.bincount(inv2, minlength=len(u2)), A=Am[oo2], B=Bm[oo2], C=Cm[oo2]))
+                            continue
+                        d = {}
+                        for kk, ix in zip(u2, _split_by(inv2, len(u2))):
+                            d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
+                        s2all.append(d)
+                    s2_map[int(bi_)] = s2all
+                for bi_ in ubid:
+                    calls_by_bid.setdefault(int(bi_), []).append((pair, s1_map[int(bi_)], s2_map.get(int(bi_), [])))
+        return calls_by_bid, Tmax
 
     def _bfirst_steps(self, pair, q, bl, outs, T, Kk, mtab, kst, mS, Aptr, NT, xl, yl, es):
         """Steps (pair, q, dSb) for input blocks done part b first, in the same pair layout (a, c, b):
@@ -780,6 +1001,8 @@ class SU2GPU:
 
     def _diag_add(self, x, y):
         """y += d_b x on every block (q = 0 terms, host.q0_diag), canonical layout."""
+        if self.h_cblk is None:
+            self._init_relayout()
         if getattr(self, '_dk', None) is None:
             d = self.host.q0_diag(); assert d is not None
             self._dd = cp.asarray(d); self._dk = cp.RawModule(code=self._DIAG).get_function('diag_add')
