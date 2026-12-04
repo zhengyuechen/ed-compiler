@@ -15,6 +15,7 @@ Memory besides the plan: the tables (|G| x 3 x number of multiplets) and one des
     python explore/su2ed/su2ed_symfast.py A1x A1y A2x A2y S Kname irreps [steps] [ops]"""
 import sys, os, time, json, ctypes
 import numpy as np
+from scipy.linalg import eigvalsh_tridiagonal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
 import edc
@@ -28,11 +29,11 @@ _SRC = r'''
 #include <omp.h>
 /* fold: tasks (orbit, entry range); for each output entry of the representative block group, the sum over the group
    descriptors of chi * sign * (R z_src)[pinv(entry)].  accumulate: v += (chunked use), else v = . */
-void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const int64_t* t_hi,
-              const int64_t* optr, const int64_t* odims, const int64_t* on12, const int64_t* ovoff, const double* oscale,
-              const int32_t* dsig, const int64_t* dtab, const int64_t* dsrc, const int64_t* dR, const double* dchi,
-              const int32_t* pinv, const double* psgn, const double* Rpool, int n12max,
-              const double* z, double* v, int accumulate, int l0, int l1, int l2) {
+void sym_fold(int64_t ntask, const int64_t* __restrict__ t_orb, const int64_t* __restrict__ t_lo, const int64_t* __restrict__ t_hi,
+              const int64_t* __restrict__ optr, const int64_t* __restrict__ odims, const int64_t* __restrict__ on12, const int64_t* __restrict__ ovoff, const double* __restrict__ oscale,
+              const int32_t* __restrict__ dsig, const int64_t* __restrict__ dtab, const int64_t* __restrict__ dsrc, const int64_t* __restrict__ dR, const double* __restrict__ dchi,
+              const int32_t* __restrict__ pinv, const double* __restrict__ psgn, const double* __restrict__ Rpool, int n12max,
+              const double* __restrict__ z, double* __restrict__ v, int accumulate, int l0, int l1, int l2) {
     /* z blocks stored with their axes in the order (l0, l1, l2) (identity: canonical; (a, c, b): pair layout).
        Row by row along the last output axis: per descriptor the two fixed source indices, the sign of the fixed part and
        the stride of the moving source axis are computed once per row. */
@@ -40,16 +41,19 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
     #pragma omp parallel
     {
         double accbuf[8 * 512];
+        double ztmp[512];
         #pragma omp for schedule(dynamic, 1)
         for (int64_t t = 0; t < ntask; t++) {
             int64_t o = t_orb[t];
             int64_t m0 = odims[3 * o], m1 = odims[3 * o + 1], m2 = odims[3 * o + 2], ne = m0 * m1 * m2;
             int64_t n12 = on12[o];
             double sc = oscale[o];
-            int64_t e0 = t_lo[t];
-            while (e0 < t_hi[t]) {
-                int64_t ip0 = e0 / (m1 * m2), ip1 = (e0 / m2) % m1, ip2s = e0 % m2;
-                int64_t n = m2 - ip2s; if (e0 + n > t_hi[t]) n = t_hi[t] - e0; if (n > 512) n = 512;
+            int64_t e0 = t_lo[t], e1 = t_hi[t];
+            if (e0 >= e1) continue;
+            int64_t ip0 = e0 / (m1 * m2), rem = e0 - ip0 * (m1 * m2);
+            int64_t ip1 = rem / m2, ip2s = rem - ip1 * m2;
+            while (e0 < e1) {
+                int64_t n = m2 - ip2s; if (e0 + n > e1) n = e1 - e0; if (n > 512) n = 512;
                 int64_t ipf[3] = {ip0, ip1, 0};
                 for (int64_t i = 0; i < n12 * n; i++) accbuf[i] = 0.0;
                 for (int64_t d = optr[o]; d < optr[o + 1]; d++) {
@@ -59,66 +63,111 @@ void sym_fold(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const in
                     int64_t ii[3]; double s = dchi[d];
                     for (int a = 0; a < 3; a++) {
                         if (a == a2) { ii[a] = 0; continue; }
-                        ii[a] = pinv[tb[a] + ipf[sg[a]]]; s *= psgn[tb[a] + ipf[sg[a]]];
+                        int64_t idx = tb[a] + ipf[sg[a]];
+                        ii[a] = pinv[idx]; s *= psgn[idx];
                     }
                     int64_t base = (ii[lay[0]] * mb[lay[1]] + ii[lay[1]]) * mb[lay[2]] + ii[lay[2]];
                     int64_t stride = (lay[2] == a2) ? 1 : ((lay[1] == a2) ? mb[lay[2]] : mb[lay[1]] * mb[lay[2]]);
-                    const int32_t* pv = pinv + tb[a2] + ip2s; const double* ps = psgn + tb[a2] + ip2s;
-                    const double* R = Rpool + dR[d];
+                    const int32_t* __restrict__ pv = pinv + tb[a2] + ip2s;
+                    const double* __restrict__ ps = psgn + tb[a2] + ip2s;
+                    const double* __restrict__ R = Rpool + dR[d];
                     for (int64_t j = 0; j < n12; j++) {
-                        const double* zb = z + dsrc[d * n12max + j] + base;
+                        const double* __restrict__ zb = z + dsrc[d * n12max + j] + base;
                         if (n12 == 1) {
-                            double* acc = accbuf; double f = s * R[0];
-                            for (int64_t i = 0; i < n; i++) acc[i] += f * ps[i] * zb[pv[i] * stride];
+                            double* __restrict__ acc = accbuf; double f = s * R[0];
+                            if (stride == 1) {
+                                for (int64_t i = 0; i < n; i++) acc[i] += f * ps[i] * zb[pv[i]];
+                            } else {
+                                for (int64_t i = 0; i < n; i++) acc[i] += f * ps[i] * zb[pv[i] * stride];
+                            }
                         } else {
-                            for (int64_t i = 0; i < n; i++) {
-                                double zj = s * ps[i] * zb[pv[i] * stride];
-                                for (int64_t jp = 0; jp < n12; jp++) accbuf[jp * n + i] += R[jp * n12 + j] * zj;
+                            if (stride == 1) {
+                                for (int64_t i = 0; i < n; i++) ztmp[i] = s * ps[i] * zb[pv[i]];
+                            } else {
+                                for (int64_t i = 0; i < n; i++) ztmp[i] = s * ps[i] * zb[pv[i] * stride];
+                            }
+                            for (int64_t jp = 0; jp < n12; jp++) {
+                                double r = R[jp * n12 + j];
+                                double* __restrict__ acc = accbuf + jp * n;
+                                for (int64_t i = 0; i < n; i++) acc[i] += r * ztmp[i];
                             }
                         }
                     }
                 }
                 for (int64_t jp = 0; jp < n12; jp++) {
-                    double* dst = v + ovoff[o] + jp * ne + e0; const double* acc = accbuf + jp * n;
+                    double* __restrict__ dst = v + ovoff[o] + jp * ne + e0; const double* __restrict__ acc = accbuf + jp * n;
                     if (accumulate) { for (int64_t i = 0; i < n; i++) dst[i] += sc * acc[i]; }
                     else { for (int64_t i = 0; i < n; i++) dst[i] = sc * acc[i]; }
                 }
-                e0 += n;
+                e0 += n; ip2s += n;
+                if (ip2s == m2) { ip2s = 0; ip1++; if (ip1 == m1) { ip1 = 0; ip0++; } }
             }
         }
     }
 }
 /* out[orbit o] += d[o] v[orbit o] (q = 0 terms; one value per orbit) */
-void sym_diag(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const int64_t* t_hi, const int64_t* odims,
-              const int64_t* on12, const int64_t* ovoff, const double* dorb, const double* v, double* out) {
+void sym_diag(int64_t ntask, const int64_t* __restrict__ t_orb, const int64_t* __restrict__ t_lo, const int64_t* __restrict__ t_hi, const int64_t* __restrict__ odims,
+              const int64_t* __restrict__ on12, const int64_t* __restrict__ ovoff, const double* __restrict__ dorb, const double* __restrict__ v, double* __restrict__ out) {
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
         int64_t o = t_orb[t], ne = odims[3 * o] * odims[3 * o + 1] * odims[3 * o + 2]; double d = dorb[o];
         for (int64_t j = 0; j < on12[o]; j++) {
-            const double* a = v + ovoff[o] + j * ne; double* b = out + ovoff[o] + j * ne;
+            const double* __restrict__ a = v + ovoff[o] + j * ne; double* __restrict__ b = out + ovoff[o] + j * ne;
             for (int64_t e = t_lo[t]; e < t_hi[t]; e++) b[e] += d * a[e];
         }
     }
 }
 /* expand: w[block j of orbit o] = v[orbit o, t12 j] * f[o] */
-void sym_expand(int64_t ntask, const int64_t* t_orb, const int64_t* t_lo, const int64_t* t_hi, const int64_t* odims,
-                const int64_t* on12, const int64_t* ovoff, const double* ofac, const int64_t* oblk, int n12max,
-                const double* v, double* w, int l0, int l1, int l2) {
+void sym_expand(int64_t ntask, const int64_t* __restrict__ t_orb, const int64_t* __restrict__ t_lo, const int64_t* __restrict__ t_hi, const int64_t* __restrict__ odims,
+                const int64_t* __restrict__ on12, const int64_t* __restrict__ ovoff, const double* __restrict__ ofac, const int64_t* __restrict__ oblk, int n12max,
+                const double* __restrict__ v, double* __restrict__ w, int l0, int l1, int l2) {
     /* w blocks written with their axes in the order (l0, l1, l2) */
     #pragma omp parallel for schedule(dynamic, 1)
     for (int64_t t = 0; t < ntask; t++) {
         int64_t o = t_orb[t], m[3] = {odims[3 * o], odims[3 * o + 1], odims[3 * o + 2]}, ne = m[0] * m[1] * m[2];
         double f = ofac[o];
         int ident = (l0 == 0 && l1 == 1 && l2 == 2);
+        int64_t ds[3]; ds[l0] = m[l1] * m[l2]; ds[l1] = m[l2]; ds[l2] = 1;
+        int64_t lo = t_lo[t], hi = t_hi[t];
+        if (lo >= hi) continue;
         for (int64_t j = 0; j < on12[o]; j++) {
-            const double* src = v + ovoff[o] + j * ne; double* dst = w + oblk[o * n12max + j];
-            if (ident) { for (int64_t e = t_lo[t]; e < t_hi[t]; e++) dst[e] = f * src[e]; continue; }
-            for (int64_t e = t_lo[t]; e < t_hi[t]; e++) {
-                int64_t ip[3]; ip[2] = e % m[2]; ip[1] = (e / m[2]) % m[1]; ip[0] = e / (m[1] * m[2]);
-                dst[(ip[l0] * m[l1] + ip[l1]) * m[l2] + ip[l2]] = f * src[e];
+            const double* __restrict__ src = v + ovoff[o] + j * ne; double* __restrict__ dst = w + oblk[o * n12max + j];
+            if (ident) { for (int64_t e = lo; e < hi; e++) dst[e] = f * src[e]; continue; }
+            int64_t i0 = lo / (m[1] * m[2]), rem = lo - i0 * (m[1] * m[2]);
+            int64_t i1 = rem / m[2], i2 = rem - i1 * m[2];
+            int64_t e = lo, d0 = i0 * ds[0] + i1 * ds[1] + i2 * ds[2];
+            int64_t s2 = ds[2];
+            while (e < hi) {
+                int64_t n = m[2] - i2; if (e + n > hi) n = hi - e;
+                const double* __restrict__ sp = src + e; double* __restrict__ dp = dst + d0;
+                if (s2 == 1) { for (int64_t k = 0; k < n; k++) dp[k] = f * sp[k]; }
+                else { for (int64_t k = 0; k < n; k++) dp[k * s2] = f * sp[k]; }
+                e += n; i2 += n; d0 += n * s2;
+                if (i2 == m[2]) { i2 = 0; i1++; d0 = i0 * ds[0] + i1 * ds[1]; if (i1 == m[1]) { i1 = 0; i0++; d0 = i0 * ds[0]; } }
             }
         }
     }
+}
+double sym_dot(int64_t n, const double* __restrict__ v, const double* __restrict__ w) {
+    double s = 0.0;
+    #pragma omp parallel for reduction(+:s) schedule(static)
+    for (int64_t i = 0; i < n; i++) s += v[i] * w[i];
+    return s;
+}
+double sym_axpy_nrm2(int64_t n, const double* __restrict__ v, double* __restrict__ w, const double* __restrict__ vp, double a, double b) {
+    double s = 0.0;
+    if (vp) {
+        #pragma omp parallel for reduction(+:s) schedule(static)
+        for (int64_t i = 0; i < n; i++) { double r = w[i] - a * v[i] - b * vp[i]; w[i] = r; s += r * r; }
+    } else {
+        #pragma omp parallel for reduction(+:s) schedule(static)
+        for (int64_t i = 0; i < n; i++) { double r = w[i] - a * v[i]; w[i] = r; s += r * r; }
+    }
+    return s;
+}
+void sym_scale2(int64_t n, const double* __restrict__ w, double* __restrict__ v, double invb) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) v[i] = invb * w[i];
 }
 '''
 _CUSRC = r"""
@@ -190,11 +239,14 @@ def _lib():
     global _LIB
     if _LIB is None:
         lib, _, _ = edc.compile_source(_SRC, tag='su2sym')
-        P, I64 = ctypes.c_void_p, ctypes.c_int64
+        P, I64, D = ctypes.c_void_p, ctypes.c_int64, ctypes.c_double
         C = ctypes.c_int
         lib.sym_fold.argtypes = [I64, P, P, P] + [P] * 5 + [P] * 5 + [P, P, P, C, P, P, C, C, C, C]
         lib.sym_expand.argtypes = [I64, P, P, P, P, P, P, P, P, C, P, P, C, C, C]
         lib.sym_diag.argtypes = [I64, P, P, P, P, P, P, P, P, P]
+        lib.sym_dot.argtypes = [I64, P, P]; lib.sym_dot.restype = D
+        lib.sym_axpy_nrm2.argtypes = [I64, P, P, P, D, D]; lib.sym_axpy_nrm2.restype = D
+        lib.sym_scale2.argtypes = [I64, P, P, D]
         _LIB = lib
     return _LIB
 
@@ -438,18 +490,47 @@ class SU2SymFast:
         xp = self.xp
         rng = np.random.default_rng(seed)
         v = self.symmetric(rng.standard_normal(self.n)); v /= xp.linalg.norm(v)
-        vp, b, al, be, last = None, 0.0, [], [], None
+        b, al, be, last = 0.0, [], [], None
+        if self.backend == 'cpu':
+            lib = _lib()
+            n = self.n
+            vp = np.empty(n, np.float64); w = np.empty(n, np.float64)
+            has_vp = False
+            for it in range(steps):
+                self.matvec(v, out=w)
+                a = float(lib.sym_dot(n, v.ctypes.data, w.ctypes.data))
+                nrm2 = float(lib.sym_axpy_nrm2(n, v.ctypes.data, w.ctypes.data, vp.ctypes.data if has_vp else None, a, b))
+                b = nrm2 ** 0.5
+                al.append(a); be.append(b)
+                if it >= 1:
+                    e = float(eigvalsh_tridiagonal(np.asarray(al, dtype=np.float64), np.asarray(be[:-1], dtype=np.float64), select='i', select_range=(0, 0))[0])
+                else:
+                    e = float(al[0])
+                if (last is not None and abs(e - last) < tol) or b < 1e-12:
+                    last = e; break
+                last = e
+                vp, v = v, vp
+                lib.sym_scale2(n, w.ctypes.data, v.ctypes.data, 1.0 / b)
+                has_vp = True
+            return last, it + 1
+        vp = xp.empty(self.n, np.float64); w = xp.empty(self.n, np.float64)
+        has_vp = False
         for it in range(steps):
-            w = self.matvec(v)
+            self.matvec(v, out=w)
             a = float(xp.dot(v, w)); w -= a * v
-            if vp is not None:
+            if has_vp:
                 w -= b * vp
             al.append(a); b = float(xp.linalg.norm(w)); be.append(b)
-            e = float(np.linalg.eigvalsh(np.diag(al) + np.diag(be[:-1], 1) + np.diag(be[:-1], -1))[0])
+            if it >= 1:
+                e = float(eigvalsh_tridiagonal(np.asarray(al, dtype=np.float64), np.asarray(be[:-1], dtype=np.float64), select='i', select_range=(0, 0))[0])
+            else:
+                e = float(al[0])
             if (last is not None and abs(e - last) < tol) or b < 1e-12:
                 last = e; break
             last = e
-            vp, v = v, w / b
+            vp, v = v, vp
+            v[...] = w / b
+            has_vp = True
         return last, it + 1
 
 

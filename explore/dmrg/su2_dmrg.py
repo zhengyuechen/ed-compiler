@@ -25,12 +25,126 @@ random directions); the schedule of edc_dmrg.ground_state.  Plain numpy, block b
 not for speed.
 
 Usage: su2_dmrg.py Lx c D S2 K [tail]       (S2 = 2S; prints every sweep)"""
-import sys, os, math, time
+import sys, os, math, time, ctypes
 from functools import lru_cache
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+_D = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _D)
+sys.path.insert(0, os.path.join(_D, '..', '..'))
+sys.path.insert(0, os.path.join(_D, '..', '..', 'src'))
 import numpy as np
+import edc
 import edc_dmrg as ed
 from su2_layer import cg, unit, w_left, w_right, LayerSU2
+
+_SU2_LIB = None
+
+_SU2_CSRC = r'''
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <omp.h>
+typedef void (*dgemm_t)(const char*, const char*, const int*, const int*, const int*, const double*, const double*, const int*,
+                        const double*, const int*, const double*, double*, const int*);
+static dgemm_t dgemm_f;
+static double *SB_POOL[1024];
+static size_t SB_CAP[1024];
+static double *get_sb(size_t need, int *owned) {
+    int t = omp_get_thread_num();
+    if (need < 1) need = 1;
+    if (t >= 1024) { *owned = 1; return (double*)malloc(sizeof(double)*need); }
+    *owned = 0;
+    if (need > SB_CAP[t]) {
+        double *p = (double*)realloc(SB_POOL[t], sizeof(double)*need);
+        if (!p) return NULL;
+        SB_POOL[t] = p; SB_CAP[t] = need;
+    }
+    return SB_POOL[t];
+}
+static inline void gemm(int ta, int tb, int m, int n, int k, double al, const double *A, int lda, const double *B, int ldb,
+                        double be, double *C, int ldc) {
+    if (m <= 0 || n <= 0 || k <= 0) return;
+    dgemm_f(tb ? "T" : "N", ta ? "T" : "N", &n, &m, &k, &al, B, &ldb, A, &lda, &be, C, &ldc);
+}
+void set_blas(void *p) { dgemm_f = (dgemm_t)p; }
+void su2_heff(int nout, const int *out_ord, const int64_t *out_off, const int *out_a, const int *out_s, const int *out_b,
+              const int64_t *tptr, const int8_t *kind, const int *src_a, const int *src_s, const int *src_b, const int64_t *src_off,
+              const double *scale, const int64_t *p1, const int64_t *p2, const double *x, double *y) {
+    #pragma omp parallel for schedule(dynamic, 1)
+    for (int oi = 0; oi < nout; oi++) {
+        int ko = out_ord[oi];
+        int oa = out_a[ko], os = out_s[ko], ob = out_b[ko];
+        int64_t osz = (int64_t)oa * os * ob;
+        double *yo = y + out_off[ko];
+        memset(yo, 0, sizeof(double) * (size_t)osz);
+        for (int64_t t = tptr[ko]; t < tptr[ko + 1]; t++) {
+            int knd = kind[t];
+            int sa = src_a[t], ss = src_s[t], sb = src_b[t];
+            const double *xi = x + src_off[t];
+            if (knd == 0) {
+                const double *Hs = (const double*)p1[t];
+                for (int ia = 0; ia < oa; ia++)
+                    gemm(0, 0, os, ob, ss, 1.0, Hs, ss, xi + (int64_t)ia * ss * ob, ob, 1.0, yo + (int64_t)ia * os * ob, ob);
+            } else if (knd == 1) {
+                const double *HL = (const double*)p1[t];
+                gemm(0, 0, oa, os * ob, sa, 1.0, HL, sa, xi, os * ob, 1.0, yo, os * ob);
+            } else if (knd == 2) {
+                const double *HR = (const double*)p1[t];
+                gemm(0, 0, oa * os, ob, sb, 1.0, xi, sb, HR, ob, 1.0, yo, ob);
+            } else if (knd == 3) {
+                const double *O = (const double*)p1[t], *Ym = (const double*)p2[t];
+                double sc = scale[t];
+                int64_t cost_y = (int64_t)sa * os * (ss + oa);
+                int64_t cost_o = (int64_t)oa * ss * (sa + os);
+                int own = 0;
+                if (cost_y <= cost_o) {
+                    double *tmp = get_sb((size_t)sa * os * ob, &own);
+                    for (int ia = 0; ia < sa; ia++)
+                        gemm(0, 0, os, ob, ss, 1.0, Ym, ss, xi + (int64_t)ia * ss * ob, ob, 0.0, tmp + (int64_t)ia * os * ob, ob);
+                    gemm(0, 0, oa, os * ob, sa, sc, O, sa, tmp, os * ob, 1.0, yo, os * ob);
+                    if (own) free(tmp);
+                } else {
+                    double *tmp = get_sb((size_t)oa * ss * ob, &own);
+                    gemm(0, 0, oa, ss * ob, sa, 1.0, O, sa, xi, ss * ob, 0.0, tmp, ss * ob);
+                    for (int ia = 0; ia < oa; ia++)
+                        gemm(0, 0, os, ob, ss, sc, Ym, ss, tmp + (int64_t)ia * ss * ob, ob, 1.0, yo + (int64_t)ia * os * ob, ob);
+                    if (own) free(tmp);
+                }
+            } else {
+                const double *Xm = (const double*)p1[t], *O = (const double*)p2[t];
+                double sc = scale[t];
+                int64_t cost_x = (int64_t)os * sb * (ss + ob);
+                int64_t cost_o = (int64_t)ob * ss * (sb + os);
+                int own = 0;
+                if (cost_x <= cost_o) {
+                    double *tmp = get_sb((size_t)oa * os * sb, &own);
+                    for (int ia = 0; ia < oa; ia++)
+                        gemm(0, 0, os, sb, ss, 1.0, Xm, ss, xi + (int64_t)ia * ss * sb, sb, 0.0, tmp + (int64_t)ia * os * sb, sb);
+                    gemm(0, 1, oa * os, ob, sb, sc, tmp, sb, O, sb, 1.0, yo, ob);
+                    if (own) free(tmp);
+                } else {
+                    double *tmp = get_sb((size_t)oa * ss * ob, &own);
+                    gemm(0, 1, oa * ss, ob, sb, 1.0, xi, sb, O, sb, 0.0, tmp, ob);
+                    for (int ia = 0; ia < oa; ia++)
+                        gemm(0, 0, os, ob, ss, sc, Xm, ss, tmp + (int64_t)ia * ss * ob, ob, 1.0, yo + (int64_t)ia * os * ob, ob);
+                    if (own) free(tmp);
+                }
+            }
+        }
+    }
+}
+'''
+
+
+def _su2_dmrg_lib():
+    global _SU2_LIB
+    if _SU2_LIB is None:
+        lib, _, _ = edc.compile_source(_SU2_CSRC, 'su2dmrg')
+        V, I32, I64, D = ctypes.c_void_p, ctypes.c_int, ctypes.c_int64, ctypes.c_double
+        lib.set_blas.argtypes = [V]
+        lib.su2_heff.argtypes = [I32] + [V]*16
+        lib.set_blas(ed._blas_pointer())
+        _SU2_LIB = lib
+    return _SU2_LIB
 
 
 def tri(a, b, c):
@@ -202,6 +316,78 @@ class SU2DMRG:
                                 if w:
                                     out[k2] += (cf*w)*np.einsum('ys,zb,asb->ayz', Xm, O, x)
 
+    def _heff_plan(self, r, keys, off):
+        m = self.m; Hs = m.Hs[r]; HL = self.HL[r]; HR = self.HR[r+1]
+        kidx = {k: i for i, k in enumerate(keys)}
+        nout = len(keys)
+        out_a = np.array([self.D[r][la] for la, _, _ in keys], np.int32)
+        out_s = np.array([m.sectors[r][q] for _, q, _ in keys], np.int32)
+        out_b = np.array([self.D[r+1][lb] for _, _, lb in keys], np.int32)
+        out_off = off[:-1].astype(np.int64)
+        terms = [[] for _ in range(nout)]; flops = np.zeros(nout, np.float64); keep = []
+        def pin(arr):
+            c = np.ascontiguousarray(arr, np.float64); keep.append(c); return c.ctypes.data
+        for ko, (la2, q2, lb2) in enumerate(keys):
+            oa, os_, ob = int(out_a[ko]), int(out_s[ko]), int(out_b[ko])
+            if oa == 0 or os_ == 0 or ob == 0:
+                continue
+            Hsq = Hs[q2]
+            terms[ko].append((0, oa, os_, ob, int(off[ko]), 1.0, pin(Hsq), 0))
+            flops[ko] += 2.0 * oa * os_ * os_ * ob
+            if r > 0:
+                terms[ko].append((1, oa, os_, ob, int(off[ko]), 1.0, pin(HL[la2]), 0))
+                flops[ko] += 2.0 * oa * oa * os_ * ob
+            terms[ko].append((2, oa, os_, ob, int(off[ko]), 1.0, pin(HR[lb2]), 0))
+            flops[ko] += 2.0 * oa * os_ * ob * ob
+        if r > 0:
+            for t, (cf, dk, _, _) in enumerate(m.terms[r-1]):
+                OL = self.OLsrc[r][t]; Y = self.Ysrc[r-1][t]
+                for (la, q, lb), si in kidx.items():
+                    sa, ss, sb = int(out_a[si]), int(out_s[si]), int(out_b[si])
+                    if sa == 0 or ss == 0 or sb == 0:
+                        continue
+                    for la2, O in OL.get(la, ()):
+                        for q2, Ym in Y.get(q, ()):
+                            ko = kidx.get((la2, q2, lb))
+                            if ko is not None:
+                                w = w_left(la[0], q[0], lb[0], la2[0], q2[0])
+                                if w:
+                                    oa, os_ = int(out_a[ko]), int(out_s[ko])
+                                    terms[ko].append((3, sa, ss, sb, int(off[si]), float(cf*w), pin(O), pin(Ym)))
+                                    flops[ko] += 2.0 * min(sa*os_*(ss+oa), oa*ss*(sa+os_)) * sb
+        if r < self.n - 1:
+            for t, (cf, dk, _, _) in enumerate(m.terms[r]):
+                OR = self.ORsrc[r+1][t]; X = self.Xsrc[r][t]
+                for (la, q, lb), si in kidx.items():
+                    sa, ss, sb = int(out_a[si]), int(out_s[si]), int(out_b[si])
+                    if sa == 0 or ss == 0 or sb == 0:
+                        continue
+                    for q2, Xm in X.get(q, ()):
+                        for lb2, O in OR.get(lb, ()):
+                            ko = kidx.get((la, q2, lb2))
+                            if ko is not None:
+                                w = w_right(la[0], q[0], lb[0], q2[0], lb2[0])
+                                if w:
+                                    os_, ob = int(out_s[ko]), int(out_b[ko])
+                                    terms[ko].append((4, sa, ss, sb, int(off[si]), float(cf*w), pin(Xm), pin(O)))
+                                    flops[ko] += 2.0 * sa * min(os_*sb*(ss+ob), ob*ss*(sb+os_))
+        tptr = np.zeros(nout + 1, np.int64)
+        for ko, tl in enumerate(terms):
+            tptr[ko + 1] = tptr[ko] + len(tl)
+        nt = int(tptr[-1])
+        flat_terms = [x for tl in terms for x in tl]
+        kind = np.array([x[0] for x in flat_terms], np.int8) if nt else np.zeros(0, np.int8)
+        src_a = np.array([x[1] for x in flat_terms], np.int32) if nt else np.zeros(0, np.int32)
+        src_s = np.array([x[2] for x in flat_terms], np.int32) if nt else np.zeros(0, np.int32)
+        src_b = np.array([x[3] for x in flat_terms], np.int32) if nt else np.zeros(0, np.int32)
+        src_off = np.array([x[4] for x in flat_terms], np.int64) if nt else np.zeros(0, np.int64)
+        scale = np.array([x[5] for x in flat_terms], np.float64) if nt else np.zeros(0, np.float64)
+        p1 = np.array([x[6] for x in flat_terms], np.int64) if nt else np.zeros(0, np.int64)
+        p2 = np.array([x[7] for x in flat_terms], np.int64) if nt else np.zeros(0, np.int64)
+        out_ord = np.argsort(-flops, kind='stable').astype(np.int32)
+        return dict(nout=nout, out_ord=out_ord, out_off=out_off, out_a=out_a, out_s=out_s, out_b=out_b, tptr=tptr,
+                    kind=kind, src_a=src_a, src_s=src_s, src_b=src_b, src_off=src_off, scale=scale, p1=p1, p2=p2, keep=keep)
+
     def heff(self, r, C):
         out = {k: np.zeros_like(x) for k, x in C.items()}; self._left_part(r, C, out); self._right_part(r, C, out); return out
 
@@ -213,18 +399,50 @@ class SU2DMRG:
         v = flat(C); v /= np.linalg.norm(v)
         if self.noise > 0:
             xi = self.rng.standard_normal(n); v = v + (self.noise/np.linalg.norm(xi))*xi; v /= np.linalg.norm(v)
-        V = [v]; al = []; be = []; E = None; y = np.array([1.0])
-        for it in range(min(maxit, n)):
-            w = flat(self.heff(r, unflat(V[-1]))); self.stats['products'] += 1
-            a = float(V[-1] @ w); al.append(a); w -= a*V[-1]
-            if be:
-                w -= be[-1]*V[-2]
-            for u in V:
-                w -= (u @ w)*u
-            b = float(np.linalg.norm(w)); ev, Sv = np.linalg.eigh(np.diag(al) + np.diag(be, 1) + np.diag(be, -1)); E = float(ev[0]); y = Sv[:, 0]
-            if b*abs(y[-1]) < tol*max(1.0, abs(E)) or b < 1e-13 or len(V) == n:
-                break
-            be.append(b); V.append(w/b)
+        use_c = type(self) is SU2DMRG and os.environ.get('SU2DMRG_C', '1') != '0'
+        if use_c:
+            lib = _su2_dmrg_lib(); pl = self._heff_plan(r, keys, off)
+            P = lambda a: a.ctypes.data
+            args = (pl['nout'], P(pl['out_ord']), P(pl['out_off']), P(pl['out_a']), P(pl['out_s']), P(pl['out_b']),
+                    P(pl['tptr']), P(pl['kind']), P(pl['src_a']), P(pl['src_s']), P(pl['src_b']), P(pl['src_off']),
+                    P(pl['scale']), P(pl['p1']), P(pl['p2']))
+            try:
+                from threadpoolctl import threadpool_limits
+                _blas_ctx = lambda: threadpool_limits(limits=1, user_api='blas')
+            except Exception:
+                from contextlib import nullcontext
+                _blas_ctx = nullcontext
+        from scipy.linalg import eigh_tridiagonal
+        V = [v]; al = []; be = []; E = None; y = np.array([1.0]); wbuf = np.empty(n) if use_c else None
+        ctx = _blas_ctx() if use_c else None
+        try:
+            if ctx is not None:
+                ctx.__enter__()
+            for it in range(min(maxit, n)):
+                if use_c:
+                    lib.su2_heff(*args, V[-1].ctypes.data, wbuf.ctypes.data)
+                    w = wbuf.copy()
+                else:
+                    w = flat(self.heff(r, unflat(V[-1])))
+                self.stats['products'] += 1
+                a = float(V[-1] @ w); al.append(a); w -= a*V[-1]
+                if be:
+                    w -= be[-1]*V[-2]
+                for u in V:
+                    w -= (u @ w)*u
+                b = float(np.linalg.norm(w))
+                try:
+                    ev, Sv = eigh_tridiagonal(np.array(al), np.array(be), select='i', select_range=(0, 0))
+                    E = float(ev[0]); y = Sv[:, 0]
+                except np.linalg.LinAlgError:
+                    ev, Sv = np.linalg.eigh(np.diag(al) + np.diag(be, 1) + np.diag(be, -1))
+                    E = float(ev[0]); y = Sv[:, 0]
+                if b*abs(y[-1]) < tol*max(1.0, abs(E)) or b < 1e-13 or len(V) == n:
+                    break
+                be.append(b); V.append(w/b)
+        finally:
+            if ctx is not None:
+                ctx.__exit__(None, None, None)
         x = sum(cc*u for cc, u in zip(y, V)); x /= np.linalg.norm(x); self.T[r] = unflat(x); self.stats['t_solve'] += time.perf_counter() - t0
         return E
 

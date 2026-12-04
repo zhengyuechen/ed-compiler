@@ -21,12 +21,14 @@ representatives are bits in a bitmap over (up-orbit minimum) x (all down strings
 than a bitmap over the whole (N_up, N_dn) space.  Group elements act through byte tables, fermion signs through one
 mask per (element, site)."""
 import os, time, math, cmath, ctypes, hashlib
+from collections import OrderedDict
 import numpy as np
 import edc
 import edc_lattice as el
 
 _BOUND = {}     # library or module key -> id of the engine whose tables are bound there (identical sources share one
                 # compiled library, and with it the global table pointers)
+_HUB_CACHE = OrderedDict()
 
 
 # ------------------------------------------------------------------ model
@@ -100,6 +102,10 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
               '#define FFS(x) __builtin_ffs(x)', 'typedef uint32_t st_t;', 'typedef int64_t i64;', 'typedef uint64_t u64;']
         o += ['typedef double vt;' if real else 'typedef double _Complex vt;']
     o.append(f'#define NS {L}\n#define NCH {nch}\n#define LOWM {_hex((1 << LA)-1)}\n#define LA {LA}')
+    o.append('GLOB const double SQT[1024] = {' + ', '.join(repr(math.sqrt(v)) for v in range(1024)) + '};')
+    o.append('GLOB const double ISQT[1024] = {0.0, ' + ', '.join(repr(1.0 / math.sqrt(v)) for v in range(1, 1024)) + '};')
+    o.append('#define SQVAL(s) ((s) < 1024 ? SQT[s] : sqrt((double)(s)))')
+    o.append('#define ISQVAL(s) ((s) < 1024 ? ISQT[s] : (1.0 / sqrt((double)(s))))')
     # tables (bound at run time)
     tabs = [('unsigned', 'PT'), ('unsigned', 'MSK'), ('double', 'CHR'), ('double', 'CHI_'), ('long long', 'JAU'),
             ('long long', 'JAD'), ('unsigned', 'JB'), ('int', 'REPU'), ('unsigned short', 'G0'), ('unsigned', 'UREP'),
@@ -110,8 +116,10 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
         o.append(f'GLOB const {ty}* {nm};')
     o.append('GLOB long long DD;')                      # number of down strings
     if target == 'c':
+        o.append('static const unsigned short* STAB = 0;')
         o.append('void bind(void** p, long long dd) { ' + ' '.join(f'{nm} = (const {ty}*)p[{i}];' for i, (ty, nm) in enumerate(tabs))
                  + ' DD = dd; }')
+        o.append('void bind_stab(const unsigned short* st) { STAB = st; }')
     # group action, signs, characters
     o.append('DEV st_t app(int g, st_t s) { const unsigned* t = PT + (long long)g * NCH * 256; return '
              + ' | '.join(f't[{c*256} + ((s >> {8*c}) & 255u)]' for c in range(nch)) + '; }')
@@ -219,15 +227,21 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
                         f'double h = AM{fi}[a] * ((POPC({sp} & BT{fi}[a]) & 1) ? -1.0 : 1.0); ' + find +
                         f'if (!((w >> (f & 63)) & 1ull)) continue; '
                         f'i64 j = (i64)RANK[f >> 6] + POPC64(w & ((1ull << (f & 63)) - 1)); '
-                        f'acc += (h * sqrt((double)st)) * ph * x[j]; }} }}')
+                        f'acc += (h * SQVAL(st)) * ph * x[j]; }} }}')
     o.append('DEV vt row(i64 i, const vt* x) { st_t u = STU[i], d = STD[i]; vt acc = 0.0;'
              + (' long long iuu = ranku(u), idd = rankd(d);' if tab else ''))
     o += ['  '+b for b in body]
-    if tab:
-        o.append('  int rq, st; long long rb; vt ph; rep_t(iuu, idd, &rq, &rb, &st, &ph);')
+    if target == 'c':
+        own_expr = 'rep_t(iuu, idd, &rq, &rb, &st, &ph);' if tab else 'rep_of(u, d, &ru, &rd, &st, &ph);'
+        decl = 'int rq, st; long long rb; vt ph;' if tab else 'st_t ru, rd; int st; vt ph;'
+        o.append(f'  int st_; if (STAB) st_ = (int)STAB[i]; else {{ {decl} {own_expr} st_ = st; }}')
+        o.append(f'  return ({float(U)!r} * (double)POPC(u & d)) * x[i] + acc * ISQVAL(st_); }}')
     else:
-        o.append('  st_t ru, rd; int st; vt ph; rep_of(u, d, &ru, &rd, &st, &ph);')
-    o.append(f'  return ({float(U)!r} * (double)POPC(u & d)) * x[i] + acc / sqrt((double)st); }}')
+        if tab:
+            o.append('  int rq, st; long long rb; vt ph; rep_t(iuu, idd, &rq, &rb, &st, &ph);')
+        else:
+            o.append('  st_t ru, rd; int st; vt ph; rep_of(u, d, &ru, &rd, &st, &ph);')
+        o.append(f'  return ({float(U)!r} * (double)POPC(u & d)) * x[i] + acc * ISQVAL(st); }}')
     # set-up: bitmap of representatives over (up-orbit minimum) x (down strings), then the state list
     o.append('DEV u64 bits_word(i64 w, i64 nbits) { u64 word = 0; for (int b = 0; b < 64; b++) { i64 f = w * 64 + b;'
              ' if (f >= nbits) break; int q = (int)(f / DD); st_t d = DSTR[f - (i64)q * DD]; if (stab_ok(q, UREP[q], d)) word |= 1ull << b; }'
@@ -254,12 +268,21 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
                  ' for (i64 i = 0; i < m; i++) y[i] += c * x[i]; }')
         o.append('void scale2(double* u, double cu, double* v, double cv, i64 m) {\n#pragma omp parallel for schedule(static)\n'
                  ' for (i64 i = 0; i < m; i++) { u[i] *= cu; v[i] *= cv; } }')
+        o.append('double vdot_re_f32(const float* a, const float* b, i64 m) { double part[256]; int nt = omp_get_max_threads(); if (nt > 256) nt = 256;\n'
+                 ' for (int t = 0; t < 256; t++) part[t] = 0.0;\n#pragma omp parallel num_threads(nt)\n { int t = omp_get_thread_num(); double s = 0.0;\n'
+                 '#pragma omp for schedule(static) nowait\n for (i64 i = 0; i < m; i++) s += (double)a[i] * (double)b[i];\n part[t] = s; }\n'
+                 ' double s = 0.0; for (int t = 0; t < nt; t++) s += part[t]; return s; }')
+        o.append('void axpy_f32(double c, const float* x, float* y, i64 m) {\n#pragma omp parallel for schedule(static)\n'
+                 ' for (i64 i = 0; i < m; i++) y[i] = (float)((double)y[i] + c * (double)x[i]); }')
+        o.append('void scale2_f32(float* u, double cu, float* v, double cv, i64 m) {\n#pragma omp parallel for schedule(static)\n'
+                 ' for (i64 i = 0; i < m; i++) { u[i] = (float)((double)u[i] * cu); v[i] = (float)((double)v[i] * cv); } }')
         o.append('void rep_bits(u64* out, i64 nw, i64 nbits) {\n#pragma omp parallel for schedule(dynamic, 256)\n'
                  ' for (i64 w = 0; w < nw; w++) out[w] = bits_word(w, nbits); }')
-        o.append('void make_reps(unsigned* su, unsigned* sd, i64 nw) {\n#pragma omp parallel for schedule(dynamic, 256)\n'
+        o.append('void make_reps_stab(unsigned* su, unsigned* sd, unsigned short* stab, i64 nw) {\n#pragma omp parallel for schedule(dynamic, 256)\n'
                  ' for (i64 w = 0; w < nw; w++) { u64 word = BITS[w]; i64 k = (i64)RANK[w];'
                  ' while (word) { int b = __builtin_ctzll(word); word &= word - 1; i64 f = w * 64 + b; int q = (int)(f / DD);'
-                 ' su[k] = UREP[q]; sd[k] = DSTR[f - (i64)q * DD]; k++; } } }')
+                 ' unsigned u = UREP[q]; unsigned d = DSTR[f - (i64)q * DD]; su[k] = u; sd[k] = d;'
+                 ' if (stab) stab[k] = (unsigned short)stab_ok(q, u, d); k++; } } }')
     return '\n'.join(o)+'\n'
 
 
@@ -285,73 +308,93 @@ class HubbardSym:
         chars = np.array(chars, complex)
         self.real = bool(np.all(np.abs(chars.imag) < 1e-12))
         self.group_order = ngr*(2 if flip else 1)
-        # byte tables for the action of every element, sign masks
-        nch = (L+7)//8
-        PT = np.zeros((ngr, nch, 256), np.uint32)
-        byte = np.arange(256, dtype=np.int64)
-        MSK = np.zeros((ngr, L), np.uint32)
-        for g, p in enumerate(perms):
-            for c in range(nch):
-                v = np.zeros(256, np.int64)
-                for bi in range(8):
-                    a = 8*c+bi
-                    if a < L:
-                        v |= ((byte >> bi) & 1) << p[a]
-                PT[g, c] = v
-            for a in range(L):
-                MSK[g, a] = sum(1 << b for b in range(a+1, L) if p[b] < p[a])
-        # species tables
-        su, sd = species_strings(L, nup), species_strings(L, ndn)
-        imgs = np.empty((len(su), ngr), np.int64)
-        for g, p in enumerate(perms):
-            imgs[:, g] = apply_perm(p, su)
-        umin = imgs.min(axis=1); g0 = imgs.argmin(axis=1)
-        urep = np.unique(umin)
-        repu = np.searchsorted(urep, umin).astype(np.int32)
-        if nup != ndn:          # the down strings need their own orbit tables only for the flipped branch (unused)
-            pass
-        stab = [np.flatnonzero(imgs[np.searchsorted(su, r)] == r) for r in urep]
-        sp = np.zeros(len(urep)+1, np.int32); sp[1:] = np.cumsum([len(x) for x in stab])
-        si = np.concatenate(stab).astype(np.uint16)
-        assert np.all(g0[np.searchsorted(su, urep)] == 0)    # a minimum is reached by the identity first
-        # parity of g0(u) acting on u itself, one byte per up string
-        sga = np.zeros(len(su), np.uint8)
-        for g in np.unique(g0):
-            sel = np.flatnonzero(g0 == g); S = su[sel]; parity = np.zeros(len(S), np.int64)
-            for a in range(L):
-                parity += ((S >> a) & 1)*np.bitwise_count(S & np.int64(MSK[g, a]))
-            sga[sel] = (parity & 1).astype(np.uint8)
-        _, _, jau, jb, du = edc.lin_tables(L, nup)
-        _, _, jad, _, dd = edc.lin_tables(L, ndn)
-        assert du == len(su) and dd == len(sd)
-        self.nq, self.dd = len(urep), dd
-        self.host = dict(PT=PT.ravel(), MSK=MSK.ravel(), CHR=chars.real.copy(), CHI_=chars.imag.copy(), JAU=jau, JAD=jad,
-                         JB=jb, REPU=repu, G0=g0.astype(np.uint16), UREP=urep.astype(np.uint32), SP=sp, SI=si,
-                         DSTR=sd.astype(np.uint32), SGA=sga)
-        # rank tables of the group action on the second species: APPR[g][rank s] = rank(g s) | sign(g, s) << 31
-        self.tab = tab if tab is not None else ngr*len(sd)*4 <= 4 << 30
-        if self.tab:
-            appr = np.empty((ngr, len(sd)), np.uint32)
-            for g, p in enumerate(perms):
-                img = apply_perm(p, sd); parity = np.zeros(len(sd), np.int64)
-                for a in range(L):
-                    parity += ((sd >> a) & 1)*np.bitwise_count(sd & np.int64(MSK[g, a]))
-                appr[g] = np.searchsorted(sd, img).astype(np.uint32) | ((parity & 1).astype(np.uint32) << np.uint32(31))
-            sis = np.zeros(len(si), np.uint8)
-            for qq in range(len(urep)):
-                for pp in range(sp[qq], sp[qq+1]):
-                    h = si[pp]; S = int(urep[qq])
-                    sis[pp] = sum(bin(S & int(MSK[h, a])).count('1') for a in range(L) if (S >> a) & 1) & 1
+        use_tab = tab if tab is not None else math.comb(L, ndn)*ngr*4 <= 4 << 30
+        self.tab = bool(use_tab)
+        ckey = (L, nup, ndn, tuple(tuple(p) for p in perms), self.tab)
+        use_cache = os.environ.get('EDC_HUB_CACHE', '1') != '0'
+        cached = _HUB_CACHE.get(ckey) if use_cache else None
+        if cached is not None:
+            _HUB_CACHE.move_to_end(ckey)
+            self.nq, self.dd = cached['nq'], cached['dd']
+            self.host = dict(cached['host'])
+            self.host['CHR'] = chars.real.copy()
+            self.host['CHI_'] = chars.imag.copy()
         else:
-            appr, sis = np.zeros(1, np.uint32), np.zeros(1, np.uint8)
-        self.host.update(APPR=appr.ravel(), SIS=sis)
+            # byte tables for the action of every element, sign masks
+            nch = (L+7)//8
+            PT = np.zeros((ngr, nch, 256), np.uint32)
+            byte = np.arange(256, dtype=np.int64)
+            MSK = np.zeros((ngr, L), np.uint32)
+            for g, p in enumerate(perms):
+                for c in range(nch):
+                    v = np.zeros(256, np.int64)
+                    for bi in range(8):
+                        a = 8*c+bi
+                        if a < L:
+                            v |= ((byte >> bi) & 1) << p[a]
+                    PT[g, c] = v
+                for a in range(L):
+                    MSK[g, a] = sum(1 << b for b in range(a+1, L) if p[b] < p[a])
+            # species tables
+            su = species_strings(L, nup)
+            sd = su if nup == ndn else species_strings(L, ndn)
+            imgs = np.empty((len(su), ngr), np.int64)
+            for g, p in enumerate(perms):
+                imgs[:, g] = apply_perm(p, su)
+            umin = imgs.min(axis=1); g0 = imgs.argmin(axis=1)
+            urep = np.unique(umin)
+            repu = np.searchsorted(urep, umin).astype(np.int32)
+            stab = [np.flatnonzero(imgs[np.searchsorted(su, r)] == r) for r in urep]
+            sp = np.zeros(len(urep)+1, np.int32); sp[1:] = np.cumsum([len(x) for x in stab])
+            si = np.concatenate(stab).astype(np.uint16)
+            assert np.all(g0[np.searchsorted(su, urep)] == 0)    # a minimum is reached by the identity first
+            # parity of g0(u) acting on u itself, one byte per up string
+            sga = np.zeros(len(su), np.uint8)
+            for g in np.unique(g0):
+                sel = np.flatnonzero(g0 == g); S = su[sel]; parity = np.zeros(len(S), np.int64)
+                for a in range(L):
+                    parity += ((S >> a) & 1)*np.bitwise_count(S & np.int64(MSK[g, a]))
+                sga[sel] = (parity & 1).astype(np.uint8)
+            _, _, jau, jb, du = edc.lin_tables(L, nup)
+            if nup == ndn:
+                jad, dd = jau, du
+            else:
+                _, _, jad, _, dd = edc.lin_tables(L, ndn)
+            assert du == len(su) and dd == len(sd)
+            self.nq, self.dd = len(urep), dd
+            # rank tables of the group action on the second species: APPR[g][rank s] = rank(g s) | sign(g, s) << 31
+            if self.tab:
+                appr = np.empty((ngr, len(sd)), np.uint32)
+                for g, p in enumerate(perms):
+                    img = apply_perm(p, sd); parity = np.zeros(len(sd), np.int64)
+                    for a in range(L):
+                        parity += ((sd >> a) & 1)*np.bitwise_count(sd & np.int64(MSK[g, a]))
+                    appr[g] = np.searchsorted(sd, img).astype(np.uint32) | ((parity & 1).astype(np.uint32) << np.uint32(31))
+                sis = np.zeros(len(si), np.uint8)
+                for qq in range(len(urep)):
+                    for pp in range(sp[qq], sp[qq+1]):
+                        h = si[pp]; S = int(urep[qq])
+                        sis[pp] = sum(bin(S & int(MSK[h, a])).count('1') for a in range(L) if (S >> a) & 1) & 1
+            else:
+                appr, sis = np.zeros(1, np.uint32), np.zeros(1, np.uint8)
+            base_host = dict(PT=PT.ravel(), MSK=MSK.ravel(), JAU=jau, JAD=jad,
+                             JB=jb, REPU=repu, G0=g0.astype(np.uint16), UREP=urep.astype(np.uint32), SP=sp, SI=si,
+                             DSTR=sd.astype(np.uint32), SGA=sga, APPR=appr.ravel(), SIS=sis)
+            if use_cache:
+                _HUB_CACHE[ckey] = dict(nq=self.nq, dd=self.dd, host=base_host)
+                while len(_HUB_CACHE) > 4:
+                    _HUB_CACHE.popitem(last=False)
+            self.host = dict(base_host)
+            self.host['CHR'] = chars.real.copy()
+            self.host['CHI_'] = chars.imag.copy()
+        nch = (L+7)//8
         fams = hop_families(bonds)
         fs = float(flip) if flip else 1.0
         sflip = (nup*ndn) & 1
         target = 'cuda' if device == 'gpu' else 'c'
         self.src = source(L, nup, ndn, fams, U, ngr, nch, flip != 0, self.real, target, fs, sflip, self.tab)
         self.cpu_tables_seconds = time.perf_counter()-t0
-        nbits = self.nq*dd
+        nbits = self.nq*self.dd
         nw = (nbits+63)//64
         if device == 'gpu':
             self._setup_gpu(nbits, nw, block)
@@ -411,10 +454,16 @@ class HubbardSym:
         rank = (incl-cnt).astype(np.uint64)
         self.arrs.update(BITS=bits, RANK=rank)
         stu, std = np.zeros(max(n, 1), np.uint32), np.zeros(max(n, 1), np.uint32)
+        stab = np.zeros(max(n, 1), np.uint16)
         self._bind_cpu()
-        lib.make_reps(stu.ctypes.data_as(ctypes.c_void_p), std.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(nw))
+        lib.make_reps_stab(stu.ctypes.data_as(ctypes.c_void_p), std.ctypes.data_as(ctypes.c_void_p),
+                           stab.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(nw))
         self.arrs.update(STU=stu, STD=std)
+        self._stab = stab
         self._bind_cpu()
+        for nm in ('BITS', 'RANK', 'STU', 'STD', 'APPR'):
+            edc.advise_hugepage(self.arrs[nm])
+        edc.advise_hugepage(self._stab)
         self.device_gib = sum(a.nbytes for a in self.arrs.values())/2**30
 
     def _bind_cpu(self):
@@ -424,6 +473,9 @@ class HubbardSym:
         ptrs = (ctypes.c_void_p*len(order))(*[self.arrs[k].ctypes.data for k in order])
         self._ptrs = ptrs
         self.lib.bind(ptrs, ctypes.c_longlong(self.dd))
+        if hasattr(self.lib, 'bind_stab'):
+            st = getattr(self, '_stab', None)
+            self.lib.bind_stab(st.ctypes.data_as(ctypes.c_void_p) if st is not None else 0)
         _BOUND[('cpu', self.lib._name)] = id(self)
 
     # -------------------------------------------------- products and Lanczos
@@ -759,13 +811,19 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
     v *= 1.0/math.sqrt(dot(v, v).real)
     u = xp.zeros(n, dt)
     scale2 = None
-    if xp is np and hasattr(eng, 'lib') and not fp32:       # threaded loops from the generated library
+    if xp is np and hasattr(eng, 'lib'):       # threaded loops from the generated library
         lib, m = eng.lib, n*(1 if eng.real else 2)
         P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
-        lib.vdot_re.restype = ctypes.c_double
-        dot = getattr(eng, 'dot', lambda a, b: lib.vdot_re(P(a), P(b), ctypes.c_int64(m)))
-        axpy = lambda c, x, y: lib.axpy(ctypes.c_double(c), P(x), P(y), ctypes.c_int64(m))
-        scale2 = lambda a, ca, b, cb: lib.scale2(P(a), ctypes.c_double(ca), P(b), ctypes.c_double(cb), ctypes.c_int64(m))
+        if not fp32 and hasattr(lib, 'vdot_re'):
+            lib.vdot_re.restype = ctypes.c_double
+            dot = getattr(eng, 'dot', lambda a, b: lib.vdot_re(P(a), P(b), ctypes.c_int64(m)))
+            axpy = lambda c, x, y: lib.axpy(ctypes.c_double(c), P(x), P(y), ctypes.c_int64(m))
+            scale2 = lambda a, ca, b, cb: lib.scale2(P(a), ctypes.c_double(ca), P(b), ctypes.c_double(cb), ctypes.c_int64(m))
+        elif fp32 and hasattr(lib, 'vdot_re_f32'):
+            lib.vdot_re_f32.restype = ctypes.c_double
+            dot = getattr(eng, 'dot', lambda a, b: lib.vdot_re_f32(P(a), P(b), ctypes.c_int64(m)))
+            axpy = lambda c, x, y: lib.axpy_f32(ctypes.c_double(c), P(x), P(y), ctypes.c_int64(m))
+            scale2 = lambda a, ca, b, cb: lib.scale2_f32(P(a), ctypes.c_double(ca), P(b), ctypes.c_double(cb), ctypes.c_int64(m))
     A, B = [], []; e_old = None; hits = 0
     if columns:
         return _replay_columns(eng, _coef, v, u, axpy, dot, scale2, _host, _overlap, _stats if _stats is not None else {})

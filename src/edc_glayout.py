@@ -239,6 +239,7 @@ CSRC = r'''
 #include <stdint.h>
 #include <math.h>
 #include <complex.h>
+#include <omp.h>
 typedef TYPE T;                 /* storage of the vectors and of the buffers */
 typedef ACC_T TA;               /* sums and tables of phases: double precision */
 #if REALBLOCK
@@ -246,18 +247,18 @@ typedef ACC_T TA;               /* sums and tables of phases: double precision *
 #else
 #define REDOT(a, b) (creal(a) * creal(b) + cimag(a) * cimag(b))
 #endif
-void pair(const T* X, T* Y, const uint32_t* W, const int32_t* OFF, const int32_t* IDX, const uint32_t* MASK,
-          const double* JXY, const double* JZ, int nb, int64_t M, int64_t nrow, int w, double dsum) {
+void pair(const T* restrict X, T* restrict Y, const uint32_t* restrict W, const int32_t* restrict OFF, const int32_t* restrict IDX,
+          const uint32_t* restrict MASK, const double* restrict JXY, const double* restrict JZ, int nb, int64_t M, int64_t nrow, int w, double dsum) {
     const uint32_t lom = (1u << w) - 1u;
     #pragma omp parallel for schedule(static)
     for (int64_t r = 0; r < nrow; r++) {
-        uint32_t wd = W[r]; double d = dsum; T* y = Y + r * M; const T* x = X + r * M;
-#if !SAMEPREC
-        const T* xs[nb + 1]; double c2[nb + 1]; int k = 0;      /* single-precision storage: the sum of an entry in double */
+        uint32_t wd = W[r]; double d = dsum; T* restrict y = Y + r * M; const T* restrict x = X + r * M;
+        const T* xs[nb + 1]; double c2[nb + 1]; int k = 0;
         for (int b = 0; b < nb; b++) {
             uint32_t m = MASK[b], t = wd & m;
             if (t && t != m) { d -= 0.5 * JZ[b]; uint32_t v = wd ^ m; xs[k] = X + ((int64_t)OFF[v >> w] + IDX[v & lom]) * M; c2[k++] = 0.5 * JXY[b]; }
         }
+#if !SAMEPREC
         for (int64_t c = 0; c < M; c++) {
             TA acc = d * (TA)x[c];
             for (int j = 0; j < k; j++) acc += c2[j] * (TA)xs[j][c];
@@ -265,15 +266,17 @@ void pair(const T* X, T* Y, const uint32_t* W, const int32_t* OFF, const int32_t
         }
         continue;
 #endif
-        for (int64_t c = 0; c < M; c++) y[c] = 0;
-        for (int b = 0; b < nb; b++) {
-            uint32_t m = MASK[b], t = wd & m;
-            if (t && t != m) {
-                d -= 0.5 * JZ[b]; uint32_t v = wd ^ m; const T* xs = X + ((int64_t)OFF[v >> w] + IDX[v & lom]) * M; const double c2 = 0.5 * JXY[b];
-                for (int64_t c = 0; c < M; c++) y[c] += c2 * xs[c];
+        const int64_t CB = 512;
+        for (int64_t c0 = 0; c0 < M; c0 += CB) {
+            int64_t c1 = c0 + CB < M ? c0 + CB : M;
+            #pragma omp simd
+            for (int64_t c = c0; c < c1; c++) y[c] = d * x[c];
+            for (int j = 0; j < k; j++) {
+                const T* restrict xj = xs[j]; const double cj = c2[j];
+                #pragma omp simd
+                for (int64_t c = c0; c < c1; c++) y[c] += cj * xj[c];
             }
         }
-        for (int64_t c = 0; c < M; c++) y[c] += d * x[c];
     }
 }
 #if ANTIU
@@ -301,7 +304,7 @@ double pairdot(const T* x, const uint32_t* P, const CODE_T* PC, const TA* TE, co
     }
     return E;
 }
-void expand(const T* x, T* X, const uint32_t* P, const CODE_T* PC, const TA* TE, int64_t n, int64_t dim, const uint8_t* CJ) {
+void expand(const T* restrict x, T* restrict X, const uint32_t* restrict P, const CODE_T* restrict PC, const TA* restrict TE, int64_t n, int64_t dim, const uint8_t* restrict CJ) {
     #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < n; i++) {
         int64_t j = P[i]; if (j >= dim) { X[i] = 0; continue; }
@@ -312,7 +315,7 @@ void expand(const T* x, T* X, const uint32_t* P, const CODE_T* PC, const TA* TE,
         X[i] = (T)(TE[PC[i]] * v);
     }
 }
-void fold(const T* Y, T* y, const uint32_t* F, const CODE_T* FC, const TA* TF, int64_t n, const uint8_t* CJ) {
+void fold(const T* restrict Y, T* restrict y, const uint32_t* restrict F, const CODE_T* restrict FC, const TA* restrict TF, int64_t n, const uint8_t* restrict CJ) {
     #pragma omp parallel for schedule(static)
     for (int64_t r = 0; r < n; r++) {
         TA v = (TA)Y[F[r]];
@@ -326,10 +329,69 @@ void fold(const T* Y, T* y, const uint32_t* F, const CODE_T* FC, const TA* TF, i
         y[r] = (T)((TA)y[r] + v);
     }
 }
+void fold_multi(const T* restrict Y, T* restrict y, const uint32_t* const* F, const CODE_T* const* FC, const TA* restrict TF, int64_t n, int nf, const uint8_t* restrict CJ) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t r = 0; r < n; r++) {
+        TA acc = (TA)y[r];
+        for (int f = 0; f < nf; f++) {
+            CODE_T fc = FC[f][r];
+            TA v = (TA)Y[F[f][r]];
+#if ANTIU
+            uint8_t cj = CJ[fc]; if (cj & 1) v = conj(v);
+#endif
+            v = TF[fc] * v;
+#if ANTIU
+            if (cj & 2) v = creal(v);
+#endif
+            acc += v;
+        }
+        y[r] = (T)acc;
+    }
+}
+void fill0(T* restrict y, int64_t n) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < n; i++) y[i] = 0;
+}
+double vdot_re(const double* restrict a, const double* restrict b, int64_t m) {
+    double part[256]; int nt = omp_get_max_threads(); if (nt > 256) nt = 256;
+    for (int t = 0; t < 256; t++) part[t] = 0.0;
+    #pragma omp parallel num_threads(nt)
+    { int t = omp_get_thread_num(); double s = 0.0;
+      #pragma omp for schedule(static) nowait
+      for (int64_t i = 0; i < m; i++) s += a[i] * b[i];
+      part[t] = s; }
+    double s = 0.0; for (int t = 0; t < nt; t++) s += part[t]; return s;
+}
+void axpy(double c, const double* restrict x, double* restrict y, int64_t m) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < m; i++) y[i] += c * x[i];
+}
+void scale2(double* restrict u, double cu, double* restrict v, double cv, int64_t m) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < m; i++) { u[i] *= cu; v[i] *= cv; }
+}
+double vdot_re_f32(const float* restrict a, const float* restrict b, int64_t m) {
+    double part[256]; int nt = omp_get_max_threads(); if (nt > 256) nt = 256;
+    for (int t = 0; t < 256; t++) part[t] = 0.0;
+    #pragma omp parallel num_threads(nt)
+    { int t = omp_get_thread_num(); double s = 0.0;
+      #pragma omp for schedule(static) nowait
+      for (int64_t i = 0; i < m; i++) s += (double)a[i] * (double)b[i];
+      part[t] = s; }
+    double s = 0.0; for (int t = 0; t < nt; t++) s += part[t]; return s;
+}
+void axpy_f32(double c, const float* restrict x, float* restrict y, int64_t m) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < m; i++) y[i] = (float)((double)y[i] + c * (double)x[i]);
+}
+void scale2_f32(float* restrict u, double cu, float* restrict v, double cv, int64_t m) {
+    #pragma omp parallel for schedule(static)
+    for (int64_t i = 0; i < m; i++) { u[i] = (float)((double)u[i] * cu); v[i] = (float)((double)v[i] * cv); }
+}
 // Batch columns are adjacent: one mapping and phase lookup serves all R vectors.
 // pair() already streams adjacent columns; passing M*R applies it to the batch.
-void expand_batch(const T* restrict x, T* restrict X, const uint32_t* P,
-                  const CODE_T* PC, const T* TE, int64_t n, int64_t dim, int64_t R) {
+void expand_batch(const T* restrict x, T* restrict X, const uint32_t* restrict P,
+                  const CODE_T* restrict PC, const T* restrict TE, int64_t n, int64_t dim, int64_t R) {
     #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < n; i++) {
         int64_t j = P[i]; T* dst = X + i * R;
@@ -341,8 +403,8 @@ void expand_batch(const T* restrict x, T* restrict X, const uint32_t* P,
         }
     }
 }
-void fold_batch(const T* restrict Y, T* restrict y, const uint32_t* F,
-                const CODE_T* FC, const T* TF, int64_t n, int64_t R) {
+void fold_batch(const T* restrict Y, T* restrict y, const uint32_t* restrict F,
+                const CODE_T* restrict FC, const T* restrict TF, int64_t n, int64_t R) {
     #pragma omp parallel for schedule(static)
     for (int64_t i = 0; i < n; i++) {
         const T phase = TF[FC[i]]; const T* src = Y + (int64_t)F[i] * R; T* dst = y + i * R;
@@ -654,9 +716,20 @@ class LayoutEngine:
                            OFFT=xp.asarray(self._OFFT_np.reshape(-1).astype(np.int32)), PH=self._kPH, SIDX=self._SIDX.astype(np.int32))
         else:
             self._clib = _cpu_library(self.real, self._ctype, fp32=self.fp32, antiunitary=self.antiunitary)
+            self.lib = self._clib
         log(f'layout engine: {p} parts of {w} sites, group {nG}, dimension {dim:,d}; home layout {H.nexp:,d} entries; {time.perf_counter()-t0:.1f} s')
         for q in sorted(self._bs):
             self._layout(q)
+        if device != 'gpu':
+            if self._buf is not None:
+                for b_ in self._buf:
+                    edc.advise_hugepage(b_)
+            for q in sorted(self._bs):
+                lay = self._lays[q]
+                if hasattr(lay, 'P'):
+                    edc.advise_hugepage(lay.P)
+                for F in getattr(lay, 'F', ()):
+                    edc.advise_hugepage(F)
         if device == 'gpu':
             xp.get_default_memory_pool().free_all_blocks()
         self.setup_seconds = time.perf_counter()-t0
@@ -1039,8 +1112,13 @@ class LayoutEngine:
     # ------------------------------------------------------------------ product
     def _product(self, bs, x, y, accumulate):
         xp = self.xp; assert x.dtype == self.dtype and y.dtype == self.dtype, f'layout engine: vectors of type {np.dtype(self.dtype).name}'
+        if self.device != 'gpu' and np.may_share_memory(x, y):
+            x = x.copy()
         if not accumulate:
-            y[...] = 0
+            if self.device != 'gpu':
+                self._clib.fill0(y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim))
+            else:
+                y[...] = 0
         if self.dim == 0:
             return y
         dim = self.dim; w = np.int32(self.w)
@@ -1088,8 +1166,15 @@ class LayoutEngine:
                         b0 = int(lay._BASE[n2]); cnt = nrow*Mc; Xc, Yc = X[b0:b0+cnt], Y[b0:b0+cnt]
                         lib.pair(P_(Xc), P_(Yc), P_(self._kW[n2]), P_(self._kOFF[n2]), P_(self._kIDX), P_(b['MASK']), P_(b['JXY']), P_(b['JZ']),
                                  ctypes.c_int(b['nb']), I64(Mc), I64(nrow), ctypes.c_int(self.w), ctypes.c_double(b['dsum']))
-                for F, FC in zip(lay.F, lay.FC):
-                    lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim), P_(self._CJ))
+                if len(lay.F) > 1:
+                    if not hasattr(lay, '_Fp'):
+                        nf = len(lay.F)
+                        lay._Fp = (ctypes.c_void_p * nf)(*[F.ctypes.data for F in lay.F])
+                        lay._FCp = (ctypes.c_void_p * nf)(*[FC.ctypes.data for FC in lay.FC])
+                    lib.fold_multi(P_(Y), P_(y), lay._Fp, lay._FCp, P_(self._TF), I64(dim), ctypes.c_int(len(lay.F)), P_(self._CJ))
+                else:
+                    for F, FC in zip(lay.F, lay.FC):
+                        lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim), P_(self._CJ))
         return y
 
     def matvec(self, x, y, accumulate=False):
@@ -1226,7 +1311,7 @@ class LayoutEngine:
                     Y[...] = y
                 return Y
             if not accumulate:
-                y[...] = 0
+                lib.fill0(ptr(y), i64(y.size))
             entries = required_entries()
             apply.workspace_bytes = 2 * entries * itemsize
             if self.dim and R:

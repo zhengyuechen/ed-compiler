@@ -79,8 +79,11 @@ class SU2GPU:
     xp = cp                             # array module of the vectors and plan buffers (NumPy in the CPU back end)
 
     def __init__(self, A1, A2, K=None, J=1.0, log=print, build=True, Stot=0, part=None, owned=None, host=None, plan='fast', alloc=True,
-                 q0_diag=False, orient=False, pair_basis=None):
+                 q0_diag=False, orient=False, pair_basis=None, fp32=False):
         t0 = time.time()
+        self.fp32 = bool(fp32)
+        self.vdtype = np.float32 if self.fp32 else np.float64
+        self.es = 4 if self.fp32 else 8
         if pair_basis is None:                                # pairs whose stage 2 runs in the pair-coupled basis
             pair_basis = ((0, 2), (1, 2)) if os.environ.get('SU2ED_PAIRB', '1') != '0' else ()   # default on (H100 36d S=1 -35 %)
         self.pair_basis = tuple(tuple(p_) for p_ in pair_basis)
@@ -101,7 +104,7 @@ class SU2GPU:
         for pa in range(3):
             for key, v in Ah[pa].items():
                 if id(v) not in dev:
-                    dev[id(v)] = self.xp.asarray(np.ascontiguousarray(v), dtype=np.float64)
+                    dev[id(v)] = self.xp.asarray(np.ascontiguousarray(v), dtype=self.vdtype)
                 self.Adev[pa][key] = dev[id(v)]
         nb = len(H.blocks)
         self.boff = np.array([o for _, _, o in H.blocks], np.int64)
@@ -118,11 +121,11 @@ class SU2GPU:
             self.d_boff, self.d_dims = cp.asarray(self.boff), cp.asarray(self.bdims.ravel())
             self.d_cblk, self.d_cstart = cp.asarray(self.h_cblk), cp.asarray(self.h_cstart)
             self._k = cp.RawModule(code=_RELAYOUT).get_function('relayout')
-        self.log(f'su2ed: kagome {self.N}, S = {Stot}, K = {P.ks[H.K]}, blocks {nb}, dim {self.dim:,} ({self.dim * 8 / 2**30:.2f} GiB per vector); '
+        self.log(f'su2ed: kagome {self.N}, S = {Stot}, K = {P.ks[H.K]}, blocks {nb}, dim {self.dim:,} ({self.dim * self.es / 2**30:.2f} GiB per vector); '
                  f'part: n = {P.n}, m(S) = {dict(P.m)}; host set-up {time.time() - t0:.1f} s')
         if alloc:                                         # alloc=False: the caller (su2ed_dist) sets xl, yl and boff
-            self.xl = self.xp.zeros(self.dim, np.float64)      # pair layout of x
-            self.yl = self.xp.zeros(self.dim, np.float64)      # pair layout of the product
+            self.xl = self.xp.zeros(self.dim, self.vdtype)      # pair layout of x
+            self.yl = self.xp.zeros(self.dim, self.vdtype)      # pair layout of the product
         if build:
             self._plan_fast() if plan == 'fast' else self._plan()
 
@@ -300,7 +303,7 @@ class SU2GPU:
         lab_of = [lab for lab, _, _ in H.blocks]
         index = H.index
         ptr = _ptr
-        es = 8
+        es = self.es
         self.calls = []                 # list of (stage1 groups, [stage2 groups ...], Tsize)
         Tmax = 0
         for pair in PAIRS:
@@ -382,8 +385,8 @@ class SU2GPU:
                                  np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64), gg.CUDA_R_64F)
 
     def _finalize(self, Tmax, t0, T=None):
-        es = 8
-        self.T = self.xp.zeros(max(Tmax, 1), np.float64) if T is None else T
+        es = self.es
+        self.T = self.xp.zeros(max(Tmax, 1), self.vdtype) if T is None else T
         assert self.T.size >= Tmax
         Tp = _ptr(self.T)
         # finalize: T offsets -> addresses, device pointer arrays, ctypes group arrays
@@ -421,7 +424,7 @@ class SU2GPU:
                     c2.append(self._prepare(g2))
             if g1:
                 self.exe.append((pair, self._prepare(g1), c2))
-        self.log(f'su2ed plan: {len(self.exe)} (pair, q, dS) steps, {nmm[0]:,} + {nmm[1]:,} GEMMs, T buffer {Tmax * 8 / 2**30:.2f} GiB, {sum(len(c2) for _, _, c2 in self.exe)} stage-2 calls, '
+        self.log(f'su2ed plan: {len(self.exe)} (pair, q, dS) steps, {nmm[0]:,} + {nmm[1]:,} GEMMs, T buffer {Tmax * es / 2**30:.2f} GiB, {sum(len(c2) for _, _, c2 in self.exe)} stage-2 calls, '
                  f'{time.time() - t0:.1f} s')
 
     def _plan_fast(self, pairs=PAIRS, finalize=True):
@@ -429,7 +432,7 @@ class SU2GPU:
         pairs: only these bond pairs; finalize=False: leave self.calls unfinalized and return the T size it needs."""
         t0 = time.time()
         H, P = self.host, self.P
-        es = 8
+        es = self.es
         tl = list(P.tS); nt = len(tl); nk = P.nk
         assert all(tl[i + 1] - tl[i] == 2 for i in range(nt - 1))
         # spin index i+1 (0 and nt+1 are padding: every table there is zero)
@@ -722,7 +725,7 @@ class SU2GPU:
         H, P = self.host, self.P
         a, b = pair; c = 3 - a - b
         groups = {}
-        es = 8
+        es = self.es
         for (bi, ta, ka, To, (mo, mc, mb)) in tblocks:
             lab = lab_of[bi]
             (tap, kap) = lab[a]

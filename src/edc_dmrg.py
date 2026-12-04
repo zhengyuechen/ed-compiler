@@ -366,10 +366,30 @@ typedef struct { int nL, nR, S, sk, bl, br, NTL, NTR, NTLq, NTRp, NNL, NNR, NTH;
                  const int64_t *LHoff, *GLoff, *RHoff, *GRoff, *Qoff, *Poff; const double *cfth; void *contract; } plan_t;
 typedef void (*dgemm_t)(const char*, const char*, const int*, const int*, const int*, const double*, const double*, const int*,
                         const double*, const int*, const double*, double*, const int*);
-static dgemm_t dgemm_f; static double n_gemm = 0.0, n_slab = 0.0;
+static dgemm_t dgemm_f;
+typedef struct { double g, s; char pad[48]; } tc_t;
+static tc_t TC[1024];
+static double *SB_POOL[1024];
+static size_t SB_CAP[1024];
+static double *get_sb(size_t need, int *owned) {
+  int t = omp_get_thread_num();
+  if (need < 1) need = 1;
+  if (t >= 1024) { *owned = 1; return (double*)malloc(sizeof(double)*need); }
+  *owned = 0;
+  if (need > SB_CAP[t]) {
+    double *p = (double*)realloc(SB_POOL[t], sizeof(double)*need);
+    if (!p) return NULL;
+    SB_POOL[t] = p; SB_CAP[t] = need;
+  }
+  return SB_POOL[t];
+}
 void set_blas(void *p) { dgemm_f = (dgemm_t)p; }
 void set_threads(int n) { omp_set_num_threads(n); }
-void counts(double *c, int reset) { c[0] = n_gemm; c[1] = n_slab; if (reset) { n_gemm = 0.0; n_slab = 0.0; } }
+void counts(double *c, int reset) {
+  double g = 0.0, s = 0.0;
+  for (int i = 0; i < 1024; i++) { g += TC[i].g; s += TC[i].s; if (reset) { TC[i].g = 0.0; TC[i].s = 0.0; } }
+  c[0] = g; c[1] = s;
+}
 
 /* The NumPy reference rounds alpha*x before subtracting/adding it.  Do not
    contract these two operations into FMA or change their vector order. */
@@ -380,13 +400,15 @@ void counts(double *c, int reset) { c[0] = n_gemm; c[1] = n_slab; if (reset) { n
 #pragma GCC optimize ("fp-contract=off")
 #endif
 void vector_sub(int64_t n, double alpha, const double *x, double *y) {
+  #pragma omp parallel for schedule(static) if (n >= 16384)
   for (int64_t i = 0; i < n; i++) y[i] -= alpha*x[i];
 }
 void vector_sum(int64_t n, int k, const double *coefficients, const double *const *vectors, double *out) {
-  memset(out, 0, sizeof(double)*(size_t)n);
-  for (int j = 0; j < k; j++) {
-    const double *x = vectors[j]; double alpha = coefficients[j];
-    for (int64_t i = 0; i < n; i++) out[i] += alpha*x[i];
+  #pragma omp parallel for schedule(static) if (n >= 16384)
+  for (int64_t i = 0; i < n; i++) {
+    double acc = 0.0;
+    for (int j = 0; j < k; j++) acc += coefficients[j]*vectors[j][i];
+    out[i] = acc;
   }
 }
 #if defined(__clang__)
@@ -400,8 +422,7 @@ static void gemm(int ta, int tb, int m, int n, int k, double alpha, const double
                  double beta, double *C, int ldc) {
   if (m <= 0 || n <= 0) return;
   if (k <= 0) { if (beta == 0.0) for (int i = 0; i < m; i++) memset(C + (int64_t)i*ldc, 0, sizeof(double)*n); return; }
-  #pragma omp atomic
-  n_gemm += (double)m*n*k;
+  TC[omp_get_thread_num() & 1023].g += (double)m*n*k;
   dgemm_f(tb ? "T" : "N", ta ? "T" : "N", &n, &m, &k, &alpha, B, &ldb, A, &lda, &beta, C, &ldc);
 }
 
@@ -467,8 +488,7 @@ static void scheduled_slabs(const slab_t *ops, int64_t begin, int64_t end, doubl
       for (int b = 0; b < z->width; b++) d[b] += v*s[b];
     }
   }
-  #pragma omp atomic
-  n_slab += work;
+  TC[omp_get_thread_num() & 1023].s += work;
 }
 
 /* S^L of target left label it: (WL x C_it); block t = M_src K_t (the operator Y_t of the left bond moves column slabs) */
@@ -478,6 +498,7 @@ static void sl_build(const plan_t *p, int it, const double *M, double *Sb, int s
   memset(Sb, 0, sizeof(double)*(size_t)W*Ct);
   if (p->contract) { const contract_t *c = (const contract_t*)p->contract;
     scheduled_slabs(c->left, c->lp[it], c->lp[it+1], c->lw[it], M, Sb, scale); return; }
+  double ns = 0.0;
   for (int t = 0; t < NT; t++) {
     int is = p->srcL[it*NT+t]; if (is < 0) continue;
     int Dis = p->DL[is]; if (!Dis) continue;
@@ -490,10 +511,10 @@ static void sl_build(const plan_t *p, int it, const double *M, double *Sb, int s
         double *d = Sb + (int64_t)(w0+a)*Ct + ct; const double *s = Ms + (int64_t)a*Cs + cs;
         for (int b = 0; b < w; b++) d[b] += v*s[b];
       }
-      #pragma omp atomic
-      n_slab += (double)Dis*w;
+      ns += (double)Dis*w;
     }
   }
+  TC[omp_get_thread_num() & 1023].s += ns;
 }
 
 /* S^R of target right label jt: (R_jt x WR); block t = K_t U_src (the operator X_t of the right bond moves row slabs) */
@@ -503,6 +524,7 @@ static void sr_build(const plan_t *p, int jt, const double *U, double *Sb, int s
   memset(Sb, 0, sizeof(double)*(size_t)Rt*W);
   if (p->contract) { const contract_t *c = (const contract_t*)p->contract;
     scheduled_slabs(c->right, c->rp[jt], c->rp[jt+1], c->rw[jt], U, Sb, scale); return; }
+  double ns = 0.0;
   for (int t = 0; t < NT; t++) {
     int js = p->srcR[jt*NT+t]; if (js < 0) continue;
     int Djs = p->DR[js]; if (!Djs) continue;
@@ -515,10 +537,10 @@ static void sr_build(const plan_t *p, int jt, const double *U, double *Sb, int s
         double *d = Sb + (int64_t)(rt+a)*W + w0; const double *s = Us + (int64_t)(rs+a)*Djs;
         for (int b = 0; b < Djs; b++) d[b] += v*s[b];
       }
-      #pragma omp atomic
-      n_slab += (double)h*Djs;
+      ns += (double)h*Djs;
     }
   }
+  TC[omp_get_thread_num() & 1023].s += ns;
 }
 
 /* A coupling between the layers on both sides passes this layer untouched: LX_t (x) 1 (x) RY_t.
@@ -566,13 +588,13 @@ void through_half(const plan_t *p, const double *QL, const double *PR, const dou
   if (!p->NTH) return;
   size_t msz = max_th(p);
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int j = 0; j < p->nR; j++) { int Dj = p->DR[j], Rj = p->R[j]; if (!Dj || !Rj) continue;
     int wn = p->wstRp[j*p->NTRp + p->NNR], WTH = p->WRp[j] - wn; if (WTH <= 0) continue;
     th_build(p, j, QL, U, Sb, WTH, wn);
     gemm(0, 0, Rj, Dj, WTH, 1.0, Sb, WTH, PR + p->Poff[j] + (int64_t)wn*Dj, Dj, 1.0, out + p->Uoff[j], Dj); }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 
 static size_t max_sl(const plan_t *p) { size_t m = 1; for (int i = 0; i < p->nL; i++) { size_t x = (size_t)p->WL[i]*p->C[i]; if (x > m) m = x; } return m; }
@@ -580,6 +602,7 @@ static size_t max_sr(const plan_t *p) { size_t m = 1; for (int j = 0; j < p->nR;
 
 void m2u(const plan_t *p, const double *M, double *U) {
   int S = p->S;
+  #pragma omp parallel for schedule(dynamic)
   for (int j = 0; j < p->nR; j++) { int Dj = p->DR[j]; if (!Dj) continue;
     for (int s = 0; s < S; s++) { int r0 = p->rst[j*S+s]; if (r0 < 0) continue;
       int i = p->ul[j*S+s], Di = p->DL[i], c0 = p->cst[i*S+s];
@@ -587,10 +610,11 @@ void m2u(const plan_t *p, const double *M, double *U) {
 }
 void u2m(const plan_t *p, const double *U, double *M, int add) {
   int S = p->S;
-  for (int j = 0; j < p->nR; j++) { int Dj = p->DR[j]; if (!Dj) continue;
-    for (int s = 0; s < S; s++) { int r0 = p->rst[j*S+s]; if (r0 < 0) continue;
-      int i = p->ul[j*S+s], Di = p->DL[i], c0 = p->cst[i*S+s];
-      for (int a = 0; a < Di; a++) { const double *u = U + p->Uoff[j] + (int64_t)(r0+a)*Dj; double *m = M + p->Moff[i] + (int64_t)a*p->C[i] + c0;
+  #pragma omp parallel for schedule(dynamic)
+  for (int i = 0; i < p->nL; i++) { int Di = p->DL[i], Ci = p->C[i]; if (!Di || !Ci) continue;
+    for (int s = 0; s < S; s++) { int c0 = p->cst[i*S+s]; if (c0 < 0) continue;
+      int j = p->mr[i*S+s], Dj = p->DR[j], r0 = p->rst[j*S+s];
+      for (int a = 0; a < Di; a++) { const double *u = U + p->Uoff[j] + (int64_t)(r0+a)*Dj; double *m = M + p->Moff[i] + (int64_t)a*Ci + c0;
         if (add) for (int b = 0; b < Dj; b++) m[b] += u[b]; else memcpy(m, u, sizeof(double)*Dj); } } }
 }
 
@@ -598,34 +622,35 @@ void u2m(const plan_t *p, const double *U, double *M, int add) {
 void left_half(const plan_t *p, const double *LH, const double *GL, const double *M, double *out) {
   size_t msz = max_sl(p);
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int i = 0; i < p->nL; i++) { int Di = p->DL[i], Ci = p->C[i], W = p->WL[i]; if (!Di || !Ci) continue;
     gemm(0, 0, Di, Ci, Di, 1.0, LH + p->LHoff[i], Di, M + p->Moff[i], Ci, 0.0, out + p->Moff[i], Ci);
     if (W) { sl_build(p, i, M, Sb, 0); gemm(0, 0, Di, Ci, W, 1.0, GL + p->GLoff[i], W, Sb, Ci, 1.0, out + p->Moff[i], Ci); } }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 /* out = U (H of the right part) + sum_t cf_t (X_t x RY_t) U, in the U layout */
 void right_half(const plan_t *p, const double *RH, const double *GR, const double *U, double *out) {
   size_t msz = max_sr(p);
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int j = 0; j < p->nR; j++) { int Dj = p->DR[j], Rj = p->R[j], W = p->WR[j]; if (!Dj || !Rj) continue;
     gemm(0, 0, Rj, Dj, Dj, 1.0, U + p->Uoff[j], Dj, RH + p->RHoff[j], Dj, 0.0, out + p->Uoff[j], Dj);
     if (W) { sr_build(p, j, U, Sb, 0); gemm(0, 0, Rj, Dj, W, 1.0, Sb, W, GR + p->GRoff[j], Dj, 1.0, out + p->Uoff[j], Dj); } }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 /* out += (Hamiltonian inside the layer) U, in the U layout */
 void hr_u(const plan_t *p, const double *U, double *out) {
   int S = p->S, NH = NHk[p->sk]; const int *HO = HOk[p->sk], *HI = HIk[p->sk]; const double *HV = HVk[p->sk];
   #pragma omp parallel for schedule(dynamic)
   for (int j = 0; j < p->nR; j++) { int Dj = p->DR[j]; if (!Dj) continue;
+    double ns = 0.0;
     for (int e = 0; e < NH; e++) { int rs = p->rst[j*S+HI[e]], rt = p->rst[j*S+HO[e]]; if (rs < 0 || rt < 0) continue;
       int64_t n = (int64_t)p->rh[j*S+HI[e]]*Dj; const double *s = U + p->Uoff[j] + (int64_t)rs*Dj; double *d = out + p->Uoff[j] + (int64_t)rt*Dj, v = HV[e];
       for (int64_t x = 0; x < n; x++) d[x] += v*s[x];
-      #pragma omp atomic
-      n_slab += (double)n; } }
+      ns += (double)n; }
+    TC[omp_get_thread_num() & 1023].s += ns; }
 }
 void heff(const plan_t *p, const double *LH, const double *GL, const double *RH, const double *GR, const double *QL, const double *PR,
           const double *M, double *out, double *U, double *oU) {
@@ -635,23 +660,23 @@ void heff(const plan_t *p, const double *LH, const double *GL, const double *RH,
 void sl_apply(const plan_t *p, const double *Mat, const int64_t *moff, const int *wv, const double *M, double *out, const int64_t *ooff) {
   size_t msz = max_sl(p);
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int i = 0; i < p->nL; i++) { int w = wv[i], Ci = p->C[i], W = p->WL[i]; if (!w || !Ci) continue;
     if (W) sl_build(p, i, M, Sb, 0);
     gemm(0, 0, w, Ci, W, 1.0, Mat + moff[i], W, Sb, Ci, 0.0, out + ooff[i], Ci); }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 /* out_j (R_j x w_j) = S^R_j Mat_j (WR_j x w_j) */
 void sr_apply(const plan_t *p, const double *Mat, const int64_t *moff, const int *wv, const double *U, double *out, const int64_t *ooff) {
   size_t msz = max_sr(p);
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int j = 0; j < p->nR; j++) { int w = wv[j], Rj = p->R[j], W = p->WR[j]; if (!w || !Rj) continue;
     if (W) sr_build(p, j, U, Sb, 0);
     gemm(0, 0, Rj, w, W, 1.0, Sb, W, Mat + moff[j], w, 0.0, out + ooff[j], w); }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 /* new right environment on the left bond.  RH_i = phi_i M_i^T.  PF_i (WL_i x D_i) = S^L_i M_i^T: the operators Y of this
    layer in the new basis (near terms with their coefficient, far-arriving terms without).  GR_i (WLq_i x D_i), in the
@@ -660,7 +685,7 @@ void grow_right(const plan_t *p, const double *M, const double *phi, const doubl
                 const int64_t *hoff, double *PF, const int64_t *poff) {
   size_t msz = max_sl(p), mt = max_thl(p); if (mt > msz) msz = mt;
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int i = 0; i < p->nL; i++) { int Di = p->DL[i], Ci = p->C[i], W = p->WL[i]; if (!Di) continue;
     double *H = RH + hoff[i];
@@ -673,7 +698,7 @@ void grow_right(const plan_t *p, const double *M, const double *phi, const doubl
     if (wn) memcpy(GR + goff[i], PF + poff[i], sizeof(double)*(size_t)wn*Di);
     if (Wq > wn) { if (Ci) thl_build(p, i, PR, M, Sb, Wq-wn, wn);
       gemm(0, 1, Wq-wn, Di, Ci, 1.0, Sb, Ci, M + p->Moff[i], Ci, 0.0, GR + goff[i] + (int64_t)wn*Di, Di); } }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 /* new left environment on the right bond.  LH_j = U_j^T phi_j.  QF_j (D_j x WR_j) = U_j^T S^R_j: the operators X of this
    layer in the new basis, with their coefficients.  GL_j (D_j x WRp_j), in the layout of the left stack of that bond: the
@@ -682,7 +707,7 @@ void grow_left(const plan_t *p, const double *U, const double *phi, const double
                const int64_t *hoff, double *QF, const int64_t *qoff) {
   size_t msz = max_sr(p), mt = max_th(p); if (mt > msz) msz = mt;
   #pragma omp parallel
-  { double *Sb = (double*)malloc(sizeof(double)*msz);
+  { int own = 0; double *Sb = get_sb(msz, &own);
   #pragma omp for schedule(dynamic)
   for (int j = 0; j < p->nR; j++) { int Dj = p->DR[j], Rj = p->R[j], W = p->WR[j]; if (!Dj) continue;
     double *H = LH + hoff[j];
@@ -695,7 +720,7 @@ void grow_left(const plan_t *p, const double *U, const double *phi, const double
     for (int a = 0; a < Dj && wn; a++) memcpy(GL + goff[j] + (int64_t)a*Wp, QF + qoff[j] + (int64_t)a*W, sizeof(double)*wn);
     if (Wp > wn) { if (Rj) th_build(p, j, QL, U, Sb, Wp-wn, wn);
       gemm(1, 0, Dj, Wp-wn, Rj, 1.0, U + p->Uoff[j], Dj, Sb, Wp-wn, 0.0, GL + goff[j] + wn, Wp); } }
-  free(Sb); }
+  if (own) free(Sb); }
 }
 '''
 
@@ -758,7 +783,10 @@ def library(model):
         lib.free_contract.argtypes = [V]; lib.free_contract.restype = None
         lib.vector_sub.argtypes = [ctypes.c_int64, ctypes.c_double, V, V]; lib.vector_sub.restype = None
         lib.vector_sum.argtypes = [ctypes.c_int64, ctypes.c_int, V, V, V]; lib.vector_sum.restype = None
-        lib.set_blas(_blas_pointer()); lib.set_threads(int(os.environ.get('EDC_DMRG_THREADS', 1))); _LIBS[key] = (lib, dt)
+        nt = os.environ.get('EDC_DMRG_THREADS')
+        if nt is None:
+            nt = os.environ.get('OMP_NUM_THREADS', '1') if os.environ.get('OPENBLAS_NUM_THREADS') == '1' else '1'
+        lib.set_blas(_blas_pointer()); lib.set_threads(int(nt)); _LIBS[key] = (lib, dt)
     return _LIBS[key]
 
 

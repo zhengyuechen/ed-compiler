@@ -213,6 +213,10 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
     o.append(f'#define NS {L}\n#define W {w}\n#define SH {L-w}\n#define NR {NR}\n#define LB {LB}\n#define NH {1 << (NR-LB)}\n'
              f'#define NUPC {nup}\n#define LOWB {_hex((1 << LB)-1)}\n#define RESTM {_hex((1 << NR)-1)}\n#define NB {nbytes}\n'
              f'#define FULL {_hex((1 << L)-1)}')
+    o.append('GLOB const double SQT[1024] = {' + ', '.join(repr(math.sqrt(v)) for v in range(1024)) + '};')
+    o.append('GLOB const double ISQT[1024] = {0.0, ' + ', '.join(repr(1.0 / math.sqrt(v)) for v in range(1, 1024)) + '};')
+    o.append('#define SQVAL(s) ((s) < 1024 ? SQT[s] : sqrt((double)(s)))')
+    o.append('#define ISQVAL(s) ((s) < 1024 ? ISQT[s] : (1.0 / sqrt((double)(s))))')
     tabs = [('unsigned', 'MINT'), ('unsigned short', 'KARG'), ('int', 'SPTR'), ('unsigned short', 'SIDX'),
             ('unsigned long long', 'PTK'), ('double', 'CKR'), ('double', 'CKI'), ('double', 'CCR'), ('double', 'CCI'),
             ('long long', 'JAP'), ('unsigned', 'JB'), ('unsigned long long', 'LOWS'), ('long long', 'OFF'),
@@ -223,8 +227,10 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
         o.append(f'GLOB const {ty}* {nm};')
     o.append('GLOB long long NQ; GLOB long long NWD; GLOB int STOREF;')
     if target == 'c':
+        o.append('static const unsigned short* STAB = 0;')
         o.append('void bind(void** p, long long nq, long long nwd, int store) { ' + ' '.join(f'{nm} = (const {ty}*)p[{i}];' for i, (ty, nm) in enumerate(tabs))
                  + ' NQ = nq; NWD = nwd; STOREF = store; }')
+        o.append('void bind_stab(const unsigned short* st) { STAB = st; }')
     # full permutation of an element of K (with its flip bit) through byte tables
     o.append('DEV st_t appk(int k, st_t s) { const unsigned long long* t = PTK + (i64)(k >> 1) * NB * 256; st_t r = '
              + ' | '.join(f't[{c*256} + ((s >> {8*c}) & 255)]' for c in range(nbytes)) + '; return (k & 1) ? (r ^ FULL) : r; }')
@@ -291,6 +297,16 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
         rows.append(t); rows_cnt.append(t); rows_fill.append(t); rows_diag.append(t)
     nf = len(g.fams)
     DC, HO = 2*nf*L, 2*nf*L+1                       # CPL layout: cxy[f*NS+a], wz[nf*NS+f*NS+a], dconst, h[i]
+    if target == 'c':
+        o.append(f'#define NF_SUB {max(nf, 1)}')
+        o.append('static int UNIFZ[NF_SUB]; static double UZVAL[NF_SUB];')
+        umasks = [sum(1 << a for a in f if a != '_meta') for f in g.fams]
+        o.append(f'static const st_t UMASKS[NF_SUB] = {{{", ".join(_hex(m) for m in (umasks or [0]))}}};')
+        o.append(f'static void refresh_unifz(void) {{ for (int fi = 0; fi < {nf}; fi++) {{ st_t m = UMASKS[fi];'
+                 ' int ok = 1, first = 1; double v0 = 0.0;'
+                 ' while (m) { int a = FFS64(m) - 1; m &= m - 1; double v = CPL[(NF_SUB + fi) * NS + a];'
+                 ' if (first) { v0 = v; first = 0; } else if (v != v0) { ok = 0; break; } }'
+                 ' UNIFZ[fi] = ok; UZVAL[fi] = 2.0 * v0; } }')
     for fi, f in enumerate(g.fams):
         ff = {a: v for a, v in f.items() if a != '_meta'}
         meta = f['_meta']
@@ -305,7 +321,12 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                 o.append(f'GLOB const st_t CF{fi}_{ci}[NS] = {{{", ".join(_hex(v) for v in img)}}};')
         cxyg += cxy
         add(f'{{ st_t u = {g.u_expr(ff)};')
-        add(f'{{ st_t z = u & {_hex(mall)}; while (z) {{ int a = FFS64(z) - 1; z &= z - 1; d -= 2.0 * CPL[{nf + fi} * NS + a]; }} }}')
+        if target == 'c':
+            z_unif = (f'if (UNIFZ[{fi}]) d -= UZVAL[{fi}] * (double)POPC64(u & {_hex(mall)}); else '
+                      f'{{ st_t z = u & {_hex(mall)}; while (z) {{ int a = FFS64(z) - 1; z &= z - 1; d -= 2.0 * CPL[{nf + fi} * NS + a]; }} }}')
+            rows.append(z_unif); rows_fill.append(z_unif); rows_diag.append(z_unif)
+        else:
+            add(f'{{ st_t z = u & {_hex(mall)}; while (z) {{ int a = FFS64(z) - 1; z &= z - 1; d -= 2.0 * CPL[{nf + fi} * NS + a]; }} }}')
         if True:
             cexpr = f'CPL[{fi} * NS + a]'
             open_ = (f'{{ st_t fl = u & {_hex(mall)}; while (fl) {{ int a = FFS64(fl) - 1; fl &= fl - 1; '
@@ -313,7 +334,7 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                         if incremental else f'int sj; vt ph; st_t r = rep_of(s ^ FLIP{fi}[a], &sj, &ph); ') +
                      f'u64 f = (u64)index_of(r); u64 wd = BITS[f >> 6]; if (!((wd >> (f & 63)) & 1ull)) continue; '
                      f'i64 j = (i64)RANK[f >> 6] + POPC64(wd & ((1ull << (f & 63)) - 1)); ')
-            rows.append(open_ + f'acc += ({cexpr} * sqrt((double)sj)) * ph * XVAL(j); }} }}')
+            rows.append(open_ + f'acc += ({cexpr} * SQVAL(sj)) * ph * XVAL(j); }} }}')
             rows_cnt.append(open_ + 'cnt++; } }')
             rows_fill.append(open_ + f'EMIT({fi} * NS + a, sj, ph, j); }} }}')
         add('}')
@@ -322,11 +343,13 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
         for i in range(L):
             add(f'd += CPL[{HO + i}] * (double)((s >> {i}) & 1);')
     head = f'st_t s = STOREF ? ST[i] : state_of_row(i); double d = CPL[{DC}]; vt acc = 0.0;'
-    tail = '  int st; vt ph; rep_of(s, &st, &ph); return d * XVAL(i) + acc / sqrt((double)st); }'
+    own_call = ('rep_inc(' + ', '.join(f'U{ci}' for ci in range(nc)) + ', &st, &ph)') if incremental else 'rep_of(s, &st, &ph)'
+    if target == 'c':
+        tail = f'  int st; if (STAB) st = (int)STAB[i]; else {{ vt ph; {own_call}; }} return d * XVAL(i) + acc * ISQVAL(st); }}'
+    else:
+        tail = f'  int st; vt ph; {own_call}; return d * XVAL(i) + acc * ISQVAL(st); }}'
     if incremental:
         head += ' ' + ' '.join(f'st_t U{ci} = C{ci}(s);' for ci in range(nc))
-        tail = ('  int st; vt ph; rep_inc(' + ', '.join(f'U{ci}' for ci in range(nc))
-                + ', &st, &ph); return d * XVAL(i) + acc / sqrt((double)st); }')
     o.append('#define XVAL(j) x[j]')
     o.append('DEV vt row(i64 i, const vt* x) { ' + head)
     o += ['  '+r for r in rows] + [tail, '#undef XVAL']
@@ -353,8 +376,12 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                  + f'CPL[{DC}]' + '; vt acc[RB]; for (int r_ = 0; r_ < RB; r_++) acc[r_] = 0.0;'
                  + ((' ' + ' '.join(f'st_t U{ci} = C{ci}(s);' for ci in range(nc))) if incremental else ''))
         o += ['  '+r for r in rows_b]
-        o.append('  int st; vt ph; rep_of(s, &st, &ph); double is_ = 1.0 / sqrt((double)st);'
-                 ' for (int r_ = 0; r_ < RB; r_++) out[r_] = d * BTOV(x[i * RB + r_]) + acc[r_] * is_; }')
+        if target == 'c':
+            o.append(f'  int st; if (STAB) st = (int)STAB[i]; else {{ vt ph; {own_call}; }} double is_ = ISQVAL(st);'
+                     ' for (int r_ = 0; r_ < RB; r_++) out[r_] = d * BTOV(x[i * RB + r_]) + acc[r_] * is_; }')
+        else:
+            o.append(f'  int st; vt ph; {own_call}; double is_ = ISQVAL(st);'
+                     ' for (int r_ = 0; r_ < RB; r_++) out[r_] = d * BTOV(x[i * RB + r_]) + acc[r_] * is_; }')
         o.append('#undef ACCB')
     if target == 'cuda':
         # several GPUs: rows split in blocks [BND0, BND1), ...; x entries of other blocks are read through peer access
@@ -378,7 +405,6 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
             o.append(f'#define NSJ {len(divs)}')
             o.append(f'GLOB const unsigned short SJIDX[{len(sjidx)}] = {{{", ".join(str(v) for v in sjidx)}}};')
             o.append(f'GLOB const unsigned short BCLS[{nf*L}] = {{{", ".join(str(v) for v in stored["bcls"])}}};')
-        o.append('GLOB const double SQT[1024] = {' + ', '.join(repr(math.sqrt(v)) for v in range(1024)) + '};')
         o.append(f'GLOB const double RRT[{M}] = {{{", ".join(repr(math.cos(2*math.pi*m/M)) for m in range(M))}}};')
         o.append(f'GLOB const double RIT[{M}] = {{{", ".join(repr(math.sin(2*math.pi*m/M)) for m in range(M))}}};')
         if real:
@@ -466,20 +492,65 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' if (lane == 0 && i < n) { vt r = DG[i] * TOV(x[i]) + acc / sqrt((double)STR[i]);'
                      ' y[i] = TOX(accumulate ? TOV(y[i]) + r : r); } }')
         else:
+            o.append('static int split_rows(const u64* restrict RP, i64 n, i64* trow) {'
+                     ' int nt = omp_get_max_threads(); if (nt < 1) nt = 1; if (nt > 256) nt = 256;'
+                     ' if (n <= 0) { trow[0] = 0; trow[1] = 0; return 1; }'
+                     ' u64 tot = RP[n];'
+                     ' if (tot == 0 || nt == 1 || n < nt) { for (int t = 0; t < nt; t++) trow[t] = (n * t) / nt; trow[nt] = n; return nt; }'
+                     ' trow[0] = 0; trow[nt] = n;'
+                     ' for (int t = 1; t < nt; t++) { u64 trg = (tot * (u64)t) / (u64)nt; i64 lo = trow[t - 1], hi = n;'
+                     ' while (lo < hi) { i64 mid = (lo + hi) >> 1; if (RP[mid] < trg) lo = mid + 1; else hi = mid; } trow[t] = lo; }'
+                     ' return nt; }')
             o.append('void scnt(unsigned* c, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                      ' for (i64 i = 0; i < n; i++) c[i] = row_cnt(i); }')
-            o.append('void sdiag(double* DG, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+            o.append('void sdiag(double* DG, i64 n) { refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                      ' for (i64 i = 0; i < n; i++) DG[i] = row_diag(i); }')
-            o.append(f'void sfill(const u64* RP, unsigned* JJ, {mty}* MM, double* DG, unsigned short* STR, i64 n) {{\n'
-                     '#pragma omp parallel for schedule(dynamic, 1024)\n for (i64 i = 0; i < n; i++) row_fill(i, JJ, MM, (i64)RP[i], DG, STR); }')
-            o.append(f'void spmv(const vt* x, vt* y, i64 n, int accumulate, const u64* RP, const unsigned* JJ, const {mty}* MM,'
-                     ' const double* DG, const unsigned short* STR' + vtarg + ') {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
-                     ' for (i64 i = 0; i < n; i++) { vt acc = 0.0; for (u64 e = RP[i]; e < RP[i + 1]; e++) ' + spmv_body +
-                     ' vt r = DG[i] * x[i] + acc / sqrt((double)STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
-            o.append(f'void spmv32(const xt* x, xt* y, i64 n, int accumulate, const u64* RP, const unsigned* JJ, const {mty}* MM,'
-                     ' const double* DG, const unsigned short* STR' + vtarg + ') {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
-                     ' for (i64 i = 0; i < n; i++) { vt acc = 0.0; for (u64 e = RP[i]; e < RP[i + 1]; e++) ' + body32 +
-                     ' vt r = DG[i] * TOV(x[i]) + acc / sqrt((double)STR[i]); y[i] = TOX(accumulate ? TOV(y[i]) + r : r); } }')
+            o.append(f'void sfill(const u64* restrict RP, unsigned* restrict JJ, {mty}* restrict MM, double* restrict DG, unsigned short* restrict STR, i64 n) {{\n'
+                     ' refresh_unifz(); i64 trow[257]; int nt = split_rows(RP, n, trow);\n'
+                     '#pragma omp parallel num_threads(nt)\n { int tid = omp_get_thread_num();'
+                     ' for (i64 i = trow[tid]; i < trow[tid + 1]; i++) row_fill(i, JJ, MM, (i64)RP[i], DG, STR); } }')
+            o.append(f'void spmv(const vt* restrict x, vt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
+                     ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
+                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
+                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
+                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + spmv_body + ' }'
+                     ' vt r = DG[i] * x[i] + acc * ISQVAL(STR[i]); y[i] = accumulate ? y[i] + r : r; } } }')
+            o.append(f'void spmv32(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
+                     ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
+                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
+                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
+                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + body32 + ' }'
+                     ' vt r = DG[i] * TOV(x[i]) + acc * ISQVAL(STR[i]); y[i] = TOX(accumulate ? TOV(y[i]) + r : r); } } }')
+            o.append('void cb_count(i64 n, int P, const u64* restrict RP, const unsigned* restrict JJ, const unsigned* restrict cuts, unsigned* restrict cntq) {'
+                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
+                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     ' unsigned c[16] = {0}; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
+                     ' unsigned j = JJ[e]; int q = 0; while (q + 1 < P && j >= cuts[q]) q++; c[q]++; }'
+                     ' for (int q = 0; q < P; q++) cntq[(i64)q * n + i] = c[q]; } } }')
+            o.append(f'void cb_scatter(i64 n, int P, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
+                     f' const unsigned* restrict cuts, const u64* const* RPq, unsigned* const* JJq, {mty}* const* MMq) {{'
+                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
+                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     ' u64 pos[16]; for (int q = 0; q < P; q++) pos[q] = RPq[q][i];'
+                     ' u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
+                     ' unsigned j = JJ[e]; int q = 0; while (q + 1 < P && j >= cuts[q]) q++;'
+                     ' u64 p = pos[q]++; JJq[q][p] = j; MMq[q][p] = MM[e]; } } } }')
+            o.append(f'void spmv_cb(const vt* restrict x, vt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
+                     ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
+                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
+                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
+                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + spmv_body + ' }'
+                     ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * x[i]; y[i] = (mode == 0) ? r : (y[i] + r); } } }')
+            o.append(f'void spmv32_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
+                     ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
+                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
+                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
+                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + body32 + ' }'
+                     ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * TOV(x[i]); y[i] = TOX((mode == 0) ? r : (TOV(y[i]) + r)); } } }')
     o.append('DEV u64 bits_word(i64 w, i64 n) { u64 word = 0; for (int b = 0; b < 64 && w * 64 + b < n; b++)'
              ' if (stab_if_rep(state_at(w * 64 + b))) word |= 1ull << b; return word; }')
     if target == 'cuda':
@@ -510,15 +581,15 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                  ' i64 w = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (w >= nw) return; u64 word = BITS[w]; i64 k = (i64)RANK[w];'
                  ' while (word) { int b = __ffsll(word) - 1; word &= word - 1; st[k++] = state_at(w * 64 + b); } }')
     else:
-        o.append('void mv(const vt* x, vt* y, i64 n, int accumulate) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+        o.append('void mv(const vt* x, vt* y, i64 n, int accumulate) {\n refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                  ' for (i64 i = 0; i < n; i++) { vt r = row(i, x); y[i] = accumulate ? y[i] + r : r; } }')
-        o.append('void mvr(const vt* x, vt* y, i64 r0, i64 n, int accumulate) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+        o.append('void mvr(const vt* x, vt* y, i64 r0, i64 n, int accumulate) {\n refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                  ' for (i64 i = r0; i < n; i++) { vt r = row(i, x); y[i] = accumulate ? y[i] + r : r; } }')
         if batch:
-            o.append('void mvb(const xb* x, xb* y, i64 n, int accumulate) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+            o.append('void mvb(const xb* x, xb* y, i64 n, int accumulate) {\n refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                      ' for (i64 i = 0; i < n; i++) { vt r[RB]; rowb(i, x, r);'
                      ' for (int q = 0; q < RB; q++) y[i * RB + q] = accumulate ? BTOX(BTOV(y[i * RB + q]) + r[q]) : BTOX(r[q]); } }')
-            o.append('void mvbr(const xb* x, xb* y, i64 r0, i64 n, int accumulate) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+            o.append('void mvbr(const xb* x, xb* y, i64 r0, i64 n, int accumulate) {\n refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                      ' for (i64 i = r0; i < n; i++) { vt r[RB]; rowb(i, x, r);'
                      ' for (int q = 0; q < RB; q++) y[i * RB + q] = accumulate ? BTOX(BTOV(y[i * RB + q]) + r[q]) : BTOX(r[q]); } }')
         o.append('void rep_bits(u64* out, i64 nw, i64 n) {\n#pragma omp parallel for schedule(dynamic, 256)\n'
@@ -526,6 +597,10 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
         o.append('void make_reps(st_t* st, i64 nw) {\n#pragma omp parallel for schedule(dynamic, 256)\n'
                  ' for (i64 w = 0; w < nw; w++) { u64 word = BITS[w]; i64 k = (i64)RANK[w];'
                  ' while (word) { int b = __builtin_ctzll(word); word &= word - 1; st[k++] = state_at(w * 64 + b); } } }')
+        o.append('void make_reps_stab(st_t* st, unsigned short* stab, i64 nw) {\n#pragma omp parallel for schedule(dynamic, 256)\n'
+                 ' for (i64 w = 0; w < nw; w++) { u64 word = BITS[w]; i64 k = (i64)RANK[w];'
+                 ' while (word) { int b = __builtin_ctzll(word); word &= word - 1; st_t s = state_at(w * 64 + b);'
+                 ' st[k] = s; if (stab) stab[k] = (unsigned short)stab_if_rep(s); k++; } } }')
         o.append('double vdot_re(const double* a, const double* b, i64 m) { double part[256]; int nt = omp_get_max_threads(); if (nt > 256) nt = 256;\n'
                  ' for (int t = 0; t < 256; t++) part[t] = 0.0;\n#pragma omp parallel num_threads(nt)\n { int t = omp_get_thread_num(); double s = 0.0;\n'
                  '#pragma omp for schedule(static) nowait\n for (i64 i = 0; i < m; i++) s += a[i] * b[i];\n part[t] = s; }\n'
@@ -534,6 +609,14 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                  ' for (i64 i = 0; i < m; i++) y[i] += c * x[i]; }')
         o.append('void scale2(double* u, double cu, double* v, double cv, i64 m) {\n#pragma omp parallel for schedule(static)\n'
                  ' for (i64 i = 0; i < m; i++) { u[i] *= cu; v[i] *= cv; } }')
+        o.append('double vdot_re_f32(const float* a, const float* b, i64 m) { double part[256]; int nt = omp_get_max_threads(); if (nt > 256) nt = 256;\n'
+                 ' for (int t = 0; t < 256; t++) part[t] = 0.0;\n#pragma omp parallel num_threads(nt)\n { int t = omp_get_thread_num(); double s = 0.0;\n'
+                 '#pragma omp for schedule(static) nowait\n for (i64 i = 0; i < m; i++) s += (double)a[i] * (double)b[i];\n part[t] = s; }\n'
+                 ' double s = 0.0; for (int t = 0; t < nt; t++) s += part[t]; return s; }')
+        o.append('void axpy_f32(double c, const float* x, float* y, i64 m) {\n#pragma omp parallel for schedule(static)\n'
+                 ' for (i64 i = 0; i < m; i++) y[i] = (float)((double)y[i] + c * (double)x[i]); }')
+        o.append('void scale2_f32(float* u, double cu, float* v, double cv, i64 m) {\n#pragma omp parallel for schedule(static)\n'
+                 ' for (i64 i = 0; i < m; i++) { u[i] = (float)((double)u[i] * cu); v[i] = (float)((double)v[i] * cv); } }')
     if pull_flip:
         # Probe vectors are complex even for a real Hamiltonian.
         o.append('typedef complex<double> zt;' if target == 'cuda' else 'typedef double _Complex zt;')
@@ -590,24 +673,70 @@ extern "C" __global__ void spmm(const xt* __restrict__ x, xt* __restrict__ y, i6
 }}
 """
     vt = 'double' if real else 'double _Complex'
+    xt = ('typedef vt xt;\n#define TOV(a) (a)\n#define TOX(a) (a)' if not fp32 else
+          'typedef float xt;\n#define TOV(a) ((double)(a))\n#define TOX(a) ((float)(a))' if real else
+          'typedef float _Complex xt;\n#define TOV(a) ((vt)(a))\n#define TOX(a) ((xt)(a))')
     return f"""
 #include <math.h>
 #include <complex.h>
+#include <omp.h>
 typedef long long i64; typedef unsigned long long u64; typedef {vt} vt;
+{xt}
 #define KV {K}
-void spmm(const vt* x, vt* y, i64 n, int accumulate, const u64* RP, const unsigned* JJ, const {mm}* MM, const double* DG,
-          const unsigned short* STR, const vt* VT) {{
-#pragma omp parallel for schedule(dynamic, 1024)
-    for (i64 i = 0; i < n; i++) {{
+static const double ISQT[1024] = {{0.0, {', '.join(repr(1.0 / math.sqrt(v)) for v in range(1, 1024))}}};
+#define ISQVAL(s) ((s) < 1024 ? ISQT[s] : (1.0 / sqrt((double)(s))))
+static int split_rows(const u64* restrict RP, i64 n, i64* trow) {{
+    int nt = omp_get_max_threads(); if (nt < 1) nt = 1; if (nt > 256) nt = 256;
+    if (n <= 0) {{ trow[0] = 0; trow[1] = 0; return 1; }}
+    u64 tot = RP[n];
+    if (tot == 0 || nt == 1 || n < nt) {{
+        for (int t = 0; t < nt; t++) trow[t] = (n * t) / nt;
+        trow[nt] = n; return nt;
+    }}
+    trow[0] = 0; trow[nt] = n;
+    for (int t = 1; t < nt; t++) {{
+        u64 trg = (tot * (u64)t) / (u64)nt; i64 lo = trow[t - 1], hi = n;
+        while (lo < hi) {{ i64 mid = (lo + hi) >> 1; if (RP[mid] < trg) lo = mid + 1; else hi = mid; }}
+        trow[t] = lo;
+    }}
+    return nt;
+}}
+void spmm(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mm}* restrict MM, const double* restrict DG,
+          const unsigned short* restrict STR, const vt* restrict VT) {{
+    i64 trow[257]; int nt = split_rows(RP, n, trow);
+#pragma omp parallel num_threads(nt)
+    {{ int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {{
         vt acc[KV];
         for (int k = 0; k < KV; k++) acc[k] = 0.0;
-        for (u64 e = RP[i]; e < RP[i + 1]; e++) {{
-            vt v = VT[MM[e]]; const vt* xc = x + (i64)JJ[e] * KV;
-            for (int k = 0; k < KV; k++) acc[k] += v * xc[k];
+        u64 e1 = RP[i + 1];
+        for (u64 e = RP[i]; e < e1; e++) {{
+            if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12] * KV, 0, 0);
+            vt v = VT[MM[e]]; const xt* xc = x + (i64)JJ[e] * KV;
+            for (int k = 0; k < KV; k++) acc[k] += v * TOV(xc[k]);
         }}
-        double s = 1.0 / sqrt((double)STR[i]);
-        for (int k = 0; k < KV; k++) {{ vt r = DG[i] * x[i * KV + k] + acc[k] * s; y[i * KV + k] = accumulate ? y[i * KV + k] + r : r; }}
-    }}
+        double s = ISQVAL(STR[i]);
+        for (int k = 0; k < KV; k++) {{ vt r = DG[i] * TOV(x[i * KV + k]) + acc[k] * s; y[i * KV + k] = TOX(accumulate ? TOV(y[i * KV + k]) + r : r); }}
+    }} }}
+}}
+void spmm_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mm}* restrict MM, const double* restrict DG,
+             const unsigned short* restrict STR, const vt* restrict VT) {{
+    i64 trow[257]; int nt = split_rows(RP, n, trow);
+#pragma omp parallel num_threads(nt)
+    {{ int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {{
+        vt acc[KV];
+        for (int k = 0; k < KV; k++) acc[k] = 0.0;
+        u64 e1 = RP[i + 1];
+        for (u64 e = RP[i]; e < e1; e++) {{
+            if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12] * KV, 0, 0);
+            vt v = VT[MM[e]]; const xt* xc = x + (i64)JJ[e] * KV;
+            for (int k = 0; k < KV; k++) acc[k] += v * TOV(xc[k]);
+        }}
+        double s = ISQVAL(STR[i]);
+        for (int k = 0; k < KV; k++) {{
+            vt r = acc[k] * s; if (mode < 2) r += DG[i] * TOV(x[i * KV + k]);
+            y[i * KV + k] = TOX((mode == 0) ? r : (TOV(y[i * KV + k]) + r));
+        }}
+    }} }}
 }}
 """
 
@@ -914,11 +1043,18 @@ class SubEngine:
         self.dim = n = int(incl[-1]) if nw else 0
         self.arrs.update(BITS=bits, RANK=(incl-cnt).astype(self.rtype)); self._bind_cpu()
         self.store = bool(self.store_states if self.store_states is not None else 8*n <= (4 << 30))
+        self._stab = None
         if self.store:
             st = np.zeros(max(n, 1), np.uint64)
-            self.lib.make_reps(st.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(nw))
+            stab = np.zeros(max(n, 1), np.uint16)
+            self.lib.make_reps_stab(st.ctypes.data_as(ctypes.c_void_p), stab.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(nw))
             self.arrs.update(ST=st)
+            self._stab = stab
         self._bind_cpu()
+        for nm in ('BITS', 'RANK', 'ST'):
+            edc.advise_hugepage(self.arrs[nm])
+        if self._stab is not None:
+            edc.advise_hugepage(self._stab)
         self.device_gib = sum(a.nbytes for a in self.arrs.values())/2**30
 
     def _relabel(self, model):
@@ -1053,7 +1189,38 @@ class SubEngine:
                 RP = RP[:ns+1].copy(); nnz = int(RP[-1]); need = nnz*esize + ns*18
             JJ = np.empty(nnz, np.uint32); MM = np.empty(nnz, mdt); DG = np.empty(ns); STR = np.empty(ns, np.uint16)
             lib.sfill(P(RP), P(JJ), P(MM), P(DG), P(STR), ctypes.c_int64(ns))
-            self._st = dict(M=M, divs=divs, bcls=bcls, compact=compact, lib=lib, RP=RP, JJ=JJ, MM=MM, DG=DG, STR=STR, rows=ns)
+            blocks = None
+            cb_mib = float(os.environ.get('EDC_SUB_COLBLOCK_MIB', '64'))
+            if cb_mib > 0 and compact and ns == n and n * vsize > cb_mib * (1 << 20):
+                P_blk = min(16, max(2, int(math.ceil(n * vsize / (cb_mib * (1 << 20))))))
+                extra = P_blk * (ns + 1) * 8
+                peak_need = need + nnz * esize + extra + P_blk * ns * 4
+                if budget_bytes is None or peak_need <= budget_bytes:
+                    cuts = np.array([(n * (q + 1)) // P_blk for q in range(P_blk)], np.uint32)
+                    cuts[-1] = n
+                    cntq = np.empty((P_blk, ns), np.uint32)
+                    lib.cb_count(ctypes.c_int64(ns), ctypes.c_int(P_blk), P(RP), P(JJ), P(cuts), P(cntq))
+                    blocks = []
+                    rp_ptrs = (ctypes.c_void_p * P_blk)()
+                    jj_ptrs = (ctypes.c_void_p * P_blk)()
+                    mm_ptrs = (ctypes.c_void_p * P_blk)()
+                    for q in range(P_blk):
+                        RPq = np.zeros(ns + 1, np.uint64); np.cumsum(cntq[q], dtype=np.uint64, out=RPq[1:])
+                        nq = int(RPq[-1])
+                        JJq = np.empty(max(nq, 1), np.uint32); MMq = np.empty(max(nq, 1), mdt)
+                        blocks.append((RPq, JJq, MMq))
+                        rp_ptrs[q] = RPq.ctypes.data; jj_ptrs[q] = JJq.ctypes.data; mm_ptrs[q] = MMq.ctypes.data
+                    del cntq
+                    lib.cb_scatter(ctypes.c_int64(ns), ctypes.c_int(P_blk), P(RP), P(JJ), P(MM), P(cuts), rp_ptrs, jj_ptrs, mm_ptrs)
+                    del RP, JJ, MM
+                    RP = JJ = MM = None
+                    need += extra
+                    for RPq, JJq, MMq in blocks:
+                        edc.advise_hugepage(RPq); edc.advise_hugepage(JJq); edc.advise_hugepage(MMq)
+            if blocks is None:
+                edc.advise_hugepage(RP); edc.advise_hugepage(JJ); edc.advise_hugepage(MM)
+            edc.advise_hugepage(DG); edc.advise_hugepage(STR)
+            self._st = dict(M=M, divs=divs, bcls=bcls, compact=compact, lib=lib, RP=RP, JJ=JJ, MM=MM, DG=DG, STR=STR, rows=ns, blocks=blocks)
             if compact:
                 self._st['VT'] = np.ascontiguousarray(self._vt_table())
         self._st['mm'] = 'unsigned char' if code8 else 'unsigned short'
@@ -1074,13 +1241,22 @@ class SubEngine:
                                                  st['STR'], st['VT']))
                 return Y
         else:
-            assert not getattr(self, 'fp32', False), 'multi-vector product with single-precision vectors: GPU only'
-            lib, _, _ = edc.compile_source(spmm_source(self.real, 'c', R, mm=st['mm']), 'subm')
+            fp32 = bool(getattr(self, 'fp32', False))
+            lib, _, _ = edc.compile_source(spmm_source(self.real, 'c', R, fp32=fp32, mm=st['mm']), 'subm')
             P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
+            blocks = st.get('blocks')
             def apply(X, Y, accumulate=False):
                 assert X.shape == (n, R) and X.flags.c_contiguous and Y.flags.c_contiguous
-                lib.spmm(P(X), P(Y), ctypes.c_int64(nr), ctypes.c_int(1 if accumulate else 0), P(st['RP']), P(st['JJ']), P(st['MM']), P(st['DG']),
-                         P(st['STR']), P(st['VT']))
+                if np.may_share_memory(X, Y):
+                    X = X.copy()
+                if blocks is not None:
+                    for q, (RPq, JJq, MMq) in enumerate(blocks):
+                        mode = (1 if accumulate else 0) if q == 0 else 2
+                        lib.spmm_cb(P(X), P(Y), ctypes.c_int64(nr), ctypes.c_int(mode), P(RPq), P(JJq), P(MMq), P(st['DG']),
+                                    P(st['STR']), P(st['VT']))
+                else:
+                    lib.spmm(P(X), P(Y), ctypes.c_int64(nr), ctypes.c_int(1 if accumulate else 0), P(st['RP']), P(st['JJ']), P(st['MM']), P(st['DG']),
+                             P(st['STR']), P(st['VT']))
                 return Y
         return apply
 
@@ -1143,6 +1319,9 @@ class SubEngine:
         if cpl is not None:                       # another operator's couplings on the same tables
             ptrs = (ctypes.c_void_p*len(self.ORDER))(*[cpl.ctypes.data if k == 'CPL' else self.arrs[k].ctypes.data for k in self.ORDER])
         lib.bind(ptrs, ctypes.c_longlong(self.nq), ctypes.c_longlong(self.nwd), ctypes.c_int(int(getattr(self, 'store', False))))
+        if hasattr(lib, 'bind_stab'):
+            st = getattr(self, '_stab', None) if getattr(self, 'store', False) else None
+            lib.bind_stab(st.ctypes.data_as(ctypes.c_void_p) if st is not None else 0)
         _BOUND[('cpu', lib._name)] = id(self) if lib is self.lib else None
 
     def _bind_gpu(self, mod=None, cpl=None):
@@ -1698,11 +1877,24 @@ class SubEngine:
                     st['kr'](((self.dim-n+blk-1)//blk,), (blk,), (x, y, np.int64(n), np.int64(self.dim), np.int32(1 if accumulate else 0)))
             else:
                 P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
-                args = [P(x), P(y), ctypes.c_int64(n), ctypes.c_int(1 if accumulate else 0),
-                        P(st['RP']), P(st['JJ']), P(st['MM']), P(st['DG']), P(st['STR'])]
-                if st['compact']:
-                    args.append(P(st['VT']))
-                (st['lib'].spmv32 if x.dtype in (np.float32, np.complex64) else st['lib'].spmv)(*args)
+                if np.may_share_memory(x, y):
+                    x = x.copy()
+                blocks = st.get('blocks')
+                f32 = x.dtype in (np.float32, np.complex64)
+                if blocks is not None:
+                    fn = st['lib'].spmv32_cb if f32 else st['lib'].spmv_cb
+                    for q, (RPq, JJq, MMq) in enumerate(blocks):
+                        mode = (1 if accumulate else 0) if q == 0 else 2
+                        args = [P(x), P(y), ctypes.c_int64(n), ctypes.c_int(mode), P(RPq), P(JJq), P(MMq), P(st['DG']), P(st['STR'])]
+                        if st['compact']:
+                            args.append(P(st['VT']))
+                        fn(*args)
+                else:
+                    args = [P(x), P(y), ctypes.c_int64(n), ctypes.c_int(1 if accumulate else 0),
+                            P(st['RP']), P(st['JJ']), P(st['MM']), P(st['DG']), P(st['STR'])]
+                    if st['compact']:
+                        args.append(P(st['VT']))
+                    (st['lib'].spmv32 if f32 else st['lib'].spmv)(*args)
                 if part:
                     self._bind_cpu(st['lib'])
                     st['lib'].mvr(P(x), P(y), ctypes.c_int64(n), ctypes.c_int64(self.dim), ctypes.c_int(1 if accumulate else 0))

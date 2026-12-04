@@ -285,6 +285,13 @@ class Gen:
         o.append(f'  #pragma omp parallel for schedule({sched})\n  for (int64_t i = 0; i < NROW; i++) {{')
         o += ['    '+line for line in diag_lines(True, X, 'x', 'y')]
         o.append('  }\n}')
+        if K == 1:
+            o.append('static double mv_free_dot(const double* restrict x, double* restrict y){')
+            if sym:
+                o.append('  #pragma omp parallel for schedule(static)\n  for (int64_t i = 0; i < NROW; i++) XS[i] = x[i] * ISQ[i];')
+            o.append(f'  double al = 0.0;\n  #pragma omp parallel for schedule({sched}) reduction(+:al)\n  for (int64_t i = 0; i < NROW; i++) {{')
+            o += ['    '+line for line in diag_lines(True, X, 'x', 'y')]
+            o.append('    al += x[i] * y[i];\n  }\n  return al;\n}')
         # (2) diagonal function and stored-index kernel
         o.append('static inline double diag_of(st_t s, int64_t i){')
         o += ['  '+line for line in diag_lines(False, None, None, None)[1:]]
@@ -311,10 +318,19 @@ class Gen:
             o.append(f'  #pragma omp parallel for schedule(static)\n  for (int64_t i = 0; i < NROW*{K}; i++) XS[i] = x[i] * ISQ[i/{K}];')
         o.append(f'  #pragma omp parallel for schedule({sched})\n  for (int64_t i = 0; i < NROW; i++) {{')
         o.append(f'    double d = diag_of(ST[i], i); double acc[{K}]; for (int q = 0; q < {K}; q++) acc[q] = 0.0;')
-        o.append(f'    for (int64_t p = PTR[i]; p < PTR[i+1]; p++) {{ int64_t j = IDXS[p]; for (int q = 0; q < {K}; q++) acc[q] += {X}[j*{K}+q]; }}')
+        o.append(f'    int64_t p1 = PTR[i+1]; for (int64_t p = PTR[i]; p < p1; p++) {{ if (p + 12 < p1) __builtin_prefetch({X} + (int64_t)IDXS[p + 12]*{K}, 0, 0); int64_t j = IDXS[p]; for (int q = 0; q < {K}; q++) acc[q] += {X}[j*{K}+q]; }}')
         scale = 'SQ[i] * ' if sym else ''
         o.append(f'    for (int q = 0; q < {K}; q++) y[i*{K}+q] = d * x[i*{K}+q] + {scale}{self.coef!r} * acc[q];')
         o.append('  }\n}')
+        if K == 1:
+            o.append('static double mv_stored_dot(const double* restrict x, double* restrict y){')
+            if sym:
+                o.append('  #pragma omp parallel for schedule(static)\n  for (int64_t i = 0; i < NROW; i++) XS[i] = x[i] * ISQ[i];')
+            o.append(f'  double al = 0.0;\n  #pragma omp parallel for schedule({sched}) reduction(+:al)\n  for (int64_t i = 0; i < NROW; i++) {{')
+            o.append('    double d = diag_of(ST[i], i); double acc = 0.0;')
+            o.append(f'    int64_t p1 = PTR[i+1]; for (int64_t p = PTR[i]; p < p1; p++) {{ if (p + 12 < p1) __builtin_prefetch({X} + (int64_t)IDXS[p + 12], 0, 0); acc += {X}[IDXS[p]]; }}')
+            o.append(f'    double wi = d * x[i] + {scale}{self.coef!r} * acc; y[i] = wi; al += x[i] * wi;')
+            o.append('  }\n  return al;\n}')
         # (2b) row-blocked kernel: the bit string is split into high half (rows) and low half (columns).
         #      Bonds inside the high half move whole rows -> streaming row updates; the rest stays per element.
         if not sym:
@@ -369,6 +385,47 @@ class Gen:
                 o.append(f'      const double c = {cexpr}; const double* restrict xr2 = x + (int64_t)JA[(s ^ FLIP{fi}[a]) >> {LA}]*{K};')
                 o.append(f'      for (int64_t k = 0; k < n*{K}; k++) yr[k] += c * xr2[k]; }} }}')
             o.append('  }\n}')
+            if K == 1:
+                o.append('static double mv_rows_dot(const double* restrict x, double* restrict y){')
+                o.append(f'  double al = 0.0;\n  #pragma omp parallel for schedule(dynamic, 1) reduction(+:al)\n  for (int64_t h = 0; h < {1 << (L-LA)}; h++) {{')
+                o.append(f'    int p = {self.nup} - {self.POP}((st_t)h); if (p < 0 || p > {LA}) continue;')
+                o.append(f'    const int64_t base = JA[h], n = OFF[p+1] - OFF[p]; const st_t* lw = LOWS + OFF[p];')
+                o.append(f'    double* restrict yr = y + base; const double* restrict xr = x + base;')
+                o.append(f'    for (int64_t k = 0; k < n; k++) {{ st_t s = ((st_t)h << {LA}) | lw[k]; double d = {dconst!r}; double acc = 0.0;')
+                for fi, f in enumerate(self.fams):
+                    meta = f['_meta']
+                    ff = {a: v for a, v in f.items() if a != '_meta'}
+                    o.append(f'      {{ st_t u = {self.u_expr(ff)};')
+                    if meta['mz']:
+                        uz = 'u' if meta['mz'] == meta['fm'] else f'(u & {self.c(meta["mz"])})'
+                        if meta['wz'] is not None:
+                            o.append(f'        d -= {2*meta["wz"]!r} * (double){self.POP}({uz});')
+                        else:
+                            o.append(f'        {{ st_t z = {uz}; while (z) {{ int a = {self.CTZ}(z); z &= z - 1; d -= 2.0 * WZ{fi}[a]; }} }}')
+                    rest = meta['mxy'] & ~HHm[fi]
+                    if rest:
+                        cexpr = repr(meta['cxy']) if meta['cxy'] is not None else f'CXY{fi}[a]'
+                        o.append(f'        {{ st_t fl = u & {self.c(rest)}; while (fl) {{ int a = {self.CTZ}(fl); fl &= fl - 1; '
+                                 f'st_t t = s ^ FLIP{fi}[a]; int64_t j = FULLIDX(t); acc += {cexpr} * x[j]; }} }}')
+                    o.append('      }')
+                if huni is not None:
+                    o.append(f'      d += {huni!r} * (double){self.POP}(s);')
+                elif len(hu) > 1:
+                    o += [f'      d += {float(h[i])!r} * (double)((s >> {i}) & 1);' for i in range(L) if h[i] != 0]
+                o.append('      yr[k] = d * xr[k] + acc; }')
+                o.append(f'    st_t s = (st_t)h << {LA};')
+                for fi, f in enumerate(self.fams):
+                    meta = f['_meta']
+                    hh = meta['mxy'] & HHm[fi]
+                    if not hh:
+                        continue
+                    ff = {a: v for a, v in f.items() if a != '_meta'}
+                    cexpr = repr(meta['cxy']) if meta['cxy'] is not None else f'CXY{fi}[a]'
+                    o.append(f'    {{ st_t u = ({self.u_expr(ff)}) & {self.c(hh)}; while (u) {{ int a = {self.CTZ}(u); u &= u - 1;')
+                    o.append(f'      const double c = {cexpr}; const double* restrict xr2 = x + (int64_t)JA[(s ^ FLIP{fi}[a]) >> {LA}];')
+                    o.append('      for (int64_t k = 0; k < n; k++) yr[k] += c * xr2[k]; } }')
+                o.append('    for (int64_t k = 0; k < n; k++) al += xr[k] * yr[k];')
+                o.append('  }\n  return al;\n}')
         # (3) basis construction
         o.append(f'void fill_basis(const st_t* lows, const int64_t* off, st_t* out){{')
         o.append(f'  #pragma omp parallel for schedule(dynamic, 64)\n  for (int64_t h = 0; h < {1 << (L-LA)}; h++) {{')
@@ -391,13 +448,40 @@ class Gen:
             o.append('  }\n}')
         # (4) one Lanczos step: w = H v - alpha v - beta_prev vp, normalised; ab = (alpha, beta)
         o.append('void lanczos_step(int stored, const double* restrict v, const double* restrict vp, double* restrict w, double bprev, double* ab){')
-        o.append('  if (stored == 1) mv_stored(v, w); else if (stored == 2) mv_rows(v, w); else mv_free(v, w);' if not sym else
-                 '  if (stored == 1) mv_stored(v, w); else mv_free(v, w);')
-        o.append('  double al = 0.0;\n  #pragma omp parallel for schedule(static) reduction(+:al)\n  for (int64_t i = 0; i < NROW; i++) al += v[i] * w[i];')
+        if K == 1:
+            o.append('  double al = (stored == 1) ? mv_stored_dot(v, w) : ' +
+                     ('mv_free_dot(v, w);' if sym else '((stored == 2) ? mv_rows_dot(v, w) : mv_free_dot(v, w));'))
+        else:
+            o.append('  if (stored == 1) mv_stored(v, w); else if (stored == 2) mv_rows(v, w); else mv_free(v, w);' if not sym else
+                     '  if (stored == 1) mv_stored(v, w); else mv_free(v, w);')
+            o.append('  double al = 0.0;\n  #pragma omp parallel for schedule(static) reduction(+:al)\n  for (int64_t i = 0; i < NROW; i++) al += v[i] * w[i];')
         o.append('  double nr = 0.0;\n  #pragma omp parallel for schedule(static) reduction(+:nr)\n  for (int64_t i = 0; i < NROW; i++) { double t = w[i] - al * v[i] - bprev * vp[i]; w[i] = t; nr += t * t; }')
         o.append('  double be = sqrt(nr), ib = 1.0 / be;\n  #pragma omp parallel for schedule(static)\n  for (int64_t i = 0; i < NROW; i++) w[i] *= ib;')
         o.append('  ab[0] = al; ab[1] = be; }')
         return '\n'.join(o)+'\n'
+
+
+_LIBC = None
+
+
+def advise_hugepage(arr, min_bytes=4 << 20):
+    """Best-effort Linux MADV_HUGEPAGE hint for large contiguous NumPy arrays."""
+    global _LIBC
+    if sys.platform != 'linux' or not isinstance(arr, np.ndarray) or arr.nbytes < min_bytes:
+        return
+    try:
+        if _LIBC is None:
+            libc = ctypes.CDLL(None)
+            libc.madvise.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int]
+            libc.madvise.restype = ctypes.c_int
+            _LIBC = libc
+        ps = os.sysconf('SC_PAGE_SIZE')
+        addr = int(arr.ctypes.data)
+        aligned = addr & ~(ps - 1)
+        length = ((addr + int(arr.nbytes) - aligned + ps - 1) // ps) * ps
+        _LIBC.madvise(ctypes.c_void_p(aligned), ctypes.c_size_t(length), ctypes.c_int(14))
+    except Exception:
+        pass
 
 
 _HOST_KEY = None
@@ -549,6 +633,9 @@ class Engine:
         self.lib.stored_count.argtypes = [PI64]; self.lib.stored_count.restype = ctypes.c_int64
         self.lib.stored_fill.argtypes = [PU32]
         self.lib.edc_bind_stored.argtypes = [PI64, PU32]
+        advise_hugepage(self.st)
+        if self.sym:
+            advise_hugepage(self.tab); advise_hugepage(self.xs)
         self.setup_seconds = time.perf_counter()-t0
         self.stored_ready = False
 
@@ -566,6 +653,7 @@ class Engine:
         self.idx = np.empty(tot, np.uint32)
         self.lib.edc_bind_stored(ptr(self.ptr, ctypes.c_int64), ptr(self.idx, ctypes.c_uint32))
         self.lib.stored_fill(ptr(self.idx, ctypes.c_uint32))
+        advise_hugepage(self.ptr); advise_hugepage(self.idx)
         self.stored_ready = True
         self.stored_seconds = time.perf_counter()-t0
         self.stored_gib = (self.ptr.nbytes+self.idx.nbytes)/2**30

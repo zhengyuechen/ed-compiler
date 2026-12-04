@@ -87,14 +87,43 @@ void mv_kron(const double* restrict x, double* restrict y){
   #pragma omp parallel for schedule(dynamic, 1)
   for (int64_t iu = 0; iu < DU; iu++) {
     const int64_t su = UP[iu]; double* restrict yr = y + iu*DD; const double* restrict xr = x + iu*DD;
-    for (int64_t id = 0; id < DD; id++) {
-      double acc = UU * (double)__builtin_popcountll(su & DN[id]) * xr[id];
-      for (int64_t p = TDP[id]; p < TDP[id+1]; p++) acc += TDV[p] * xr[TDI[p]];
-      yr[id] = acc; }
-    for (int64_t p = TUP[iu]; p < TUP[iu+1]; p++) {
-      const double c = TUV[p]; const double* restrict x2 = x + (int64_t)TUI[p]*DD;
-      for (int64_t id = 0; id < DD; id++) yr[id] += c * x2[id]; }
+    for (int64_t id0 = 0; id0 < DD; id0 += 1024) {
+      int64_t id1 = id0 + 1024 < DD ? id0 + 1024 : DD;
+      for (int64_t id = id0; id < id1; id++) {
+        double acc = UU * (double)__builtin_popcountll(su & DN[id]) * xr[id];
+        for (int64_t p = TDP[id]; p < TDP[id+1]; p++) acc += TDV[p] * xr[TDI[p]];
+        yr[id] = acc;
+      }
+      for (int64_t p = TUP[iu]; p < TUP[iu+1]; p++) {
+        const double c = TUV[p]; const double* restrict x2 = x + (int64_t)TUI[p]*DD;
+        #pragma omp simd
+        for (int64_t id = id0; id < id1; id++) yr[id] += c * x2[id];
+      }
+    }
   }
+}
+static double mv_kron_dot(const double* restrict x, double* restrict y){
+  double al = 0.0;
+  #pragma omp parallel for schedule(dynamic, 1) reduction(+:al)
+  for (int64_t iu = 0; iu < DU; iu++) {
+    const int64_t su = UP[iu]; double* restrict yr = y + iu*DD; const double* restrict xr = x + iu*DD;
+    for (int64_t id0 = 0; id0 < DD; id0 += 1024) {
+      int64_t id1 = id0 + 1024 < DD ? id0 + 1024 : DD;
+      for (int64_t id = id0; id < id1; id++) {
+        double acc = UU * (double)__builtin_popcountll(su & DN[id]) * xr[id];
+        for (int64_t p = TDP[id]; p < TDP[id+1]; p++) acc += TDV[p] * xr[TDI[p]];
+        yr[id] = acc;
+      }
+      for (int64_t p = TUP[iu]; p < TUP[iu+1]; p++) {
+        const double c = TUV[p]; const double* restrict x2 = x + (int64_t)TUI[p]*DD;
+        #pragma omp simd
+        for (int64_t id = id0; id < id1; id++) yr[id] += c * x2[id];
+      }
+      #pragma omp simd reduction(+:al)
+      for (int64_t id = id0; id < id1; id++) al += xr[id] * yr[id];
+    }
+  }
+  return al;
 }
 void mv_flat(const double* restrict x, double* restrict y){
   #pragma omp parallel for schedule(dynamic, 4096)
@@ -105,12 +134,21 @@ void mv_flat(const double* restrict x, double* restrict y){
     for (int64_t p = TDP[id]; p < TDP[id+1]; p++) acc += TDV[p] * x[iu*DD + TDI[p]];
     y[i] = acc; }
 }
+static double mv_flat_dot(const double* restrict x, double* restrict y){
+  double al = 0.0;
+  #pragma omp parallel for schedule(dynamic, 4096) reduction(+:al)
+  for (int64_t i = 0; i < DU*DD; i++) {
+    const int64_t iu = i / DD, id = i - iu*DD;
+    double acc = UU * (double)__builtin_popcountll(UP[iu] & DN[id]) * x[i];
+    for (int64_t p = TUP[iu]; p < TUP[iu+1]; p++) acc += TUV[p] * x[(int64_t)TUI[p]*DD + id];
+    for (int64_t p = TDP[id]; p < TDP[id+1]; p++) acc += TDV[p] * x[iu*DD + TDI[p]];
+    y[i] = acc; al += x[i] * acc;
+  }
+  return al;
+}
 void lanczos_step(int kind, const double* restrict v, const double* restrict vp, double* restrict w, double bprev, double* ab){
   const int64_t n = DU*DD;
-  if (kind == 1) mv_kron(v, w); else mv_flat(v, w);
-  double al = 0.0;
-  #pragma omp parallel for schedule(static) reduction(+:al)
-  for (int64_t i = 0; i < n; i++) al += v[i] * w[i];
+  double al = (kind == 1) ? mv_kron_dot(v, w) : mv_flat_dot(v, w);
   double nr = 0.0;
   #pragma omp parallel for schedule(static) reduction(+:nr)
   for (int64_t i = 0; i < n; i++) { double t = w[i] - al * v[i] - bprev * vp[i]; w[i] = t; nr += t * t; }
