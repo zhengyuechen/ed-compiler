@@ -80,9 +80,9 @@ class SU2DistSym:
         card g), and the transfers between its cards and the peer's go through link.exchange (NCCL between nodes).
         group: an edc_link.CardGroup over all P cards (several cards per process): the transfers to and from the peer's
         cards go through group.exchange instead (one NCCL group per step); link still carries the dots and checks.
-        overlap: pipelined product (SU2ED_OVERLAP=1): the transfers of one step (inputs of the next GEMM step, partial
-        sums of the previous output group) run while the GEMMs of the current step run; one more buffer per card (the
-        size of the chunk input) receives the next step's inputs."""
+        overlap: pipelined product (default; SU2ED_OVERLAP=0 for the sequential one): the transfers of one step (inputs
+        of the next GEMM step, partial sums of the previous output group) run while the GEMMs of the current step run;
+        one more buffer per card (the size of the chunk input) receives the next step's inputs."""
         t0 = time.time()
         self.q0 = os.environ.get('SU2ED_Q0', '1') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal on the home pieces (default on; SU2ED_Q0=0 off)
         # cost-chosen factor order; with output groups (osplit > 1) a b-first T' would be formed once per group, so off there
@@ -94,7 +94,7 @@ class SU2DistSym:
         self.pairb = ((0, 2), (1, 2)) if pairb is True else (tuple(pairb) if pairb else ())
         self.devices = list(devices); P = self.P = len(self.devices)
         self.link = link
-        self.overlap = os.environ.get('SU2ED_OVERLAP', '0') != '0' if overlap is None else bool(overlap)
+        self.overlap = os.environ.get('SU2ED_OVERLAP', '1') != '0' if overlap is None else bool(overlap)
         self.mine = set(range(P)) if mine is None else set(int(g) for g in mine)
         self.group = group
         if link is not None and group is None:
