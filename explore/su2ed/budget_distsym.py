@@ -29,13 +29,18 @@ for nK, nO, nI in chunks:
                       log=lambda *x: print(*x, flush=True), osplit=nO, isplit=nI, host=host_, B=B_)
     host_, B_ = M.host, M.B
     per = M.budget
-    peak = [2 * b['home_piece'] + b['xl'] + b['yl'] + b['pack'] + b['pbuf'] + b['recv'] + b['T'] + b['descriptors'] + b['plan_pointer_bytes_est']
-            for b in per]
+    old_peak = [2 * b['home_piece'] + b['xl'] + b['yl'] + b['pack'] + b['pbuf'] + b['recv'] + b['T'] + b['descriptors'] + b['plan_pointer_bytes_est']
+                for b in per]
+    peak = [2 * b['home_piece'] + b['arena_seq'] + b['descriptors'] + b['plan_pointer_bytes_est'] for b in per]
+    peak_ov = [2 * b['home_piece'] + b['arena_overlap'] + b['descriptors'] + b['plan_pointer_bytes_est'] for b in per]
     old_buffers = 8 * sum(M.mx_old.values())                 # earlier allocation: every card got the largest of each buffer
     g = int(np.argmax(peak))
     print(json.dumps(dict(cluster=[A1, A2], S=St, K=Kname, irrep=irr, group=len(M.little), cards=P, chunks=[nK, nO, nI], stored=int(M.n),
                           dim=int(M.dim), stored_GB_per_vector=round(M.n * 8 / 1e9, 2),
-                          fullest_card=g, peak_GB_two_vector=round(peak[g] / 1e9, 2), peaks_GB=[round(x / 1e9, 2) for x in peak],
+                          fullest_card=g, peak_GB_two_vector=round(peak[g] / 1e9, 2),
+                          peak_GB_overlap=round(max(peak_ov) / 1e9, 2),
+                          old_separate_peak_GB=round(max(old_peak) / 1e9, 2),
+                          peaks_GB=[round(x / 1e9, 2) for x in peak],
                           old_allocation_peak_GB=round(max(2 * b['home_piece'] + old_buffers + b['T'] + b['descriptors'] + b['plan_pointer_bytes_est']
                                                            for b in per) / 1e9, 2),
                           fullest=dict({k: (round(v / 1e9, 3) if isinstance(v, int) and k not in ('gemms',) else v) for k, v in per[g].items()}),

@@ -406,13 +406,13 @@ class SU2GPU:
         """Grouped-GEMM call of one stage (device pointer arrays for cuBLAS; the CPU back end overrides this)."""
         return gg.prepare(groups, gg.CUDA_R_64F)
 
-    def _prepare_packed(self, s2, Tp, es):
+    def _prepare_packed(self, s2, Tp, es, yl_off=0):
         """Stage-2 call of one colour from its packed record (C += alpha A^T T, A^T from the reduced matrix)."""
         K = s2['keys']; mbo, n, kk, ld = (K[:, i].astype(np.int64) for i in range(4))
         return gg.prepare_arrays(1, 0, mbo, n, kk, ld, kk, mbo, K[:, 4], 1.0, s2['sizes'], np.asarray(s2['A'], np.int64),
-                                 np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64), gg.CUDA_R_64F)
+                                 np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64) + yl_off, gg.CUDA_R_64F)
 
-    def _finalize(self, Tmax, t0, T=None):
+    def _finalize(self, Tmax, t0, T=None, xl_off=0, yl_off=0):
         es = self.es
         self.T = self.xp.zeros(max(Tmax, 1), self.vdtype) if T is None else T
         assert self.T.size >= Tmax
@@ -423,8 +423,10 @@ class SU2GPU:
         for pair, s1g, s2all in self.calls:
             g1 = []
             for g in s1g:
+                g = dict(g)
                 g['C'] = np.asarray(g['C'], np.int64) * es + Tp
-                g['A'] = np.asarray(g['A'], np.int64); g['B'] = np.asarray(g['B'], np.int64)
+                g['A'] = np.asarray(g['A'], np.int64) + (xl_off if g['ta'] == 0 else 0)
+                g['B'] = np.asarray(g['B'], np.int64) + (xl_off if g['ta'] == 1 else 0)
                 g1.append(g); nmm[0] += len(g['A'])
             c2 = []
             for s2 in s2all:                    # one grouped call per colour
@@ -432,21 +434,21 @@ class SU2GPU:
                     g2 = []
                     for g in s2['groups']:
                         g = dict(g); g['A'] = np.asarray(g['A'], np.int64) * es + Tp
-                        g['B'] = np.asarray(g['B'], np.int64); g['C'] = np.asarray(g['C'], np.int64)
+                        g['B'] = np.asarray(g['B'], np.int64); g['C'] = np.asarray(g['C'], np.int64) + yl_off
                         g2.append(g); nmm[1] += len(g['A'])
                     if g2:
                         c2.append(self._prepare(g2))
                     continue
                 if s2.get('packed'):
                     if len(s2['A']):
-                        c2.append(self._prepare_packed(s2, Tp, es)); nmm[1] += len(s2['A'])
+                        c2.append(self._prepare_packed(s2, Tp, es, yl_off=yl_off)); nmm[1] += len(s2['A'])
                     continue
                 g2 = []
                 for key, v in s2.items():
                     mbo, n, kk, ldb, al = key
                     g2.append(dict(m=mbo, n=n, k=kk, lda=ldb, ldb=kk, ldc=mbo, alpha=al, beta=1.0, ta=1, tb=0,
                                    A=np.asarray(v[0], np.int64), B=np.asarray(v[1], np.int64) * es + Tp,
-                                   C=np.asarray(v[2], np.int64)))
+                                   C=np.asarray(v[2], np.int64) + yl_off))
                     nmm[1] += len(v[0])
                 if g2:
                     c2.append(self._prepare(g2))
