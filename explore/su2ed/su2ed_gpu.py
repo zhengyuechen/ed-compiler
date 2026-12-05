@@ -419,15 +419,391 @@ class SU2GPU:
         return gg.prepare_arrays(1, 0, mbo, n, kk, ld, kk, mbo, K[:, 4], 1.0, s2['sizes'], np.asarray(s2['A'], np.int64),
                                  np.asarray(s2['B'], np.int64) * es + Tp, np.asarray(s2['C'], np.int64) + yl_off, dt, ct)
 
+    def _step_batch_calls(self, Tmax):
+        """Pack consecutive steps of the same pair into Tmax without changing T allocation, merging stage-1 groups and
+        re-colouring stage-2 GEMMs across the batch."""
+        max_gemms = int(os.environ.get('SU2ED_STEP_BATCH_GEMMS', '250000'))
+        batched = []
+        i = 0
+        nc = len(self.calls)
+        while i < nc:
+            pair, s1g, s2all = self.calls[i]
+            if (not s1g or not s2all or any(s2.get('generic') or not s2.get('packed') for s2 in s2all)):
+                batched.append((pair, s1g, s2all))
+                i += 1
+                continue
+            def step_tneed(sg1):
+                return max((int(np.asarray(g['C'], np.int64).max()) + int(g['m']) * int(g['n'])) for g in sg1)
+            def step_s2cnt(sa2):
+                return sum(int(len(s2['A'])) for s2 in sa2)
+
+            t_cur = step_tneed(s1g)
+            g_cur = step_s2cnt(s2all)
+            batch_idx = [(i, 0)]
+            j = i + 1
+            while j < nc:
+                p2, s1_2, s2_2 = self.calls[j]
+                if p2 != pair or not s1_2 or not s2_2 or any(s2.get('generic') or not s2.get('packed') for s2 in s2_2):
+                    break
+                tn2 = step_tneed(s1_2)
+                gn2 = step_s2cnt(s2_2)
+                if t_cur + tn2 > Tmax or g_cur + gn2 > max_gemms:
+                    break
+                batch_idx.append((j, t_cur))
+                t_cur += tn2
+                g_cur += gn2
+                j += 1
+
+            if len(batch_idx) == 1:
+                batched.append((pair, s1g, s2all))
+                i = j
+                continue
+
+            # Merge stage-1 groups by (m, n, k, lda, ldb, ldc, alpha, beta, ta, tb)
+            s1_map = {}
+            s2_keys_l, s2_sz_l, s2_A_l, s2_B_l, s2_C_l = [], [], [], [], []
+            for idx_step, t_off in batch_idx:
+                _, sg1, sa2 = self.calls[idx_step]
+                for g in sg1:
+                    gk = (g['m'], g['n'], g['k'], g['lda'], g['ldb'], g['ldc'], float(g['alpha']), float(g['beta']), g['ta'], g['tb'])
+                    ent = s1_map.setdefault(gk, ([], [], []))
+                    ent[0].append(np.asarray(g['A'], np.int64))
+                    ent[1].append(np.asarray(g['B'], np.int64))
+                    ent[2].append(np.asarray(g['C'], np.int64) + t_off)
+                for s2 in sa2:
+                    if len(s2['A']):
+                        s2_keys_l.append(s2['keys'])
+                        s2_sz_l.append(s2['sizes'])
+                        s2_A_l.append(np.asarray(s2['A'], np.int64))
+                        s2_B_l.append(np.asarray(s2['B'], np.int64) + t_off)
+                        s2_C_l.append(np.asarray(s2['C'], np.int64))
+
+            merged_s1 = []
+            for gk, (As, Bs, Cs) in s1_map.items():
+                merged_s1.append(dict(
+                    m=gk[0], n=gk[1], k=gk[2], lda=gk[3], ldb=gk[4], ldc=gk[5],
+                    alpha=gk[6], beta=gk[7], ta=gk[8], tb=gk[9],
+                    A=np.concatenate(As), B=np.concatenate(Bs), C=np.concatenate(Cs),
+                ))
+
+            # Expand per-GEMM keys, re-colour by C pointer so no two GEMMs in one colour share a C block
+            K_all = np.vstack(s2_keys_l)
+            sz_all = np.concatenate(s2_sz_l)
+            K_exp = np.repeat(K_all, sz_all, axis=0)
+            A_all = np.concatenate(s2_A_l)
+            B_all = np.concatenate(s2_B_l)
+            C_all = np.concatenate(s2_C_l)
+
+            so = np.argsort(C_all, kind='stable')
+            Cs = C_all[so]
+            first = np.r_[True, Cs[1:] != Cs[:-1]]
+            col_s = np.arange(len(Cs)) - np.maximum.accumulate(np.where(first, np.arange(len(Cs)), 0))
+            col = np.empty(len(C_all), np.int64)
+            col[so] = col_s
+            ncol = int(col.max()) + 1
+            merged_s2 = []
+            for m_idx in _split_by(col, ncol):
+                km = K_exp[m_idx]
+                u2, inv2 = UNIQUE_ROWS(km)
+                oo2 = np.argsort(inv2, kind='stable')
+                merged_s2.append(dict(
+                    packed=True, keys=u2, sizes=np.bincount(inv2, minlength=len(u2)),
+                    A=A_all[m_idx][oo2], B=B_all[m_idx][oo2], C=C_all[m_idx][oo2],
+                ))
+            batched.append((pair, merged_s1, merged_s2))
+            i = j
+        return batched
+
+    def _finalize_kmerge(self, Tmax, t0, Tp, xl_off, yl_off, use_s1_mma, allow_first_beta0):
+        """Pack consecutive steps of the same pair into Tmax (using bipartite connected components for Level-B
+        Window-1 K-merge when enabled) and build SM90 Stage-2 / optional Stage-1 plans without extra T memory."""
+        import su2ed_kernels as SK
+        es = self.es
+        has_generic = any(s2.get('generic') for _, _, s2all in self.calls for s2 in s2all)
+        first_beta0 = (allow_first_beta0 and not has_generic and self.owned is None and xl_off == 0 and yl_off == 0
+                       and os.environ.get('SU2ED_FIRST_BETA0', '1') != '0')
+        use_cc = os.environ.get('SU2ED_CC_KMERGE', '1') != '0'
+        Tcap = max(int(self.T.size), int(Tmax))
+        seen_C_by_pair = {}
+        self.exe = []
+        nmm = [0, 0]
+
+        def emit_s1_c1(s1_map):
+            if use_s1_mma and all(gk[6] == 1.0 and gk[7] == 0.0 and gk[8] == 0 and gk[9] == 0 and gk[3] == gk[0] and gk[5] == gk[0] for gk in s1_map):
+                s1_m, s1_n, s1_k, s1_lda, s1_ldb, s1_ldc, s1_A, s1_B, s1_C = [], [], [], [], [], [], [], [], []
+                c1_m, c1_n, c1_k, c1_sz = [], [], [], []
+                for gk, (As, Bs, Cs) in s1_map.items():
+                    Aa = np.concatenate(As); cnt = len(Aa)
+                    c1_m.append(int(gk[0])); c1_n.append(int(gk[1])); c1_k.append(int(gk[2])); c1_sz.append(int(cnt))
+                    s1_m.append(np.full(cnt, gk[0], np.int32)); s1_n.append(np.full(cnt, gk[1], np.int32))
+                    s1_k.append(np.full(cnt, gk[2], np.int32)); s1_lda.append(np.full(cnt, gk[3], np.int32))
+                    s1_ldb.append(np.full(cnt, gk[4], np.int32)); s1_ldc.append(np.full(cnt, gk[5], np.int32))
+                    s1_A.append(Aa); s1_B.append(np.concatenate(Bs)); s1_C.append(np.concatenate(Cs))
+                cnt1 = int(sum(len(a) for a in s1_A))
+                nmm[0] += cnt1
+                s1m = SK.build_stage1_mma_plan(
+                    np.concatenate(s1_m), np.concatenate(s1_n), np.concatenate(s1_k),
+                    np.concatenate(s1_lda), np.concatenate(s1_ldb), np.concatenate(s1_ldc),
+                    np.concatenate(s1_A), np.concatenate(s1_B), np.concatenate(s1_C),
+                )
+                return dict(G=len(c1_sz), m=c1_m, n=c1_n, k=c1_k, size=c1_sz, count=cnt1, _s1mma=s1m)
+            g1 = []
+            for gk, (As, Bs, Cs) in s1_map.items():
+                Aa = np.concatenate(As); nmm[0] += len(Aa)
+                g1.append(dict(m=gk[0], n=gk[1], k=gk[2], lda=gk[3], ldb=gk[4], ldc=gk[5],
+                               alpha=gk[6], beta=gk[7], ta=gk[8], tb=gk[9],
+                               A=Aa, B=np.concatenate(Bs), C=np.concatenate(Cs)))
+            return self._prepare(g1)
+
+        def emit_s2_c2(pair, K_all, sz_all, A_all, B_all, C_all):
+            if len(A_all) == 0:
+                return []
+            K_exp = np.repeat(K_all, sz_all, axis=0)
+            cnt2 = int(len(A_all))
+            nmm[1] += cnt2
+            seen_C = seen_C_by_pair.setdefault(pair, set()) if first_beta0 else None
+            km = SK.build_kmerge_plan(
+                K_exp[:, 0].astype(np.int32), K_exp[:, 1].astype(np.int32),
+                K_exp[:, 2].astype(np.int32), K_exp[:, 3].astype(np.int32),
+                K_exp[:, 4], A_all, B_all, C_all,
+                seen_C=seen_C, first_beta0=first_beta0,
+            )
+            return [dict(G=len(sz_all), m=K_all[:, 0].astype(np.int64).tolist(),
+                         n=K_all[:, 1].astype(np.int64).tolist(), k=K_all[:, 2].astype(np.int64).tolist(),
+                         size=sz_all.astype(np.int64).tolist(), count=cnt2, _kmerge=km)]
+
+        def emit_step_order(pair, start_idx, end_idx):
+            def step_tneed(sg1):
+                return max((int(np.asarray(g['C'], np.int64).max()) + int(g['m']) * int(g['n'])) for g in sg1)
+            idx = start_idx
+            while idx < end_idx:
+                t_cur = step_tneed(self.calls[idx][1])
+                batch_idx = [(idx, 0)]
+                k = idx + 1
+                while k < end_idx:
+                    tn2 = step_tneed(self.calls[k][1])
+                    if t_cur + tn2 > Tcap:
+                        break
+                    batch_idx.append((k, t_cur))
+                    t_cur += tn2
+                    k += 1
+                s1_map = {}
+                s2_keys_l, s2_sz_l, s2_A_l, s2_B_l, s2_C_l = [], [], [], [], []
+                for idx_step, t_off in batch_idx:
+                    _, sg1, sa2 = self.calls[idx_step]
+                    for g in sg1:
+                        gk = (g['m'], g['n'], g['k'], g['lda'], g['ldb'], g['ldc'], float(g['alpha']), float(g['beta']), g['ta'], g['tb'])
+                        ent = s1_map.setdefault(gk, ([], [], []))
+                        ent[0].append(np.asarray(g['A'], np.int64) + (xl_off if g['ta'] == 0 else 0))
+                        ent[1].append(np.asarray(g['B'], np.int64) + (xl_off if g['ta'] == 1 else 0))
+                        ent[2].append((np.asarray(g['C'], np.int64) + t_off) * es + Tp)
+                    for s2 in sa2:
+                        if len(s2['A']):
+                            s2_keys_l.append(s2['keys']); s2_sz_l.append(s2['sizes'])
+                            s2_A_l.append(np.asarray(s2['A'], np.int64))
+                            s2_B_l.append((np.asarray(s2['B'], np.int64) + t_off) * es + Tp)
+                            s2_C_l.append(np.asarray(s2['C'], np.int64) + yl_off)
+                c1 = emit_s1_c1(s1_map)
+                c2 = emit_s2_c2(pair, np.vstack(s2_keys_l), np.concatenate(s2_sz_l),
+                                np.concatenate(s2_A_l), np.concatenate(s2_B_l), np.concatenate(s2_C_l)) if s2_A_l else []
+                self.exe.append((pair, c1, c2))
+                idx = k
+
+        def emit_cc_run(pair, start_idx, end_idx):
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            # Collect all Stage-1 GEMMs and Stage-2 edges across steps [start_idx, end_idx)
+            step_base = np.zeros(end_idx - start_idx + 1, dtype=np.int64)
+            s1_gkeys, s1_keys_l, s1_sz_l, s1_A_l, s1_B_l, s1_gkid_l = [], [], [], [], [], []
+            gk_to_id = {}
+            for si, idx_step in enumerate(range(start_idx, end_idx)):
+                _, sg1, _ = self.calls[idx_step]
+                max_t = 0
+                for g in sg1:
+                    gk = (g['m'], g['n'], g['k'], g['lda'], g['ldb'], g['ldc'], float(g['alpha']), float(g['beta']), g['ta'], g['tb'])
+                    gkid = gk_to_id.get(gk)
+                    if gkid is None:
+                        gkid = len(s1_gkeys); gk_to_id[gk] = gkid; s1_gkeys.append(gk)
+                    C_off = np.asarray(g['C'], np.int64)
+                    sz_g = int(g['m']) * int(g['n'])
+                    max_t = max(max_t, int(C_off.max()) + sz_g)
+                    cnt = len(C_off)
+                    s1_keys_l.append(step_base[si] + C_off)
+                    s1_sz_l.append(np.full(cnt, sz_g, np.int64))
+                    s1_gkid_l.append(np.full(cnt, gkid, np.int32))
+                    s1_A_l.append(np.asarray(g['A'], np.int64) + (xl_off if g['ta'] == 0 else 0))
+                    s1_B_l.append(np.asarray(g['B'], np.int64) + (xl_off if g['ta'] == 1 else 0))
+                step_base[si + 1] = step_base[si] + max_t
+
+            u_key_all = np.concatenate(s1_keys_l)
+            u_ord = np.argsort(u_key_all)
+            u_keys = u_key_all[u_ord]
+            u_sz = np.concatenate(s1_sz_l)[u_ord]
+            u_gkid = np.concatenate(s1_gkid_l)[u_ord]
+            u_A = np.concatenate(s1_A_l)[u_ord]
+            u_B = np.concatenate(s1_B_l)[u_ord]
+            nu = len(u_keys)
+
+            e_key_l, e_K_l, e_A_l, e_C_l = [], [], [], []
+            for si, idx_step in enumerate(range(start_idx, end_idx)):
+                _, _, sa2 = self.calls[idx_step]
+                base_s = step_base[si]
+                for s2 in sa2:
+                    if len(s2['A']):
+                        e_key_l.append(base_s + np.asarray(s2['B'], np.int64))
+                        e_K_l.append(np.repeat(s2['keys'], s2['sizes'], axis=0))
+                        e_A_l.append(np.asarray(s2['A'], np.int64))
+                        e_C_l.append(np.asarray(s2['C'], np.int64) + yl_off)
+            if not e_key_l:
+                return
+            e_key = np.concatenate(e_key_l)
+            eu = np.searchsorted(u_keys, e_key)
+            assert np.all(u_keys[eu] == e_key)
+            e_K = np.vstack(e_K_l)
+            e_A = np.concatenate(e_A_l)
+            e_C = np.concatenate(e_C_l)
+
+            used = np.zeros(nu, dtype=bool); used[eu] = True
+            u_sz_used = np.where(used, u_sz, 0)
+            _, ec = np.unique(e_C, return_inverse=True)
+            nc_v = int(ec.max()) + 1
+            adj = coo_matrix((np.ones(len(eu), dtype=np.int8), (eu, nu + ec)), shape=(nu + nc_v, nu + nc_v))
+            ncomp, labels = connected_components(adj, directed=False)
+            comp_T = np.bincount(labels[:nu], weights=u_sz_used, minlength=ncomp).astype(np.int64)
+            if int(comp_T.max()) > Tcap:
+                emit_step_order(pair, start_idx, end_idx)
+                return
+
+            comp_slice = np.full(ncomp, -1, dtype=np.int32)
+            cur_T, sl_id = 0, 0
+            for cid in np.flatnonzero(comp_T > 0).tolist():
+                ct = int(comp_T[cid])
+                if cur_T + ct > Tcap and cur_T > 0:
+                    sl_id += 1; cur_T = ct
+                else:
+                    cur_T += ct
+                comp_slice[cid] = sl_id
+            n_slices = sl_id + 1
+
+            u_sl = np.where(used, comp_slice[labels[:nu]], -1)
+            e_sl = comp_slice[labels[eu]]
+            u_keep = np.flatnonzero(u_sl >= 0)
+            u_sl_k = u_sl[u_keep]
+            uo = np.argsort(u_sl_k, kind='stable')
+            u_sorted = u_keep[uo]
+            u_bounds = np.searchsorted(u_sl_k[uo], np.arange(n_slices + 1))
+
+            eo = np.argsort(e_sl, kind='stable')
+            e_sl_s = e_sl[eo]
+            e_bounds = np.searchsorted(e_sl_s, np.arange(n_slices + 1))
+
+            u_new_off = np.empty(nu, dtype=np.int64)
+            for s_i in range(n_slices):
+                u_idx = u_sorted[u_bounds[s_i]:u_bounds[s_i + 1]]
+                sz_sl = u_sz[u_idx]
+                new_off = np.concatenate([[0], np.cumsum(sz_sl[:-1])]) if len(sz_sl) else np.zeros(0, np.int64)
+                u_new_off[u_idx] = new_off
+
+                s1_map = {}
+                gk_sl = u_gkid[u_idx]
+                gko = np.argsort(gk_sl, kind='stable')
+                gk_s = gk_sl[gko]
+                u_g = u_idx[gko]
+                C_g = new_off[gko] * es + Tp
+                st_g = np.flatnonzero(np.r_[True, gk_s[1:] != gk_s[:-1]])
+                en_g = np.r_[st_g[1:], len(gk_s)]
+                for g_i, a0, a1 in zip(gk_s[st_g].tolist(), st_g.tolist(), en_g.tolist()):
+                    sel_u = u_g[a0:a1]
+                    s1_map[s1_gkeys[g_i]] = ([u_A[sel_u]], [u_B[sel_u]], [C_g[a0:a1]])
+                c1 = emit_s1_c1(s1_map)
+
+                e_idx = eo[e_bounds[s_i]:e_bounds[s_i + 1]]
+                c2 = []
+                if len(e_idx):
+                    K_sl = e_K[e_idx]
+                    u_k, inv_k = UNIQUE_ROWS(K_sl)
+                    oo_k = np.argsort(inv_k, kind='stable')
+                    e_ord = e_idx[oo_k]
+                    c2 = emit_s2_c2(pair, u_k, np.bincount(inv_k, minlength=len(u_k)),
+                                    e_A[e_ord], u_new_off[eu[e_ord]] * es + Tp, e_C[e_ord])
+                self.exe.append((pair, c1, c2))
+
+        i = 0
+        nc = len(self.calls)
+        while i < nc:
+            pair, s1g, s2all = self.calls[i]
+            if not s1g or any(s2.get('generic') or not s2.get('packed') for s2 in s2all):
+                # Fallback for non-packed / generic (orient=True) steps
+                g1 = []
+                for g in s1g:
+                    g = dict(g)
+                    g['C'] = np.asarray(g['C'], np.int64) * es + Tp
+                    g['A'] = np.asarray(g['A'], np.int64) + (xl_off if g['ta'] == 0 else 0)
+                    g['B'] = np.asarray(g['B'], np.int64) + (xl_off if g['ta'] == 1 else 0)
+                    g1.append(g); nmm[0] += len(g['A'])
+                c2 = []
+                for s2 in s2all:
+                    if s2.get('generic'):
+                        g2 = []
+                        for g in s2['groups']:
+                            g = dict(g); g['A'] = np.asarray(g['A'], np.int64) * es + Tp
+                            g['B'] = np.asarray(g['B'], np.int64); g['C'] = np.asarray(g['C'], np.int64) + yl_off
+                            g2.append(g); nmm[1] += len(g['A'])
+                        if g2:
+                            c2.append(self._prepare(g2))
+                    elif s2.get('packed') and len(s2['A']):
+                        c2.append(self._prepare_packed(s2, Tp, es, yl_off=yl_off) if yl_off else self._prepare_packed(s2, Tp, es)); nmm[1] += len(s2['A'])
+                    else:
+                        g2 = []
+                        for key, v in s2.items():
+                            mbo, n_, kk, ld, alpha = key
+                            g2.append(dict(m=mbo, n=n_, k=kk, lda=ld, ldb=kk, ldc=mbo, alpha=alpha, beta=1.0, ta=1, tb=0,
+                                           A=np.asarray(v[0], np.int64), B=np.asarray(v[1], np.int64) * es + Tp,
+                                           C=np.asarray(v[2], np.int64) + yl_off))
+                            nmm[1] += len(v[0])
+                        if g2:
+                            c2.append(self._prepare(g2))
+                if g1:
+                    self.exe.append((pair, self._prepare(g1), c2))
+                i += 1
+                continue
+
+            j = i + 1
+            while j < nc:
+                p2, s1_2, s2_2 = self.calls[j]
+                if p2 != pair or not s1_2 or any(s2.get('generic') or not s2.get('packed') for s2 in s2_2):
+                    break
+                j += 1
+
+            if use_cc and j - i > 1:
+                emit_cc_run(pair, i, j)
+            else:
+                emit_step_order(pair, i, j)
+            i = j
+
+        self.log(f'su2ed plan (kmerge): {len(self.exe)} batched steps, {nmm[0]:,} + {nmm[1]:,} GEMMs, T buffer {Tmax * es / 2**30:.2f} GiB, '
+                 f'{time.time() - t0:.1f} s')
+
     def _finalize(self, Tmax, t0, T=None, xl_off=0, yl_off=0):
         es = self.es
         self.T = self.xp.zeros(max(Tmax, 1), self.vdtype) if T is None else T
         assert self.T.size >= Tmax
         Tp = _ptr(self.T)
+        if self.xp is cp and not self.fp32 and os.environ.get('SU2ED_KMERGE_MMA', '1') != '0':
+            import su2ed_kernels as SK
+            if SK.sm90_available():
+                use_s1_mma = os.environ.get('SU2ED_S1_MMA', '1') != '0'
+                self._finalize_kmerge(Tmax, t0, Tp, xl_off, yl_off, use_s1_mma, T is None)
+                return
+        calls = self._step_batch_calls(Tmax) if (self.xp is cp and os.environ.get('SU2ED_STEP_BATCH', '0') != '0') else self.calls
+        has_generic = any(s2.get('generic') for _, _, s2all in calls for s2 in s2all)
+        first_beta0 = (T is None and not has_generic and self.xp is cp and self.owned is None and xl_off == 0 and yl_off == 0
+                       and os.environ.get('SU2ED_FIRST_BETA0', '0') != '0')
+        seen_C_by_pair = {}
         # finalize: T offsets -> addresses, device pointer arrays, ctypes group arrays
         self.exe = []
         nmm = [0, 0]
-        for pair, s1g, s2all in self.calls:
+        for pair, s1g, s2all in calls:
             g1 = []
             for g in s1g:
                 g = dict(g)
@@ -436,6 +812,7 @@ class SU2GPU:
                 g['B'] = np.asarray(g['B'], np.int64) + (xl_off if g['ta'] == 1 else 0)
                 g1.append(g); nmm[0] += len(g['A'])
             c2 = []
+            seen_C = seen_C_by_pair.setdefault(pair, set()) if first_beta0 else None
             for s2 in s2all:                    # one grouped call per colour
                 if s2.get('generic'):           # b-first stage 2': operand A is the T scratch
                     g2 = []
@@ -448,7 +825,34 @@ class SU2GPU:
                     continue
                 if s2.get('packed'):
                     if len(s2['A']):
-                        c2.append(self._prepare_packed(s2, Tp, es, yl_off=yl_off)); nmm[1] += len(s2['A'])
+                        if first_beta0:
+                            C_arr = np.asarray(s2['C'], np.int64) + yl_off
+                            is_first = np.array([int(cv) not in seen_C for cv in C_arr], dtype=bool)
+                            for cv in C_arr[is_first]:
+                                seen_C.add(int(cv))
+                            if is_first.all():
+                                K_ = s2['keys']; mbo, n_, kk, ld = (K_[:, i].astype(np.int64) for i in range(4))
+                                dt, ct = (gg.CUDA_R_32F, gg.CUBLAS_COMPUTE_32F) if self.fp32 else (gg.CUDA_R_64F, gg.CUBLAS_COMPUTE_64F)
+                                c2.append(gg.prepare_arrays(1, 0, mbo, n_, kk, ld, kk, mbo, K_[:, 4], 0.0, s2['sizes'],
+                                                            np.asarray(s2['A'], np.int64), np.asarray(s2['B'], np.int64) * es + Tp, C_arr, dt, ct))
+                            elif not is_first.any():
+                                c2.append(self._prepare_packed(s2, Tp, es, yl_off=yl_off))
+                            else:
+                                K_exp = np.repeat(s2['keys'], s2['sizes'], axis=0)
+                                A_arr = np.asarray(s2['A'], np.int64)
+                                B_arr = np.asarray(s2['B'], np.int64) * es + Tp
+                                dt, ct = (gg.CUDA_R_32F, gg.CUBLAS_COMPUTE_32F) if self.fp32 else (gg.CUDA_R_64F, gg.CUBLAS_COMPUTE_64F)
+                                for mask, bval in ((is_first, 0.0), (~is_first, 1.0)):
+                                    km = K_exp[mask]
+                                    u2, inv2 = UNIQUE_ROWS(km)
+                                    oo2 = np.argsort(inv2, kind='stable')
+                                    mbo, n_, kk, ld = (u2[:, i].astype(np.int64) for i in range(4))
+                                    c2.append(gg.prepare_arrays(1, 0, mbo, n_, kk, ld, kk, mbo, u2[:, 4], bval,
+                                                                np.bincount(inv2, minlength=len(u2)),
+                                                                A_arr[mask][oo2], B_arr[mask][oo2], C_arr[mask][oo2], dt, ct))
+                            nmm[1] += len(s2['A'])
+                        else:
+                            c2.append(self._prepare_packed(s2, Tp, es, yl_off=yl_off) if yl_off else self._prepare_packed(s2, Tp, es)); nmm[1] += len(s2['A'])
                     continue
                 g2 = []
                 for key, v in s2.items():

@@ -31,7 +31,7 @@ def _build_opt_plan_host(ta_np, tb_np, m_np, n_np, k_np, lda_np, ldb_np, ldc_np,
         return None
     import su2ed_kernels as SK
     fp32 = (dtype == CUDA_R_32F)
-    small_mk = int(os.environ.get('SU2ED_SMALL_MK', '16'))
+    small_mk = min(int(os.environ.get('SU2ED_SMALL_MK', '16')), 32)
     small_vol = int(os.environ.get('SU2ED_SMALL_VOL', '32768'))
 
     G = len(sizes_np)
@@ -144,6 +144,16 @@ def _run_grouped(c, h):
 
 
 def run(c):
+    km = c.get('_kmerge')
+    if km is not None:
+        import su2ed_kernels as SK
+        SK.run_kmerge(km)
+        return
+    s1m = c.get('_s1mma')
+    if s1m is not None:
+        import su2ed_kernels as SK
+        SK.run_stage1_mma(s1m)
+        return
     opt = c.get('_opt')
     h = cp.cuda.device.get_cublas_handle()
     if opt is None:
