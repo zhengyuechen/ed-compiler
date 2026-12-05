@@ -94,7 +94,7 @@ def _tcap_elements(es):
     if v is not None:
         mb = float(v)
     elif _low_mem_mode():
-        mb = 64.0
+        mb = 256.0
     else:
         mb = 0.0
     return int(mb * (1 << 20) // es) if mb > 0 else 0

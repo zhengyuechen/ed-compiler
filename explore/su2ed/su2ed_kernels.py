@@ -136,6 +136,7 @@ extern "C" __global__ void batched_small_gemm_f32(
 
 _SMALL_MOD = {}
 _STAGE_BUF = {}
+_STAGE_INFLIGHT = {}
 
 
 def _is_host_staged():
@@ -146,7 +147,7 @@ def _is_host_staged():
 
 
 def _pack_host_arrays(arrs):
-    """Pack a list of numpy arrays into one 256-byte-aligned uint8 host blob + (offset, dtype, shape) specs."""
+    """Pack a list of numpy arrays into one 256-byte-aligned uint8 pinned host blob + specs + pinned handle."""
     specs = []
     off = 0
     contig = []
@@ -156,23 +157,45 @@ def _pack_host_arrays(arrs):
         specs.append((off, a.dtype, a.shape, a.nbytes))
         off += a.nbytes
         contig.append(a)
-    blob = np.empty(max(off, 1), dtype=np.uint8)
+    nbytes = max(off, 1)
+    pmem = None
+    if cp is not None:
+        try:
+            pmem = cp.cuda.alloc_pinned_memory(nbytes)
+            blob = np.frombuffer(memoryview(pmem), dtype=np.uint8, count=nbytes)
+        except Exception:
+            pmem = None
+            blob = np.empty(nbytes, dtype=np.uint8)
+    else:
+        blob = np.empty(nbytes, dtype=np.uint8)
     for a, (o, _, _, nb) in zip(contig, specs):
         if nb > 0:
             blob[o:o + nb] = np.frombuffer(a.data, dtype=np.uint8, count=nb)
-    return blob, specs
+    return blob, specs, pmem
 
 
-def _stage_to_device(blob, specs):
+def _stage_to_device(blob, specs, pmem=None):
     """Copy a packed host blob into a per-(device, thread, stream) GPU staging buffer and return CuPy views."""
     dev = cp.cuda.runtime.getDevice()
-    key = (dev, threading.get_ident(), int(cp.cuda.get_current_stream().ptr))
+    stream = cp.cuda.get_current_stream()
+    key = (dev, threading.get_ident(), int(stream.ptr))
     nb = int(blob.nbytes)
     buf = _STAGE_BUF.get(key)
     if buf is None or buf.nbytes < nb:
         buf = cp.empty(max(nb, 256), dtype=cp.uint8)
         _STAGE_BUF[key] = buf
-    buf[:nb].set(blob)
+    if pmem is not None and nb > 0:
+        cp.cuda.runtime.memcpyAsync(
+            int(buf.data.ptr), int(pmem.ptr), nb,
+            cp.cuda.runtime.memcpyHostToDevice, int(stream.ptr),
+        )
+        ev = cp.cuda.Event()
+        ev.record(stream)
+        q = _STAGE_INFLIGHT.setdefault(key, [])
+        q[:] = [(e, p) for (e, p) in q if not e.done]
+        q.append((ev, pmem))
+    else:
+        buf[:nb].set(blob)
     return [cp.ndarray(shape, dtype=dt, memptr=buf.data + off) for off, dt, shape, _ in specs]
 
 
@@ -205,8 +228,8 @@ def build_small_gemm_plan(PA_np, PB_np, PC_np, m_np, n_np, k_np, lda_np, ldb_np,
     ]
     nt = int(len(task_gemm))
     if _is_host_staged():
-        blob, specs = _pack_host_arrays(arrs)
-        return dict(ntasks=nt, fp32=bool(fp32), host_staged=True, blob=blob, specs=specs)
+        blob, specs, pmem = _pack_host_arrays(arrs)
+        return dict(ntasks=nt, fp32=bool(fp32), host_staged=True, blob=blob, specs=specs, pmem=pmem)
     names = ('task_gemm', 'task_n0', 'PA', 'PB', 'PC', 'gm', 'gn', 'gk', 'glda', 'gldb', 'gldc', 'gta', 'gal', 'gbe')
     d = dict(ntasks=nt, fp32=bool(fp32), host_staged=False)
     for nm, a in zip(names, arrs):
@@ -220,7 +243,7 @@ def run_small_gemms(plan):
     k64, k32 = _get_small_kernels()
     fn = k32 if plan['fp32'] else k64
     if plan.get('host_staged'):
-        args = _stage_to_device(plan['blob'], plan['specs'])
+        args = _stage_to_device(plan['blob'], plan['specs'], plan.get('pmem'))
     else:
         args = [plan[nm] for nm in ('task_gemm', 'task_n0', 'PA', 'PB', 'PC', 'gm', 'gn', 'gk', 'glda', 'gldb', 'gldc', 'gta', 'gal', 'gbe')]
     fn((plan['ntasks'],), (128,), (np.int32(plan['ntasks']), *args))
@@ -1467,8 +1490,8 @@ def build_kmerge_plan(mbo_arr, n_arr, kk_arr, ld_arr, al_arr, A_arr, B_arr, C_ar
             mma_slices[cfg] = (nt, base_n, base_n + 3)
             arrs.extend([tt, tm0, tn0])
             base_n += 3
-        blob, specs = _pack_host_arrays(arrs)
-        return dict(host_staged=True, blob=blob, specs=specs, sm_slice=sm_slice, mma_slices=mma_slices)
+        blob, specs, pmem = _pack_host_arrays(arrs)
+        return dict(host_staged=True, blob=blob, specs=specs, pmem=pmem, sm_slice=sm_slice, mma_slices=mma_slices)
 
     tm_gpu = cp.asarray(tm)
     sk_gpu = cp.asarray(sk)
@@ -1489,7 +1512,7 @@ def run_kmerge(plan):
         return
     k_mma_map, k_small, _ = _get_sm90_kernels()
     if plan.get('host_staged'):
-        views = _stage_to_device(plan['blob'], plan['specs'])
+        views = _stage_to_device(plan['blob'], plan['specs'], plan.get('pmem'))
         tm_g, tn_g, st_g, en_g, tbeta_g, tPC_g, sPA_g, sPB_g, sk_g, slda_g, sal_g = views[:11]
         if plan['sm_slice'] is not None:
             nt, i0, i1 = plan['sm_slice']
@@ -1582,8 +1605,8 @@ def build_stage1_mma_plan(m_arr, n_arr, k_arr, lda_arr, ldb_arr, ldc_arr, A_arr,
                 bslices[cfg] = (nt, base_n, base_n + 3)
                 arrs.extend([tt, tm0, tn0])
                 base_n += 3
-            blob, specs = _pack_host_arrays(arrs)
-            mma_plan = dict(host_staged=True, blob=blob, specs=specs, bslices=bslices)
+            blob, specs, pmem = _pack_host_arrays(arrs)
+            mma_plan = dict(host_staged=True, blob=blob, specs=specs, pmem=pmem, bslices=bslices)
         else:
             ns_gpu = cp.asarray(ns)
             mma_plan = dict(
@@ -1605,7 +1628,7 @@ def run_stage1_mma(plan):
     if mp is not None:
         _, _, k_s1_map = _get_sm90_kernels()
         if mp.get('host_staged'):
-            views = _stage_to_device(mp['blob'], mp['specs'])
+            views = _stage_to_device(mp['blob'], mp['specs'], mp.get('pmem'))
             ms_g, ns_g, ks_g, tlda_g, tPA_g, tPB_g, tPC_g = views[:7]
             for (bm, bn), (nt, i0, i1) in mp['bslices'].items():
                 tt, tm0, tn0 = views[i0:i1]
