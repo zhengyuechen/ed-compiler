@@ -77,6 +77,11 @@ Start vectors (nearest-neighbour valence-bond and variational starts) against ra
 saving falls from about 2× at 15 sites to 1.26× at 30:
 [results/2026-12-02_start-vectors/README.md](results/2026-12-02_start-vectors/README.md).
 
+## su2ed GEMM kernels on H100
+
+Own SM90 FP64 kernels for both GEMM stages, merged K windows and per-shape tile selection: 42b singlet product on one H100 5.02 -> 2.69 s (6.8 -> 12.6 TF/s), 42b S=1 14.4 -> 8.3 s, 36d 1.8-2.2x; two nodes x two H100 42b 0.958 s (70 % of four single cards); 48-site per-card work and memory (the Gamma singlet fits four H100 in FP64; per-card work max/mean 1.48 at Gamma, 1.36 at M):
+[results/2026-12-05_su2ed-tflops/README.md](results/2026-12-05_su2ed-tflops/README.md).
+
 ## Multi-GPU
 
 Measured comparison of five multi-GPU schemes (sector parallel, input replication, two full-block transposes, su2ed multi-GPU, DMRG real-space parallel); two full-block transposes on 4 H100s give 3.65–3.84× per multiply: [results/2026-11-30_multi-gpu/README.md](results/2026-11-30_multi-gpu/README.md).
