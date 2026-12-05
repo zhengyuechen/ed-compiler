@@ -85,6 +85,39 @@ def _split_by(inv, n):
     return np.split(o, np.cumsum(np.bincount(inv, minlength=n))[:-1])
 
 
+def _low_mem_mode():
+    return os.environ.get('SU2ED_MEM_MODE', 'fast').lower() == 'low' or os.environ.get('SU2ED_LOW_MEM', '0') != '0'
+
+
+def _tcap_elements(es):
+    v = os.environ.get('SU2ED_TCAP_MB')
+    if v is not None:
+        mb = float(v)
+    elif _low_mem_mode():
+        mb = 64.0
+    else:
+        mb = 0.0
+    return int(mb * (1 << 20) // es) if mb > 0 else 0
+
+
+def _greedy_t_slices(sz, cap):
+    """Partition block sizes sz into contiguous sub-batches each <= cap (unless a single block exceeds cap)."""
+    n = len(sz)
+    sub_id = np.empty(n, dtype=np.int64)
+    toff = np.empty(n, dtype=np.int64)
+    sid, cur, mx = 0, 0, 0
+    for i, s in enumerate(sz.tolist()):
+        if cur > 0 and cur + s > cap:
+            mx = max(mx, cur)
+            sid += 1
+            cur = 0
+        sub_id[i] = sid
+        toff[i] = cur
+        cur += s
+    mx = max(mx, cur)
+    return sub_id, toff, mx, sid + 1
+
+
 class SU2GPU:
     xp = cp                             # array module of the vectors and plan buffers (NumPy in the CPU back end)
 
@@ -1012,7 +1045,7 @@ class SU2GPU:
         # orientation: for every (pair, input block, q) the cheaper order of the two factors (counted as the plan
         # executes them, one stage-2 GEMM per output t12); bfirst[pair, q] marks the blocks done part b first
         bfirst = {}
-        if getattr(self, 'orient', False):
+        if getattr(self, 'orient', False) and _tcap_elements(es) == 0:
             self.orient_stats = [0, 0, 0.0, 0.0]
             for pair in pairs:
                 a, b = pair; c = 3 - a - b
@@ -1062,16 +1095,30 @@ class SU2GPU:
                     bl, iai, ia, kap, ka, Ap, mo = bl[keep], iai[keep], ia[keep], kap[keep], ka[keep], Ap[keep], mo[keep]
                     ic, kc = T[bl, c], Kk[bl, c]; ibi, kbp = T[bl, b], Kk[bl, b]
                     mi = mtab[iai, kap]; mc = mtab[ic, kc]; mb = mtab[ibi, kbp]
-                    sz = mo * mc * mb; Toff = np.concatenate([[0], np.cumsum(sz)[:-1]]); Tmax = max(Tmax, int(sz.sum()))
+                    sz = mo * mc * mb
+                    tcap_el = _tcap_elements(es)
+                    if tcap_el > 0 and int(sz.sum()) > tcap_el:
+                        sub_id, Toff, sub_tmax, n_sub = _greedy_t_slices(sz, tcap_el)
+                        Tmax = max(Tmax, sub_tmax)
+                    else:
+                        sub_id = np.zeros(len(sz), dtype=np.int64)
+                        Toff = np.concatenate([[0], np.cumsum(sz)[:-1]])
+                        Tmax = max(Tmax, int(sz.sum()))
+                        n_sub = 1
                     # stage 1: T^T (mc mb x mo) = X^T (mc mb x mi) @ Asub^T (mi x mo); groups by (m, n, k, ldb)
-                    k1 = np.stack([mc * mb, mo, mi, mS[iai]], 1)
-                    u1, inv1 = UNIQUE_ROWS(k1)
                     A1 = xl + (self.boff if getattr(self, 'boff_in', None) is None else self.boff_in)[bl] * es   # inputs may live elsewhere
                     B1 = Ap + (kst[ia, ka] * mS[iai] + kst[iai, kap]) * es
-                    s1g = []
-                    for gi, (kk, ix) in enumerate(zip(u1, _split_by(inv1, len(u1)))):
-                        s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[0]), ldb=int(kk[3]), ldc=int(kk[0]), alpha=1.0, beta=0.0,
-                                        ta=0, tb=0, A=A1[ix], B=B1[ix], C=Toff[ix]))
+                    s1_subs = []
+                    for s_i in range(n_sub):
+                        sel_s = np.flatnonzero(sub_id == s_i) if n_sub > 1 else np.arange(len(sz), dtype=np.int64)
+                        k1 = np.stack([mc[sel_s] * mb[sel_s], mo[sel_s], mi[sel_s], mS[iai[sel_s]]], 1)
+                        u1, inv1 = UNIQUE_ROWS(k1)
+                        s1g = []
+                        for kk, ix in zip(u1, _split_by(inv1, len(u1))):
+                            ixs = sel_s[ix]
+                            s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[0]), ldb=int(kk[3]), ldc=int(kk[0]), alpha=1.0, beta=0.0,
+                                            ta=0, tb=0, A=A1[ixs], B=B1[ixs], C=Toff[ixs]))
+                        s1_subs.append(s1g)
                     # stage 2: every dSb and every intermediate spin of the output
                     parts = []
                     for dSb in (-1, 0, 1):
@@ -1089,36 +1136,44 @@ class SU2GPU:
                         assert np.abs(ph.imag).max() < 1e-10 * max(1.0, np.abs(ph).max())
                         ct = ph.real
                         for ix, bo_, w in targets(pair, bl, To, Ko, v0):
-                            parts.append(dict(dsb=dSb, ix=ix, bo=bo_, alpha=ct[ix] * w, mbo=mbo[ix], n=mo[ix] * mc[ix], kk=mb[ix],
+                            parts.append(dict(dsb=dSb, ix=ix, sub=sub_id[ix], bo=bo_, alpha=ct[ix] * w, mbo=mbo[ix], n=mo[ix] * mc[ix], kk=mb[ix],
                                               ld=mS[ibi[ix]], A=Bp[ix] + (kst[ibc[ix], kb[ix]] * mS[ibi[ix]] + kst[ibi[ix], kbp[ix]]) * es,
                                               B=Toff[ix], C=yl + self.boff[bo_] * es, row=ix))
                     if not parts:
-                        self.calls.append((pair, s1g, [])); continue
+                        for s1g in s1_subs:
+                            self.calls.append((pair, s1g, []))
+                        continue
                     # colours: the k-th appearance of an output block, counted in the order of _plan (dSb, then row, then t12)
-                    cat = {key: np.concatenate([p[key] for p in parts]) for key in ('bo', 'alpha', 'mbo', 'n', 'kk', 'ld', 'A', 'B', 'C', 'row')}
+                    cat = {key: np.concatenate([p[key] for p in parts]) for key in ('sub', 'bo', 'alpha', 'mbo', 'n', 'kk', 'ld', 'A', 'B', 'C', 'row')}
                     seq = np.concatenate([np.full(len(p['ix']), i) for i, p in enumerate(parts)])
                     dsb = np.concatenate([np.full(len(p['ix']), p['dsb']) for p in parts])
-                    o = np.lexsort((seq, cat['row'], dsb))
-                    bo_o = cat['bo'][o]
-                    so = np.argsort(bo_o, kind='stable'); first = np.r_[True, bo_o[so][1:] != bo_o[so][:-1]]
-                    grp_start = np.maximum.accumulate(np.where(first, np.arange(len(so)), 0))
-                    col_s = np.arange(len(so)) - grp_start
-                    col = np.empty(len(o), np.int64); col[o[so]] = col_s
-                    s2all = []
-                    ncol = int(col.max()) + 1
-                    for m in _split_by(col, ncol):                # entries of each colour, in entry order
-                        k2 = np.stack([cat['mbo'][m], cat['n'][m], cat['kk'][m], cat['ld'][m], cat['alpha'][m]], 1)
-                        u2, inv2 = UNIQUE_ROWS(k2)
-                        Am, Bm, Cm = cat['A'][m], cat['B'][m], cat['C'][m]
-                        if PACKED:                                # one record per colour: group keys, sizes, pointers by group
-                            oo = np.argsort(inv2, kind='stable')
-                            s2all.append(dict(packed=True, keys=u2, sizes=np.bincount(inv2, minlength=len(u2)), A=Am[oo], B=Bm[oo], C=Cm[oo]))
+                    o = np.lexsort((seq, cat['row'], dsb, cat['sub']))
+                    sub_o = cat['sub'][o]
+                    for s_i in range(n_sub):
+                        om = o[sub_o == s_i] if n_sub > 1 else o
+                        if not len(om):
+                            self.calls.append((pair, s1_subs[s_i], []))
                             continue
-                        d = {}
-                        for kk, ix in zip(u2, _split_by(inv2, len(u2))):
-                            d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
-                        s2all.append(d)
-                    self.calls.append((pair, s1g, s2all))
+                        bo_o = cat['bo'][om]
+                        so = np.argsort(bo_o, kind='stable'); first = np.r_[True, bo_o[so][1:] != bo_o[so][:-1]]
+                        grp_start = np.maximum.accumulate(np.where(first, np.arange(len(so)), 0))
+                        col = np.empty(len(om), np.int64); col[so] = np.arange(len(so)) - grp_start
+                        s2all = []
+                        ncol = int(col.max()) + 1
+                        for m in _split_by(col, ncol):                # entries of each colour, in entry order
+                            msel = om[m]
+                            k2 = np.stack([cat['mbo'][msel], cat['n'][msel], cat['kk'][msel], cat['ld'][msel], cat['alpha'][msel]], 1)
+                            u2, inv2 = UNIQUE_ROWS(k2)
+                            Am, Bm, Cm = cat['A'][msel], cat['B'][msel], cat['C'][msel]
+                            if PACKED:                                # one record per colour: group keys, sizes, pointers by group
+                                oo = np.argsort(inv2, kind='stable')
+                                s2all.append(dict(packed=True, keys=u2, sizes=np.bincount(inv2, minlength=len(u2)), A=Am[oo], B=Bm[oo], C=Cm[oo]))
+                                continue
+                            d = {}
+                            for kk, ix in zip(u2, _split_by(inv2, len(u2))):
+                                d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
+                            s2all.append(d)
+                        self.calls.append((pair, s1_subs[s_i], s2all))
                 if (pair, q) in bfirst and bfirst[pair, q].any():
                     Tmax = max(Tmax, self._bfirst_steps(pair, q, sel_all[bfirst[pair, q][sel_all]], outs, T, Kk, mtab, kst, mS, Aptr, NT, xl, yl, es))
         if not finalize:
@@ -1221,22 +1276,49 @@ class SU2GPU:
                 ic, kc = T[bl, c], Kk[bl, c]; ibi, kbp = T[bl, b], Kk[bl, b]
                 mi = mtab[iai, kap]; mc = mtab[ic, kc]; mb = mtab[ibi, kbp]
                 sz = mo * mc * mb
-                cs = np.cumsum(sz)
-                base = np.r_[0, cs[bend[:-1] - 1]] if len(bend) > 1 else np.zeros(1, np.int64)
-                Toff = np.r_[0, cs[:-1]] - np.repeat(base, bend - bstart)
-                Tmax = max(Tmax, int((cs[bend - 1] - base).max()))
+                tcap_el = _tcap_elements(es)
+                sub_id = np.zeros(len(sz), dtype=np.int64)
+                if tcap_el > 0:
+                    Toff = np.empty(len(sz), dtype=np.int64)
+                    n_sub_by_bid = {}
+                    for bi_, s0, s1 in zip(ubid, bstart, bend):
+                        bi_i = int(bi_)
+                        if int(sz[s0:s1].sum()) > tcap_el:
+                            sid_l, toff_l, sub_tmax, n_sub = _greedy_t_slices(sz[s0:s1], tcap_el)
+                            sub_id[s0:s1] = sid_l
+                            Toff[s0:s1] = toff_l
+                            Tmax = max(Tmax, sub_tmax)
+                            n_sub_by_bid[bi_i] = n_sub
+                        else:
+                            sz_l = sz[s0:s1]
+                            Toff[s0:s1] = np.concatenate([[0], np.cumsum(sz_l)[:-1]])
+                            Tmax = max(Tmax, int(sz_l.sum()))
+                            n_sub_by_bid[bi_i] = 1
+                else:
+                    cs = np.cumsum(sz)
+                    base = np.r_[0, cs[bend[:-1] - 1]] if len(bend) > 1 else np.zeros(1, np.int64)
+                    Toff = np.r_[0, cs[:-1]] - np.repeat(base, bend - bstart)
+                    Tmax = max(Tmax, int((cs[bend - 1] - base).max()))
+                    n_sub_by_bid = {int(bi_): 1 for bi_ in ubid}
                 A1_all = xl + boff_in[bl] * es
                 B1_all = Ap + (kst[iac, ka] * mS[iai] + kst[iai, kap]) * es
                 s1_map = {}
                 for bi_, s0, s1 in zip(ubid, bstart, bend):
-                    k1 = np.stack([mc[s0:s1] * mb[s0:s1], mo[s0:s1], mi[s0:s1], mS[iai[s0:s1]]], 1)
-                    u1, inv1 = UNIQUE_ROWS(k1)
-                    s1g = []
-                    for kk, ix in zip(u1, _split_by(inv1, len(u1))):
-                        ix = ix + s0
-                        s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[0]), ldb=int(kk[3]), ldc=int(kk[0]),
-                                        alpha=1.0, beta=0.0, ta=0, tb=0, A=A1_all[ix], B=B1_all[ix], C=Toff[ix]))
-                    s1_map[int(bi_)] = s1g
+                    bi_i = int(bi_)
+                    n_sub = n_sub_by_bid[bi_i]
+                    for s_i in range(n_sub):
+                        if n_sub > 1:
+                            sel_s = s0 + np.flatnonzero(sub_id[s0:s1] == s_i)
+                        else:
+                            sel_s = np.arange(s0, s1, dtype=np.int64)
+                        k1 = np.stack([mc[sel_s] * mb[sel_s], mo[sel_s], mi[sel_s], mS[iai[sel_s]]], 1)
+                        u1, inv1 = UNIQUE_ROWS(k1)
+                        s1g = []
+                        for kk, ix in zip(u1, _split_by(inv1, len(u1))):
+                            ixs = sel_s[ix]
+                            s1g.append(dict(m=int(kk[0]), n=int(kk[1]), k=int(kk[2]), lda=int(kk[0]), ldb=int(kk[3]), ldc=int(kk[0]),
+                                            alpha=1.0, beta=0.0, ta=0, tb=0, A=A1_all[ixs], B=B1_all[ixs], C=Toff[ixs]))
+                        s1_map[bi_i, s_i] = s1g
                 parts = []
                 for dSb in (-1, 0, 1):
                     ib = ibi + dSb; okb = (ib >= 0) & (ib < NT); ibc = np.clip(ib, 0, NT - 1)
@@ -1251,23 +1333,26 @@ class SU2GPU:
                     assert np.abs(ph.imag).max() < 1e-10 * max(1.0, np.abs(ph).max())
                     ct = ph.real
                     for ix, bo_, w in targets(bl, To, Ko, v0):
-                        parts.append(dict(bid=bid[ix], dsb=dSb, ix=ix, bo=bo_, alpha=ct[ix] * w, mbo=mbo[ix],
+                        parts.append(dict(bid=bid[ix], sub=sub_id[ix], dsb=dSb, ix=ix, bo=bo_, alpha=ct[ix] * w, mbo=mbo[ix],
                                           n=mo[ix] * mc[ix], kk=mb[ix], ld=mS[ibi[ix]],
                                           A=Bp[ix] + (kst[ibc[ix], kb[ix]] * mS[ibi[ix]] + kst[ibi[ix], kbp[ix]]) * es,
                                           B=Toff[ix], C=yl + boff_out[bo_] * es, row=ix))
                 if not parts:
                     for bi_ in ubid:
-                        calls_by_bid.setdefault(int(bi_), []).append((pair, s1_map[int(bi_)], []))
+                        bi_i = int(bi_)
+                        for s_i in range(n_sub_by_bid[bi_i]):
+                            calls_by_bid.setdefault(bi_i, []).append((pair, s1_map[bi_i, s_i], []))
                     continue
-                cat = {key: np.concatenate([p[key] for p in parts]) for key in ('bid', 'bo', 'alpha', 'mbo', 'n', 'kk', 'ld', 'A', 'B', 'C', 'row')}
+                cat = {key: np.concatenate([p[key] for p in parts]) for key in ('bid', 'sub', 'bo', 'alpha', 'mbo', 'n', 'kk', 'ld', 'A', 'B', 'C', 'row')}
                 seq = np.concatenate([np.full(len(p['ix']), i) for i, p in enumerate(parts)])
                 dsb = np.concatenate([np.full(len(p['ix']), p['dsb']) for p in parts])
-                o = np.lexsort((seq, cat['row'], dsb, cat['bid']))
+                o = np.lexsort((seq, cat['row'], dsb, cat['sub'], cat['bid']))
                 b_o = cat['bid'][o]
-                new2 = np.r_[True, b_o[1:] != b_o[:-1]]
+                s_o = cat['sub'][o]
+                new2 = np.r_[True, (b_o[1:] != b_o[:-1]) | (s_o[1:] != s_o[:-1])]
                 st2 = np.flatnonzero(new2); en2 = np.r_[st2[1:], len(b_o)]
                 s2_map = {}
-                for bi_, p0, p1 in zip(b_o[st2], st2, en2):
+                for bi_, s_i, p0, p1 in zip(b_o[st2], s_o[st2], st2, en2):
                     oo_b = o[p0:p1]
                     bo_o = cat['bo'][oo_b]
                     so = np.argsort(bo_o, kind='stable'); first = np.r_[True, bo_o[so][1:] != bo_o[so][:-1]]
@@ -1288,9 +1373,11 @@ class SU2GPU:
                         for kk, ix in zip(u2, _split_by(inv2, len(u2))):
                             d[(int(kk[0]), int(kk[1]), int(kk[2]), int(kk[3]), float(kk[4]))] = (Am[ix], Bm[ix], Cm[ix])
                         s2all.append(d)
-                    s2_map[int(bi_)] = s2all
+                    s2_map[int(bi_), int(s_i)] = s2all
                 for bi_ in ubid:
-                    calls_by_bid.setdefault(int(bi_), []).append((pair, s1_map[int(bi_)], s2_map.get(int(bi_), [])))
+                    bi_i = int(bi_)
+                    for s_i in range(n_sub_by_bid[bi_i]):
+                        calls_by_bid.setdefault(bi_i, []).append((pair, s1_map[bi_i, s_i], s2_map.get((bi_i, s_i), [])))
         return calls_by_bid, Tmax
 
     def _bfirst_steps(self, pair, q, bl, outs, T, Kk, mtab, kst, mS, Aptr, NT, xl, yl, es):
