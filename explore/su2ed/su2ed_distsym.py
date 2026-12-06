@@ -113,6 +113,164 @@ def _arena_layout(sz, Tmax, es, overlap):
     return total, off
 
 
+def _balance_2d(keys, flops, sizes, nbins, w_size=0.35):
+    """Deterministic 2D LPT greedy + local-search balancer for (FLOPs, output size)."""
+    keys = list(keys)
+    n = len(keys)
+    if nbins <= 1 or n == 0:
+        return {k: 0 for k in keys}
+    fl = np.asarray(flops, dtype=np.float64)
+    sz = np.asarray(sizes, dtype=np.float64)
+    f_tot = float(fl.sum())
+    if f_tot <= 0.0:
+        return DI.greedy({k: int(round(s)) for k, s in zip(keys, sz)}, nbins)[0]
+    s_tot = float(sz.sum())
+    fn = fl / (f_tot / nbins)
+    sn = (sz / (s_tot / nbins)) if s_tot > 0.0 else np.zeros(n, dtype=np.float64)
+
+    order = sorted(range(n), key=lambda i: (-(fn[i] + w_size * sn[i]), -fn[i], -sn[i], keys[i]))
+    assign = [0] * n
+    lf = np.zeros(nbins, dtype=np.float64)
+    ls = np.zeros(nbins, dtype=np.float64)
+    for i in order:
+        fi, si = fn[i], sn[i]
+        cost = (2.0 * lf + fi) * fi + w_size * (2.0 * ls + si) * si
+        b = int(np.argmin(cost))
+        assign[i] = b
+        lf[b] += fi
+        ls[b] += si
+
+    def obj(lf_a, ls_a):
+        return (float(lf_a.max()) + w_size * max(0.0, float(ls_a.max()) - 1.05)
+                + 0.05 * (float(np.dot(lf_a, lf_a)) + w_size * float(np.dot(ls_a, ls_a))))
+
+    cur_obj = obj(lf, ls)
+    for _ in range(200):
+        improved = False
+        for i in order:
+            b0 = assign[i]
+            fi, si = fn[i], sn[i]
+            lf[b0] -= fi; ls[b0] -= si
+            best_b = b0; best_o = cur_obj
+            for b1 in range(nbins):
+                if b1 == b0:
+                    continue
+                lf[b1] += fi; ls[b1] += si
+                o1 = obj(lf, ls)
+                if o1 < best_o - 1e-9:
+                    best_o = o1; best_b = b1
+                lf[b1] -= fi; ls[b1] -= si
+            assign[i] = best_b
+            lf[best_b] += fi; ls[best_b] += si
+            if best_b != b0:
+                cur_obj = best_o; improved = True
+        for p0 in range(n):
+            i = order[p0]
+            bi = assign[i]; fi, si = fn[i], sn[i]
+            for p1 in range(p0 + 1, n):
+                j = order[p1]
+                bj = assign[j]
+                if bi == bj:
+                    continue
+                fj, sj = fn[j], sn[j]
+                lf[bi] += fj - fi; ls[bi] += sj - si
+                lf[bj] += fi - fj; ls[bj] += si - sj
+                o2 = obj(lf, ls)
+                if o2 < cur_obj - 1e-9:
+                    assign[i] = bj; assign[j] = bi
+                    bi = bj; cur_obj = o2; improved = True
+                else:
+                    lf[bi] += fi - fj; ls[bi] += si - sj
+                    lf[bj] += fj - fi; ls[bj] += sj - si
+        if not improved:
+            break
+    return {keys[i]: assign[i] for i in range(n)}
+
+
+def _rep_block_flops(A1, A2, K, Stot, H, B, on12, pairb, q0, fp32):
+    """Exact stage-1 + stage-2 FLOPs per representative block for each layout c in {0, 1, 2}."""
+    import su2ed_cpu as C
+    nb = len(H.blocks)
+    blk_flops = [np.zeros(nb, dtype=np.float64) for _ in range(3)]
+    bl_rep = np.sort(np.concatenate([B.oblkb[o, :on12[o]] for o in range(B.norb)])) if B.norb else np.zeros(0, np.int64)
+    if len(bl_rep) == 0:
+        return blk_flops
+    eng = C.SU2CPU(A1, A2, K=K, Stot=Stot, host=H, build=False, alloc=False, log=lambda *a: None, pair_basis=pairb, fp32=fp32)
+    pm = eng._plan_meta()
+    nt, nk, NT = pm['nt'], pm['nk'], pm['NT']
+    mtab, mS, tval = pm['mtab'], pm['mS'], pm['tval']
+    T, Kk, T12, enc, lookup = pm['T'], pm['Kk'], pm['T12'], pm['enc'], pm['lookup']
+    d12s, wcache, pb = pm['d12s'], pm['wcache'], pm['pb']
+    Aptr = eng._Aptr(pm)
+    UR = G.UNIQUE_ROWS
+
+    for c in range(3):
+        pair = DI.SPECTATOR_PAIR[c]
+        a, b = pair
+        cq = H.coef.get(pair)
+        if cq is None:
+            continue
+        fl_rep = np.zeros(len(bl_rep), dtype=np.float64)
+        for q in range(nk):
+            if abs(cq[q]) < 1e-14 or (q0 and q == H.part.zero):
+                continue
+            for dSa in (-1, 0, 1):
+                iai = T[bl_rep, a]; ia = iai + dSa; kap = Kk[bl_rep, a]; ka = H.part.add[kap, q]
+                iac = np.clip(ia, 0, NT - 1); ok_ia = (ia >= 0) & (ia < NT)
+                Ap = Aptr[a][iac, iai] * ok_ia; mo = mtab[iac, ka] * ok_ia
+                keep = (Ap != 0) & (mo > 0)
+                if not keep.any():
+                    continue
+                ixk = np.flatnonzero(keep); bl = bl_rep[ixk]
+                ic, kc = T[bl, c], Kk[bl, c]; ibi, kbp = T[bl, b], Kk[bl, b]
+                mi = mtab[iai[ixk], kap[ixk]]; mc = mtab[ic, kc]; mb = mtab[ibi, kbp]; mok = mo[ixk]
+                np.add.at(fl_rep, ixk, 2.0 * (mc * mb) * mok * mi)
+                for dSb in (-1, 0, 1):
+                    ib = ibi + dSb; okb = (ib >= 0) & (ib < NT); ibc = np.clip(ib, 0, NT - 1)
+                    kb = H.part.add[kbp, H.part.neg[q]]
+                    Bp = Aptr[b][ibc, ibi] * okb; mbo = mtab[ibc, kb] * okb
+                    v0 = (Bp != 0) & (mbo > 0)
+                    if not v0.any():
+                        continue
+                    To = T[bl].copy(); To[:, a] = iac[ixk]; To[:, b] = ibc
+                    Ko = Kk[bl].copy(); Ko[:, a] = ka[ixk]; Ko[:, b] = kb
+                    t0o, t1o, t2o = tval[To[:, 0]], tval[To[:, 1]], tval[To[:, 2]]
+                    t0i, t1i, t2i = tval[T[bl, 0]], tval[T[bl, 1]], tval[T[bl, 2]]
+                    if pb is not None and pair in pairb:
+                        fo = pb['famof'](enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], np.full(len(bl), -4)))
+                        ix = np.nonzero(v0 & (fo >= 0))[0]
+                        if len(ix):
+                            sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t0i[ix], t1i[ix], t2i[ix], pb['slot'][bl[ix]]], 1)
+                            us, inv = UR(sk)
+                            cnts = np.array([int(np.count_nonzero(pb['W'](pair, tuple(int(z) for z in r[:3]), tuple(int(z) for z in r[3:6]))[:, int(r[6])])) for r in us], dtype=np.float64)
+                            np.add.at(fl_rep, ixk[ix], 2.0 * mbo[ix] * (mok[ix] * mc[ix]) * mb[ix] * cnts[inv])
+                    else:
+                        for d12 in d12s:
+                            t12o = t2o + d12
+                            v = v0 & (t12o >= np.abs(t0o - t1o)) & (t12o <= t0o + t1o) & (np.abs(t12o - t2o) <= H.tS) & (t12o + t2o >= H.tS)
+                            if not v.any():
+                                continue
+                            bo = lookup(enc(To[:, 0], Ko[:, 0], To[:, 1], Ko[:, 1], To[:, 2], Ko[:, 2], t12o))
+                            v &= bo >= 0; ix = np.nonzero(v)[0]
+                            if not len(ix):
+                                continue
+                            sk = np.stack([t0o[ix], t1o[ix], t2o[ix], t12o[ix], t0i[ix], t1i[ix], t2i[ix], T12[bl[ix]]], 1)
+                            us, inv = UR(sk)
+                            wu = np.empty(len(us))
+                            for jj, row in enumerate(us):
+                                kw = (pair,) + tuple(int(v_) for v_ in row)
+                                val = wcache.get(kw)
+                                if val is None:
+                                    val = wcache[kw] = S.wcoup(pair, kw[1:5], kw[5:9], H.tS)
+                                wu[jj] = val
+                            nz = np.abs(wu[inv]) >= 1e-14
+                            ixn = ix[nz]
+                            if len(ixn):
+                                np.add.at(fl_rep, ixk[ixn], 2.0 * mbo[ixn] * (mok[ixn] * mc[ixn]) * mb[ixn])
+        blk_flops[c][bl_rep] = fl_rep
+    return blk_flops
+
+
 class SU2DistSym:
     def __init__(self, A1, A2, K, Stot, irrep, devices=(0, 1), chunks=1, ops=None, log=print, threads=True, part=None, AB=None,
                  dry=False, osplit=1, isplit=1, q0=None, orient=None, pairb=None, link=None, mine=None, overlap=None, group=None,
@@ -196,12 +354,21 @@ class SU2DistSym:
         K_b = np.array([[l[j][1] for j in range(3)] for l in labs], np.int64)
         own, chunk_of = {}, {}
         nK = self.nchunks = max(1, int(chunks))
+        balance_mode = os.environ.get('SU2ED_BALANCE', 'flop')
+        blk_flops = _rep_block_flops(A1, A2, K, Stot, H, B, on12, self.pairb, self.q0, self.fp32) if balance_mode == 'flop' else None
         for c in range(3):
             lk = T_b[:, c] * nk_ + K_b[:, c]
             uk, inv = np.unique(lk, return_inverse=True)
             wsum = np.bincount(inv, weights=sizes)
-            wt = {(tl_[int(k_) // nk_], int(k_) % nk_): int(round(w_)) for k_, w_ in zip(uk, wsum)}
-            o_, _ = DI.greedy(wt, P)
+            lab_keys = [(tl_[int(k_) // nk_], int(k_) % nk_) for k_ in uk]
+            wt = {lk_: int(round(w_)) for lk_, w_ in zip(lab_keys, wsum)}
+            if blk_flops is not None:
+                fsum = np.bincount(inv, weights=blk_flops[c])
+                ft = {lk_: float(f_) for lk_, f_ in zip(lab_keys, fsum)}
+                o_ = _balance_2d(lab_keys, fsum, wsum, P)
+            else:
+                o_, _ = DI.greedy(wt, P)
+                ft = None
             o_arr = np.zeros(len(tl_) * nk_, np.int64)
             for (t_, k_), h_ in o_.items():
                 o_arr[t2i_[t_] * nk_ + k_] = h_
@@ -210,7 +377,15 @@ class SU2DistSym:
                 own[c][:] = int(os.environ['SYMDIST_OWN'])
             ch = {}
             for h in range(P):
-                oh, _ = DI.greedy({l_: w for l_, w in wt.items() if o_[l_] == h}, nK)
+                h_keys = [lk_ for lk_ in lab_keys if o_[lk_] == h]
+                if blk_flops is not None:
+                    oh = _balance_2d(h_keys, [ft[lk_] for lk_ in h_keys], [wt[lk_] for lk_ in h_keys], nK)
+                    ck_fl = [sum(ft[lk_] for lk_ in h_keys if oh[lk_] == ck_) for ck_ in range(nK)]
+                    ck_ord = sorted(range(nK), key=lambda ck_: (-ck_fl[ck_], ck_))
+                    ck_remap = {old_ck: new_ck for new_ck, old_ck in enumerate(ck_ord)}
+                    oh = {lk_: ck_remap[ck_] for lk_, ck_ in oh.items()}
+                else:
+                    oh, _ = DI.greedy({l_: w for l_, w in wt.items() if o_[l_] == h}, nK)
                 ch.update(oh)
             c_arr = np.zeros(len(tl_) * nk_, np.int64)
             for (t_, k_), ck_ in ch.items():
@@ -1061,7 +1236,7 @@ class SU2DistSym:
                     ev = cp.cuda.Event(disable_timing=True); ev.record(cur_s); ready_ev[g] = ev
                     e0 = cp.cuda.Event(); e0.record(cur_s)
                     self._launch_gemms(cd, key)
-                    e1 = cp.cuda.Event(); e1.record(cur_s); gev.append((c, e0, e1))
+                    e1 = cp.cuda.Event(); e1.record(cur_s); gev.append((c, g, e0, e1))
             add('launch', c, time.time() - t_l0)
 
             out_unit = pending_fold
@@ -1069,10 +1244,6 @@ class SU2DistSym:
             recv_ev = [[None] * P for _ in range(P)]
             subA_ev = [None] * P
             ce0 = ce1 = None
-            if out_unit is not None or i + 1 < len(steps):
-                ce0 = cp.cuda.Event()
-                with cp.cuda.Device(cd0['dev']), cd0['stream']:
-                    ce0.record(cd0['stream'])
 
             if out_unit is not None:
                 Lo = self.lout[out_unit]
@@ -1093,6 +1264,8 @@ class SU2DistSym:
                 for g, cd in loc:
                     with cp.cuda.Device(cd['dev']), cd['stream']:
                         cd['stream'].wait_event(ready_ev[g])
+                        if g == g0:
+                            ce0 = cp.cuda.Event(); ce0.record(cd['stream'])
                         self._launch_add_one(cd, g, g, *out_unit, ys)
                         for shift in range(1, P):
                             h = (g + shift) % P
@@ -1119,6 +1292,8 @@ class SU2DistSym:
                                 ev_p = prev_in_ev[g][dst]
                                 if ev_p is not None:
                                     cd['stream'].wait_event(ev_p)
+                            if g == g0:
+                                ce0 = cp.cuda.Event(); ce0.record(cd['stream'])
                         self._launch_pack(cd, g, c_n, k_n, kI_n)
                         ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev
                 cur_in_ev = [[None] * P for _ in range(P)]
@@ -1201,8 +1376,10 @@ class SU2DistSym:
             ee1.record(cd0['stream'])
         cev.append((c_e, ee0, ee1))
         self._sync(); self._sync_side()
-        for c_, e0, e1 in gev:
-            add('gemm_gpu', c_, cp.cuda.get_elapsed_time(e0, e1) / 1e3)
+        for c_, g_, e0, e1 in gev:
+            dt = cp.cuda.get_elapsed_time(e0, e1) / 1e3
+            add('gemm_gpu', c_, dt)
+            add('gemm_card', g_, dt)
         for c_, e0, e1 in cev:
             add('comm_gpu', c_, cp.cuda.get_elapsed_time(e0, e1) / 1e3)
 
