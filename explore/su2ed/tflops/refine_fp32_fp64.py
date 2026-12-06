@@ -20,6 +20,7 @@ import sys, os, time, json
 import numpy as np
 import cupy as cp
 
+sys.path.insert(0, os.path.join(os.getcwd(), 'src'))
 sys.path.insert(0, os.path.join(os.getcwd(), 'explore', 'su2ed'))
 import su2ed_proto as S
 import su2ed_adapt as AD
@@ -30,15 +31,16 @@ out = a[0]
 A1, A2 = (int(a[1]), int(a[2])), (int(a[3]), int(a[4]))
 St, Kname, irr = int(a[5]), a[6], a[7]
 P = int(a[8]); nK, nO, nI = ([int(x) for x in a[9].split('x')] + [1, 1])[:3]
-opt = [x for x in a[10:] if x != 'ref']
+opt = [x for x in a[10:] if x not in ('ref', 'cg32')]
 tol32 = float(opt[0]) if len(opt) > 0 else 1e-8
 eta = float(opt[1]) if len(opt) > 1 else 1e-4
 res_tol = float(opt[2]) if len(opt) > 2 else 1e-9
 do_ref = 'ref' in a[10:]
+do_cg32 = 'cg32' in a[10:]
 MAXIT32, MAX_OUTER, MAX_CG = 1500, 8, 1000
 
 rec = dict(cluster=[list(A1), list(A2)], S=St, K=Kname, irrep=irr, cards=P, chunks=[nK, nO, nI], tol32=tol32, eta=eta,
-           res_tol=res_tol, env={k: v for k, v in os.environ.items() if k.startswith('SU2ED_')})
+           res_tol=res_tol, cg32=do_cg32, env={k: v for k, v in os.environ.items() if k.startswith('SU2ED_')})
 t0 = time.time()
 E0 = S.KagomeSU2(A1, A2, Stot=St); Pp = E0.part
 K = Pp.zero if Kname == 'G' else next(i for i in range(Pp.nk) if i != Pp.zero and Pp.add[i, i] == Pp.zero)
@@ -159,8 +161,13 @@ del v, u
 rec['fp32_ritz_vector'] = dict(products=count['fp32'] - rec['fp32_lanczos']['products'], seconds=round(time.time() - tL, 1))
 
 # ---- 2. correction steps
-xs32, ys32 = M32.empty(), M32.empty()
-w, r, t_, rr, p, q = (zeros64() for _ in range(6))
+w, r = zeros64(), zeros64()
+if do_cg32:
+    t_, rr, p, q, x32 = (M32.empty() for _ in range(5))
+    xs32 = ys32 = None
+else:
+    xs32, ys32 = M32.empty(), M32.empty()
+    t_, rr, p, q = (zeros64() for _ in range(4))
 
 
 def mv64(xv, yv):
@@ -179,7 +186,17 @@ def op32(pv, qv, theta, xv):            # qv = (I - x x^T)(H32 - theta) pv, pv o
     axpy(-dot(xv, qv), xv, qv)
 
 
+def op32_cg32(pv, qv, theta, xv32):     # FP32 CG operator: qv = (I - x32 x32^T)(H32 - theta) pv
+    mv32(M32, pv, qv)
+    t32 = np.float32(theta)
+    for g, cd in loc:
+        with cp.cuda.Device(cd['dev']):
+            qv[g][:hn[g]] -= t32 * pv[g][:hn[g]]
+    M32._axpby(-M32.dot(xv32, qv), xv32, 1.0, qv)
+
+
 outer = []
+prev_rn = None
 for k in range(MAX_OUTER + 1):
     mv64(x, w)
     theta = dot(x, w)
@@ -191,28 +208,71 @@ for k in range(MAX_OUTER + 1):
     print(json.dumps(o), flush=True)
     if rn <= res_tol or k == MAX_OUTER:
         break
-    for g, cd in loc:                   # CG on the projected correction equation, start t = 0
-        with cp.cuda.Device(cd['dev']):
-            t_[g].fill(0)
-            rr[g][:hn[g]] = -r[g][:hn[g]]
-    axpy(-dot(x, rr), x, rr)
-    copy(rr, p)
-    rho = dot(rr, rr); r0 = np.sqrt(rho); ncg = 0
-    while ncg < MAX_CG:
-        op32(p, q, theta, x); ncg += 1
-        pq = dot(p, q)
-        if pq <= 0:
-            o['cg_stop'] = 'indefinite'; break
-        alpha = rho / pq
-        axpy(alpha, p, t_); axpy(-alpha, q, rr)
-        rho_n = dot(rr, rr)
-        if np.sqrt(rho_n) <= eta * r0:
-            break
-        scal(rho_n / rho, p); axpy(1.0, rr, p); rho = rho_n
-    o.update(cg_steps=ncg, cg_relres=float(np.sqrt(dot(rr, rr)) / r0))
-    axpy(-dot(x, t_), x, t_)
-    axpy(1.0, t_, x)
-    scal(1.0 / np.sqrt(dot(x, x)), x)
+    if prev_rn is not None and rn > 0.1 * prev_rn:
+        o['stop'] = 'slow_reduction'
+        break
+    prev_rn = rn
+    if do_cg32:
+        r_scale = rn
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']):
+                x32[g][:hn[g]] = x[g][:hn[g]].astype(cp.float32)
+                t_[g].fill(0)
+                rr[g][:hn[g]] = (-r[g][:hn[g]] / r_scale).astype(cp.float32)
+        M32._axpby(-M32.dot(x32, rr), x32, 1.0, rr)
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']):
+                p[g][:hn[g]] = rr[g][:hn[g]]
+        rho = M32.dot(rr, rr); r0 = np.sqrt(rho); ncg = 0
+        while ncg < MAX_CG:
+            op32_cg32(p, q, theta, x32); ncg += 1
+            pq = M32.dot(p, q)
+            if pq <= 0:
+                o['cg_stop'] = 'indefinite'; break
+            alpha = rho / pq
+            M32._axpby(alpha, p, 1.0, t_); M32._axpby(-alpha, q, 1.0, rr)
+            rho_n = M32.dot(rr, rr)
+            if np.sqrt(rho_n) <= eta * r0:
+                break
+            M32._scale(rho_n / rho, p); M32._axpby(1.0, rr, 1.0, p); rho = rho_n
+        o.update(cg_steps=ncg, cg_relres=float(np.sqrt(M32.dot(rr, rr)) / max(r0, 1e-300)))
+        s_tx = 0.0
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']):
+                s_tx += float(cp.dot(x[g][:hn[g]], r_scale * t_[g][:hn[g]].astype(cp.float64)))
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']):
+                x[g][:hn[g]] += r_scale * t_[g][:hn[g]].astype(cp.float64) - s_tx * x[g][:hn[g]]
+        scal(1.0 / np.sqrt(dot(x, x)), x)
+    else:
+        for g, cd in loc:                   # CG on the projected correction equation, start t = 0
+            with cp.cuda.Device(cd['dev']):
+                t_[g].fill(0)
+                rr[g][:hn[g]] = -r[g][:hn[g]]
+        axpy(-dot(x, rr), x, rr)
+        copy(rr, p)
+        rho = dot(rr, rr); r0 = np.sqrt(rho); ncg = 0
+        while ncg < MAX_CG:
+            op32(p, q, theta, x); ncg += 1
+            pq = dot(p, q)
+            if pq <= 0:
+                o['cg_stop'] = 'indefinite'; break
+            alpha = rho / pq
+            axpy(alpha, p, t_); axpy(-alpha, q, rr)
+            rho_n = dot(rr, rr)
+            if np.sqrt(rho_n) <= eta * r0:
+                break
+            scal(rho_n / rho, p); axpy(1.0, rr, p); rho = rho_n
+        o.update(cg_steps=ncg, cg_relres=float(np.sqrt(dot(rr, rr)) / r0))
+        axpy(-dot(x, t_), x, t_)
+        axpy(1.0, t_, x)
+        scal(1.0 / np.sqrt(dot(x, x)), x)
+
+pool_b = 0
+for _, cd in loc:
+    with cp.cuda.Device(cd['dev']):
+        pool_b += cp.get_default_memory_pool().total_bytes()
+rec['pool_gib'] = round(pool_b / 2**30, 3)
 
 rec['outer'] = outer
 fin = outer[-1]
