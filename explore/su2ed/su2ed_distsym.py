@@ -17,7 +17,7 @@ Memory per card: the home pieces, the chunk input (representative blocks only), 
 pack/receive buffers and the stage buffer T.
 
     python explore/su2ed/su2ed_distsym.py A1x A1y A2x A2y S Kname irrep cards[,cards] [chunks] [ops|-] [check]"""
-import sys, os, time, threading, json
+import sys, os, time, threading, json, concurrent.futures
 import numpy as np
 import cupy as cp
 from cupy import cublas
@@ -32,12 +32,18 @@ import su2ed_symfast as SF
 
 def _add_src(fp32):
     T = 'float' if fp32 else 'double'
+    op = 'b[i] = (VT)((double)b[i] + (double)a[i]);' if fp32 else 'b[i] += a[i];'
     return f'typedef {T} VT;\n' + r'''
 typedef long long i64;
-extern "C" __global__ void seg_add(const i64* dst_off, const i64* src_off, const i64* len, const VT* src, VT* dst) {
+extern "C" __global__ void seg_add(const i64* __restrict__ dst_off, const i64* __restrict__ src_off,
+                                   const i64* __restrict__ len, const VT* __restrict__ src, VT* __restrict__ dst) {
     i64 s = blockIdx.x, n = len[s];
-    const VT* a = src + src_off[s]; VT* b = dst + dst_off[s];
-    for (i64 i = threadIdx.x; i < n; i += blockDim.x) b[i] = (VT)((double)b[i] + (double)a[i]);
+    const VT* __restrict__ a = src + src_off[s];
+    VT* __restrict__ b = dst + dst_off[s];
+    #pragma unroll 4
+    for (i64 i = threadIdx.x; i < n; i += blockDim.x) {
+        ''' + op + r'''
+    }
 }
 '''
 
@@ -363,6 +369,9 @@ class SU2DistSym:
                     for g in range(P):
                         r_ = 0
                         for h in range(P):
+                            if h == g:
+                                L['recv_seg'][h, g] = (0, 0)
+                                continue
                             pn = L['pf_seg'][h, g][1]
                             if pn:
                                 r_ = rup(r_)
@@ -384,6 +393,7 @@ class SU2DistSym:
             return
         # ---- per card: buffers, kernels, plans
         self.cards = []
+        self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(self.mine)) if len(self.mine) > 1 else None
         pool = cp.get_default_memory_pool()
         arena_mode = self.use_arena and not self.orient
         for g, d in enumerate(self.devices):
@@ -393,6 +403,7 @@ class SU2DistSym:
                 sz = self.card_sizes[g]
                 m0 = pool.used_bytes()
                 cd = dict(dev=d, stream=cp.cuda.Stream(non_blocking=True),
+                          p2p_streams=[cp.cuda.Stream(non_blocking=True) for _ in range(P)],
                           add=cp.RawModule(code=_add_src(self.fp32)).get_function('seg_add'))
                 if self.fp32:
                     cd['dotk'] = cp.RawModule(code=_DOT_F32_F64).get_function('dot_f32_f64')
@@ -697,18 +708,32 @@ class SU2DistSym:
             for g in range(self.P):
                 per_h = []
                 for h in range(self.P):
-                    r0, pn = L['recv_seg'][h, g]
+                    pn = L['pf_seg'][h, g][1]
                     f, mp = by_h[h]
                     if pn and g in mp:
                         po = L['pf_seg'][h, g][0]
                         s, e = mp[g]
                         os_ = f['orbs'][s:e]
-                        dst = self.hoff[os_].tolist()
-                        src = (r0 - po + f['ovoff'][s:e]).tolist()
-                        ln = osize[os_].tolist()
+                        dst = self.hoff[os_]
+                        src = f['ovoff'][s:e] if h == g else (L['recv_seg'][h, g][0] - po + f['ovoff'][s:e])
+                        ln = osize[os_]
+                        if len(ln) > 1:
+                            brk = (dst[:-1] + ln[:-1] != dst[1:]) | (src[:-1] + ln[:-1] != src[1:])
+                            st_ = np.flatnonzero(np.r_[True, brk])
+                            dst = dst[st_]; src = src[st_]
+                            ln = np.add.reduceat(ln, st_)
+                        ADD_CHUNK = 1 << 15
+                        nt = (ln + ADD_CHUNK - 1) // ADD_CHUNK
+                        rep = np.repeat(np.arange(len(ln), dtype=np.int64), nt)
+                        starts = np.repeat(np.cumsum(nt) - nt, nt)
+                        off = (np.arange(len(rep), dtype=np.int64) - starts) * ADD_CHUNK
+                        c_dst = dst[rep] + off
+                        c_src = src[rep] + off
+                        c_ln = np.minimum(ln[rep] - off, ADD_CHUNK)
                     else:
-                        dst, src, ln = [], [], []
-                    per_h.append((dst, src, ln))
+                        z0 = np.zeros(0, np.int64)
+                        c_dst = c_src = c_ln = z0
+                    per_h.append((c_dst, c_src, c_ln))
                 L['recv'][g] = per_h
 
     # ------------------------------------------------------------------ vectors
@@ -778,23 +803,35 @@ class SU2DistSym:
         loc = [g for g, _ in self._loc()]
         if len(loc) == 1:
             return f(loc[0])
-        th = [threading.Thread(target=f, args=(g,)) for g in loc]
-        [t.start() for t in th]; [t.join() for t in th]
+        if self._pool is not None:
+            futs = [self._pool.submit(f, g) for g in loc]
+            for fut in futs:
+                fut.result()
+        else:
+            th = [threading.Thread(target=f, args=(g,)) for g in loc]
+            [t.start() for t in th]; [t.join() for t in th]
 
     def _local_moves(self, seg_src, seg_dst, src, dst, items):
         """Peer copies (card g -> card h) of the segments of buffer src into buffer dst between this process's cards, on
-        the receiving card's side stream; the segments to and from the peer process are appended to items as
+        per-peer receiving streams in shift order; the segments to and from the peer process are appended to items as
         (g, h, slice, sent by this process)."""
-        for g in range(self.P):
-            for h in range(self.P):
-                so, n = seg_src[g, h]; do, _ = seg_dst[g, h]
-                if not n:
+        P = self.P
+        for shift in range(P):
+            for h in range(P):
+                g = (h + shift) % P
+                so, n = seg_src[g, h]; do, dn = seg_dst[g, h]
+                if not n or not dn:
                     continue
                 cg, ch = self.cards[g], self.cards[h]
                 if cg is not None and ch is not None:
+                    st = ch['p2p_streams'][g]
                     with cp.cuda.Device(ch['dev']):
-                        cp.cuda.runtime.memcpyPeerAsync(ch[dst].data.ptr + do * self.es, ch['dev'], cg[src].data.ptr + so * self.es,
-                                                        cg['dev'], n * self.es, ch['stream'].ptr)
+                        if g == h:
+                            cp.cuda.runtime.memcpyAsync(ch[dst].data.ptr + do * self.es, cg[src].data.ptr + so * self.es,
+                                                        n * self.es, cp.cuda.runtime.memcpyDeviceToDevice, st.ptr)
+                        else:
+                            cp.cuda.runtime.memcpyPeerAsync(ch[dst].data.ptr + do * self.es, ch['dev'], cg[src].data.ptr + so * self.es,
+                                                            cg['dev'], n * self.es, st.ptr)
                 elif cg is not None:
                     items.append((g, h, cg[src][so:so + n], True))
                 elif ch is not None:
@@ -814,6 +851,8 @@ class SU2DistSym:
     def _sync_side(self):
         for g, cd in self._loc():
             cd['stream'].synchronize()
+            for st in cd['p2p_streams']:
+                st.synchronize()
 
     def _move(self, seg_src, seg_dst, src, dst):
         """Copy the segments (card g -> card h) of buffer src on g into buffer dst on h: peer copies between this
@@ -846,10 +885,15 @@ class SU2DistSym:
                                          tb['psgn'], tb['Rpool'], I(self.B.n12max), cd['yl'], cd['pbuf'], I(0),
                                          I(perm[0]), I(perm[1]), I(perm[2])))
 
+    def _launch_add_one(self, cd, g, h, c, k, kO, ys):
+        dst, src, ln = cd['recv_d'][c, k, kO][h]
+        if len(ln):
+            buf = cd['pbuf'] if h == g else cd['recv']
+            cd['add']((len(ln),), (256,), (dst, src, ln, buf, ys[g]))
+
     def _launch_adds(self, cd, g, c, k, kO, ys):
-        for dst, src, ln in cd['recv_d'][c, k, kO]:
-            if len(ln):
-                cd['add']((len(ln),), (256,), (dst, src, ln, cd['recv'], ys[g]))
+        for h in range(self.P):
+            self._launch_add_one(cd, g, h, c, k, kO, ys)
 
     def _launch_gemms(self, cd, key):
         c, k, kO, kI = key; pair = DI.SPECTATOR_PAIR[c]
@@ -935,13 +979,242 @@ class SU2DistSym:
         self._xs = None
         return ys
 
+    def _matvec_overlap_local(self, ys, tm):
+        """GPU-event-driven pipelined product for single-node runs (zero mid-loop host barriers)."""
+        loc = self._loc()
+        P = self.P
+        steps = [key for key in self._keys() if self.active[key]]
+        if not steps:
+            return
+        unit = lambda key: key[:3]
+        add = lambda name, c, v: tm.__setitem__((name, c), tm.get((name, c), 0.0) + v)
+        RING = 3
+        slot_done = [[None] * P for _ in range(RING)]
+        gev = []
+        cev = []
+
+        # Prologue: pack and transfer steps[0] into xst
+        c0, k0, kO0, kI0 = steps[0]
+        Li0 = self.lin[c0, k0, kI0]
+        pack_ev = [None] * P
+        c0_e0 = cp.cuda.Event()
+        with cp.cuda.Device(self.cards[loc[0][0]]['dev']), self.cards[loc[0][0]]['stream']:
+            c0_e0.record(self.cards[loc[0][0]]['stream'])
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']), cd['stream']:
+                self._launch_pack(cd, g, c0, k0, kI0)
+                ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev
+        c0_e1 = cp.cuda.Event()
+        with cp.cuda.Device(self.cards[loc[0][0]]['dev']), self.cards[loc[0][0]]['stream']:
+            c0_e1.record(self.cards[loc[0][0]]['stream'])
+        cev.append((c0, c0_e0, c0_e1))
+        prev_in_ev = [[None] * P for _ in range(P)]
+        for shift in range(P):
+            for h in range(P):
+                g = (h + shift) % P
+                so, n = Li0['pack_seg'][g, h]; do, dn = Li0['in_seg'][g, h]
+                if not n or not dn:
+                    continue
+                cg, ch = self.cards[g], self.cards[h]
+                st = ch['p2p_streams'][g]
+                with cp.cuda.Device(ch['dev']), st:
+                    st.wait_event(pack_ev[g])
+                    if g == h:
+                        cp.cuda.runtime.memcpyAsync(ch['xst'].data.ptr + do * self.es, cg['pack'].data.ptr + so * self.es,
+                                                    n * self.es, cp.cuda.runtime.memcpyDeviceToDevice, st.ptr)
+                    else:
+                        cp.cuda.runtime.memcpyPeerAsync(ch['xst'].data.ptr + do * self.es, ch['dev'], cg['pack'].data.ptr + so * self.es,
+                                                        cg['dev'], n * self.es, st.ptr)
+                    ev = cp.cuda.Event(disable_timing=True); ev.record(st); prev_in_ev[g][h] = ev
+
+        pending_fold = None
+        g0, cd0 = loc[0]
+        for i, key in enumerate(steps):
+            c, k, kO, kI = key
+            slot = i % RING
+            if i >= RING:
+                for g, _ in loc:
+                    ev_s = slot_done[slot][g]
+                    if ev_s is not None:
+                        ev_s.synchronize()
+            ready_ev = [None] * P
+            t_l0 = time.time()
+            for g, cd in loc:
+                with cp.cuda.Device(cd['dev']):
+                    cur_s = cp.cuda.get_current_stream()
+                    for src in range(P):
+                        ev_in = prev_in_ev[src][g]
+                        if ev_in is not None:
+                            cur_s.wait_event(ev_in)
+                    n_in = self.xl_used[c, k, kI][g]
+                    if n_in:
+                        cp.cuda.runtime.memcpyAsync(cd['xl'].data.ptr, cd['xst'].data.ptr, n_in * self.es,
+                                                    cp.cuda.runtime.memcpyDeviceToDevice, cur_s.ptr)
+                    if pending_fold is not None:
+                        for dst in range(P):
+                            ev_out = prev_in_ev[g][dst]
+                            if ev_out is not None:
+                                cur_s.wait_event(ev_out)
+                        self._launch_fold(cd, g, *pending_fold)
+                    if i == 0 or unit(steps[i - 1]) != unit(key):
+                        self._zero_yl(cd, g, unit(key))
+                    ev = cp.cuda.Event(disable_timing=True); ev.record(cur_s); ready_ev[g] = ev
+                    e0 = cp.cuda.Event(); e0.record(cur_s)
+                    self._launch_gemms(cd, key)
+                    e1 = cp.cuda.Event(); e1.record(cur_s); gev.append((c, e0, e1))
+            add('launch', c, time.time() - t_l0)
+
+            out_unit = pending_fold
+            pending_fold = None
+            recv_ev = [[None] * P for _ in range(P)]
+            subA_ev = [None] * P
+            ce0 = ce1 = None
+            if out_unit is not None or i + 1 < len(steps):
+                ce0 = cp.cuda.Event()
+                with cp.cuda.Device(cd0['dev']), cd0['stream']:
+                    ce0.record(cd0['stream'])
+
+            if out_unit is not None:
+                Lo = self.lout[out_unit]
+                for shift in range(1, P):
+                    for g in range(P):
+                        h = (g + shift) % P
+                        so, n = Lo['pf_seg'][h, g]; do, dn = Lo['recv_seg'][h, g]
+                        if not n or not dn:
+                            continue
+                        ch, cg = self.cards[h], self.cards[g]
+                        st = cg['p2p_streams'][h]
+                        with cp.cuda.Device(cg['dev']), st:
+                            st.wait_event(ready_ev[h])
+                            st.wait_event(ready_ev[g])
+                            cp.cuda.runtime.memcpyPeerAsync(cg['recv'].data.ptr + do * self.es, cg['dev'], ch['pbuf'].data.ptr + so * self.es,
+                                                            ch['dev'], n * self.es, st.ptr)
+                            ev = cp.cuda.Event(disable_timing=True); ev.record(st); recv_ev[h][g] = ev
+                for g, cd in loc:
+                    with cp.cuda.Device(cd['dev']), cd['stream']:
+                        cd['stream'].wait_event(ready_ev[g])
+                        self._launch_add_one(cd, g, g, *out_unit, ys)
+                        for shift in range(1, P):
+                            h = (g + shift) % P
+                            ev_r = recv_ev[h][g]
+                            if ev_r is not None:
+                                cd['stream'].wait_event(ev_r)
+                            self._launch_add_one(cd, g, h, *out_unit, ys)
+                        ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); subA_ev[g] = ev
+
+            if i + 1 < len(steps):
+                c_n, k_n, kO_n, kI_n = steps[i + 1]
+                Li = self.lin[c_n, k_n, kI_n]
+                pack_ev = [None] * P
+                for g, cd in loc:
+                    with cp.cuda.Device(cd['dev']), cd['stream']:
+                        if out_unit is not None:
+                            for dst in range(P):
+                                if dst != g:
+                                    ev_r = recv_ev[g][dst]
+                                    if ev_r is not None:
+                                        cd['stream'].wait_event(ev_r)
+                        else:
+                            for dst in range(P):
+                                ev_p = prev_in_ev[g][dst]
+                                if ev_p is not None:
+                                    cd['stream'].wait_event(ev_p)
+                        self._launch_pack(cd, g, c_n, k_n, kI_n)
+                        ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev
+                cur_in_ev = [[None] * P for _ in range(P)]
+                for shift in range(P):
+                    for h in range(P):
+                        g = (h + shift) % P
+                        so, n = Li['pack_seg'][g, h]; do, dn = Li['in_seg'][g, h]
+                        if not n or not dn:
+                            continue
+                        cg, ch = self.cards[g], self.cards[h]
+                        st = ch['p2p_streams'][g]
+                        with cp.cuda.Device(ch['dev']), st:
+                            st.wait_event(pack_ev[g])
+                            st.wait_event(ready_ev[h])
+                            if out_unit is not None:
+                                st.wait_event(subA_ev[h])
+                            if g == h:
+                                cp.cuda.runtime.memcpyAsync(ch['xst'].data.ptr + do * self.es, cg['pack'].data.ptr + so * self.es,
+                                                            n * self.es, cp.cuda.runtime.memcpyDeviceToDevice, st.ptr)
+                            else:
+                                cp.cuda.runtime.memcpyPeerAsync(ch['xst'].data.ptr + do * self.es, ch['dev'], cg['pack'].data.ptr + so * self.es,
+                                                                cg['dev'], n * self.es, st.ptr)
+                            ev = cp.cuda.Event(disable_timing=True); ev.record(st); cur_in_ev[g][h] = ev
+                prev_in_ev = cur_in_ev
+
+            if ce0 is not None:
+                ce1 = cp.cuda.Event()
+                with cp.cuda.Device(cd0['dev']), cd0['stream']:
+                    ce1.record(cd0['stream'])
+                cev.append((c, ce0, ce1))
+
+            for g, cd in loc:
+                with cp.cuda.Device(cd['dev']):
+                    ev = cp.cuda.Event(disable_timing=True); ev.record(); slot_done[slot][g] = ev
+            if i + 1 == len(steps) or unit(steps[i + 1]) != unit(key):
+                pending_fold = unit(key)
+
+        # Epilogue: fold and distribute final output group
+        c_e = pending_fold[0]
+        ready_ev = [None] * P
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']):
+                cur_s = cp.cuda.get_current_stream()
+                for dst in range(P):
+                    ev_out = prev_in_ev[g][dst]
+                    if ev_out is not None:
+                        cur_s.wait_event(ev_out)
+                self._launch_fold(cd, g, *pending_fold)
+                ev = cp.cuda.Event(disable_timing=True); ev.record(cur_s); ready_ev[g] = ev
+        Lo = self.lout[pending_fold]
+        recv_ev = [[None] * P for _ in range(P)]
+        for shift in range(1, P):
+            for g in range(P):
+                h = (g + shift) % P
+                so, n = Lo['pf_seg'][h, g]; do, dn = Lo['recv_seg'][h, g]
+                if not n or not dn:
+                    continue
+                ch, cg = self.cards[h], self.cards[g]
+                st = cg['p2p_streams'][h]
+                with cp.cuda.Device(cg['dev']), st:
+                    st.wait_event(ready_ev[h])
+                    st.wait_event(ready_ev[g])
+                    cp.cuda.runtime.memcpyPeerAsync(cg['recv'].data.ptr + do * self.es, cg['dev'], ch['pbuf'].data.ptr + so * self.es,
+                                                    ch['dev'], n * self.es, st.ptr)
+                    ev = cp.cuda.Event(disable_timing=True); ev.record(st); recv_ev[h][g] = ev
+        ee0 = cp.cuda.Event(); ee1 = cp.cuda.Event()
+        with cp.cuda.Device(cd0['dev']), cd0['stream']:
+            ee0.record(cd0['stream'])
+        for g, cd in loc:
+            with cp.cuda.Device(cd['dev']), cd['stream']:
+                cd['stream'].wait_event(ready_ev[g])
+                self._launch_add_one(cd, g, g, *pending_fold, ys)
+                for shift in range(1, P):
+                    h = (g + shift) % P
+                    ev_r = recv_ev[h][g]
+                    if ev_r is not None:
+                        cd['stream'].wait_event(ev_r)
+                    self._launch_add_one(cd, g, h, *pending_fold, ys)
+        with cp.cuda.Device(cd0['dev']), cd0['stream']:
+            ee1.record(cd0['stream'])
+        cev.append((c_e, ee0, ee1))
+        self._sync(); self._sync_side()
+        for c_, e0, e1 in gev:
+            add('gemm_gpu', c_, cp.cuda.get_elapsed_time(e0, e1) / 1e3)
+        for c_, e0, e1 in cev:
+            add('comm_gpu', c_, cp.cuda.get_elapsed_time(e0, e1) / 1e3)
+
     def _matvec_overlap(self, ys, tm):
         """Pipelined product.  Default stream of every card: [fold of the previous output group] [zero the chunk output]
         copy of the staged inputs into the chunk input, GEMMs.  While those GEMMs run, the host packs the next step's
         inputs on the side streams and moves them (peer copies, one link.exchange together with the previous output
         group's partial sums) into the staging buffer, then adds the received partial sums on the side streams.
         Every buffer has one writer at a time: the staging buffer is refilled only after the copy out of it, the
-        partial-sum buffers only after their transfer and adds (host waits on events and side streams)."""
+        partial-sum buffers only after their transfer and adds (GPU events on single-node, host waits with link)."""
+        if self.link is None:
+            return self._matvec_overlap_local(ys, tm)
         loc = self._loc()
         steps = [key for key in self._keys() if self.active[key]]
         if not steps:
