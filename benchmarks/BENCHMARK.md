@@ -86,6 +86,9 @@ Kagome 48 ground state (Gamma, S=0) on one node of four H100: E0 = -21.057787063
 28.8 s per product, 174 Lanczos steps, 1 h 36 min:
 [results/2026-12-05_kagome48-gs/README.md](results/2026-12-05_kagome48-gs/README.md).
 
+Single-node 48-site communication scheduling + 2D FLOP/size balancing (`su2ed_distsym`): 4×H100 `48 Gamma S=0` product `28.73 -> 16.86 s` (1.70×, `max/mean` FLOPs `1.27 -> 1.0000`, `48 M S=1` 8-card `1.36 -> 1.0008`):
+[results/2026-12-05_su2ed-comm-balance/README.md](results/2026-12-05_su2ed-comm-balance/README.md).
+
 ## Multi-GPU
 
 Measured comparison of five multi-GPU schemes (sector parallel, input replication, two full-block transposes, su2ed multi-GPU, DMRG real-space parallel); two full-block transposes on 4 H100s give 3.65–3.84× per multiply: [results/2026-11-30_multi-gpu/README.md](results/2026-11-30_multi-gpu/README.md).
