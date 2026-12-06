@@ -116,3 +116,28 @@ python gapcert/test_local.py
 `verify_local.py` is standalone (standard library and numpy integer arrays) and states in its header what is proved.
 Verified so far: $\Delta_t<1.03\,J$ (translations and inversion), $<1.051\,J$ (translations only).  `local_bench.py` holds
 the small-system checks.
+
+## Lower bounds on the ground-state energy per site (`energy_lti.py`, 2026-12-05)
+
+Same idea applied to the energy: the reduced density matrix of a translation- (and inversion- or D6-) symmetric
+state on a patch must give equal expectation values to permutation operators related by a lattice symmetry.  The dual
+of the resulting SDP is an operator inequality on the patch; `energy_lti.py` solves it in SU(2) x point-group blocks
+and writes the multipliers as exact integers, and `verify_energy_lti.py` (standard library and numpy integer arrays,
+no solver) rebuilds the matrix in every S_z sector and proves it positive definite (Bareiss elimination up to
+dimension 150, otherwise an integer Cholesky factor with a diagonal-dominance remainder).
+
+```bash
+python gapcert/energy_lti.py cert p12_star C2 cert_p12_C2.json
+python gapcert/verify_energy_lti.py cert_p12_C2.json
+python gapcert/test_energy_lti.py
+```
+
+| Patch | Symmetry | Certified bound on $E_0/N$ ($J$) |
+|---|---|---|
+| 9 sites (up triangle + three down triangles) | C2 or D6 | $> -0.470904$ |
+| 12-site star | C2 or D6 | $> -0.464457$ |
+
+For comparison: one triangle gives $-0.5$; the tightest rigorous bound we know of is $-0.454976$, from exact
+diagonalisation of a 24-site open cluster (Bernu, Pierre and Misguich, quoted in Misguich and Bernu, Phys. Rev. B 71,
+014417 (2005), as $-0.909952$ for $H = 2\sum \mathbf S_i\cdot\mathbf S_j$).  The patch bounds above are
+weaker (lower) than it; variational and DMRG estimates lie near $-0.4386$.
