@@ -1155,7 +1155,12 @@ class SU2DistSym:
         return ys
 
     def _matvec_overlap_local(self, ys, tm):
-        """GPU-event-driven pipelined product for single-node runs (zero mid-loop host barriers)."""
+        """GPU-event-driven pipelined product for single-node runs (zero mid-loop host barriers).
+        Arena aliasing (_arena_layout): pack shares its start with pbuf, and xst overlaps pbuf and recv.  Two events
+        per card carry the cross-step ordering independently of which copies a step happens to have:
+        side_ev[g], the last work on the side stream of g (adds, pack), is waited by every fold on g (pbuf is
+        rewritten only after the previous adds and pack); free_ev[g], recorded on the side stream of g after its adds
+        and after every copy out of its pbuf, is waited by every copy into xst on g."""
         loc = self._loc()
         P = self.P
         steps = [key for key in self._keys() if self.active[key]]
@@ -1167,6 +1172,8 @@ class SU2DistSym:
         slot_done = [[None] * P for _ in range(RING)]
         gev = []
         cev = []
+        side_ev = [None] * P
+        free_ev = [None] * P
 
         # Prologue: pack and transfer steps[0] into xst
         c0, k0, kO0, kI0 = steps[0]
@@ -1178,7 +1185,7 @@ class SU2DistSym:
         for g, cd in loc:
             with cp.cuda.Device(cd['dev']), cd['stream']:
                 self._launch_pack(cd, g, c0, k0, kI0)
-                ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev
+                ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev; side_ev[g] = ev
         c0_e1 = cp.cuda.Event()
         with cp.cuda.Device(self.cards[loc[0][0]]['dev']), self.cards[loc[0][0]]['stream']:
             c0_e1.record(self.cards[loc[0][0]]['stream'])
@@ -1230,6 +1237,8 @@ class SU2DistSym:
                             ev_out = prev_in_ev[g][dst]
                             if ev_out is not None:
                                 cur_s.wait_event(ev_out)
+                        if side_ev[g] is not None:
+                            cur_s.wait_event(side_ev[g])
                         self._launch_fold(cd, g, *pending_fold)
                     if i == 0 or unit(steps[i - 1]) != unit(key):
                         self._zero_yl(cd, g, unit(key))
@@ -1274,6 +1283,11 @@ class SU2DistSym:
                                 cd['stream'].wait_event(ev_r)
                             self._launch_add_one(cd, g, h, *out_unit, ys)
                         ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); subA_ev[g] = ev
+                        for dst in range(P):                    # copies out of pbuf of g done as well
+                            ev_r = recv_ev[g][dst] if dst != g else None
+                            if ev_r is not None:
+                                cd['stream'].wait_event(ev_r)
+                        ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); free_ev[g] = ev; side_ev[g] = ev
 
             if i + 1 < len(steps):
                 c_n, k_n, kO_n, kI_n = steps[i + 1]
@@ -1295,7 +1309,7 @@ class SU2DistSym:
                             if g == g0:
                                 ce0 = cp.cuda.Event(); ce0.record(cd['stream'])
                         self._launch_pack(cd, g, c_n, k_n, kI_n)
-                        ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev
+                        ev = cp.cuda.Event(disable_timing=True); ev.record(cd['stream']); pack_ev[g] = ev; side_ev[g] = ev
                 cur_in_ev = [[None] * P for _ in range(P)]
                 for shift in range(P):
                     for h in range(P):
@@ -1308,8 +1322,8 @@ class SU2DistSym:
                         with cp.cuda.Device(ch['dev']), st:
                             st.wait_event(pack_ev[g])
                             st.wait_event(ready_ev[h])
-                            if out_unit is not None:
-                                st.wait_event(subA_ev[h])
+                            if free_ev[h] is not None:          # xst of h overlaps pbuf/recv of h
+                                st.wait_event(free_ev[h])
                             if g == h:
                                 cp.cuda.runtime.memcpyAsync(ch['xst'].data.ptr + do * self.es, cg['pack'].data.ptr + so * self.es,
                                                             n * self.es, cp.cuda.runtime.memcpyDeviceToDevice, st.ptr)
@@ -1341,6 +1355,8 @@ class SU2DistSym:
                     ev_out = prev_in_ev[g][dst]
                     if ev_out is not None:
                         cur_s.wait_event(ev_out)
+                if side_ev[g] is not None:
+                    cur_s.wait_event(side_ev[g])
                 self._launch_fold(cd, g, *pending_fold)
                 ev = cp.cuda.Event(disable_timing=True); ev.record(cur_s); ready_ev[g] = ev
         Lo = self.lout[pending_fold]
