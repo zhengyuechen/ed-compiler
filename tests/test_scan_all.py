@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Scans of the lowest level over all sectors (edc_cli, `sector ... all` + `scan`): one solve per point against the
+"""Scans of the lowest level over all sectors (edc.cli, `sector ... all` + `scan`): one solve per point against the
 family scan, loose screening, concavity pruning, and the named decomposition, with and without skipping conjugate blocks.
 Usage: test_scan_all.py"""
 import numpy as np
-import edc_cli
+import edc.cli as edc_cli
 
 worst = 0.0
 for lat, sz, scan, cpl in (('kagome a1=3,0 a2=0,3', 7, 'Delta=0.5:1.5:13', 'J1=1'), ('kagome a1=3,0 a2=0,3', 6, 'J2=-0.1:0.1:9', 'J1=1 Delta=0.9'),

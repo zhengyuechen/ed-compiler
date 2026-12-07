@@ -1,5 +1,9 @@
 # DMRG on one GPU: the benchmark problems
 
+Run with `bench60.py D gpu` (the engine `edc.dmrg.gpu.DMRGGPU3g1slab`) or `bench60.py D host`. The version tables below
+are the measurements of the earlier versions under their names of the time; that code is no longer in the package
+(see `docs/VERSIONS.md`).
+
 Model: nearest-neighbour Heisenberg antiferromagnet, H = sum over bonds S_i . S_j (J = 1), on kagome YC6 cylinders
 (open along the axis, three unit cells = six chain sites around). The bond lists are plain text (`bonds_18.txt`,
 `bonds_60.txt`: first line N, then `i j J` with sites from 0, numbered layer by layer), so any code can run them.

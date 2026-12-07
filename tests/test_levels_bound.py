@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""edc_levels.lowest_levels against ARPACK (restarted, fully reorthogonalised Lanczos) on every block of a few sectors.
+"""edc.ed.levels.lowest_levels against ARPACK (restarted, fully reorthogonalised Lanczos) on every block of a few sectors.
 Usage: test_levels_bound.py [cpu|gpu]"""
 import sys, math
 import numpy as np, scipy.sparse.linalg as sla
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub, edc_levels
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub, edc.ed.levels as edc_levels
 
 device = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 worst = 0.0

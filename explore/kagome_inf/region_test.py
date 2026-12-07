@@ -16,15 +16,15 @@ import sys, os, time, json, pickle, gc
 V = sys.argv[1]; here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, V); sys.path.insert(0, here); sys.path.insert(0, os.path.join(V, 'explore', 'kagome_gap', 'torus'))
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_uexc_gpu as xg
-import edc_ublock as ub
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.excitations as xg
+import edc.umps.block as ub
 import umps
 import big_layers
 
 kw = dict(a.split('=', 1) for a in sys.argv[4:]); nev = int(kw.get('nev', 2)); tol = float(kw.get('tol', 1e-7)); maxit = int(kw.get('maxit', 900)); budget = float(kw.get('budget', 8)); rmode = kw.get('residuals', 'estimate'); ltol = float(kw.get('level_tol', 1e-10)); memhook = kw.get('memhook', '0') == '1'
-slab = float(kw['slab']) if kw.get('slab') else None   # GB: slab stacks in label ranges (edc_uslab): merged environments and the excitation
+slab = float(kw['slab']) if kw.get('slab') else None   # GB: slab stacks in label ranges (edc.umps.slab): merged environments and the excitation
 hostbg = kw.get('hostbg', '0') == '1'
 xopt = {} if kw.get('dedup') is None else {'dedup': kw['dedup'] == '1'}   # dedup=0: the B-environment passes without reuse (checks against older runs)
 replay = kw.get('replay', 'joint'); replay_host = kw.get('replay_host', '1') == '1'
@@ -33,7 +33,7 @@ cases =[tuple(float(x) for x in s.split(':')) for s in kw.get('cases', '1:0:0,1:
 st = pickle.load(open(sys.argv[2], 'rb')); c = st['c']; out = sys.argv[3]
 theta = float(kw.get('theta', st.get('theta_over_pi', 0.0)))   # spin flux in units of pi (twist_inf.py states carry it): one-layer and merged models both twisted
 if theta:
-    import edc_twist as tw
+    import edc.dmrg.twist as tw
     Mdl = lambda lat: tw.TwistModel(lat, theta*np.pi)
 else:
     Mdl = ed.Model
@@ -45,8 +45,8 @@ g = ug.UniformGPU(ug.Geometry(m5, 4, r0=4), st['dims'], batched=False).from_host
 D = max(int(b.dims.sum()) for b in g.bond[:4]); nspin = 6*c; e1 = g.e; bd = [int(b.dims.sum()) for b in g.bond[:4]]; g.release(); del g   # off the card before the merged environments
 print(f'YC{2*c} state {sys.argv[2]}: bond dimensions {bd}, energy per spin {e1/nspin:.9f}', flush=True)
 t0 = time.perf_counter(); big_layers.enable(ed, 12)
-if kw.get('sparse'):                                                # layers of sparse=N ... 20 spins built sparse (edc_sparse_layers): YC12 merged pairs (18 spins)
-    import edc_sparse_layers as esl; esl.enable(ed, int(kw['sparse']), 20)
+if kw.get('sparse'):                                                # layers of sparse=N ... 20 spins built sparse (edc.dmrg.sparse_layers): YC12 merged pairs (18 spins)
+    import edc.dmrg.sparse_layers as esl; esl.enable(ed, int(kw['sparse']), 20)
 mB = Mdl(ub.block_lattice(ed, ed.kagome_cylinder(6, c, tail=True))); cellB = umps.Cell(ed, mB, [2, 3]); tm = time.perf_counter()-t0
 t0 = time.perf_counter(); uB = ub.block_uniform(u, cellB); iso, ac = ub.gauge_errors(uB); tb = time.perf_counter()-t0
 geoB = ug.Geometry(mB, 2, r0=2); gB = ug.UniformGPU(geoB, uB.dims, batched=False).from_host(uB)

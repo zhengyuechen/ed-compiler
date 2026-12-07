@@ -13,18 +13,14 @@ import sys, os, time, tempfile
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, edc_dmrg as ed, edc_dmrg_state as st
+import numpy as np, edc.dmrg.layer as ed, edc.dmrg.state as st
 
 w = sys.argv[1] if len(sys.argv) > 1 else 'host'; Lx, c, D, nup, K = (int(v) for v in sys.argv[2:7]) if len(sys.argv) > 6 else (4, 3, 200, 17, 0)
 d = sys.argv[7] if len(sys.argv) > 7 else tempfile.mkdtemp(prefix='edc_state_'); lat = ed.kagome_cylinder(Lx, c); model = ed.Model(lat)
 if w == 'host':
-    import edc_dmrg_gpu_stub as eg; cls = ed.DMRG
+    import edc.dmrg.gpu_stub as eg; cls = ed.DMRG
 else:
-    import edc_dmrg_gpu as eg
-    if w == 'gpu1': cls = eg.DMRGGPU1b
-    elif w == 'gpu2': import edc_dmrg_gpu2 as e2; cls = e2.DMRGGPU2
-    elif w == 'gpu3': import edc_dmrg_gpu3 as e3; cls = e3.DMRGGPU3
-    else: import edc_dmrg_gpu3r as e3r; cls = e3r.DMRGGPU3r
+    import edc.dmrg.gpu as eg; cls = eg.DMRGGPU3g1slab                  # the default engine
 host = lambda a: a.get() if hasattr(a, 'get') else np.asarray(a); ok = True
 
 

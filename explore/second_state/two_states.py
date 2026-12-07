@@ -16,7 +16,7 @@ Memory options (environment): EXCITED_MAXIT=24 caps the Krylov block of a layer 
 stored states in host memory (one layer on the device per use).  Defaults: 40 vectors, stored states on the device."""
 import sys, os, json, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import numpy as np, edc_dmrg as ed, edc_dmrg_state as st, edc_dmrg_excited as ex, edc_dmrg_gpu3r as e3r
+import numpy as np, edc.dmrg.layer as ed, edc.dmrg.state as st, edc.dmrg.excited as ex, edc.dmrg.gpu as e3r
 
 Lx, c, nup, K, D = (int(v) for v in sys.argv[1:6]); out = sys.argv[6]; wt = float(sys.argv[7]) if len(sys.argv) > 7 else 4.0; D2 = int(sys.argv[8]) if len(sys.argv) > 8 else 0
 os.makedirs(out, exist_ok=True); lat = ed.kagome_cylinder(Lx, c); model = ed.Model(lat); cls = ex.excited(e3r.DMRGGPU3r, maxit=int(os.environ.get('EXCITED_MAXIT', '40')), host_stored=os.environ.get('EXCITED_HOST', '0') == '1'); tol = 3e-5

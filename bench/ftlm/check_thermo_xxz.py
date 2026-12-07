@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT); sys.path.insert(0, HERE)
-import edc_lattices as L
+import edc.lattice.clusters as L
 import thermo_post as TP
 
 ap = argparse.ArgumentParser()

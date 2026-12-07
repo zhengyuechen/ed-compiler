@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Independent check of one momentum sector: Lanczos in the full Sz sector (no symmetry tables), re-projecting onto
 momentum q with explicit translation permutations at every step.  Compared with the CPU any-momentum engine."""
-import sys, numpy as np, edc, edc_k
+import sys, numpy as np, edc, edc.ed.k as edc_k
 from scipy.linalg import eigvalsh_tridiagonal
 L, nup = int(sys.argv[1]), int(sys.argv[2]); qs = [int(q) for q in sys.argv[3].split(',')]
 m = edc.ring(L)

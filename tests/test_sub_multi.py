@@ -3,7 +3,7 @@
 devices), then timing on larger sectors.  Needs at least 2 GPUs; the 4-device sets run when 4 are present."""
 import time, math
 import cupy
-import edc_lattice as el, edc_lattices as L, edc_sub as es
+import edc.lattice.square as el, edc.lattice.clusters as L, edc.ed.sub as es
 
 NGPU = cupy.cuda.runtime.getDeviceCount()
 assert NGPU >= 2, 'test_sub_multi needs at least 2 GPUs'

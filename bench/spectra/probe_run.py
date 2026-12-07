@@ -15,9 +15,9 @@ Probes (patterns from bench/corr_tools.py, normalised to sum c^2 = 1, at one mom
                 SubEngine.product_operator: 'all' is (1/sqrt N_c) sum_R B^z_R, '<irrep>' its projection
                 (d/12)(1/sqrt N_c) sum_g chi(point part of g) g(B^z_0) over the space group (equal to P_irrep O|0> for a
                 fully symmetric ground state).  No pattern normalisation: total = <0|O^+ O|0>.  --three-form chooses the
-                sites (three_sites): 'parton' (default) A, B, C as in edc_parton.KTorus, A at 0, B at a1/2, C at a2/2, so
+                sites (three_sites): 'parton' (default) A, B, C as in edc.ed.parton.KTorus, A at 0, B at a1/2, C at a2/2, so
                 the triple has sides 1/2 (A-B), sqrt3/2 (B-C), sqrt7/2 (A-C); 'native' A, B, C = basis sites 0, 1, 2 of
-                edc_lattices; '-same' puts C in the cell of A and B (an elementary triangle).
+                edc.lattice.clusters; '-same' puts C in the cell of A and B (an elementary triangle).
 Sector: S_z fixed, no spin flip, and the translations T with exp(i q.T) = 1 (all of them at Gamma, half of them at M);
 both the ground state (fully symmetric) and O|0> lie in its trivial sector.
 The ground state comes from Lanczos runs restarted from their own Ritz vector until the residual |H psi - E psi| is
@@ -32,13 +32,13 @@ sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import edc, edc_lattices as L, edc_sub, edc_hubbard_sym as hs
+import edc, edc.lattice.clusters as L, edc.ed.sub as edc_sub, edc.hubbard.sym as hs
 import corr_tools as ct
-import edc_parton
+import edc.ed.parton as edc_parton
 
 
 class Subgroup:
-    """A cluster that presents a subgroup of its space group (trivial irrep) to edc_sub.SubEngine."""
+    """A cluster that presents a subgroup of its space group (trivial irrep) to edc.ed.sub.SubEngine."""
 
     def __init__(self, cl, perms):
         assert list(perms[0]) == list(range(cl.N))
@@ -98,7 +98,7 @@ def three_sites(cl, form='parton'):
 
 def three_terms(cl, G, sites, irrep='all'):
     """Terms of (1/sqrt N_c) sum_R B^z_R ('all') or of its projection on an irrep of C6v at Gamma (see the module text)."""
-    import edc_sub
+    import edc.ed.sub as edc_sub
     A, B, C = sites
     base = [(0.25, [(A, 'z')])]
     for al in 'xyz':
@@ -220,7 +220,7 @@ def run(cluster, nup, mom, probes, J2=0.0, steps=300, device='gpu', save_psi='',
         Aa, Bb = np.array(e._lanczos['A']), np.array(e._lanczos['B']); e._lanczos = {}
         del r
         sync()
-        from edc_tridiag import eigh_full
+        from edc.tridiag import eigh_full
         m_ = len(Aa)
         th, U = eigh_full(Aa, Bb[:m_-1])
         wts = U[0]**2

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Residual of the layer solves that use up the 40 Krylov vectors (needs a GPU).
 
-    cap_residual.py Lx c D [nup] [K] [out.json]      kagome YC(2c) cylinder with Lx rings, version 3 with the record of edc_dmrg_gpu3r
+    cap_residual.py Lx c D [nup] [K] [out.json]      kagome YC(2c) cylinder with Lx rings, version 3 with the record of edc.dmrg.gpu
 
 Per sweep: solves, how many used all 40 vectors, how many of those ended above the tolerance, and the largest
 residual / tolerance; then the energy, the whole-run time and the peak the pool kept."""
@@ -9,7 +9,7 @@ import sys, os, json, time
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu3r as e3r
+import edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3r
 
 Lx, c, D = (int(v) for v in sys.argv[1:4]); lat = ed.kagome_cylinder(Lx, c); model = ed.Model(lat)
 nup = int(sys.argv[4]) if len(sys.argv) > 4 and sys.argv[4] else lat.N//2; K = int(sys.argv[5]) if len(sys.argv) > 5 and sys.argv[5] else 0

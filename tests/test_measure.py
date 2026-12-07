@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Structure factor in symmetry sectors (edc_sub.SubEngine.operator + edc_hubbard_sym.ground_state_vector +
-edc_measure) against an independent reference: the sector basis built explicitly in the full S_z space as normalised
+"""Structure factor in symmetry sectors (edc.ed.sub.SubEngine.operator + edc.hubbard.sym.ground_state_vector +
+edc.ed.measure) against an independent reference: the sector basis built explicitly in the full S_z space as normalised
 projections P|r> = (1/|G|) sum_g chi(g)^* U(g)|r>, H and the structure-factor operator as sparse matrices in the full
 space, ground state by dense diagonalisation of V^+ H V, S(Q) evaluated on the full-space vector.
-Every sector of each cluster (complete scan, edc_hubbard_sym.sectors), both the dense path and Lanczos + replay.
+Every sector of each cluster (complete scan, edc.hubbard.sym.sectors), both the dense path and Lanczos + replay.
 Usage: test_measure.py [cpu|gpu]"""
 import sys, math, itertools
 import numpy as np, scipy.sparse as sp
-import edc, edc_lattice as el, edc_lattices as L, edc_hubbard_sym as hs, edc_sub, edc_measure as em
+import edc, edc.lattice.square as el, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub, edc.ed.measure as em
 
 DEVICE = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 

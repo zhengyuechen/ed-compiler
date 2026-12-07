@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared S^L / S^R block (edc_dmrg_gpu3g1slab) against v3gr2 (edc_dmrg_gpu3gr) on identical input.  Runs on the kernel
+"""Shared S^L / S^R block (edc.dmrg.gpu) against v3gr2 (edc.dmrg.gpu) on identical input.  Runs on the kernel
 emulation without a GPU (the label loops of eg.Product then stand in for the grouped cuBLAS calls; everything must be
 identical) or on a GPU (grouped cuBLAS calls; differences are recorded, the sweep energies must agree to 1e-8):
 
@@ -14,7 +14,7 @@ import sys, os, json
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, cupy as cp, edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu3g as e3g, edc_dmrg_gpu3gr as e3gr, edc_dmrg_gpu3g1slab as e31s
+import numpy as np, cupy as cp, edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3g, edc.dmrg.gpu as e3gr, edc.dmrg.gpu as e31s
 
 EMU = not hasattr(cp.cuda, 'device')
 if EMU:                                                                 # kernel emulation: no cuBLAS, eg.Product's label loops are used

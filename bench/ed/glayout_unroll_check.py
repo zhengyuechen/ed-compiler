@@ -9,7 +9,7 @@ import sys, os, json, time, argparse
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'src'))
 import numpy as np
 import cupy as cp
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_glayout
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.glayout as edc_glayout
 
 
 def main():
@@ -38,7 +38,7 @@ def main():
         e = edc_glayout.LayoutEngine(model, a.nup, cl, k, ir, fl, **kw)
         rec = dict(kind=a.kind, N=N, nup=a.nup, block=bi, irrep=ir, dim=int(e.dim), real=bool(e.real), antiunitary=bool(e.antiunitary),
                    precision=a.precision, expand=e.expand, fold=e.fold, nb=sorted({int(b['nb']) for b in e._bs.values()}))
-        from edc_hubbard_sym import _random_vector
+        from edc.hubbard.sym import _random_vector
         x = e.project(_random_vector(cp, e.dim, e.real, 7, e.fp32)); y = {}
         for u in (False, True):
             e.pair_unroll = u

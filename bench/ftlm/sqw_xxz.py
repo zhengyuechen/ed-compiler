@@ -4,7 +4,7 @@
   H = sum_shells J_s sum_bonds [S^z S^z + alpha (S^x S^x + S^y S^y)] (- h sum S^z: a field along z only shifts sectors;
   S^zz stays in the sector, S^-+ / S^+- connect N_up to N_up -/+ 1 and their poles move by -/+ h).
 Ground state of the sector N_up at momentum K0 (given, or the lowest of all momenta when --k0 is omitted: then every
-momentum sector is solved first).  Poles and weights per q (edc_dsf.path_spectrum, translation-only sectors).
+momentum sector is solved first).  Poles and weights per q (edc.ed.dsf.path_spectrum, translation-only sectors).
 Usage: sqw_xxz.py KIND A1x,A1y,A2x,A2y J1[,J2] ALPHA NUP PROBE(z|+|-) OUT.json [--k0 kx,ky] [--steps 200] [--device cpu|gpu]"""
 import sys, os, json, math, argparse, time
 import numpy as np
@@ -12,7 +12,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(_HERE))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_dsf
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.dsf as edc_dsf
 
 ap = argparse.ArgumentParser()
 ap.add_argument('kind'); ap.add_argument('vectors'); ap.add_argument('J'); ap.add_argument('alpha', type=float)

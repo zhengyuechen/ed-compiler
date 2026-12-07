@@ -7,7 +7,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc_lattices as L, edc_sub
+import edc.lattice.clusters as L, edc.ed.sub as edc_sub
 
 kind = sys.argv[1]; a = [int(v) for v in sys.argv[2].split(',')]; nup = int(sys.argv[3])
 k = tuple(float(v)*math.pi for v in sys.argv[4].split(',')); ir = sys.argv[5]; flip = int(sys.argv[6])

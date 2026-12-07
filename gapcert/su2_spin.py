@@ -15,8 +15,8 @@ TORD = os.path.join(SU2, 'explore', 'kagome_gap', 'torus')
 for p in (TORD, os.path.join(SU2, 'explore', 'dmrg'), SU2):
     sys.path.insert(0, p)
 import su2_to_u1 as conv
-import edc_dmrg as ed
-import edc_dmrg_state as st
+import edc.dmrg.layer as ed
+import edc.dmrg.state as st
 saved = sys.argv; sys.argv = [saved[0], SU2, MYC, TORD]
 try:
     import torus_ident as ti

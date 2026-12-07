@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Zero temperature: the lowest levels of every symmetry block of the S_z sectors of a spin-1/2 cluster.
 Model: H = sum_shells J_s sum_<ij> [ S^x_i S^x_j + S^y_i S^y_j + delta S^z_i S^z_j ]  (delta = 1: Heisenberg).
-Blocks from edc_hubbard_sym.sectors (complete: one momentum per star, every 1D irrep of the little group or of its
-rotation subgroup, spin flip at S_z = 0); engine edc_sub.SubEngine on one device.
+Blocks from edc.hubbard.sym.sectors (complete: one momentum per star, every 1D irrep of the little group or of its
+rotation subgroup, spin flip at S_z = 0); engine edc.ed.sub.SubEngine on one device.
   spectra:  --J 1,0.1 [--delta 1] --nev 6     the lowest nev distinct levels of every block (Lanczos, tolerance --tol)
   scan:     --scan J2=-0.3:0.3:31 [--J 1,0]   the lowest level of every block along the scan, each block as one family
-            --scan delta=0:2:21               (edc_scan.reduced_basis_scan; blocks up to 400 states point by point)
+            --scan delta=0:2:21               (edc.ed.scan.reduced_basis_scan; blocks up to 400 states point by point)
 One JSON line per block is appended to --out; blocks already there are skipped.  Every record carries the momentum, the
 characters of the point operations and the multiplicity (size of the momentum star).
 
@@ -15,7 +15,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 ap = argparse.ArgumentParser()
 ap.add_argument('kind'); ap.add_argument('vectors')
@@ -96,7 +96,7 @@ def mirror_sectors(nup):
 
 def lanczos_levels(e, nev, tol, maxit, seed=42, every=40, hold=5):
     """The lowest nev distinct levels of the engine's block by plain two-vector Lanczos (the recurrence of
-    edc_hubbard_sym.lanczos).  Every `every` steps the lowest Ritz values of the tridiagonal matrix are computed
+    edc.hubbard.sym.lanczos).  Every `every` steps the lowest Ritz values of the tridiagonal matrix are computed
     (bisection).  A Ritz value that has not moved by more than tol since the previous check counts as converged: it is a
     level of the block (Lanczos without reorthogonalisation returns converged levels again; the copies are merged, and
     copies on their way down, which still move, are ignored).  The run stops when the lowest nev converged values have
@@ -196,7 +196,7 @@ for est, nup, bi, (k, ir, fl, pops, mult) in mine:
             E, its, sec = e.ground_energy(tol=args.tol, maxit=args.maxit, nev=max(args.nev, 2) if e.dim > 1 else 1)
             E = [float(x) for x in np.atleast_1d(E)][:args.nev]; conv = True; rs = []
         elif args.rule == 'bound':
-            import edc_levels
+            import edc.ed.levels as edc_levels
             E, its, conv, info = edc_levels.lowest_levels(e, args.nev, tol=args.tol, maxit=args.maxit); sync(); sec = time.perf_counter()-t1
             E = [float(x) for x in E]; rs = [float(x) for x in info['residuals']]; rec['unconverged_below'] = 0
         else:
@@ -211,7 +211,7 @@ for est, nup, bi, (k, ir, fl, pops, mult) in mine:
             e.retune(models[0]); out = e.scan(models, tol=1e-12, warm=False)
             rec.update(E=[float(np.atleast_1d(r['E'])[0]) for r in out], method='points')
         else:
-            import edc_scan
+            import edc.ed.scan as edc_scan
             r = edc_scan.reduced_basis_scan(e, models, tol=args.scan_tol, start='random', audit=2)
             rec.update(E=r['E'], method='family', basis=r['basis'], products=r['products'], exact_solves=r['solves'],
                        largest_error_estimate=float(max(r['error_estimate'])), audit=[float(d) for _, d in r['audit']])

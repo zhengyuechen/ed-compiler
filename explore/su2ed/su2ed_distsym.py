@@ -281,10 +281,10 @@ class SU2DistSym:
         groups inside each chunk: the stage-1 product T has the part-a label of its output, so an output group needs only
         its own stage-1 GEMMs (no recomputation); the chunk output, T and the partial sums shrink by osplit, the chunk input
         by isplit (inputs are sent osplit times).
-        link, mine: several processes (e.g. one per node), connected by an edc_link.Link (two ranks).  Every process builds
+        link, mine: several processes (e.g. one per node), connected by an edc.link.Link (two ranks).  Every process builds
         the same layouts for all P cards; it allocates and computes only the cards in mine (devices[g] = local device of
         card g), and the transfers between its cards and the peer's go through link.exchange (NCCL between nodes).
-        group: an edc_link.CardGroup over all P cards (several cards per process): the transfers to and from the peer's
+        group: an edc.link.CardGroup over all P cards (several cards per process): the transfers to and from the peer's
         cards go through group.exchange instead (one NCCL group per step); link still carries the dots and checks.
         overlap: pipelined product (default; SU2ED_OVERLAP=0 for the sequential one): the transfers of one step (inputs
         of the next GEMM step, partial sums of the previous output group) run while the GEMMs of the current step run;
@@ -1594,7 +1594,7 @@ def main():
     link = rank = None
     if 'link' in a[10:]:                # one process per node (srun --ntasks=2), P / 2 cards each, NCCL between them
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
-        from edc_link import Link, CardGroup
+        from edc.link import Link, CardGroup
         rank = int(os.environ.get('SLURM_PROCID', '0'))
         link = Link.open(rank=rank, device=0, backend=os.environ.get('EDC_LINK_BACKEND', 'auto'))
         print(json.dumps(dict(rank=rank, link=link.info['backend'], host=link.info['local']['host'],

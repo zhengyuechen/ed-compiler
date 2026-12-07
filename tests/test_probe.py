@@ -3,7 +3,7 @@
 import os, sys, itertools
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np, scipy.sparse as sps
-import edc_lattices as L
+import edc.lattice.clusters as L
 import corr_tools as ct, probe_run as pr
 
 cl = L.LatticeCluster('kagome', (2, 0), (0, 2)); N = cl.N; geo = ct.geometry(cl)

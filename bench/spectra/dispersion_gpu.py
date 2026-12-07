@@ -5,7 +5,7 @@ import sys, os, json, time
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, cupy as cp, edc, edc_k, edc_gpu
+import numpy as np, cupy as cp, edc, edc.ed.k as edc_k, edc.ed.gpu as edc_gpu
 L = int(sys.argv[1])
 m = edc.ring(L); perms = edc.ring_translations(L)
 for nup in (L//2, L//2+1):

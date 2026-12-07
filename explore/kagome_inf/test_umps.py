@@ -15,7 +15,7 @@ import sys, os
 from fractions import Fraction
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); V = next((a for a in sys.argv[1:] if not a.startswith('-')), os.path.join(here, '..', '..')); sys.path.insert(0, V); sys.path.insert(0, here)
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 import umps
 
 

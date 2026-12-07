@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """su2_dmrg against exact energies on cylinders that the bonds hold whole (D large): lowest level of total spin S and
-momentum K.  Exact references: lowest S_z = S level of each K from edc_dmrg.exact_levels (the lowest S_z = S level has
+momentum K.  Exact references: lowest S_z = S level of each K from edc.dmrg.layer.exact_levels (the lowest S_z = S level has
 spin S when it lies below every S_z = S + 1 level of that K, which is checked), and the singlet levels of
 su2_layer (10 and 20 spins)."""
 import sys, os, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import numpy as np, edc_dmrg as ed, su2_dmrg as sd
+import numpy as np, edc.dmrg.layer as ed, su2_dmrg as sd
 
 cases = [((2, 3, True), [(0, 0), (0, 1), (2, 0), (2, 1)]),          # 18 spins
          ((2, 3, False), [(1, 0), (1, 1), (3, 0)]),                    # 15 spins, S = 1/2 and 3/2

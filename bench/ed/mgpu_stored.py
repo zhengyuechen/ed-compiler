@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stored connectivity split by rows and column blocks over several cards (edc_sub.build_stored_multi, input pieces passed
+"""Stored connectivity split by rows and column blocks over several cards (edc.ed.sub.build_stored_multi, input pieces passed
 round the cards) against one card and against the multi-card product on the fly: product time, memory per card, Lanczos
 energy.
 
@@ -8,7 +8,7 @@ Prints one JSON line per (case, cards, mode)."""
 import sys, time, json
 import numpy as np
 import cupy as cp
-import edc_lattice as el, edc_lattices as L, edc_sub as es
+import edc.lattice.square as el, edc.lattice.clusters as L, edc.ed.sub as es
 
 CASES = {
     'kagome36d':   lambda: (L.LatticeCluster('kagome', (2, 2), (-2, 4)), 'h', 18, (0.0, 0.0), 'X0', 1),

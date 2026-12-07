@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import edc, edc_lattices as L
+import edc, edc.lattice.clusters as L
 import corr_tools as ct
 
 PD = ctypes.POINTER(ctypes.c_double)

@@ -10,8 +10,8 @@ import json
 
 import numpy as np
 
-import edc_dmrg as ed
-from edc_dmrg_contract import PlanFactory
+import edc.dmrg.layer as ed
+from edc.dmrg.contract import PlanFactory
 
 
 def spin_state(eng):

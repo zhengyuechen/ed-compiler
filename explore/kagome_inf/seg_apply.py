@@ -15,10 +15,10 @@ import sys, os, time, json, pickle, gc
 V = sys.argv[1]; here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, V); sys.path.insert(0, here); sys.path.insert(0, os.path.join(V, 'explore', 'kagome_gap', 'torus'))
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_uexc_gpu as xg
-import edc_ublock as ub
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.excitations as xg
+import edc.umps.block as ub
 import umps
 import big_layers
 

@@ -2,7 +2,7 @@
 usage: su2_split3.py REPO Lx c D S2 K out.json [gemm]      (C solve path on unless SU2DMRG_C=0)"""
 import sys, os, json, time
 REPO = sys.argv[1]; sys.path[:0] = [os.path.join(REPO, 'src'), os.path.join(REPO, 'explore', 'dmrg')]
-import numpy as np, edc_dmrg as ed, su2_dmrg as su
+import numpy as np, edc.dmrg.layer as ed, su2_dmrg as su
 Lx, c, D, S2, K = (int(v) for v in sys.argv[2:7]); out = sys.argv[7]
 if 'gemm' in sys.argv[8:]:
     import su2_gemm; su2_gemm.install(su); print('moves/environments: chained BLAS products (su2_gemm)', flush=True)

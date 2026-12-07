@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""edc_tridiag.eigh_full: equal to a dense solve, also on a Lanczos matrix that ran past convergence, and through the
+"""edc.tridiag.eigh_full: equal to a dense solve, also on a Lanczos matrix that ran past convergence, and through the
 stev fallback when stemr reports a failure."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src'))
 import numpy as np
 import scipy.linalg as sl
-import edc_tridiag as T
+import edc.tridiag as T
 
 
 def dense(d, e):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Lanczos dot products (edc_gpu._ddot, _dotc) do not allocate a temporary of vector size, and agree with numpy.
+"""The Lanczos dot products (edc.ed.gpu._ddot, _dotc) do not allocate a temporary of vector size, and agree with numpy.
 Skipped without a GPU."""
 import sys
 try:
@@ -8,7 +8,7 @@ try:
 except Exception:
     print('test_gpu_dot_memory: skipped (no GPU)'); sys.exit(0)
 import numpy as np
-import edc_gpu
+import edc.ed.gpu as edc_gpu
 n = 1 << 24
 rng = np.random.default_rng(3)
 a, b = rng.standard_normal(n), rng.standard_normal(n)

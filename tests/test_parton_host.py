@@ -11,9 +11,9 @@ sys.path.insert(0, str(ROOT / 'explore/kagome_gap/parton_ref'))
 import mf
 import gutz
 import ed
-import edc_lattices as lattice
-import edc_dsf as dsf
-import edc_parton as parton
+import edc.lattice.clusters as lattice
+import edc.ed.dsf as dsf
+import edc.ed.parton as parton
 
 CASES = {'12': ((2, 0), (0, 2)), '18a': ((2, -1), (0, 3)),
          '18b': ((2, -2), (-2, -1)), '24': ((1, 2), (-3, 2)),

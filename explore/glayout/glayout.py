@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The three-layout product for EVERY symmetry block of a kagome cluster (prototype).
 
-edc_layout3.py covers clusters whose symmetry operations keep each sublattice, at k = 0 in the trivial irrep, with J1.
+edc.ed.layout3.py covers clusters whose symmetry operations keep each sublattice, at k = 0 in the trivial irrep, with J1.
 Here: any momentum, any one-dimensional irrep (complex characters), spin flip, any S_z, J1 and J2, and groups whose
 operations exchange the sublattices (C6, C3, mirrors).
 
@@ -12,7 +12,7 @@ and one operation d_T per sublattice T of the orbit that brings T onto S.  For a
         (H psi)(r) = sum_S sum_T chi(d_T) (H_S psi)(d_T r).
 So only the layouts of the orbit representatives are needed.  Layout S holds psi on the states whose S-word is the
 minimum of its K_S-orbit, all words of the other two sublattices; H_S acts on every spectator column in the same way
-(the pair operator of edc_layout3, here with a coupling per bond).  One product:
+(the pair operator of edc.ed.layout3, here with a coupling per bond).  One product:
   expand   every layout entry reads its compact row (one gather, one phase);
   pair     the pair operator, column by column;
   fold     every compact row reads one layout entry per sublattice of the orbit (one to three gathers, a phase each).

@@ -9,7 +9,7 @@ Two runs with the same seed are bit-identical until the sweep where one of them 
 same state in both and its times and energy can be compared directly."""
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import edc_dmrg as ed, su2_dmrg as sd, su2_gpu as sg, su2_gemm
+import edc.dmrg.layer as ed, su2_dmrg as sd, su2_gpu as sg, su2_gemm
 
 Lx, c, D, S2, K, FROM = (int(v) for v in sys.argv[1:7]); outf = sys.argv[7] if len(sys.argv) > 7 else None
 lat = ed.kagome_cylinder(Lx, c); model = sd.SU2Model(lat); eng = sg.SU2GPU1(model, S2, K); print(f'{lat.name}, N = {lat.N}, 2S = {S2}, K = {K}, {D} multiplets, su2_gemm from sweep {FROM or "never"}', flush=True)

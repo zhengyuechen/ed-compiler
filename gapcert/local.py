@@ -19,7 +19,7 @@ Exact diagonalisation goes through the engine: edc.Engine compiles the product H
     python gapcert/local.py ceilings p,q,r,s OUT.json [gpu] [seven]   best bound each operator set can give with the exact state
     python gapcert/local.py scan OUT.json [gpu]               threshold of every symmetry assumption x operator level
     python gapcert/local.py regions p,q,r,s OUT.json [gpu] [family=hexagon|triangles|both]   exploration: best bound of nested regions
-(gpu: exact diagonalisation through edc_gpu.GPUEngine, the relaxation through ipm.solve_lmi with CuPy)
+(gpu: exact diagonalisation through edc.ed.gpu.GPUEngine, the relaxation through ipm.solve_lmi with CuPy)
     python gapcert/local.py cert KIND LEVEL DELTA OUT.json    integer multipliers for 'Delta_t < DELTA' (DELTA = p/q)
 
 Symmetry assumption KIND: C1 = translations (every torus); C2 = + inversion (every torus); C6, C6v = tori with the
@@ -131,8 +131,8 @@ def gen_min(F, G, tol=1e-10):
 # ---------------------------------------------------------------------------------------------------------------------
 # exact diagonalisation through the engine
 class _SectorOp:
-    """One S_z sector of an engine (edc.Engine on the CPU, edc_gpu.GPUEngine on the GPU) in the interface of the engine's
-    generic Lanczos (edc_hubbard_sym.lanczos / ground_state_vector): xp, dim, real, matvec(x, y, accumulate).
+    """One S_z sector of an engine (edc.Engine on the CPU, edc.ed.gpu.GPUEngine on the GPU) in the interface of the engine's
+    generic Lanczos (edc.hubbard.sym.lanczos / ground_state_vector): xp, dim, real, matvec(x, y, accumulate).
     defl: (vector, shift) pairs added as shift |v><v|, to find the lowest states one after another."""
     real = True
 
@@ -173,10 +173,10 @@ class _FuncOp:
 
 
 def lanczos_vector(op, seed=42, tol=1e-12, maxit=6000, refine=3, rtol=1e-10, res_max=1e-9):
-    """The engine's Lanczos (edc_hubbard_sym.lanczos, residual stop rtol) and refined vector (ground_state_vector) on
+    """The engine's Lanczos (edc.hubbard.sym.lanczos, residual stop rtol) and refined vector (ground_state_vector) on
     one operator.  Raises unless the run's own record is there (seed), it ended before maxit, and the residual of the
     vector is below res_max max(1, |E|).  Returns vector, energy, residual, steps."""
-    import edc_hubbard_sym as hs
+    import edc.hubbard.sym as hs
     op._lanczos = None                                                   # a record of an earlier run must never be replayed
     E, it, _ = hs.lanczos(op, tol=tol, maxit=maxit, seed=seed, rtol=rtol)
     L = op._lanczos
@@ -190,8 +190,8 @@ def lanczos_vector(op, seed=42, tol=1e-12, maxit=6000, refine=3, rtol=1e-10, res
 
 class EngineH:
     """H = sum_bonds w S_i.S_j on n sites through the engine: one compiled product per S_z sector.
-    device='cpu': edc.Engine (C/OpenMP); device='gpu': edc_gpu.GPUEngine (CUDA through CuPy, same generated structure).
-    Lanczos, vectors and refinement: the engine's edc_hubbard_sym.lanczos / ground_state_vector through _SectorOp.
+    device='cpu': edc.Engine (C/OpenMP); device='gpu': edc.ed.gpu.GPUEngine (CUDA through CuPy, same generated structure).
+    Lanczos, vectors and refinement: the engine's edc.hubbard.sym.lanczos / ground_state_vector through _SectorOp.
     State -> index: the engine's Lin tables, JA[t >> LA] + JB[t & low]."""
 
     def __init__(self, n, bonds, device='cpu'):
@@ -206,7 +206,7 @@ class EngineH:
             for i, j, w in self.bonds:
                 m.heisenberg(i, j, w)
             if self.device == 'gpu':
-                import edc_gpu
+                import edc.ed.gpu as edc_gpu
                 e = edc_gpu.GPUEngine(m, nup); c = e.cpu
             else:
                 e = edc.Engine(m, nup); c = e

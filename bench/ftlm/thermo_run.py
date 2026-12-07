@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Finite-temperature Lanczos (FTLM) over every S_z sector and every symmetry block of a spin-1/2 cluster: the input of
 the thermodynamics (thermo_post.py).  Sectors N_up >= N/2 only (S_z -> -S_z is added by the post-processing); blocks
-from edc_hubbard_sym.sectors (complete, with multiplicities; spin flip at S_z = 0); engine edc_sub.SubEngine on one
+from edc.hubbard.sym.sectors (complete, with multiplicities; spin flip at S_z = 0); engine edc.ed.sub.SubEngine on one
 device, stored connectivity where it fits, the on-the-fly product otherwise.
   blocks up to --dense states: the whole block is built column by column and diagonalised (exact);
   larger blocks: R random vectors, NL Lanczos steps each, K chains per pass (K = the largest of 8, 4, 2 that fits).
@@ -21,7 +21,7 @@ _ROOT = os.path.dirname(os.path.dirname(_HERE))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 ap = argparse.ArgumentParser()
 ap.add_argument('kind'); ap.add_argument('vectors'); ap.add_argument('J')
@@ -235,7 +235,7 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     e = None; engine = 'sub'
     if args.engine != 'sub' and (args.engine == 'layout' or cost / R_of(nup-NH) > args.layout_min):
         try:
-            import edc_glayout
+            import edc.ed.glayout as edc_glayout
             e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops, real_form=args.real_form); engine = 'layout'
             if e.levels <= args.dense:                                       # tiny block: dense path with the default engine
                 e = None; engine = 'sub'

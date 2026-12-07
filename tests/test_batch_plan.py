@@ -7,9 +7,9 @@ from unittest import mock
 
 import numpy as np
 import edc
-import edc_batch_plan as plan
-from edc_glayout import LayoutEngine
-import edc_lattices as L
+import edc.ed.batch_plan as plan
+from edc.ed.glayout import LayoutEngine
+import edc.lattice.clusters as L
 
 
 def make_engine(complex_sector=False):

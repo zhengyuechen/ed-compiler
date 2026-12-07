@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Finite-temperature Lanczos (FTLM) over every symmetry block of one S_z sector, the computation of
-arXiv:2607.17429 Table 3: R random vectors per block, N_L Lanczos steps each.  Blocks from edc_hubbard_sym.sectors
-(complete, with multiplicities), engine edc_sub.SubEngine on one device.
+arXiv:2607.17429 Table 3: R random vectors per block, N_L Lanczos steps each.  Blocks from edc.hubbard.sym.sectors
+(complete, with multiplicities), engine edc.ed.sub.SubEngine on one device.
   mode 'batched': the R chains run together; one pass computes every matrix element once for all R vectors.
   mode 'single' : the R chains run one after another with the ordinary product.
 Recurrence (both modes, per chain): u <- u + H v; alpha = <v|u>; u <- u - alpha v; beta = |u|; (v, u) <- (u/beta, -beta v).
@@ -13,7 +13,7 @@ _ROOT = os.path.dirname(os.path.dirname(_HERE))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 kind = sys.argv[1]; a = [int(v) for v in sys.argv[2].split(',')]; J = [float(v) for v in sys.argv[3].split(',')]
 R, NL, mode = int(sys.argv[4]), int(sys.argv[5]), sys.argv[6]
@@ -143,7 +143,7 @@ def run_grouped(e, seed):
         vs = (8 if e.real else 16)//(4 if getattr(e, 'fp16', False) else 2 if getattr(e, 'fp32', False) else 1)
         K = next((k for k in (8, 4, 2) if k <= R and R % k == 0 and 2.3*e.dim*k*vs < free), 1)
         if os.environ.get('EDC_PLAN'):                             # the planner times K = 1, 2, 4, 8 and the launch block
-            import edc_plan
+            import edc.ed.plan as edc_plan
             p = edc_plan.plan(e, vectors=R); K = p['K'] if R % p['K'] == 0 else K; e.planned = dict(block=p.get('block'), K=p['K'], cached=p.get('cached', False))
     e.group = K
     if K == 1:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Cluster geometry + space-group 1D irreps at every momentum: CPU any-group engine (edc_k) vs dense projectors."""
-import numpy as np, edc, edc_k, edc_lattice as el
+"""Cluster geometry + space-group 1D irreps at every momentum: CPU any-group engine (edc.ed.k) vs dense projectors."""
+import numpy as np, edc, edc.ed.k as edc_k, edc.lattice.square as el
 
 def dense_by_momentum(model, nup, perms, chars_of):
     L = model.n

@@ -112,8 +112,8 @@ class ReplayTest(unittest.TestCase):
                                        alloc_pinned_memory=lambda n: bytearray(n))
         with patch.dict(sys.modules, {'cupy': cp}):
             # Reload if another test or caller already imported it with another backend.
-            sys.modules.pop('edc_gpu', None)
-            gpu = importlib.import_module('edc_gpu')
+            sys.modules.pop('edc.ed.gpu', None)
+            gpu = importlib.import_module('edc.ed.gpu')
             try:
                 rng = np.random.RandomState(23)
                 for real in (True, False):
@@ -148,7 +148,7 @@ class ReplayTest(unittest.TestCase):
                     print(f"{'real' if real else 'complex'}: replay max diff=0; "
                           f"residuals={expected.tolist()}; host/device/auto passed")
             finally:
-                sys.modules.pop('edc_gpu', None)
+                sys.modules.pop('edc.ed.gpu', None)
 
 
 if __name__ == '__main__':

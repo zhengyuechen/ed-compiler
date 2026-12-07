@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Equal-time correlations of local operators on a kagome cluster and their decomposition by lattice symmetry.
 
-Four sets of local operators O_a (cluster = edc_lattices.LatticeCluster('kagome', A1, A2), N sites):
+Four sets of local operators O_a (cluster = edc.lattice.clusters.LatticeCluster('kagome', A1, A2), N sites):
   'z'   S^z_i                 on every site                                  (N of them)
   'zz'  S^z_i S^z_j           on every nearest-neighbour bond                (2N)
   'b'   S_i . S_j             on every nearest-neighbour bond                (2N)

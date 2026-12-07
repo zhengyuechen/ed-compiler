@@ -21,7 +21,7 @@ import numpy as np
 import cupy as cp
 import su2_gpu as sg
 import su2_dmrg as sd
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 
 def host_energy(eng, r):

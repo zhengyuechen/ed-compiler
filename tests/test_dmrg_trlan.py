@@ -13,8 +13,8 @@ _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 
 if HAVE_GPU:
-    import edc_dmrg as ed  # noqa: E402
-    import edc_dmrg_sharedslab as e1s  # noqa: E402
+    import edc.dmrg.layer as ed  # noqa: E402
+    import edc.dmrg.gpu as e1s  # noqa: E402
 
 
 @unittest.skipUnless(HAVE_GPU, 'needs a GPU')

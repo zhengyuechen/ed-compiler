@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Three-layout product (edc_layout3): against the full S_z = 0 space and against the sub engine; with a GPU also the
+"""Three-layout product (edc.ed.layout3): against the full S_z = 0 space and against the sub engine; with a GPU also the
 kernels with conversions on the fly against the table version. `test_layout3.py gpu` adds the GPU part."""
 import sys
 import numpy as np
-import edc_cli as cli, edc_layout3 as l3
+import edc.cli as cli, edc.ed.layout3 as l3
 
 SPEC = "lattice kagome a1={a1} a2={a2}\ncouplings J1=1\nsector Sz=0 k=0,0 irrep=X0 flip=+1\nsolve engine={e} device={d}\n"
 run = lambda **kw: cli.run(cli.parse(SPEC.format(**kw)))

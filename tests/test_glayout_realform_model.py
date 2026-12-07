@@ -5,7 +5,7 @@ unit cell, J_down between cells) on the 18-site torus (3,0),(0,2) keeps the tran
 conjugating operation (complex rows), every block equal to SubEngine; a group that the model does not keep is refused;
 and for the uniform model the inversion, outside point_ops = ['E'] but a symmetry, is still taken (legal real form)."""
 import numpy as np
-import edc, edc_lattices as L, edc_glayout, edc_sub
+import edc, edc.lattice.clusters as L, edc.ed.glayout as edc_glayout, edc.ed.sub as edc_sub
 
 cl = L.LatticeCluster('kagome', (3, 0), (0, 2)); N = cl.N
 m = edc.SpinHalfModel(N)

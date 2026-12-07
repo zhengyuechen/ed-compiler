@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""edc_gpu: the record of a Lanczos run (review, 2026-11-25: a run stopped at maxit must never leave the previous
+"""edc.ed.gpu: the record of a Lanczos run (review, 2026-11-25: a run stopped at maxit must never leave the previous
 run's record for ground_state_vector to replay).
 
     python test_vector_gpu.py
@@ -11,7 +11,7 @@ Kagome tori 18b (S_z = 0, 48,620 states) and 24 (S_z = 0, 2,704,156 states), pla
 3. no record (the last run raised or never ran): ground_state_vector refuses instead of replaying an old run."""
 import time, sys, os
 import numpy as np, cupy as cp
-import edc, edc_gpu as eg
+import edc, edc.ed.gpu as eg
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'explore', 'kagome_gap', 'torus'))
 from torus_geom import torus
 

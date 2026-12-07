@@ -11,7 +11,7 @@ invariant under the translation around the cylinder, so it keeps S_z and the mom
 Lx-1 and its row 'in') is its image under the end exchange.  H(end, endL) = H0 + end (B_L + B_R) + endL B_L.
 With endL != 0 the end exchange is no longer a symmetry of H."""
 from fractions import Fraction
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 
 def lattice(Lx, c, row=lambda kind, ring: 1.0):

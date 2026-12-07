@@ -5,7 +5,7 @@
 
 CODE_DIR: the code copy to import (clean or patched); VERSION: 1 (SU2GPU1) or 2 (SU2GPU2, patched copy only).  The
 schedule is that of su2_gpu.py's command line and of su2_dmrg.ground_state: D/4 and D/2 with expansion 1e-2 and noise
-1e-2, then edc_dmrg.ALPHAS at D (tolerance 3e-5, 1e-6 for the last sweeps without expansion).  Seed 0 for every version.
+1e-2, then edc.dmrg.layer.ALPHAS at D (tolerance 3e-5, 1e-6 for the last sweeps without expansion).  Seed 0 for every version.
 Records per sweep: energy, wall seconds (cumulative from the engine's construction), products, solve / move / env
 seconds, multiplets; at the end the true residual |H x - E x| of the centre tensor at layer 0 with the device product
 of the same code (x normalised, E = <x|H|x>), the engine's pool peak, and the code version."""
@@ -16,7 +16,7 @@ import numpy as np
 import cupy as cp
 import su2_gpu as sg
 import su2_dmrg as sd
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 ver = sys.argv[2]; Lx, c, D, S2, K = (int(v) for v in sys.argv[3:8]); outp = sys.argv[8]; tail = len(sys.argv) > 9 and sys.argv[9] == 'tail'
 src = os.path.join(CODE, 'explore', 'dmrg', 'su2_gpu.py'); sha = hashlib.sha256(open(src, 'rb').read()).hexdigest()

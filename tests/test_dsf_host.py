@@ -2,9 +2,9 @@
 import itertools
 import unittest
 import numpy as np
-import edc_lattices as lattices
-import edc_sub
-import edc_dsf as dsf
+import edc.lattice.clusters as lattices
+import edc.ed.sub as edc_sub
+import edc.ed.dsf as dsf
 
 
 def permute(s, perm):

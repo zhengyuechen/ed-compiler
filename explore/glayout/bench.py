@@ -6,7 +6,7 @@ Usage: bench.py A1x,A1y,A2x,A2y J1[,J2] nup:block[:check] ... [lanczos=K] [nosub
 import sys, os, json, time
 import numpy as np, cupy as cp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 from glayout import GLayout, lanczos
 
 a = [int(v) for v in sys.argv[1].split(',')]; J = [float(v) for v in sys.argv[2].split(',')]

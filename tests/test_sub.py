@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Sublattice-table engine (edc_sub) against the any-group engine (edc_k): every momentum and 1D irrep of small square,
+"""Sublattice-table engine (edc.ed.sub) against the any-group engine (edc.ed.k): every momentum and 1D irrep of small square,
 triangular, honeycomb and kagome clusters; with spin flip, dim(no flip) = dim(even) + dim(odd) and
 E(no flip) = min(E(even), E(odd)).  Usage: test_sub.py [cpu|gpu]"""
 import sys
-import edc_k, edc_lattice as el, edc_lattices as L, edc_sub as es
+import edc.ed.k as edc_k, edc.lattice.square as el, edc.lattice.clusters as L, edc.ed.sub as es
 
 DEV = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 CASES = [('square tilted (3,1)', el.tilted(3, 1), lambda c: c.j1j2(1.0, 0.3), None),

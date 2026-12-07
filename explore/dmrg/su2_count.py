@@ -5,7 +5,7 @@ Input: a state written by state_profile.py (S_z = 0, Heisenberg), i.e. the Schmi
 (number of up spins, momentum).  A multiplet of spin j of the left part appears with the same value in S_z = -j .. j,
 so the number of multiplets with spin j and momentum k is  N(S_z = j, k) - N(S_z = j + 1, k), counted above a cut.
 
-Model of one product with the effective Hamiltonian of a layer (the stacked form of edc_dmrg.py; dense multiply-adds):
+Model of one product with the effective Hamiltonian of a layer (the stacked form of edc.dmrg.layer.py; dense multiply-adds):
     left half   sum over left labels i   of  D_i * WL_i * C_i      WL_i: summed sizes of the source labels of all terms
     right half  sum over right labels j  of  R_j * WR_j * D_j      C_i, R_j: columns / rows of the layer tensor
     block Hamiltonians                       D_i^2 C_i + R_j D_j^2
@@ -17,7 +17,7 @@ The recoupling coefficients (6j symbols) multiply whole slabs and are not counte
 Usage: su2_count.py state.npz [cut_factor]     --check: compare the (S_z, k) model with the engine's own counter"""
 import sys, os, ctypes
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import numpy as np, edc_dmrg as ed
+import numpy as np, edc.dmrg.layer as ed
 from collections import defaultdict
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""States of the layer DMRG (edc_dmrg_state, edc_dmrg_excited, edc_dmrg_vector) on a kagome cylinder small enough for
+"""States of the layer DMRG (edc.dmrg.state, edc.dmrg.excited, edc.dmrg.vector) on a kagome cylinder small enough for
 exact diagonalisation: YC6, two rings and a last layer, 18 spins, S_z = 0, momentum 0.  CPU engine, no GPU needed.
 
 1. A state is saved and read back: energy, norm, <S_z> of every layer and the tensors themselves must be unchanged, a
@@ -10,7 +10,7 @@ exact diagonalisation: YC6, two rings and a last layer, 18 spins, S_z = 0, momen
    the overlaps with the earlier states inside the limits below.  The same at a truncating bond dimension."""
 import os, tempfile
 import numpy as np
-import edc_dmrg as ed, edc_dmrg_state as st, edc_dmrg_excited as ex, edc_dmrg_vector as vec
+import edc.dmrg.layer as ed, edc.dmrg.state as st, edc.dmrg.excited as ex, edc.dmrg.vector as vec
 
 lat = ed.kagome_cylinder(2, 3, tail=True); model = ed.Model(lat); N = lat.N; nup, K = N//2, 0; tol = 3e-5
 

@@ -9,7 +9,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, os.path.join(_ROOT, 'bench', 'spectra'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import edc_lattices as L, corr_tools as ct
+import edc.lattice.clusters as L, corr_tools as ct
 a = sys.argv[1:]
 cl = L.LatticeCluster('kagome', (int(a[0]), int(a[1])), (int(a[2]), int(a[3])))
 G = ct.space_group(cl)

@@ -31,12 +31,12 @@ sys.path.insert(0, str(_ROOT))
 import numpy as np
 from scipy.linalg import eigvalsh_tridiagonal  # shared solver import, before timing
 
-import edc_autolayout  # shared module imports, before timing
-import edc_cli as cli
-import edc_execution
-import edc_glayout as gl
-import edc_glayout_native as native
-import edc_hubbard_sym as hs
+import edc.ed.autolayout as edc_autolayout  # shared module imports, before timing
+import edc.cli as cli
+import edc.ed.execution as edc_execution
+import edc.ed.glayout as gl
+import edc.ed.glayout_native as native
+import edc.hubbard.sym as hs
 
 
 BASE = '''lattice kagome a1=4,0 a2=0,2
@@ -144,8 +144,8 @@ def main():
                           'a small residual validates the computed eigenpair but by itself does not prove it is the '
                           'lowest state'),
         implementation_sha256={name: hashlib.sha256(((root/'src'/name) if (root/'src'/name).exists() else (root/name)).read_bytes()).hexdigest() for name in
-                               ('edc_cli.py', 'edc_execution.py', 'edc_autolayout.py', 'edc_glayout.py',
-                                'edc_glayout_native.py', 'bench/ed/execution_workflow.py')}, records=[],
+                               ('edc/cli.py', 'edc/ed/execution.py', 'edc/ed/autolayout.py', 'edc/ed/glayout.py',
+                                'edc/ed/glayout_native.py', 'bench/ed/execution_workflow.py')}, records=[],
     )
     energies = []
     target = Path(args.output)

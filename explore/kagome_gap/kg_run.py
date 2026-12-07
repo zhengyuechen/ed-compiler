@@ -11,7 +11,7 @@
   end_out=x     coupling of the bonds between each end ring and its neighbouring c-spin layer is 1 + x."""
 import sys, os, json, time
 V = sys.argv[1]; sys.path.insert(0, V); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import numpy as np, edc_dmrg as ed
+import numpy as np, edc.dmrg.layer as ed
 from fractions import Fraction
 from profiles import profiles
 opt = dict(a.split('=', 1) for a in sys.argv[6:]); Lx, c, D = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]); out = sys.argv[5]
@@ -42,7 +42,7 @@ def ends(kind, ring):
 lat = lattice(Lx, c, ends); model = ed.Model(lat); N = lat.N
 ref = ed.kagome_cylinder(Lx, c)                                      # the unperturbed lattice must be the engine's own
 assert (end_ring or end_out) or sorted(lat.global_bonds()) == sorted(ref.global_bonds())
-import cupy as cp, edc_dmrg_gpu as eg, edc_dmrg_gpu3 as e3
+import cupy as cp, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3
 cls = e3.DMRGGPU3; pool = cp.get_default_memory_pool(); version = 'dmrg-gpu-v3'
 
 

@@ -3,7 +3,7 @@
 
     krylov_diag.py ENGINE_DIR KG_CODE_DIR STATE.npz Lx c D out.json [plain=2] [restart=4] [R=3]
 
-The layer solve is the Lanczos of edc_dmrg_gpu3r.DMRGGPU3r (40 reserved vectors, same stopping test), with two
+The layer solve is the Lanczos of edc.dmrg.gpu.DMRGGPU3r (40 reserved vectors, same stopping test), with two
 additions, both inside a subclass (the frozen engine is not changed):
   record   for every solve the two lowest Ritz values of its last tridiagonal: their difference is the local level
            spacing seen by the solve; and the residual against the tolerance, as v3r;
@@ -17,7 +17,7 @@ at the end: <S_z> per layer and the energy of every row of bonds (profiles.py)."
 import sys, os, json, time
 V, KG = sys.argv[1], sys.argv[2]; sys.path.insert(0, V); sys.path.insert(0, KG)
 import numpy as np
-import edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu3r as e3r, edc_dmrg_state as st
+import edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3r, edc.dmrg.state as st
 import cupy as cp
 from profiles import profiles
 

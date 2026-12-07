@@ -8,10 +8,10 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc_lattices as L
-import edc_hubbard_sym as hs
-from edc_glayout import LayoutEngine
-from edc_layout_shards import SpectatorShardPlan
+import edc.lattice.clusters as L
+import edc.hubbard.sym as hs
+from edc.ed.glayout import LayoutEngine
+from edc.ed.layout_shards import SpectatorShardPlan
 
 
 def main():

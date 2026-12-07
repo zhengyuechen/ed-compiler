@@ -2,7 +2,7 @@
 """CPU benchmark variant with an explicit BLAS thread setting for reorthogonalisation."""
 import os, time
 import numpy as np
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 _p = ed._p
 

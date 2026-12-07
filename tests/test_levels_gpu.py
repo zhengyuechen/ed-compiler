@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Two lowest distinct levels per sector (lean GPU engine, nev = 2) vs dense diagonalisation with projectors."""
-import numpy as np, edc_lattice as el, edc_gpu_lean as gl
+import numpy as np, edc.lattice.square as el, edc.ed.gpu_lean as gl
 from test_lattice import dense_by_momentum  # noqa: F401  (module runs its own CPU checks on import)
 
 def dense_levels(model, nup, perms, chars, nev=2):

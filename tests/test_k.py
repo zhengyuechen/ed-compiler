@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Check edc_k at every momentum against dense block diagonalisation with translation projectors."""
-import numpy as np, edc, edc_k
+"""Check edc.ed.k at every momentum against dense block diagonalisation with translation projectors."""
+import numpy as np, edc, edc.ed.k as edc_k
 
 def dense_by_momentum(model, nup, perms, chars_of):
     L = model.n

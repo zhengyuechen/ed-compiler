@@ -1,6 +1,6 @@
 """Exercise optional layout selection through the existing model language."""
 import json
-import edc_cli
+import edc.cli as edc_cli
 
 BASE = '''lattice kagome a1=2,0 a2=0,2
 couplings J1=1 J2=0.2

@@ -9,11 +9,11 @@ from unittest import mock
 import numpy as np
 
 import edc
-import edc_autolayout as auto
-import edc_execution as plan
-import edc_glayout as gl
-import edc_lattices as L
-import edc_sub
+import edc.ed.autolayout as auto
+import edc.ed.execution as plan
+import edc.ed.glayout as gl
+import edc.lattice.clusters as L
+import edc.ed.sub as edc_sub
 
 
 def problem(complex_sector=False):

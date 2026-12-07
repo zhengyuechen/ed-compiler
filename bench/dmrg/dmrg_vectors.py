@@ -27,7 +27,7 @@ sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
 import scipy
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 
 def state_hash(eng):

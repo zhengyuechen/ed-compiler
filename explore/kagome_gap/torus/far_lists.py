@@ -2,7 +2,7 @@
 """The matrix-product problems of the far ("through") term of the layer DMRG on the device (gpu_far.py), numpy only, so that
 they can be checked on a machine without a GPU.
 
-For a plan p of layer r (edc_dmrg.Plan) with far terms, as in through_half of edc_dmrg.py:
+For a plan p of layer r (edc.dmrg.layer.Plan) with far terms, as in through_half of edc.dmrg.layer.py:
   (A) for every right label jt, far term t with source right label js = srcRp[jt, NNR+t], and layer state s with both row
       slabs present and srcLq[it, NNL+t] = is (it = ul[jt, s], is = ul[js, s]):
           Sb_jt[rows of s, block t]  =  QLfar_t[it] (D_it x D_is)  .  U_js[rows of s] (D_is x D_js)
@@ -53,7 +53,7 @@ def layout_left(p):
 
 
 def thl_problems(p, layq, mb, prb, sbb, d=8):
-    """thl_build of edc_dmrg.py as problems with a coefficient: for target left label it, far term t with source left label
+    """thl_build of edc.dmrg.layer.py as problems with a coefficient: for target left label it, far term t with source left label
     is = srcLq[it, NNL+t], layer state s with both column slabs present and srcRp[jt, NNR+t] = js (jt = mr[it, s],
     js = mr[is, s]):   Sbq_it[block t rows, column slab s] = cf_t * M_is[:, slab s] (D_is x D_js) . PRfar_t[jt] (D_js x D_jt).
     Returns (problems (n x 9, int64), alpha (n, float))."""
@@ -123,7 +123,7 @@ def check(engine_dir):
     every layer; (2) the far term from the lists (numpy) + the near part of the C library = the C library's heff."""
     import sys, os
     sys.path.insert(0, engine_dir); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import edc_dmrg as ed, edc_dmrg_gpu_stub as stub
+    import edc.dmrg.layer as ed, edc.dmrg.gpu_stub as stub
     from torus_layers import kagome_torus
     model = ed.Model(kagome_torus(4, 4, ed=ed)); E, eng, rows = stub.run(model, 200, 25, 1, cls=ed.DMRG, sweeps=2, log=None); rng = np.random.default_rng(3); worst = 0.0
     for r in range(eng.n):

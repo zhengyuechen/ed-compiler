@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """H x on kagome with NO lattice symmetry, in a layout where every load is local (a count turned into a test).
 
-Question.  The three-layout product (edc_layout3.py) is fast where the same operator acts on columns that are adjacent
+Question.  The three-layout product (edc.ed.layout3.py) is fast where the same operator acts on columns that are adjacent
 in memory: its pair operators run at the streaming bandwidth of the card, and what limits it is the conversion
 between layouts, which is the price of the lattice symmetry.  For work that needs EVERY symmetry block of a
 magnetisation sector anyway (thermodynamics), what does one product cost if the lattice symmetry is dropped and the
@@ -18,7 +18,7 @@ Usage: stream3.py check                                   (numpy, small clusters
 import sys, os, time, math, json
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import edc_lattices as L
+import edc.lattice.clusters as L
 
 KERNEL = r'''
 extern "C" __global__ void hmul(const TYPE* X, TYPE* Y, long long n, long long base, int na, int nb, int nc,

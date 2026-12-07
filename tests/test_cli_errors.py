@@ -3,7 +3,7 @@
 with its line; every example still parses; a request the path supports (levels=2) is met."""
 import glob
 import numpy as np
-import edc_cli as cli
+import edc.cli as cli
 
 BASE = dict(lattice='lattice kagome a1=2,0 a2=0,2', couplings='couplings J1=1 J2=0.2', sector='sector Sz=0 k=0,0 irrep=X0', solve='solve device=cpu')
 

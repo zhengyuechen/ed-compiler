@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ground-state vector replay and M^2(Q) in a symmetric sector (GPU) vs the same quantity from the ground state of the
 full S_z = 0 space without symmetries (CPU, scipy eigsh on the generated matrix-free kernel)."""
-import math, numpy as np, edc, edc_lattice as el, edc_gpu as eg, edc_gpu_lean as gl
+import math, numpy as np, edc, edc.lattice.square as el, edc.ed.gpu as eg, edc.ed.gpu_lean as gl
 from scipy.sparse.linalg import LinearOperator, eigsh
 
 for name, cl, J2 in (('4x4', el.Cluster((4, 0), (0, 4)), 0.0), ('4x4', el.Cluster((4, 0), (0, 4)), 0.4),

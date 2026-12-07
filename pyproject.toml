@@ -15,84 +15,13 @@ dependencies = ["numpy", "scipy"]
 gpu = ["cupy-cuda12x[ctk]", "threadpoolctl"]
 
 [project.scripts]
-edc = "edc_cli:main"
+edc = "edc.cli:main"
 
-# The modules live in src/ (one module per engine; `import edc_sub` after `pip install`).  tests/check_package.py checks
-# this list against the src/edc*.py files.  src/edc_vendor/ is the OpenMP runtime that edc.py loads on macOS.
+# The package lives in src/edc (`import edc`, `import edc.ed.sub`, ... after `pip install`).  tests/check_package.py checks
+# this list against the package directories under src/.  src/edc/vendor/ is the OpenMP runtime that edc loads on macOS.
 [tool.setuptools]
-py-modules = [
-    "edc",
-    "edc_autolayout",
-    "edc_batch_plan",
-    "edc_cli",
-    "edc_dmrg",
-    "edc_dmrg_combine",
-    "edc_dmrg_contract",
-    "edc_dmrg_devenv",
-    "edc_dmrg_devmove",
-    "edc_dmrg_excited",
-    "edc_dmrg_factor",
-    "edc_dmrg_factorpick",
-    "edc_dmrg_gpu",
-    "edc_dmrg_gpu2",
-    "edc_dmrg_gpu3",
-    "edc_dmrg_gpu3g",
-    "edc_dmrg_gpu3g1slab",
-    "edc_dmrg_gpu3g1slab_lut",
-    "edc_dmrg_gpu3gr",
-    "edc_dmrg_gpu3r",
-    "edc_dmrg_gpu3s",
-    "edc_dmrg_gpu_stub",
-    "edc_dmrg_grouped",
-    "edc_dmrg_groupedlog",
-    "edc_dmrg_mirror",
-    "edc_dmrg_rsp",
-    "edc_dmrg_sharedslab",
-    "edc_dmrg_solvelog",
-    "edc_dmrg_state",
-    "edc_dmrg_vector",
-    "edc_dsf",
-    "edc_execution",
-    "edc_execution_cache",
-    "edc_family",
-    "edc_glayout",
-    "edc_glayout_native",
-    "edc_gpu",
-    "edc_gpu_lean",
-    "edc_hubbard",
-    "edc_hubbard_gpu",
-    "edc_hubbard_sym",
-    "edc_k",
-    "edc_lattice",
-    "edc_lattices",
-    "edc_layout3",
-    "edc_layout_shards",
-    "edc_levels",
-    "edc_link",
-    "edc_measure",
-    "edc_mgpu",
-    "edc_nlce",
-    "edc_parton",
-    "edc_plan",
-    "edc_rows",
-    "edc_scan",
-    "edc_sparse_layers",
-    "edc_su2_sym",
-    "edc_sub",
-    "edc_tridiag",
-    "edc_triplet_source",
-    "edc_twist",
-    "edc_ubatch",
-    "edc_ublock",
-    "edc_uexc_dist",
-    "edc_uexc_gpu",
-    "edc_ugroup",
-    "edc_umps_gpu",
-    "edc_uprobe",
-    "edc_uslab",
-]
-packages = ["edc_vendor"]
+packages = ["edc", "edc.lattice", "edc.ed", "edc.hubbard", "edc.dmrg", "edc.umps", "edc.vendor"]
 package-dir = { "" = "src" }
 
 [tool.setuptools.package-data]
-edc_vendor = ["libomp/include/*.h", "libomp/lib/libomp.dylib", "libomp/LICENSE.TXT", "libomp/README.md"]
+"edc.vendor" = ["libomp/include/*.h", "libomp/lib/libomp.dylib", "libomp/LICENSE.TXT", "libomp/README.md"]

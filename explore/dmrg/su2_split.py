@@ -3,7 +3,7 @@ usage: su2_split.py REPO Lx c D S2 K out.json [profile] [gemm]
 gemm: operator pairs applied as chained BLAS products (su2_gemm.py), the only change."""
 import sys, os, json, time, cProfile, pstats, io
 REPO = sys.argv[1]; sys.path.insert(0, os.path.join(REPO, "bench", "dmrg_su2")); sys.path.insert(0, REPO)
-import numpy as np, edc_dmrg as ed, su2_dmrg as su
+import numpy as np, edc.dmrg.layer as ed, su2_dmrg as su
 Lx, c, D, S2, K = (int(v) for v in sys.argv[2:7]); out = sys.argv[7]; prof = 'profile' in sys.argv[8:]
 if 'gemm' in sys.argv[8:]:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import su2_gemm; su2_gemm.install(su); print('kernel: chained BLAS products', flush=True)

@@ -8,7 +8,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-import edc_link
+import edc.link as edc_link
 
 
 class FakeRuntime:

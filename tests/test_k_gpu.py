@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """GPU any-momentum engine vs the CPU one, every momentum sector of small systems."""
-import numpy as np, edc, edc_k, edc_gpu
+import numpy as np, edc, edc.ed.k as edc_k, edc.ed.gpu as edc_gpu
 cases = [('ring 12', edc.ring(12), 6, edc.ring_translations(12), [edc_k.ring_characters(12, q) for q in range(12)]),
          ('ring 12, nup 5, field', None, 5, edc.ring_translations(12), [edc_k.ring_characters(12, q) for q in range(12)]),
          ('square 4x3', edc.square(4, 3), 6, edc.torus_translations(4, 3), [edc_k.torus_characters(4, 3, qx, qy) for qy in range(3) for qx in range(4)]),

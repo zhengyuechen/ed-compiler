@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""edc_glayout.LayoutEngine against edc_sub.SubEngine, block by block.
-For every S_z sector and every block of edc_hubbard_sym.sectors: the dimension; the whole spectrum (blocks up to 200
+"""edc.ed.glayout.LayoutEngine against edc.ed.sub.SubEngine, block by block.
+For every S_z sector and every block of edc.hubbard.sym.sectors: the dimension; the whole spectrum (blocks up to 200
 states) or the lowest level through the shared Lanczos (larger blocks).  Lattices: kagome (three sublattices),
 triangular (three classes of cells), square (2 x 2 cell, four parts).  Models: J1-J2, XXZ, a third shell (bonds inside
 one part).  Also: several levels, retune, operator (structure factor), batched; single-precision vectors (product against
@@ -10,7 +10,7 @@ coordinates, the lowest three levels of larger ones, against the complex block o
 Usage: test_glayout.py [gpu] [quick]"""
 import sys, time
 import numpy as np
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_sub, edc_glayout, edc_measure as em
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub, edc.ed.glayout as edc_glayout, edc.ed.measure as em
 
 device = 'gpu' if 'gpu' in sys.argv else 'cpu'; quick = 'quick' in sys.argv
 

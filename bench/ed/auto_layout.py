@@ -27,10 +27,10 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_autolayout as auto
-import edc_glayout as gl
-import edc_hubbard_sym as hs
-import edc_lattices as L
+import edc.ed.autolayout as auto
+import edc.ed.glayout as gl
+import edc.hubbard.sym as hs
+import edc.lattice.clusters as L
 
 
 CASES = {
@@ -81,7 +81,7 @@ def independent_dimension(perms, chars, nup, flip):
 
 def symbolic_large():
     """Known README/example geometries; construct no LayoutEngine or vectors."""
-    import edc_lattice
+    import edc.lattice.square as edc_lattice
     cases = [
         ('kagome36_example', L.LatticeCluster('kagome', (2, 2), (-2, 4)),
          (np.pi/3, 5*np.pi/3), 'X0', 19, 0, .12, 'examples/kagome36_layout.edc'),

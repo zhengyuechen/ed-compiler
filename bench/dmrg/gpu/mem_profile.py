@@ -17,7 +17,7 @@ import sys, os, json, time
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, cupy as cp, edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu3 as e3
+import numpy as np, cupy as cp, edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3
 
 
 class Peak(cp.cuda.MemoryHook):

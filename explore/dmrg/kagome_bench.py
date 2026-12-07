@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kagome YC cylinders: the layer DMRG of edc_dmrg.py against block2 on the same bond list.
+"""Kagome YC cylinders: the layer DMRG of edc.dmrg.layer.py against block2 on the same bond list.
 
 Usage: kagome_bench.py ours   Lx c D1,D2,.. [Delta] [nup] [K1,K2,..]      (project environment)
        kagome_bench.py block2 Lx c D1,D2,.. [Delta] [nup] [su2]           (environment with block2)
@@ -10,7 +10,7 @@ import numpy as np
 
 
 def cell_bonds(Lx, c):
-    """The cylinder from its unit cell, numbered ring by ring (as edc_dmrg.kagome_cylinder_cells; copied here because
+    """The cylinder from its unit cell, numbered ring by ring (as edc.dmrg.layer.kagome_cylinder_cells; copied here because
     the block2 process must not load the OpenMP runtime that edc.py loads: two runtimes in one process crash)."""
     s0 = lambda i, j: 3*c*j + 2*(i % c); s1 = lambda i, j: 3*c*j + 2*(i % c) + 1; s2 = lambda i, j: 3*c*j + 2*c + (i % c); b = []
     for j in range(Lx):
@@ -26,7 +26,7 @@ Delta = float(sys.argv[5]) if len(sys.argv) > 5 else 1.0
 N = c*(3*Lx-1); name = f'kagome cylinder YC{2*c}, {Lx} rings'; nup = int(sys.argv[6]) if len(sys.argv) > 6 and sys.argv[6] != '-' else N//2
 if who == 'ours':
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-    import edc_dmrg as ed
+    import edc.dmrg.layer as ed
     lat = ed.kagome_cylinder(Lx, c)
     Ks = [int(v) for v in sys.argv[7].split(',')] if len(sys.argv) > 7 else list(range(c)); model = ed.Model(lat, Delta=Delta)
     for D in Ds:

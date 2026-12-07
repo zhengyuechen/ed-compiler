@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The lowest levels of one block with the error-bound stopping rule (edc_levels.lowest_levels), with the connectivity
+"""The lowest levels of one block with the error-bound stopping rule (edc.ed.levels.lowest_levels), with the connectivity
 stored as far as it fits (stored='partial') or not at all.  For a direct comparison with a record of bench/spectra/levels_run.py
-(same block index of edc_hubbard_sym.sectors, same couplings).
+(same block index of edc.hubbard.sym.sectors, same couplings).
 Usage: levels_demo.py <kind> <A1x,A1y,A2x,A2y> <nup> <block> <J1,J2> <nev> [gpu|cpu] [modes: partial,fly,stored]"""
 import sys, os, json, math, time
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub, edc_levels
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub, edc.ed.levels as edc_levels
 
 kind = sys.argv[1]; a = [int(v) for v in sys.argv[2].split(',')]; nup = int(sys.argv[3]); block = int(sys.argv[4])
 J = [float(v) for v in sys.argv[5].split(',')]; nev = int(sys.argv[6]); device = sys.argv[7] if len(sys.argv) > 7 else 'gpu'

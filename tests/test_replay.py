@@ -7,7 +7,7 @@ repair it.  Also: the library's dot product returns the same bits on every call.
 import sys, ctypes
 import numpy as np
 from scipy.linalg import eigh_tridiagonal
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 cl = L.LatticeCluster('kagome', (3, 0), (0, 3)); m = cl.heisenberg(1.0, 0.05)
 e = edc_sub.SubEngine(m, 15, cl, (0.0, 0.0), 'X0', 0, device='cpu', point_ops=['E'])

@@ -8,7 +8,7 @@ fraction of the vector a transpose L_1 -> L_c moves (the home layout is L_1; pai
 import sys, time, itertools
 import numpy as np
 import su2ed_proto as S
-import edc_lattices as L
+import edc.lattice.clusters as L
 
 CL = {'36d': ((2, 2), (-2, 4)), '42b': ((2, 3), (-4, 1)), '48': ((4, 0), (0, 4))}
 

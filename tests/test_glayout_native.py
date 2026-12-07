@@ -3,9 +3,9 @@ import unittest
 import numpy as np
 
 import edc
-import edc_glayout as gl
-import edc_lattices as L
-from edc_glayout_native import native_batch, native_matvec
+import edc.ed.glayout as gl
+import edc.lattice.clusters as L
+from edc.ed.glayout_native import native_batch, native_matvec
 
 
 def make_engine(complex_sector=False):

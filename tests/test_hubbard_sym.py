@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hubbard model with lattice symmetries: generated engine (edc_hubbard_sym) against an independent reference.
+"""Hubbard model with lattice symmetries: generated engine (edc.hubbard.sym) against an independent reference.
 
 Reference: the full (N_up, N_dn) Hamiltonian in plain numpy (hop signs from moving c_y and c+_x through the ordered
 product, not from the 'occupied between' rule), U(g) from explicit inversion counting over site pairs, sector bases
@@ -11,8 +11,8 @@ import sys, math
 import numpy as np
 import scipy.sparse as sps
 import scipy.sparse.linalg as spl
-import edc_lattice as el
-import edc_hubbard_sym as hs
+import edc.lattice.square as el
+import edc.hubbard.sym as hs
 
 DEVICE = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 pc = np.bitwise_count

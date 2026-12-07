@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Host check of edc_mgpu without a GPU: the GENERATED kernels are compiled as C++ (blockIdx/threadIdx emulated by
+"""Host check of edc.ed.mgpu without a GPU: the GENERATED kernels are compiled as C++ (blockIdx/threadIdx emulated by
 loops), the cards are numpy arrays, the exchanges are numpy copies with the plan's segment tables.  Every product is
 compared with a sparse matrix built from the bonds in the sorted-code basis.
 Usage: emulate.py   (run on a the cluster CPU node; prints one line per (cluster, cards))"""
 import sys, os, ctypes, subprocess, hashlib, tempfile, math, time
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import edc, edc_lattice as el, edc_lattices as L, edc_mgpu as mg
+import edc, edc.lattice.square as el, edc.lattice.clusters as L, edc.ed.mgpu as mg
 
 HARNESS = r'''
 #include <cstdint>

@@ -10,7 +10,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc, edc_lattices as L, edc_sub, edc_hubbard_sym as hs
+import edc, edc.lattice.clusters as L, edc.ed.sub as edc_sub, edc.hubbard.sym as hs
 
 ap = argparse.ArgumentParser()
 ap.add_argument('out'); ap.add_argument('--cluster', required=True); ap.add_argument('--alphas', required=True)

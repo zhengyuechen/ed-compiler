@@ -28,7 +28,7 @@ import scipy.sparse as sp
 from fractions import Fraction
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import edc_lattices as L
+import edc.lattice.clusters as L
 
 
 _F = math.factorial

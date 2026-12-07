@@ -148,7 +148,7 @@ For the GPU engines, install the GPU extra on a CUDA 12 system: `python -m pip i
 
 | Path | Content |
 |---|---|
-| [`src/`](src) | the library: one module per engine (`edc.py`, `edc_sub.py`, `edc_glayout.py`, `edc_dmrg*.py`, …) and the command-line front end `edc_cli.py` |
+| [`src/edc/`](src/edc) | the library, the package `edc`: the compiler core (`import edc`), `edc.lattice`, `edc.ed` (exact diagonalisation), `edc.hubbard`, `edc.dmrg` (layer DMRG, CPU and GPU), `edc.umps` (infinite cylinders), and the command-line front end `edc.cli` |
 | [`tests/`](tests) | correctness checks against exact values, dense diagonalization and independent references; `tests/data` holds their reference numbers |
 | [`bench/`](bench/README.md) | benchmark and verification drivers organized by function (`ed/`, `dmrg/`, `ftlm/`, `spectra/`, `compare/`), recorded data (`data/`), and `bench/regression.py` |
 | [`examples/`](examples) | model files for `edc` |
@@ -177,8 +177,8 @@ repository" button gives BibTeX.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). `src/edc_vendor/libomp` is the LLVM OpenMP runtime under its own license
-(`src/edc_vendor/libomp/LICENSE.TXT`).
+MIT, see [LICENSE](LICENSE). `src/edc/vendor/libomp` is the LLVM OpenMP runtime under its own license
+(`src/edc/vendor/libomp/LICENSE.TXT`).
 
 ## Contributing
 

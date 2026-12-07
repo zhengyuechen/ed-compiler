@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""S_z engine (edc_sub.SubEngine) on CPU for the same block as the XDiag runs: kagome 36d (2,2),(-2,4), S_z = 0, Gamma,
+"""S_z engine (edc.ed.sub.SubEngine) on CPU for the same block as the XDiag runs: kagome 36d (2,2),(-2,4), S_z = 0, Gamma,
 trivial representation of the full space group, no spin flip.  Set-up, product time, ground state, peak memory; stored
 connectivity table or on the fly.
 
     python bench/ed/sz_same_block_cpu.py stored|fly"""
 import sys, time, json, resource
-import edc_lattices as L, edc_sub as es
+import edc.lattice.clusters as L, edc.ed.sub as es
 mode = sys.argv[1]
 cl = L.LatticeCluster('kagome', (2, 2), (-2, 4))
 t0 = time.perf_counter()

@@ -1,10 +1,10 @@
 """Check the distributed-layout reference against the unchanged scalar product."""
 import numpy as np
 from types import SimpleNamespace
-import edc_lattices as L
-import edc_hubbard_sym as hs
-from edc_glayout import LayoutEngine
-from edc_layout_shards import SpectatorShardPlan, nondominated_reports
+import edc.lattice.clusters as L
+import edc.hubbard.sym as hs
+from edc.ed.glayout import LayoutEngine
+from edc.ed.layout_shards import SpectatorShardPlan, nondominated_reports
 
 
 def guards_and_frontier():

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Triangular, honeycomb and kagome clusters (edc_lattices): CPU any-group engine (edc_k) against dense projectors.
+"""Triangular, honeycomb and kagome clusters (edc.lattice.clusters): CPU any-group engine (edc.ed.k) against dense projectors.
 (1) Rotation subgroup only (abelian, all irreps 1D): the sectors' dimensions add up to the full S_z space and their
 spectra together equal the full spectrum.  (2) Full little group, 1D irreps: every sector's lowest level."""
 import math
 import numpy as np
-import edc_k, edc_lattices as L
+import edc.ed.k as edc_k, edc.lattice.clusters as L
 
 
 def dense(model, nup):

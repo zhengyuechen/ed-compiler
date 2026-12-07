@@ -2,7 +2,7 @@
 """(j, k) layer DMRG on one GPU: the product with the effective Hamiltonian of a layer on the device.
 
 The centre tensor of su2_dmrg (blocks C[la, q, lb] of shape (D_la, n_q, D_lb)) is kept in two layouts, as in
-edc_dmrg_gpu:
+edc.dmrg.gpu:
     M layout, one matrix per left label la:   M_la[a, (q, lb, s, b)]    columns: blocks (q, lb) side by side
     U layout, one matrix per right label lb:  U_lb[(la, q, a, s), b]    rows: blocks (la, q) one under the other
 and the product is
@@ -477,7 +477,7 @@ class SU2GPU1(SU2GPU):
 
 def check_env(Lx, c, tail, D, S2, K, sweeps=2, seed=3):
     """Environments grown on the device against the numpy reference on the same tensors."""
-    import edc_dmrg as ed
+    import edc.dmrg.layer as ed
     lat = ed.kagome_cylinder(Lx, c, tail=tail); model = sd.SU2Model(lat); eng = sd.SU2DMRG(model, S2, K, seed=seed)
     for _ in range(sweeps):
         eng.sweep(D, 1e-2, 1e-6)
@@ -503,7 +503,7 @@ def check_env(Lx, c, tail, D, S2, K, sweeps=2, seed=3):
 
 def check_product(Lx, c, tail, D, S2, K, sweeps=2, seed=3):
     """Device product against the numpy reference on random vectors, at every layer of a state after a few sweeps."""
-    import edc_dmrg as ed
+    import edc.dmrg.layer as ed
     lat = ed.kagome_cylinder(Lx, c, tail=tail); model = sd.SU2Model(lat); eng = sd.SU2DMRG(model, S2, K, seed=seed)
     for _ in range(sweeps):
         eng.sweep(D, 1e-2, 1e-6)
@@ -525,7 +525,7 @@ if __name__ == '__main__':
         w = max(w, check_env(2, 3, True, 64, 0, 0), check_env(2, 3, True, 64, 2, 1), check_env(4, 3, False, 60, 1, 0))
         assert w < 1e-12
     else:
-        import edc_dmrg as ed
+        import edc.dmrg.layer as ed
         Lx, c, D, S2, K = (int(v) for v in sys.argv[1:6]); tail = len(sys.argv) > 6 and sys.argv[6] == 'tail'
         lat = ed.kagome_cylinder(Lx, c, tail=tail); model = sd.SU2Model(lat)
         cls = SU2GPU1 if os.environ.get('SU2GPU_VERSION', '1') == '1' else SU2GPU; eng = cls(model, S2, K); print('version', cls.version, flush=True)

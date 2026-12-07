@@ -10,7 +10,7 @@ import sys, os, json, math, subprocess, tempfile, itertools
 import numpy as np
 import scipy.sparse as sp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
-import edc_lattices as L
+import edc.lattice.clusters as L
 
 device = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

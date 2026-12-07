@@ -14,8 +14,8 @@ import cupy as cp
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 
-import edc_dmrg as ed  # noqa: E402
-import edc_dmrg_sharedslab as e1s  # noqa: E402
+import edc.dmrg.layer as ed  # noqa: E402
+import edc.dmrg.gpu as e1s  # noqa: E402
 
 
 class DMRGGPU3g1slabTRLan(e1s.DMRGGPU3g1slab):

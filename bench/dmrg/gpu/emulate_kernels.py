@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The index arithmetic of the CUDA kernels of edc_dmrg_gpu.py, transliterated to Python and compared with the compiled
+"""The index arithmetic of the CUDA kernels of edc.dmrg.gpu.py, transliterated to Python and compared with the compiled
 host product (no GPU needed; small bond dimensions only, the loops are slow).  One function per kernel, same names,
 same order of steps.  Usage: emulate_kernels.py [Lx c D]"""
 import sys, os, ctypes
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, edc_dmrg as ed
+import numpy as np, edc.dmrg.layer as ed
 
 
 def upper(a, n, x):

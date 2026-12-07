@@ -7,9 +7,9 @@ Run with one OpenMP thread for a short check:
 import unittest
 import numpy as np
 import edc
-import edc_lattices as lattices
-from edc_glayout import LayoutEngine
-from edc_sub import SubEngine
+import edc.lattice.clusters as lattices
+from edc.ed.glayout import LayoutEngine
+from edc.ed.sub import SubEngine
 
 
 def model(cl, shells=(1.0, 0.23, 0.0), delta=0.81):

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""A (j, k) state of su2_far.py written as a state of the (S_z, k) layer engine (edc_dmrg), and the half-period translation
+"""A (j, k) state of su2_far.py written as a state of the (S_z, k) layer engine (edc.dmrg.layer), and the half-period translation
 along a2 measured on it.
 
 Why.  Within one momentum sector K (along a1) the 48-site torus has several 2D momenta: K = 2 holds M and Lambda, K = 0 holds
 {Gamma, M} and Sigma.  The translation by two rows, T2^2, has eigenvalue +1 on k2 in {0, 1/2} and -1 on k2 in {1/4, 3/4}, so its
 expectation value tells which kind of level a state follows.  In fold order with L = 4 rows, T2^2 is the reversal of the layer
-chain combined with a shift inside every layer -- the map edc_dmrg_mirror applies to (S_z, k) states.  So the (j, k) state is
+chain combined with a shift inside every layer -- the map edc.dmrg.mirror applies to (S_z, k) states.  So the (j, k) state is
 written in the (S_z, k) basis and the frozen mirror tool does the rest.
 
 Conversion (conventions of explore/dmrg/su2_dmrg.py).  Bond labels (2j, k) are of everything to the left; the state saved after a
@@ -25,10 +25,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, '..', '..', 'dmrg'), os.path.join(HERE, '..', '..', '..')):
     sys.path.insert(0, p)
 import numpy as np
-import edc_dmrg as ed
-import edc_dmrg_state as st
-import edc_dmrg_mirror as mir
-from edc_dmrg_excited import state_overlap
+import edc.dmrg.layer as ed
+import edc.dmrg.state as st
+import edc.dmrg.mirror as mir
+from edc.dmrg.excited import state_overlap
 from su2_layer import cg
 import su2_far as sf
 from torus_layers import kagome_torus

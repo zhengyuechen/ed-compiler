@@ -12,7 +12,7 @@ designated spin of the bond, so that the translation takes bond t to bond t+1),
                                                                        p = c/2: the staggered sum, sign (-1)^t
 
 carries momentum p: it takes a state of momentum K to K + p.  The tool gives <bra| D_p |ket> for p = K_bra - K_ket
-for every class of every layer and every pair of neighbouring layers.  Kagome YC cylinder (edc_dmrg.kagome_cylinder):
+for every class of every layer and every pair of neighbouring layers.  Kagome YC cylinder (edc.dmrg.layer.kagome_cylinder):
 
     ring r, class 'a': bonds (2t, 2t+1) of the ring, t = cell of both spins
             class 'b': bonds (2t+1, 2t+2), t = cell of the first spin
@@ -51,7 +51,7 @@ import numpy as np
 
 def _setup(engine_dir):
     sys.path.insert(0, engine_dir)
-    import edc_dmrg as ed
+    import edc.dmrg.layer as ed
     return ed, None
 
 

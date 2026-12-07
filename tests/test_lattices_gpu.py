@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Lean GPU engine on triangular, honeycomb and kagome clusters (edc_lattices) against the CPU any-group engine,
+"""Lean GPU engine on triangular, honeycomb and kagome clusters (edc.lattice.clusters) against the CPU any-group engine,
 every momentum and every 1D irrep of the little group."""
-import edc_k, edc_lattices as L, edc_gpu_lean as gl
+import edc.ed.k as edc_k, edc.lattice.clusters as L, edc.ed.gpu_lean as gl
 
 for kind, A1, A2, J, nup in (('triangular', (2, 2), (-2, 4), (1.0, 0.3), None), ('kagome', (2, 0), (0, 2), (1.0,), None),
                              ('kagome', (1, 1), (-1, 2), (1.0, 0.2), 4), ('honeycomb', (2, 2), (-2, 4), (1.0, 0.2), None),

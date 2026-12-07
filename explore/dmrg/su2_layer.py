@@ -16,7 +16,7 @@ levels of the same cylinder from the product basis.
 Usage: su2_layer.py [c]      (c = 2: 10 spins, c = 4: 20 spins)"""
 import sys, os, math, itertools, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import numpy as np, scipy.sparse as sp, edc_dmrg as ed
+import numpy as np, scipy.sparse as sp, edc.dmrg.layer as ed
 from functools import lru_cache
 
 f = math.factorial

@@ -23,8 +23,8 @@ sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
 import edc
-import edc_lattices as L
-from edc_glayout import LayoutEngine
+import edc.lattice.clusters as L
+from edc.ed.glayout import LayoutEngine
 
 
 # Control experiment: the *unfused* scalar algorithm, including column copies,
@@ -75,7 +75,7 @@ class SerialLayout(ctypes.Structure):
 
 def native_serial_batch(e, R):
     """Benchmark-only single-C-call baseline, frozen to the current couplings."""
-    from edc_glayout import CSRC
+    from edc.ed.glayout import CSRC
     source = (CSRC + SERIAL_BATCH_SOURCE).replace('TYPE', 'double' if e.real else 'double _Complex')
     source = source.replace('CODE_T', 'uint8_t' if e._ctype is np.uint8 else 'uint16_t')
     lib, _, _ = edc.compile_source(source, 'glay_serial_batch')
@@ -132,7 +132,7 @@ void fold_batch_strided(const T* restrict Y, T* restrict y, const uint32_t* F,
 
 def direct_tiled_batch(e, R, tile):
     """Rejected CPU cache experiment, retained here for reproduction, not in the engine API."""
-    from edc_glayout import CSRC
+    from edc.ed.glayout import CSRC
     assert 1 <= tile <= R
     source = (CSRC + STRIDED_BATCH_SOURCE).replace('TYPE', 'double' if e.real else 'double _Complex')
     source = source.replace('CODE_T', 'uint8_t' if e._ctype is np.uint8 else 'uint16_t')
@@ -314,7 +314,7 @@ def main():
                   cpu_affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else None,
                   omp_num_threads=os.environ.get('OMP_NUM_THREADS'),
                   openblas_num_threads=os.environ.get('OPENBLAS_NUM_THREADS'), compiler=edc.CC,
-                  implementation_sha256=hashlib.sha256(Path('edc_glayout.py').read_bytes()).hexdigest(),
+                  implementation_sha256=hashlib.sha256(Path('edc/ed/glayout.py').read_bytes()).hexdigest(),
                   timing=dict(statistic='median', repeats=args.repeats, target_sample_seconds=args.sample_seconds,
                               alternating_order=True, excludes_setup_and_first_allocation=True),
                   limitations=['CPU only; no CUDA kernel implemented or measured',

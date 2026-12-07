@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Two-vector Lanczos (accumulating matvec) vs the three-vector form, real and complex sectors."""
-import math, edc_lattice as el, edc_gpu_lean as gl
+import math, edc.lattice.square as el, edc.ed.gpu_lean as gl
 worst = 0.0; n = 0
 for cl, J2 in ((el.tilted(4, 2), 0.55), (el.Cluster((4, 0), (0, 4)), 0.5), (el.tilted(3, 1), 0.3)):
     m = cl.j1j2(1.0, J2)

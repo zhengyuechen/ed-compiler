@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """General-lattice memory-lean GPU engine vs the CPU any-group engine, every momentum and 1D irrep of small clusters."""
-import edc, edc_k, edc_lattice as el, edc_gpu_lean as gl
+import edc, edc.ed.k as edc_k, edc.lattice.square as el, edc.ed.gpu_lean as gl
 
 def sectors(cl):
     for k in cl.momenta():

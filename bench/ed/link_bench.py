@@ -17,7 +17,7 @@ sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import cupy as cp
 import numpy as np
-from edc_link import Link
+from edc.link import Link
 
 
 def check(a, expected):

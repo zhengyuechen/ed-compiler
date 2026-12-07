@@ -5,7 +5,7 @@ cp.dot (the version before the fix).
     python bench/ed/lanczos_peak.py CASE [stored|fly]        CASE as in bench/ed/mgpu_stored.py"""
 import sys, json
 import cupy as cp
-import edc_gpu, edc_sub as es
+import edc.ed.gpu as edc_gpu, edc.ed.sub as es
 sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import mgpu_stored as ms
 name = sys.argv[1]; stored = (sys.argv[2] if len(sys.argv) > 2 else 'stored') == 'stored'

@@ -11,7 +11,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np, cupy as cp
-import edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu3 as e3, edc_dmrg_gpu3g as e3g
+import edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3, edc.dmrg.gpu as e3g
 
 Lx, c, D, nup, K = (int(x) for x in sys.argv[1:6]); which = sys.argv[6]; seed = int(sys.argv[7]); outf = sys.argv[8]; mem = len(sys.argv) > 9 and sys.argv[9] == 'mem'
 cls = {'gpu3': e3.DMRGGPU3, 'gpu3g': e3g.DMRGGPU3g}[which]

@@ -4,7 +4,7 @@ exact XXZ spectrum of 12 sites at small alpha."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np, scipy.sparse as sps
-import edc_lattices as L
+import edc.lattice.clusters as L
 import ising_eff as ie
 
 for A in ((2, 0, 0, 2), (2, 0, 0, 3)):

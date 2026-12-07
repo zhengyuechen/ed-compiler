@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The CPU engine (edc_dmrg.DMRG) against the GPU back end v3 (edc_dmrg_gpu3.DMRGGPU3) at three levels, both fed the SAME
+"""The CPU engine (edc.dmrg.layer.DMRG) against the GPU back end v3 (edc.dmrg.gpu.DMRGGPU3) at three levels, both fed the SAME
 saved input.  The timing method follows Menczer et al. (arXiv:2407.07411), who report the cumulative time of the local
 eigensolver and the matrix-product throughput in FLOP/s; here every level is timed on its own.
 
@@ -31,7 +31,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import ctypes
-import numpy as np, edc_dmrg as ed, edc_dmrg_state as st
+import numpy as np, edc.dmrg.layer as ed, edc.dmrg.state as st
 
 LX, CC = int(os.environ.get('LX', 7)), int(os.environ.get('CC', 3))
 TOL_EXP, TOL_CLOSE, ALPHA = 3e-5, 1e-6, 1e-3
@@ -45,7 +45,7 @@ def engine_class(where):
         import host2
         n = int(os.environ.get('NUMPY_BLAS_THREADS', 0)); print('BLAS threads:', host2.numpy_blas_threads(n), flush=True)
         return host2.DMRGHost2, None
-    import cupy as cp, edc_dmrg_gpu3 as e3
+    import cupy as cp, edc.dmrg.gpu as e3
     return e3.DMRGGPU3, cp
 
 
@@ -122,7 +122,7 @@ class Replay:
                 out = np.zeros(n); eng.lib.heff(*a, _p(v), _p(out), _p(U), _p(oU))
                 return out
             return mv, {}
-        import edc_dmrg_gpu as eg
+        import edc.dmrg.gpu as eg
         prof = {}; H = eg.Product(eng, r, prof)
         return H.apply, prof
 
@@ -174,9 +174,9 @@ class Replay:
 def make(D, nup, K, state, passf, where='gpu3', nsw=3):
     lat = ed.kagome_cylinder(LX, CC); model = ed.Model(lat); cls, cp = engine_class(where)
     if cp is None:
-        import edc_dmrg_gpu_stub as eg
+        import edc.dmrg.gpu_stub as eg
     else:
-        import edc_dmrg_gpu as eg
+        import edc.dmrg.gpu as eg
     print(f'{lat.name}, N = {lat.N}, nup = {nup}, K = {K}, D = {D}: two warm-up sweeps and {nsw} at D with {getattr(cls, "version", "host")}', flush=True)
     t = time.perf_counter(); E, eng, rows = eg.run(model, D, nup=nup, K=K, cls=cls, sweeps=nsw, log=print); trun = time.perf_counter()-t
     head = st.save_state(eng, state, D=D, sweeps_at_D=nsw, note='levels.py make'); del eng

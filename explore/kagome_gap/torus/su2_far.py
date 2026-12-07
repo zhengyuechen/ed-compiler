@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, '..', '..', 'dmrg'), os.path.join(HERE, '..', '..', '..')):
     sys.path.insert(0, p)
 import numpy as np
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 import big_layers
 big_layers.enable(ed, 12)
 import su2_dmrg as sd
@@ -618,7 +618,7 @@ def gpu_class(env=False):
 
         def solve(self, r, tol=1e-6, maxit=40):
             """The Lanczos of su2_gpu (all Krylov vectors, full re-orthogonalisation) when maxit vectors fit in SU2_KRYLOV_GIB
-            (default 8 GiB), otherwise the two-vector Lanczos of the ED engine (edc_hubbard_sym.lanczos, Paige form): a first pass
+            (default 8 GiB), otherwise the two-vector Lanczos of the ED engine (edc.hubbard.sym.lanczos, Paige form): a first pass
             for the coefficients and the stop, a replay of the same products for the Ritz vector (memory 4 vectors; twice the
             products; no re-orthogonalisation).  40 vectors were 13 GiB at 2000 multiplets on 48 sites."""
             lay = sg.Layout(self, r); n = lay.n; m = min(maxit, n)

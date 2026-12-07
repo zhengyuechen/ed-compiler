@@ -11,11 +11,11 @@ from unittest import mock
 
 import numpy as np
 
-import edc_autolayout as auto
-import edc_execution as execution
-import edc_execution_cache as cache
-import edc_glayout as gl
-import edc_lattices as L
+import edc.ed.autolayout as auto
+import edc.ed.execution as execution
+import edc.ed.execution_cache as cache
+import edc.ed.glayout as gl
+import edc.lattice.clusters as L
 
 
 OPTIONS = dict(expected_products=200, max_layouts=2, repeats=1,
@@ -150,8 +150,8 @@ class ExecutionCacheTests(unittest.TestCase):
         self.select()
         code = '''
 import json, sys
-import edc_execution_cache as cache
-import edc_lattices as L
+import edc.ed.execution_cache as cache
+import edc.lattice.clusters as L
 cl=L.LatticeCluster('kagome',(2,0),(0,2))
 e,r=cache.choose_execution_cached(cl.heisenberg(1.,.2),6,cl,(0.,0.),'X0',1,
     cache_path=sys.argv[1],**json.loads(sys.argv[2]))
@@ -167,7 +167,7 @@ print(json.dumps(dict(hit=r['cache_hit'],fresh=r['calibration_is_current_measure
         self.assertEqual(result['pilot'], 0.)
 
     def test_real_cli_cache_route_and_full_json_report(self):
-        import edc_cli as cli
+        import edc.cli as cli
         source = '''lattice kagome a1=2,0 a2=0,2
 couplings J1=1 J2=0.2
 sector Sz=0 k=0,0 irrep=X0 flip=+1

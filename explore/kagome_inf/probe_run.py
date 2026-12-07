@@ -17,11 +17,11 @@ import sys, os, json, pickle, time
 V = sys.argv[1]; here = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, V); sys.path.insert(0, here); sys.path.insert(0, os.path.join(V, 'explore', 'kagome_gap', 'torus'))
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_uexc_gpu as xg
-import edc_ublock as ub
-import edc_uprobe as pr
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.excitations as xg
+import edc.umps.block as ub
+import edc.umps.probe as pr
 import umps
 import big_layers
 
@@ -32,7 +32,7 @@ slab = float(kw['slab']) if kw.get('slab') else None; tmax = float(kw.get('tmax'
 COEF = dict(total=dict(A=1.0, B=1.0, C=1.0), ab=dict(A=1.0, B=-1.0, C=0.0), abc=dict(A=1.0, B=1.0, C=-2.0))
 big_layers.enable(ed, 12)
 if kw.get('sparse'):
-    import edc_sparse_layers as esl; esl.enable(ed, int(kw['sparse']), 20)
+    import edc.dmrg.sparse_layers as esl; esl.enable(ed, int(kw['sparse']), 20)
 
 
 def sublattices(cell, merged):

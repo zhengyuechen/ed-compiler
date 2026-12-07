@@ -24,7 +24,7 @@ import numpy as np
 ENG, CK, TOR = sys.argv[1], sys.argv[2], sys.argv[3]
 for p in (ENG, CK, TOR):
     sys.path.insert(0, p)
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 import big_layers
 big_layers.enable(ed, 12)
 from torus_layers import kagome_torus

@@ -11,7 +11,7 @@ the sector matrix is the full operator restricted to the invariant subspace up t
 import os, sys, math, cmath, itertools
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np, scipy.sparse as sps
-import edc_lattices as L, edc_sub
+import edc.lattice.clusters as L, edc.ed.sub as edc_sub
 import corr_tools as ct
 
 DEV = os.environ.get('PROBE_DEVICE', 'cpu')

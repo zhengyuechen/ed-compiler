@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Independent check of edc_hubbard: dense Fock-space Hamiltonian with interleaved ordering (0up,0dn,1up,...)."""
-import numpy as np, edc_hubbard as eh
+"""Independent check of edc.hubbard.kron: dense Fock-space Hamiltonian with interleaved ordering (0up,0dn,1up,...)."""
+import numpy as np, edc.hubbard.kron as eh
 
 def dense_ground(model, nup, ndn):
     L = model.n; M = 2*L

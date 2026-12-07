@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ED on one bond list, one CPU thread: the summer way (SciPy sparse matrix of the S_z sector + eigsh) against the ED
-compiler (edc.Engine: generated C, S_z sector, on the fly and stored; edc_k.KEngine: S_z and the momentum around the
+compiler (edc.Engine: generated C, S_z sector, on the fly and stored; edc.ed.k.KEngine: S_z and the momentum around the
 cylinder).
 
     OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ed_compare.py bonds.txt out.json [translation perm file]
@@ -13,7 +13,7 @@ import os, sys, json, time, itertools, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'src'))
 assert os.environ.get('OMP_NUM_THREADS') == '1'
 import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla, scipy
-import edc, edc_k, edc_dmrg as ed
+import edc, edc.ed.k as edc_k, edc.dmrg.layer as ed
 
 lines = open(sys.argv[1]).read().split('\n'); N = int(lines[0]); bonds = [(int(a), int(b), float(c)) for a, b, c in (l.split() for l in lines[1:] if l.strip())]
 nup = N//2; out = dict(N=N, nup=nup, bonds=len(bonds), numpy=np.__version__, scipy=scipy.__version__, compiler=' '.join(edc.CC))

@@ -4,7 +4,7 @@ their exact conversion to (S_z, k) layer states (explore/kagome_gap/torus/su2_to
 
     su2_parity.py SU2_ROOT MY_CODE out.json [energy=1|0] [device=gpu|cpu] state.pkl ...
 
-SU2_ROOT: the su2repo (edc_dmrg of that tree, explore/kagome_gap/torus with su2_to_u1, su2_far, torus_layers);
+SU2_ROOT: the su2repo (edc.dmrg.layer of that tree, explore/kagome_gap/torus with su2_to_u1, su2_far, torus_layers);
 MY_CODE: directory with torus_ident.py and the frozen cross_k.py.  Per state: the conversion check (energy before and after), <P>, <T>,
 <PT> and the weights of the four classes (T, P) = (+-, +-); with energy=1 also their energies (four H insertions, slower).
 device=gpu: every block product of the overlaps and H insertions on the GPU (pair_dev.PairDev replaces cross_k.Pair); default cpu.
@@ -16,11 +16,11 @@ TORD = os.path.join(SU2, 'explore', 'kagome_gap', 'torus')
 for p in (TORD, os.path.join(SU2, 'explore', 'dmrg'), SU2):
     sys.path.insert(0, p)
 import su2_to_u1 as conv                                   # read-only: convert(S, lat) -> host ed.DMRG engine
-import edc_dmrg as ed
-import edc_dmrg_state as st
+import edc.dmrg.layer as ed
+import edc.dmrg.state as st
 saved = sys.argv; sys.argv = [saved[0], SU2, MYC, TORD]
 try:
-    import torus_ident as ti                               # this line's tools, run against the same edc_dmrg as the conversion
+    import torus_ident as ti                               # this line's tools, run against the same edc.dmrg.layer as the conversion
 finally:
     sys.argv = saved
 assert ti.ed is ed, 'two different edc_dmrg modules'

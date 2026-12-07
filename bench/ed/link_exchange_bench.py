@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'src'))
 import cupy as cp
-from edc_link import Link
+from edc.link import Link
 
 
 def timed(fn, link, repeats):

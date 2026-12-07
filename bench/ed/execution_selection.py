@@ -10,11 +10,11 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_autolayout as auto
-import edc_glayout as gl
-import edc_lattices as L
-from edc_batch_plan import choose_batched
-from edc_glayout_native import native_batch
+import edc.ed.autolayout as auto
+import edc.ed.glayout as gl
+import edc.lattice.clusters as L
+from edc.ed.batch_plan import choose_batched
+from edc.ed.glayout_native import native_batch
 from bench.ed.glayout_batch import old_batch
 
 
@@ -41,7 +41,7 @@ def main():
                layout_parts={}, batch_selection={}, results={},
                scope='two-stage choice, not global joint optimization; resident warm full-batch timings; setup, layout search, and batch pilot overhead reported separately; same symmetry subspace but different compact bases',
                implementation_sha256={name:hashlib.sha256(((Path(__file__).resolve().parents[2]/'src'/name) if (Path(__file__).resolve().parents[2]/'src'/name).exists() else (Path(__file__).resolve().parents[2]/name)).read_bytes()).hexdigest()
-                                      for name in ('edc_glayout.py','edc_autolayout.py','edc_glayout_native.py','edc_batch_plan.py')})
+                                      for name in ('edc/ed/glayout.py','edc/ed/autolayout.py','edc/ed/glayout_native.py','edc/ed/batch_plan.py')})
     functions={}
     rng=np.random.default_rng(613)
     X=Y=None

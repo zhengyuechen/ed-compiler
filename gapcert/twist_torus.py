@@ -10,7 +10,7 @@ exp(i pi (n1 t1 + n2 t2)), t in {0, 1}^2.  At pi the Hamiltonian is real in a se
   * the Hamiltonian conserves S^z and commutes with the g translations along e (momentum K in Z_g).
 t = (0, 0) is the untwisted torus with the same cyclic group.
 
-Engine: lean_source_twist is edc_gpu.lean_source_k (representatives on the fly, bitmap rank) with two changes:
+Engine: lean_source_twist is edc.ed.gpu.lean_source_k (representatives on the fly, bitmap rank) with two changes:
 per-site coupling arrays for families whose couplings differ (the seam bonds), and a kernel that writes
 y = H x - beta y in place, so the Lanczos run below needs two complex vectors (36 sites, S^z = 0, g = 6:
 1.5e9 states, about 62 GB on one H100).
@@ -18,7 +18,7 @@ y = H x - beta y in place, so the Lanczos run below needs two complex vectors (3
 Independent references used by `check`:
   * scipy: the full S^z sector without symmetry, with the twist phases put on the bonds that wrap the parallelogram of
     (A1, A2) (a different gauge from the seam), lowest eigenvalue by eigsh (tori up to 24 sites);
-  * edc_gpu.GPUKEngine (full orbit table, per-bond couplings, its own Lanczos) on the same seam-gauge model, sector by
+  * edc.ed.gpu.GPUKEngine (full orbit table, per-bond couplings, its own Lanczos) on the same seam-gauge model, sector by
     sector.
 
     python gapcert/twist_torus.py check  --clusters 12,18b,24 [--gpu-ref 18b,24,30] --out FILE
@@ -30,7 +30,7 @@ from fractions import Fraction as Fr
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import edc, edc_lattices
+import edc, edc.lattice.clusters as edc_lattices
 
 CLUSTERS = {'12': ((2, 0), (0, 2)), '18b': ((2, -2), (-2, -1)), '24': ((1, 2), (-3, 2)),
             '30': ((2, 1), (-2, 4)), '36d': ((6, 0), (2, 2)),
@@ -170,7 +170,7 @@ def scipy_reference(tt, nup, k=1):
 
 # ------------------------------------------------------------------------------------------------ GPU engine
 def lean_source_twist(g, chars, real=False):
-    """edc_gpu.lean_source_k with per-site coupling arrays and the in-place kernel mv_lean2: y = H x - beta y."""
+    """edc.ed.gpu.lean_source_k with per-site coupling arrays and the in-place kernel mv_lean2: y = H x - beta y."""
     L, LA = g.L, g.LA
     T = 'unsigned int' if L <= 32 else 'unsigned long long'
     POP = '__popc' if L <= 32 else '__popcll'
@@ -261,7 +261,7 @@ class TwistEngine:
 
     def __init__(self, tt, nup, K, block=256, real='auto'):
         import cupy as cp
-        import edc_gpu
+        import edc.ed.gpu as edc_gpu
         self.cp = cp
         t0 = time.perf_counter()
         chars = tt.chars(K)
@@ -312,7 +312,7 @@ class TwistEngine:
     def _lanczos_start(self, seed):
         """Allocate the same kernels and starting vectors for a run or replay."""
         cp = self.cp
-        import edc_gpu
+        import edc.ed.gpu as edc_gpu
         n = self.dim
         if self.real:
             # Each block writes updated u and reduces its squared norm; the small
@@ -344,8 +344,8 @@ class TwistEngine:
                 v[i:j] = rs.standard_normal(j-i)
             else:
                 v[i:j] = rs.standard_normal(j-i)+1j*rs.standard_normal(j-i)
-        # real dot through cupy.cublas.dot in chunks of 2^30 (as edc_gpu._dotc does for complex vectors): cp.dot allocated a
-        # product temporary (whole vector: pool 47.2 GiB, a test run; per 2^30 chunk via edc_gpu._ddot: 43.9 GiB, a test run)
+        # real dot through cupy.cublas.dot in chunks of 2^30 (as edc.ed.gpu._dotc does for complex vectors): cp.dot allocated a
+        # product temporary (whole vector: pool 47.2 GiB, a test run; per 2^30 chunk via edc.ed.gpu._ddot: 43.9 GiB, a test run)
         # and a ReductionKernel took 1.2 s per call
         def rdot(x, y, C=1 << 30):
             from cupy import cublas
@@ -358,7 +358,7 @@ class TwistEngine:
     def lowest(self, nev=2, tol=1e-12, maxit=2000, seed=7, stable=3, dense_below=2000):
         """Lowest nev distinct levels; returns dict (energies, iterations, seconds, converged)."""
         cp = self.cp
-        import edc_gpu
+        import edc.ed.gpu as edc_gpu
         from scipy.linalg import eigvalsh_tridiagonal
         n = self.dim
         vectors = 'float64' if self.real else 'complex128'
@@ -420,7 +420,7 @@ class TwistEngine:
         The relative replay check uses max(1, abs(recorded), abs(replayed))
         as the scale for each coefficient. Dense and empty results have no replay.
         """
-        import edc_gpu
+        import edc.ed.gpu as edc_gpu
         from scipy.linalg import eigh_tridiagonal
         cp = self.cp
         t0 = time.perf_counter()
@@ -623,7 +623,7 @@ class UniformEngine(TwistEngine):
 
     def __init__(self, ut, nup, k, block=256):
         import cupy as cp
-        import edc_gpu
+        import edc.ed.gpu as edc_gpu
         self.cp = cp
         t0 = time.perf_counter()
         perms, chars = ut.group(k)
@@ -820,8 +820,8 @@ def cmd_run(a):
 
 
 def cmd_check(a):
-    """(1) lean2 global minima vs scipy (other gauge, no symmetry); (2) lean2 per sector vs edc_gpu.GPUKEngine."""
-    import edc_gpu
+    """(1) lean2 global minima vs scipy (other gauge, no symmetry); (2) lean2 per sector vs edc.ed.gpu.GPUKEngine."""
+    import edc.ed.gpu as edc_gpu
     report = []
     worst = 0.0
     real_worst = 0.0

@@ -1,15 +1,15 @@
-"""edc_uexc_gpu.level_record without a GPU: the function is extracted from the source, because importing the module
+"""edc.umps.excitations.level_record without a GPU: the function is extracted from the source, because importing the module
 needs CuPy.  What is checked is the invariant that made the audit find a data problem: a run made with
 residuals='estimate' must never produce a record that reads as if its residuals were measured."""
 import ast
 import unittest
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parent.parent/'src'/'edc_uexc_gpu.py'
+SRC = Path(__file__).resolve().parent.parent/'src'/'edc/umps/excitations.py'
 
 
 def load(name):
-    """The source of one top-level function of edc_uexc_gpu.py, exec'd on its own."""
+    """The source of one top-level function of edc.umps.excitations.py, exec'd on its own."""
     tree = ast.parse(SRC.read_text())
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
     ns = {}

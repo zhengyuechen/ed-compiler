@@ -2,7 +2,7 @@
 """Couplings two layers apart in the GPU layer DMRG (needed for tori: with the layers in fold order every closing bond
 skips one layer).  stage 6; the frozen engines are not changed, this module subclasses them.
 
-The CPU engine (edc_dmrg.py) already has these couplings: a term X_t on layer r-1 and Y_t on layer r+1 passes layer r
+The CPU engine (edc.dmrg.layer.py) already has these couplings: a term X_t on layer r-1 and Y_t on layer r+1 passes layer r
 untouched, and the product with the effective Hamiltonian of layer r gets (through_half in its C code)
     out_jt += S^th_jt . PRfar_jt,       S^th_jt block t, row slab s = QLfar_t[it] . (row slab s of U_js),
 QL = the projected right stack of the left bond (its far columns, coefficients included), PR = the left stack of the right
@@ -17,18 +17,18 @@ Problems with equal sizes and leading dimensions share one group of the grouped 
 import time, ctypes, math
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_dmrg_gpu as eg
-import edc_dmrg_gpu3g as e3g
+import edc.dmrg.layer as ed
+import edc.dmrg.gpu as eg
+import edc.dmrg.gpu as e3g
 import far_lists
-import edc_dmrg_gpu2 as e2
-import edc_dmrg_gpu3 as e3
+import edc.dmrg.gpu as e2
+import edc.dmrg.gpu as e3
 
 
 class GroupedLD:
     """One cublasDgemmGroupedBatched call for row-major blocks given by device pointers and row strides:
     problems = int64 array (n x 9) of (ptrA, ldA, ptrB, ldB, ptrC, ldC, m, n, k), C (m x n) = alpha A (m x k) B (k x n) + beta C.
-    groups = None: one problem per group (as edc_dmrg_gpu3g.Grouped); groups = group sizes of problems already sorted so that
+    groups = None: one problem per group (as edc.dmrg.gpu.Grouped); groups = group sizes of problems already sorted so that
     each group has one (m, n, k, ldA, ldB, ldC, alpha) -- the far term has tens of thousands of equal small products, and
     batching them per shape measured 2.7 x faster (0.29 against 0.78 s per sweep, 48 sites, D = 600).
     The sort is done once per plan (_far)."""
@@ -72,7 +72,7 @@ def _by_shape(A, alpha=None):
 
 
 def _far(p):
-    """Per plan, made once (as edc_dmrg_gpu3._pdev): the layouts and the far-term problems as element offsets from base 0."""
+    """Per plan, made once (as edc.dmrg.gpu._pdev): the layouts and the far-term problems as element offsets from base 0."""
     F = getattr(p, '_far', None)
     if F is None:
         lay = far_lists.layout(p); layq = far_lists.layout_left(p)
@@ -103,7 +103,7 @@ class ProductFar(e3g.ProductG):
         return time.perf_counter()
 
     def _slabs(self, nl, nr):
-        """S^L, S^R and the far block S^th share one block of device memory (as edc_dmrg_gpu3g1slab for S^L and S^R): in
+        """S^L, S^R and the far block S^th share one block of device memory (as edc.dmrg.gpu for S^L and S^R): in
         apply() S^L is read only by the left products, S^R is written in full before the right products, and S^th is used
         after both and cleared before its use; the moves rebuild S^R or S^L before reading them."""
         self._shared = cp.empty(max(nl, nr, getattr(self, '_nsb', 0), 1))
@@ -147,7 +147,7 @@ class ProductFar(e3g.ProductG):
 
 class DMRGFar(eg.DMRGGPU):
     """Version 0 of the GPU back end with the far terms: layer solves on the device (ProductFar), moves and environments
-    on the host (edc_dmrg's C library, which grows the far parts Q, P of the environments)."""
+    on the host (edc.dmrg.layer's C library, which grows the far parts Q, P of the environments)."""
     version = 'dmrg-solve-far'
 
     def solve(self, r, tol=1e-6, maxit=40):
@@ -177,7 +177,7 @@ def hv_check(eng, seed=1):
 
 # ---------------------------------------------------------------- environments on the device, far parts included
 def grow_left_far(eng, r, p, Md):
-    """As edc_dmrg_gpu2.grow_left_dev, plus the far parts (grow_left of edc_dmrg.py): returns LH[r+1] (p.RHoff), GL[r+1]
+    """As edc.dmrg.gpu.grow_left_dev, plus the far parts (grow_left of edc.dmrg.layer.py): returns LH[r+1] (p.RHoff), GL[r+1]
     (p.GLoffR: per right label D_j x WRp_j = the first wn_j columns of QF, then U_j^T S^th_j) and Q[r+1] = QF (p.QoffR:
     D_j x WR_j, the operators X of this layer with their coefficients)."""
     model, tables = eng.model, eng.tables; LH, GL = cp.asarray(eng.LH[r]), cp.asarray(eng.GL[r])
@@ -216,7 +216,7 @@ def grow_left_far(eng, r, p, Md):
 
 
 def grow_right_far(eng, r, p, Md):
-    """As edc_dmrg_gpu2.grow_right_dev, plus the far parts (grow_right of edc_dmrg.py): returns RH[r] (p.LHoff), GR[r]
+    """As edc.dmrg.gpu.grow_right_dev, plus the far parts (grow_right of edc.dmrg.layer.py): returns RH[r] (p.LHoff), GR[r]
     (p.GRoffL: per left label WLq_i x D_i = the first wnq_i rows of PF, then S^thL_i M_i^T) and P[r] = PF (p.PoffL)."""
     model, tables = eng.model, eng.tables; RH, GR = cp.asarray(eng.RH[r+1]), cp.asarray(eng.GR[r+1])
     T = e3._pdev(p); n = p.size; U = T.m2u(Md); oU = cp.zeros(n); hasL = model.site_ls[r] >= 0 and r > 0; hasR = model.site_rs[r] >= 0 and r < model.n-1
@@ -268,7 +268,7 @@ class DMRGFar3(e3g.DMRGGPU3g):
         self._env_dev = True; cp.random.seed(seed)
         self.M = [cp.asarray(m) if m is not None else None for m in self.M]
 
-    free_pool = True; krylov = 40; krylov_fallback = (24, 16)             # as edc_dmrg_gpu3gr (version gr2): free blocks back before every solve
+    free_pool = True; krylov = 40; krylov_fallback = (24, 16)             # as edc.dmrg.gpu (version gr2): free blocks back before every solve
                                                                        # and move and after every sweep; smaller Krylov reserve on out-of-memory
     def _free(self):
         if self.free_pool:
@@ -292,7 +292,7 @@ class DMRGFar3(e3g.DMRGGPU3g):
     far_expand = False                                                 # True: the sketch also gets the far terms passing this layer (measured: <= 2e-3, mostly 1e-4, at 48 sites)
 
     def move_right(self, r, Dmax, alpha, cutoff=1e-12):
-        """edc_dmrg_gpu3.DMRGGPU3.move_right line by line, with one addition: the expansion directions of right label j are
+        """edc.dmrg.gpu.DMRGGPU3.move_right line by line, with one addition: the expansion directions of right label j are
         random + S^R_j Om + (with far_expand) S^th_j Om' -- the far terms that pass this layer (X on layer r-1, Y on r+1,
         S^th from the product's own problem lists), which the near stack S^R does not contain.  S^R and S^th share one
         block, so the S^R parts are taken first."""
@@ -343,7 +343,7 @@ class DMRGFar3(e3g.DMRGGPU3g):
         t0 = time.perf_counter(); self._grow_left(r); self.stats['t_env'] += time.perf_counter()-t0
 
     def move_left(self, r, Dmax, alpha, cutoff=1e-12):
-        """edc_dmrg_gpu3.DMRGGPU3.move_left with the mirror addition: the directions of left label i get
+        """edc.dmrg.gpu.DMRGGPU3.move_left with the mirror addition: the directions of left label i get
         Om' S^thL_i, the far terms passing this layer seen from the right (thl problems of _far, with P[r+1])."""
         self._free()
         if not (self.far_expand and getattr(self._dev[1], 'nth', 0)):

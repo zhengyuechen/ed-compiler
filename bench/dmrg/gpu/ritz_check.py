@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""edc_dmrg_combine against full vectors (24 spins, the sector with two levels 0.00067 apart): four short DMRG runs that
+"""edc.dmrg.combine against full vectors (24 spins, the sector with two levels 0.00067 apart): four short DMRG runs that
 mix the two levels; their overlap and Hamiltonian matrices from sums of the saved states must equal those of the
 vectors on the spins; Ritz levels and the lowest Ritz state.    ritz_check.py [host|gpu] [dir]"""
 import sys, os, tempfile
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, edc_dmrg as ed, edc_dmrg_state as st, edc_dmrg_excited as ex, edc_dmrg_vector as vec, edc_dmrg_combine as cb
+import numpy as np, edc.dmrg.layer as ed, edc.dmrg.state as st, edc.dmrg.excited as ex, edc.dmrg.vector as vec, edc.dmrg.combine as cb
 where = sys.argv[1] if len(sys.argv) > 1 else 'host'; d = sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix='edc_ritz_')
 if where == 'host':
     base = ed.DMRG
 else:
-    import edc_dmrg_gpu3r as e3r; base = e3r.DMRGGPU3r
+    import edc.dmrg.gpu as eg; base = eg.DMRGGPU3g1slab
 lat = ed.kagome_cylinder(3, 3); model = ed.Model(lat); nup, K = 13, 1; cls = ex.excited(base)      # the sector with two levels 0.00067 apart
 w, V, H, proj = vec.exact_states(lat, nup, K, k=5); print('exact levels', np.round(w, 8))
 def run(seed, D, orth=(), sweeps=6):

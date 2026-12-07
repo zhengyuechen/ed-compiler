@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """DMRG on one bond list: the summer way (TeNPy, two-site DMRG on the site order of the file, S_z conserved) against our
-CPU layer DMRG (edc_dmrg.DMRG: whole layers as sites, labels (S_z, momentum around the cylinder)).  Thread counts come from the environment (TeNPy: numpy's BLAS; ours: EDC_DMRG_THREADS with BLAS on one thread).
+CPU layer DMRG (edc.dmrg.layer.DMRG: whole layers as sites, labels (S_z, momentum around the cylinder)).  Thread counts come from the environment (TeNPy: numpy's BLAS; ours: EDC_DMRG_THREADS with BLAS on one thread).
 
     dmrg_compare.py tenpy <chi_max> bonds.txt out.json            (2 S_z = 0)
-    dmrg_compare.py ours  <D> <K> out.json                        (24-spin YC6 = edc_dmrg.kagome_cylinder(3, 3); checks that
+    dmrg_compare.py ours  <D> <K> out.json                        (24-spin YC6 = edc.dmrg.layer.kagome_cylinder(3, 3); checks that
                                                                    its bonds are those of bonds_24.txt)
 Every sweep: energy and wall seconds since the start (model and MPO construction included)."""
 import os, sys, json, time
@@ -50,7 +50,7 @@ if mode == 'tenpy':
     out = dict(code=f'TeNPy {tenpy.__version__} TwoSiteDMRGEngine', symmetry='S_z (U(1))', sites='single spins, order of the bond file', chi_max=chi, schedule=sched,
                mixer=True, setup_seconds=t_setup, E=float(E), sweeps=rows, sweep_stats_keys=list(eng.sweep_stats.keys()), threads=os.environ.get('OPENBLAS_NUM_THREADS'))
 else:
-    import edc_dmrg as ed, edc_dmrg_gpu_stub as stub
+    import edc.dmrg.layer as ed, edc.dmrg.gpu_stub as stub
     D, K, outf = int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
     lat = ed.kagome_cylinder(3, 3); b = sorted((min(i, j), max(i, j), J) for i, j, J in lat.global_bonds())
     ref = [tuple(map(float, l.split())) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bonds_24.txt')).read().split('\n')[1:] if l.strip()]

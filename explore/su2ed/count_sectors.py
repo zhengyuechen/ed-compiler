@@ -9,7 +9,7 @@ For a one-dimensional irrep m is the length of the stored vector; for a two-dime
     python explore/su2ed/count_sectors.py           (prints a JSON line per cluster)"""
 import sys, os, json, cmath, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'bench'))
-import edc_lattices as L
+import edc.lattice.clusters as L
 import corr_tools as ct
 
 CL = {'36d': ((2, 2), (-2, 4)), '42b': ((2, 3), (-4, 1)), '48': ((4, 0), (0, 4))}

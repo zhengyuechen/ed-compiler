@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""edc_hubbard_sym.conjugate_partners: every block marked as the complex conjugate of another has the same dimension
+"""edc.hubbard.sym.conjugate_partners: every block marked as the complex conjugate of another has the same dimension
 and the same lowest levels as its partner (spin models and the Hubbard model, several clusters and fillings).
 Usage: test_conjugate.py"""
 import numpy as np
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 pairs = 0; worst = 0.0; rows_all = rows_saved = 0
 for kind, a, nups, J in (('kagome', (3, 0, 0, 2), (9, 10, 12), (1.0, 0.2)), ('kagome', (2, 2, -2, 2), (12, 14), (1.0, -0.1)),

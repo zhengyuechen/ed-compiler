@@ -22,7 +22,7 @@ translation times the translation by one cell around, so a level at (p, K) has s
 import sys, os, json, time, resource, copy
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if __name__ == '__main__' else os.path.join(here, '..', '..'); sys.path.insert(0, V); sys.path.insert(0, here); sys.path.insert(0, os.path.join(here, '..', 'kagome_gap'))
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 import umps, uexc
 from cross_k import layer_op, classes_intra, classes_inter, COMPS
 

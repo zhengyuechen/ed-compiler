@@ -2,7 +2,7 @@
 """Spin-flip symmetry in the lean GPU engine: for every sector, dim(no flip) = dim(even) + dim(odd) and
 E(no flip) = min(E(even), E(odd)); also check the lowest level of each parity against the CPU engine with an
 explicit projector built from the spin-flip operator."""
-import math, edc_lattice as el, edc_gpu_lean as gl
+import math, edc.lattice.square as el, edc.ed.gpu_lean as gl
 for name, cl, J2 in (('tilted (3,1)', el.tilted(3, 1), 0.3), ('4x3', el.Cluster((4, 0), (0, 3)), 0.4),
                      ('tilted (2,2)', el.tilted(2, 2), 0.6), ('4x4', el.Cluster((4, 0), (0, 4)), 0.5),
                      ('tilted (4,2)', el.tilted(4, 2), 0.55)):

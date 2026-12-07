@@ -24,7 +24,7 @@ def _host(a):                                                          # v3 keep
 def profiles(eng, D, nup, E):
     n = eng.n; mleft = []; left = []; right = []; dev = hasattr(eng, '_dev')
     if dev:
-        import edc_dmrg_gpu as eg
+        import edc.dmrg.gpu as eg
     for r in range(n):
         p = eng.plan[r]; b = eng.bond[r]; M = _host(eng.M[r]); M = M/np.linalg.norm(M); w = np.zeros(p.nL); el = 0.0; er = 0.0
         LH = _host(eng.LH[r])
@@ -102,7 +102,7 @@ def exact_rows(lat, nup):
 if __name__ == '__main__':                                             # check against exact diagonalisation, host engine
     import sys, os
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-    import edc_dmrg as ed
+    import edc.dmrg.layer as ed
     worst = 0.0
     for Lx, c, D in ((3, 2, 200), (2, 3, 300), (3, 3, 400)):
         lat = ed.kagome_cylinder(Lx, c); model = ed.Model(lat)

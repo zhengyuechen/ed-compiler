@@ -7,7 +7,7 @@ import sys, os, time, json
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, edc_dmrg as ed, edc_dmrg_gpu as eg
+import numpy as np, edc.dmrg.layer as ed, edc.dmrg.gpu as eg
 
 D = int(sys.argv[1]); lat = ed.kagome_cylinder(7, 3); model = ed.Model(lat); shapes = []; orig = np.linalg.svd; tsvd = [0.0]
 

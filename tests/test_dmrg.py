@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""DMRG engine (edc_dmrg.py) against exact energies of small cylinders, square and kagome, in several momentum and
+"""DMRG engine (edc.dmrg.layer.py) against exact energies of small cylinders, square and kagome, in several momentum and
 magnetisation sectors, and through the language.  Exact values: product basis with a momentum projector
-(edc_dmrg.exact_levels; the square ones were first obtained with an independent script)."""
+(edc.dmrg.layer.exact_levels; the square ones were first obtained with an independent script)."""
 import json, subprocess, sys, os
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 SQUARE = [  # Lx, Ly, K, J2, D, exact, allowed error
     (3, 4, 0, 0.0, 64, -7.5301371690, 2e-9), (3, 4, 1, 0.0, 64, -5.4305983466, 2e-9), (3, 4, 2, 0.0, 64, -6.8717242318, 2e-9),
@@ -57,7 +57,7 @@ for Lx, c, tail, J2, Delta, nups in ((3, 2, False, 0.2, 1.0, (8, 6)), (2, 3, Tru
     assert worst < 2e-8
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for name, exact, allow in (('dmrg_cylinder_6x4_k.edc', -11.0792516158, 2e-5), ('dmrg_kagome_yc6.edc', None, None)):
-    out = json.loads(subprocess.check_output([sys.executable, os.path.join(here, 'src', 'edc_cli.py'), os.path.join(here, 'examples', name)]))
+    out = json.loads(subprocess.check_output([sys.executable, os.path.join(here, 'src', 'edc/cli.py'), os.path.join(here, 'examples', name)]))
     print('language:', out['lattice'], '| Sz', out['Sz'], '| k', out['k'], '| E =', out['energy'])
     if exact is not None:
         assert -1e-9 < out['energy']-exact < allow

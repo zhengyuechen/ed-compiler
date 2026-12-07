@@ -10,7 +10,7 @@ Usage: kagome_plateau_scan.py Lx c D Delta1,Delta2,... [out.jsonl] [J2a,J2b,...]
 With a list of J2 (second-neighbour coupling) the scan runs over J2 at the first Delta of the list."""
 import sys, os, json, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 
 Lx, c, D = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); deltas = [float(v) for v in sys.argv[4].split(',')]
 out = open(sys.argv[5], 'a') if len(sys.argv) > 5 else None

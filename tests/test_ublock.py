@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""edc_ublock (layers merged in pairs) on kagome YC4, sector sizes of D = 16.  Needs a GPU.
+"""edc.umps.block (layers merged in pairs) on kagome YC4, sector sizes of D = 16.  Needs a GPU.
 
 1. block_uniform keeps the state: merged A_L isometric and A_L C = A_C to 1e-12; energy per cell from the GPU
    environments on the merged lattice equal to the original to 1e-10.
-2. numpy reference uexc.py on the merged lattice against edc_uexc_gpu on the merged lattice (S_z = +1, K = 0, 1, p = 0, pi):
+2. numpy reference uexc.py on the merged lattice against edc.umps.excitations on the merged lattice (S_z = +1, K = 0, 1, p = 0, pi):
    the GPU code on merged layer kinds.
 3. Merged B against single-layer B on the same state: every merged level at most the single-layer level of the same
    index (the merged ansatz holds the single-layer one); the differences are printed."""
@@ -11,10 +11,10 @@ import sys, os, time
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_uexc_gpu as xg
-import edc_ublock as ub
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.excitations as xg
+import edc.umps.block as ub
 import umps, uexc
 from yc_uniform import sym_dims
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""edc_levels.lowest_levels against existing records of bench/spectra/levels_run.py (read only): the same blocks are solved
+"""edc.ed.levels.lowest_levels against existing records of bench/spectra/levels_run.py (read only): the same blocks are solved
 again with the error-bound stopping rule and compared level by level.
 Usage: levels_compare.py <records.jsonl[,more.jsonl]> <nup> [gpu|cpu] [max dim]"""
 import sys, os, json, math, time
@@ -7,7 +7,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 import numpy as np
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub, edc_levels
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub, edc.ed.levels as edc_levels
 
 paths = sys.argv[1].split(','); nup = int(sys.argv[2]); device = sys.argv[3] if len(sys.argv) > 3 else 'gpu'
 maxdim = float(sys.argv[4]) if len(sys.argv) > 4 else 1e18

@@ -19,12 +19,12 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_autolayout as auto
-import edc_execution as execution
-import edc_execution_cache as cached
-import edc_glayout as gl
-import edc_hubbard_sym as hs
-import edc_lattices as L
+import edc.ed.autolayout as auto
+import edc.ed.execution as execution
+import edc.ed.execution_cache as cached
+import edc.ed.glayout as gl
+import edc.hubbard.sym as hs
+import edc.lattice.clusters as L
 
 
 OPTIONS = dict(expected_products=200, memory_budget_bytes=512*2**20,
@@ -92,9 +92,9 @@ def main():
                   compiler_cache_scope='shared source libraries prepared before training and timed workers; explicit choice cache starts empty',
                   validation_scope='all training and timed workers; reconstructed eigenpairs and cross-policy energy agreement',
                   implementation_sha256={name:hashlib.sha256(((Path(__file__).resolve().parents[2]/'src'/name) if (Path(__file__).resolve().parents[2]/'src'/name).exists() else (Path(__file__).resolve().parents[2]/name)).read_bytes()).hexdigest()
-                                         for name in ('edc_execution.py','edc_execution_cache.py','edc_glayout.py',
-                                                      'edc_glayout_native.py','edc_autolayout.py',
-                                                      'edc_hubbard_sym.py','bench/ed/execution_cache.py')},
+                                         for name in ('edc/ed/execution.py','edc/ed/execution_cache.py','edc/ed/glayout.py',
+                                                      'edc/ed/glayout_native.py','edc/ed/autolayout.py',
+                                                      'edc/hubbard/sym.py','bench/ed/execution_cache.py')},
                   records=[])
     t = time.perf_counter()
     handles, variants = execution._prepare_shared(True)

@@ -2,11 +2,11 @@
 """Time per product and per vector of the engines that an FTLM block can use, on one symmetry block (GPU).
 
 Variants (comma list, default all):
-  sub64:K   edc_sub.SubEngine, double-precision vectors, batched product of K vectors (thermo_run.py's default path)
-  sub32:K   edc_sub.SubEngine, single-precision vectors (sums in double), batched product of K vectors
-  sub16:K   edc_sub.SubEngine, half-precision vector storage, batched product of K vectors
-  lay64     edc_glayout.LayoutEngine (fastest form that fits), double precision, one vector per product
-  lay32     edc_glayout.LayoutEngine, single precision, one vector per product
+  sub64:K   edc.ed.sub.SubEngine, double-precision vectors, batched product of K vectors (thermo_run.py's default path)
+  sub32:K   edc.ed.sub.SubEngine, single-precision vectors (sums in double), batched product of K vectors
+  sub16:K   edc.ed.sub.SubEngine, half-precision vector storage, batched product of K vectors
+  lay64     edc.ed.glayout.LayoutEngine (fastest form that fits), double precision, one vector per product
+  lay32     edc.ed.glayout.LayoutEngine, single precision, one vector per product
 For each: set-up time, then `reps` timed products after one warm-up; reports seconds per product and per vector, and
 the Rayleigh quotient <x|Hx>/<x|x> of a fixed random vector of that engine's basis (a sanity number: equal in
 distribution, not bit-equal, across engines whose bases differ).
@@ -16,7 +16,7 @@ import sys, os, json, time, math, argparse
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'src'))
 import numpy as np
 import cupy as cp
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_sub, edc_glayout
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub, edc.ed.glayout as edc_glayout
 
 ap = argparse.ArgumentParser()
 ap.add_argument('kind'); ap.add_argument('vectors'); ap.add_argument('J'); ap.add_argument('alpha', type=float)

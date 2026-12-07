@@ -10,7 +10,7 @@ the same value in m = -S .. S.
 Usage: state_profile.py Lx c D nup K out.npz [tail] [seed]"""
 import sys, os, time, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-import numpy as np, edc_dmrg as ed
+import numpy as np, edc.dmrg.layer as ed
 
 Lx, c, D, nup, K, out = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6]
 tail = len(sys.argv) > 7 and sys.argv[7] == 'tail'; seed = int(sys.argv[8]) if len(sys.argv) > 8 else 0

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Kagome gap stage 6: a kagome torus as an edc_dmrg.Lattice (layers closed under the translation along a1), so that the
+"""Kagome gap stage 6: a kagome torus as an edc.dmrg.layer.Lattice (layers closed under the translation along a1), so that the
 layer DMRG of ed-compiler runs on it with the labels (S_z, momentum along a1).
 
-    kagome_torus(c, L, t=0, order='fold') -> edc_dmrg.Lattice
+    kagome_torus(c, L, t=0, order='fold') -> edc.dmrg.layer.Lattice
 
 Torus: periodic vectors (c, 0) and (t, L) in units of a1, a2 (60 degrees apart).  Rows y = 0 ... L-1; row y holds a ring
 (sublattices 0, 1 of the cells (x, y): 2c spins, a chain along a1) and a single layer (sublattice 2: c spins).  The
@@ -19,7 +19,7 @@ from fractions import Fraction as Fr
 
 def kagome_torus(c, L, t=0, order='fold', J=1.0, ed=None):
     if ed is None:
-        import edc_dmrg as ed
+        import edc.dmrg.layer as ed
     n = 2*L; half = Fr(1, 2)
     pos = {}                                                           # (cell x mod c, row y, sublattice) -> (cylinder layer, position)
     for y in range(L):
@@ -54,7 +54,7 @@ def kagome_torus(c, L, t=0, order='fold', J=1.0, ed=None):
 
 if __name__ == '__main__':
     sys.path.insert(0, sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
-    import edc_dmrg as ed, numpy as np, networkx as nx
+    import edc.dmrg.layer as ed, numpy as np, networkx as nx
     from torus_geom import torus
     for c, L, t, T1, T2 in ((2, 2, 0, (2, 0), (0, 2)), (4, 4, 0, (4, 0), (0, 4)), (4, 4, -2, (4, 0), (-2, 4)), (4, 2, 0, (4, 0), (0, 2)), (4, 3, 0, (4, 0), (0, 3))):
         try:

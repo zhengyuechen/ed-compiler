@@ -4,13 +4,13 @@ else from this checkout on the path — or, with --installed, whatever `pip inst
 
     check_package.py [--installed] [--verbose]
 
-1. `pyproject.toml`'s `py-modules` against the `edc*.py` files of this directory, in both directions.  A declared
-   module with no file is a broken package; a file that is not declared is a module users do not get, which is how
-   ten of the engines here went missing from a release once.
-2. The declared modules copied alone into a temporary directory, with `vendor/` (the OpenMP runtime `edc.py` loads on
-   macOS), and every one of them imported there in a fresh interpreter.  A module that needs a sibling the manifest
-   does not declare fails at this step, and only at this step: in the checkout it imports fine.
-3. `--installed`: the same import sweep over the modules next to the installed `edc`, which is what a user has after
+1. `pyproject.toml`'s `packages` against the package directories under src/ (every directory of src/edc with Python
+   files), in both directions.  A declared package with no directory is a broken package; a directory that is not
+   declared holds modules users do not get, which is how ten of the engines here went missing from a release once.
+2. The declared packages copied alone into a temporary directory (with `edc/vendor/`, the OpenMP runtime `edc` loads
+   on macOS), and every module of them imported there in a fresh interpreter.  A module that needs something the
+   manifest does not declare fails at this step, and only at this step: in the checkout it imports fine.
+3. `--installed`: the same import sweep over the installed package `edc`, which is what a user has after
    `pip install ed-compiler`.
 
 The ten GPU modules import CuPy at module level and need the `[gpu]` extra (`pip install 'ed-compiler[gpu]'`).  A
@@ -32,21 +32,38 @@ import tempfile
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))           # the checkout
 SRC = os.path.join(HERE, 'src')
 # research tools that import explore/ and gapcert/ of a checkout: they do not import from an installed package alone
-CHECKOUT_ONLY = {'edc_su2_sym', 'edc_triplet_source'}
+CHECKOUT_ONLY = {'edc.dmrg.su2_sym', 'edc.ed.triplet_source'}
 
 
 def declared(path='pyproject.toml'):
-    """The py-modules list of pyproject.toml, in file order.  Parsed rather than imported: no tomllib on 3.9, and the
-    file is two tables with a known shape."""
+    """The packages list of pyproject.toml, in file order.  Parsed rather than imported: no tomllib on 3.9."""
     text = open(os.path.join(HERE, path)).read()
-    m = re.search(r'py-modules\s*=\s*\[(.*?)\]', text, re.S)
+    m = re.search(r'^packages\s*=\s*\[(.*?)\]', text, re.S | re.M)
     if not m:
-        raise SystemExit('check_package: pyproject.toml has no py-modules list')
+        raise SystemExit('check_package: pyproject.toml has no packages list')
     return re.findall(r'"([^"]+)"', m.group(1))
 
 
 def on_disk():
-    return sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(SRC, 'edc*.py')))
+    """The package directories under src/: every directory of src/edc holding a Python file or the vendored runtime."""
+    out = []
+    for d, _, files in os.walk(os.path.join(SRC, 'edc')):
+        if '__pycache__' in d:
+            continue
+        if any(f.endswith('.py') for f in files) or os.path.basename(d) == 'vendor':
+            out.append(os.path.relpath(d, SRC).replace(os.sep, '.'))
+    return sorted(out)
+
+
+def modules_of(root, packages):
+    """Dotted names of every module of the given packages below root (a directory that holds edc/)."""
+    mods = []
+    for pkg in packages:
+        d = os.path.join(root, *pkg.split('.'))
+        for f in sorted(glob.glob(os.path.join(d, '*.py'))):
+            name = os.path.basename(f)[:-3]
+            mods.append(pkg if name == '__init__' else pkg + '.' + name)
+    return mods
 
 
 def import_in(folder, modules, verbose=False):
@@ -101,8 +118,8 @@ def main():
         except ImportError:
             raise SystemExit('check_package: no installed edc found from this Python (the script\'s own directory is '
                              'not on the path in this mode)')
-        root = os.path.dirname(os.path.abspath(edc.__file__))
-        mods = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(root, 'edc*.py')))
+        root = os.path.dirname(os.path.dirname(os.path.abspath(edc.__file__)))
+        mods = modules_of(root, [p for p in declared() if p != 'edc.vendor'])
         print('installed package:', root, '--', len(mods), 'modules')
         ok, gpu, bad = import_in(root, mods, a.verbose)
         print(json.dumps(dict(installed=True, root=root, modules=len(mods), importable=len(ok),
@@ -112,24 +129,28 @@ def main():
     want, have = sorted(declared()), on_disk()
     problems = []
     for m in sorted(set(want)-set(have)):
-        problems.append('declared but no file: '+m)
+        problems.append('declared but no directory: '+m)
     for m in sorted(set(have)-set(want)):
-        problems.append('file not declared: '+m)
-    print('manifest:', len(want), 'declared,', len(have), 'files' + ('' if not problems else ' -- '+'; '.join(problems)))
+        problems.append('package not declared: '+m)
+    print('manifest:', len(want), 'declared,', len(have), 'package directories' + ('' if not problems else ' -- '+'; '.join(problems)))
 
     tmp = tempfile.mkdtemp(prefix='edc-pkg-')
     try:
-        for m in want:
-            shutil.copy2(os.path.join(SRC, m+'.py'), os.path.join(tmp, m+'.py'))
-        if os.path.isdir(os.path.join(SRC, 'edc_vendor')):
-            shutil.copytree(os.path.join(SRC, 'edc_vendor'), os.path.join(tmp, 'edc_vendor'))
-        ok, gpu, bad = import_in(tmp, want, a.verbose)
+        for pkg in want:                                          # the declared packages alone: their files, not subdirectories
+            src, dst = os.path.join(SRC, *pkg.split('.')), os.path.join(tmp, *pkg.split('.'))
+            if pkg == 'edc.vendor':
+                shutil.copytree(src, dst); continue
+            os.makedirs(dst, exist_ok=True)
+            for f in glob.glob(os.path.join(src, '*.py')):
+                shutil.copy2(f, dst)
+        mods = modules_of(tmp, [p for p in want if p != 'edc.vendor'])
+        ok, gpu, bad = import_in(tmp, mods, a.verbose)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('import sweep:', len(ok), 'importable,', len(gpu), 'gpu-only (need the [gpu] extra),', len(bad), 'failed')
     if gpu:
         print('  gpu-only:', ' '.join(gpu))
-    print(json.dumps(dict(declared=len(want), files=len(have), importable=len(ok), gpu_only=gpu,
+    print(json.dumps(dict(declared=len(want), packages=len(have), modules=len(ok) + len(gpu) + len(bad), importable=len(ok), gpu_only=gpu,
                           failures=[m for m, _ in bad], manifest_problems=problems)))
     return 1 if (bad or problems) else 0
 

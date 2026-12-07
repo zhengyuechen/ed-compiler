@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""edc_ublock.optimal_expand (subspace expansion as MPSKit's OptimalExpand) on kagome YC4, D = 16 sectors.  Needs a GPU.
+"""edc.umps.block.optimal_expand (subspace expansion as MPSKit's OptimalExpand) on kagome YC4, D = 16 sectors.  Needs a GPU.
 
 1. block_uniform with shift = 1 (pairs (1, 2), (3, 0)) keeps the state: energy per cell to 1e-10.
 2. The expanded state is the same state: energy per cell to 1e-10; A_L isometric and A_L C = A_C (the new A_L columns
@@ -10,9 +10,9 @@
 import sys, os, time, copy
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_ublock as ub
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.block as ub
 import umps
 from yc_uniform import sym_dims
 

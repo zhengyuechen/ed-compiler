@@ -9,8 +9,8 @@ with the FP64 Rayleigh quotient <x|H|x> of the vector that solve stored (one mor
 import sys, os, json, time
 import cupy as cp
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
-import edc_dmrg as ed
-import edc_dmrg_sharedslab as e1s
+import edc.dmrg.layer as ed
+import edc.dmrg.gpu as e1s
 
 out, Lx, c, D, seed, mode = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6]
 kw = dict(base={}, trlan32=dict(trlan=(12, 4), trlan_fp32=True), trlan64=dict(trlan=(12, 4), trlan_fp32=False))[mode]

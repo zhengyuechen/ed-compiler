@@ -3,11 +3,11 @@
 
     mirror_conv.py ROOT ENGINE_DIR TORUS_DIR c L t edc_a1 edc_a2 out.json [device=gpu] [solve=1]
 
-ROOT: ed-compiler root (edc, edc_lattices, edc_cli); ENGINE_DIR: frozen layer engine (edc_dmrg); TORUS_DIR: torus_layers.
+ROOT: ed-compiler root (edc, edc.lattice.clusters, edc.cli); ENGINE_DIR: frozen layer engine (edc.dmrg.layer); TORUS_DIR: torus_layers.
 1. Sites of kagome_torus(c, L, t) (cell (x, y), sublattice 0, 1, 2 at offsets 0, a1/2, a2/2) mapped to the sites of the edc cluster
    with periodic vectors edc_a1, edc_a2 (basis (1/2, 0), (0, 1/2), (1/2, 1/2)): edc position = torus position + (1/2, 1/2).
 2. lat.P as a permutation of edc sites; the edc element (point operation x translation) equal to it; its class.
-3. With solve=1: lowest level of every one-dimensional irrep of the full little group at Gamma (S_z = 0, spin flip +1) through edc_cli;
+3. With solve=1: lowest level of every one-dimensional irrep of the full little group at Gamma (S_z = 0, spin flip +1) through edc.cli;
    the irrep holding the ground state, and the character of lat.P's element in it (Gamma: translations carry no phase).
 """
 import sys, os, json, math, subprocess, tempfile
@@ -16,8 +16,8 @@ ROOT, ENG, TOR = sys.argv[1], sys.argv[2], sys.argv[3]
 for p in (ROOT, ENG, TOR):
     sys.path.insert(0, p)
 import numpy as np
-import edc_lattices as el
-import edc_dmrg as ed
+import edc.lattice.clusters as el
+import edc.dmrg.layer as ed
 import big_layers
 big_layers.enable(ed, 12)
 from torus_layers import kagome_torus
@@ -72,7 +72,7 @@ if solve:
         spec = f"lattice kagome a1={A1[0]},{A1[1]} a2={A2[0]},{A2[1]}\ncouplings J1=1\nsector Sz=0 k=0,0 irrep={ir} flip=+1\nsolve device={device}\n"
         with tempfile.NamedTemporaryFile('w', suffix='.edc', delete=False) as f:
             f.write(spec); fn = f.name
-        r = subprocess.run([sys.executable, os.path.join(ROOT, 'edc_cli.py'), fn], capture_output=True, text=True); os.unlink(fn)
+        r = subprocess.run([sys.executable, os.path.join(ROOT, 'edc/cli.py'), fn], capture_output=True, text=True); os.unlink(fn)
         line = [l for l in r.stdout.splitlines() if l.strip().startswith('{')]
         if not line:
             print(ir, 'failed:', r.stderr[-800:], flush=True); res['levels'][ir] = dict(error=r.stderr[-2000:]); continue

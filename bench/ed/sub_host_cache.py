@@ -6,9 +6,9 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_lattices as lattices
-import edc_hubbard_sym as hs
-import edc_sub as sub
+import edc.lattice.clusters as lattices
+import edc.hubbard.sym as hs
+import edc.ed.sub as sub
 
 CASES = [('36b', 'kagome', (3, 0), (-2, 4)), ('36d', 'kagome', (2, 2), (-2, 4)),
          ('24c', 'kagome', (2, 0), (-2, 4)), ('12t', 'kagome', (-1, 2), (-2, 0)),

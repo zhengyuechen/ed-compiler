@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Model-language front end: the CPU examples give the known values and complete scans cover the whole space."""
-import edc_cli as cli
+import edc.cli as cli
 
 def run(path):
     return cli.run(cli.parse(open(path).read()))

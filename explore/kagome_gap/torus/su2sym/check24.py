@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[4]
 for p in (ROOT, ROOT/'explore/dmrg', ROOT/'explore/kagome_gap/torus', ROOT/'explore/kagome_gap', ROOT/'gapcert'):
     sys.path.insert(0, str(p))
 import numpy as np
-import edc_su2_sym as native
+import edc.dmrg.su2_sym as native
 import su2_far as sf
 import os
 if os.environ.get('REF_SU2_TO_U1'):                           # the current conversion (read-only reference; it also

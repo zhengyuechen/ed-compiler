@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The end exchange of a saved state (edc_dmrg_mirror) against the permutation of the whole vector, on kagome cylinders
+"""The end exchange of a saved state (edc.dmrg.mirror) against the permutation of the whole vector, on kagome cylinders
 small enough for vectors: YC4 with 3 rings (16 spins), YC6 with 3 rings (24 spins) and YC4 with 4 rings (22 spins, an
 even number of rings: the exchange needs no shift around the cylinder), momentum 0 and 1, a partly
 converged (asymmetric) state and a converged ground state.  CPU engine, no GPU needed.
@@ -13,7 +13,7 @@ eigenvectors carry their parity too: on YC6, S_z = 1, K = 1 the two lowest level
 odd member of one mirror pair.  A cylinder whose ends differ (a last single layer) has no end exchange and must be
 refused."""
 import numpy as np
-import edc_dmrg as ed, edc_dmrg_state as st, edc_dmrg_vector as vec, edc_dmrg_mirror as mi
+import edc.dmrg.layer as ed, edc.dmrg.state as st, edc.dmrg.vector as vec, edc.dmrg.mirror as mi
 
 
 def permuted(v, codes, perm):

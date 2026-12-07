@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 from test_dmrg_contract import spin_action, spin_state
 
 

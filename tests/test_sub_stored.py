@@ -4,7 +4,7 @@
 Usage: test_sub_stored.py [cpu|gpu]"""
 import sys
 import numpy as np
-import edc_lattices as L, edc_lattice as el, edc_hubbard_sym as hs, edc_sub
+import edc.lattice.clusters as L, edc.lattice.square as el, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 DEVICE = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 xp = np

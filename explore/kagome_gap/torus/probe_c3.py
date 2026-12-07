@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 for p in (HERE, os.path.join(HERE, '..', '..', 'dmrg'), os.path.join(HERE, '..'), os.path.join(HERE, '..', '..', '..')):
     sys.path.insert(0, p)
 import numpy as np
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 import su2_to_u1 as cv
 import su2_far as sf
 import cross_k as ck
@@ -506,7 +506,7 @@ if __name__ == '__main__':
     if kw.get('device', 'gpu') == 'gpu':
         import cupy as cp; xp = cp
     if args[0] == 'check24':
-        import edc_dmrg_vector as vec
+        import edc.dmrg.vector as vec
         lat = kagome_torus(2, 4, ed=ed); smodel = sf.SU2ModelFar(lat); D = int(kw.get('D', 40))
         E, e2, rows, _ = sf.run(lat, D, 0, 0, sweeps=6, extra=4, log=lambda s: None)
         eng, model = cv.convert(dict(T=e2.T, Dims=e2.D, labels=e2.labels, S2=0, K=0), lat, smodel)

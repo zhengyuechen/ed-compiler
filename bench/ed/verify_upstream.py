@@ -9,7 +9,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_dmrg as current
+import edc.dmrg.layer as current
 
 
 def main():

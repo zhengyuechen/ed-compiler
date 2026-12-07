@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import scipy.sparse as sps
 from scipy.sparse.linalg import eigsh
-import edc_lattices as L
+import edc.lattice.clusters as L
 import corr_tools as ct
 
 

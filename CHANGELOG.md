@@ -4,6 +4,63 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **The library is now the package `edc`** (2026-12-07): `src/edc/` with the sub-packages `edc.lattice`, `edc.ed`, `edc.hubbard`, `edc.dmrg`, `edc.umps`; `import edc` is unchanged (the compiler core), every other module moves (table below). The command `edc` is now `edc.cli:main`. The GPU layer DMRG is one module, `edc.dmrg.gpu` (class names unchanged, `DMRGGPU3g1slab` the default); the versions `dmrg-threads` (`DMRGGPU1t`), `dmrg-factor` (`DMRGGPU3d`), `dmrg-factor-pick` (`edc_dmrg_factorpick`, `DMRGGPU3s`), the slab lookup-table variant (`edc_dmrg_gpu3g1slab_lut`) and the one-line alias modules `edc_dmrg_gpu2/3/3g/3g1slab/3gr/3r/3s` are removed (history: `docs/VERSIONS.md`, git). `bench/` is grouped by function (`bench/README.md` maps the old paths). Old module name to new:
+
+  | old | new |
+  |---|---|
+  | `edc` | `edc` |
+  | `edc_cli` | `edc.cli` |
+  | `edc_link` | `edc.link` |
+  | `edc_nlce` | `edc.nlce` |
+  | `edc_tridiag` | `edc.tridiag` |
+  | `edc_dmrg_combine` | `edc.dmrg.combine` |
+  | `edc_dmrg_contract` | `edc.dmrg.contract` |
+  | `edc_dmrg_excited` | `edc.dmrg.excited` |
+  | `edc_dmrg_devenv`, `edc_dmrg_devmove`, `edc_dmrg_factor`, `edc_dmrg_gpu`, `edc_dmrg_gpu2`, `edc_dmrg_gpu3`, `edc_dmrg_gpu3g`, `edc_dmrg_gpu3g1slab`, `edc_dmrg_gpu3gr`, `edc_dmrg_gpu3r`, `edc_dmrg_grouped`, `edc_dmrg_groupedlog`, `edc_dmrg_sharedslab`, `edc_dmrg_solvelog` | `edc.dmrg.gpu` |
+  | `edc_dmrg_gpu_stub` | `edc.dmrg.gpu_stub` |
+  | `edc_dmrg` | `edc.dmrg.layer` |
+  | `edc_dmrg_mirror` | `edc.dmrg.mirror` |
+  | `edc_dmrg_rsp` | `edc.dmrg.rsp` |
+  | `edc_sparse_layers` | `edc.dmrg.sparse_layers` |
+  | `edc_dmrg_state` | `edc.dmrg.state` |
+  | `edc_su2_sym` | `edc.dmrg.su2_sym` |
+  | `edc_twist` | `edc.dmrg.twist` |
+  | `edc_dmrg_vector` | `edc.dmrg.vector` |
+  | `edc_autolayout` | `edc.ed.autolayout` |
+  | `edc_batch_plan` | `edc.ed.batch_plan` |
+  | `edc_dsf` | `edc.ed.dsf` |
+  | `edc_execution` | `edc.ed.execution` |
+  | `edc_execution_cache` | `edc.ed.execution_cache` |
+  | `edc_family` | `edc.ed.family` |
+  | `edc_glayout` | `edc.ed.glayout` |
+  | `edc_glayout_native` | `edc.ed.glayout_native` |
+  | `edc_gpu` | `edc.ed.gpu` |
+  | `edc_gpu_lean` | `edc.ed.gpu_lean` |
+  | `edc_k` | `edc.ed.k` |
+  | `edc_layout3` | `edc.ed.layout3` |
+  | `edc_layout_shards` | `edc.ed.layout_shards` |
+  | `edc_levels` | `edc.ed.levels` |
+  | `edc_measure` | `edc.ed.measure` |
+  | `edc_mgpu` | `edc.ed.mgpu` |
+  | `edc_parton` | `edc.ed.parton` |
+  | `edc_plan` | `edc.ed.plan` |
+  | `edc_rows` | `edc.ed.rows` |
+  | `edc_scan` | `edc.ed.scan` |
+  | `edc_sub` | `edc.ed.sub` |
+  | `edc_triplet_source` | `edc.ed.triplet_source` |
+  | `edc_hubbard_gpu` | `edc.hubbard.gpu` |
+  | `edc_hubbard` | `edc.hubbard.kron` |
+  | `edc_hubbard_sym` | `edc.hubbard.sym` |
+  | `edc_lattices` | `edc.lattice.clusters` |
+  | `edc_lattice` | `edc.lattice.square` |
+  | `edc_ubatch` | `edc.umps.batch` |
+  | `edc_ublock` | `edc.umps.block` |
+  | `edc_uexc_gpu` | `edc.umps.excitations` |
+  | `edc_uexc_dist` | `edc.umps.excitations_dist` |
+  | `edc_ugroup` | `edc.umps.group` |
+  | `edc_uprobe` | `edc.umps.probe` |
+  | `edc_uslab` | `edc.umps.slab` |
+  | `edc_umps_gpu` | `edc.umps.vumps` |
 - Organized `bench/` into functional subdirectories (`bench/ed/`, `bench/dmrg/`, `bench/ftlm/`, `bench/spectra/`, `bench/compare/`) with `bench/README.md` while keeping `bench/regression.py` and `bench/data/` at the top level; updated `docs/GUIDE.md` by functional family, clarified the current production GPU DMRG default (`edc_dmrg_sharedslab.DMRGGPU3g1slab`) vs legacy aliases in `docs/VERSIONS.md`, and documented canonical engines, custom SM90/CPU GEMM backends, and the compiled C/C++/CUDA hot-loop rule in `AGENTS.md`. (`tests/check_package.py`, `tests/test_repo_contracts.py`, `bench/regression.py`)
 - Comparisons with other packages measured again with the current code, with the peak memory of both sides (XDiag, SciPy, TeNPy, block2 singlet and triplet on 8 and 64 cores, ITensorMPS.jl CUDA, the GPU FTLM code of arXiv:2607.17429): README, `docs/BENCHMARKS.md`, report [benchmarks/results/2026-12-07_outside-codes-rerun](benchmarks/results/2026-12-07_outside-codes-rerun/README.md). `bench/compare/summer/ed_compare.py` runs one route per process with `ROUTE=`; `bench/dmrg/gpu/bench60.py` takes `sharedslab` (the current default engine); `explore/dmrg/su2_split3.py` is `su2_split.py` for the current layout.
 - `LayoutEngine(pair_unroll=True)`, the default: on a GPU the pair kernel is compiled once per bond count with the bond loop unrolled, and classes with an even number of columns run two adjacent columns per thread (one bond loop; on real blocks one 2-wide load per neighbour row).  Products bit-identical to the earlier kernel (`pair_unroll=False`); whole products on the triangular lattice 1.48x (36 sites, real FP64), 1.30x (39 sites, real), 1.09x (complex FP64), 1.45-1.58x (FP32); kagome complex 1.01x.  Probes of shared flip lists, branchless and locality-bound variants in `bench/glayout_pairsh_ab.py` and `bench/glayout_pair_profile.py` (`benchmarks/results/2026-12-07_pair-kernel/README.md`; `tests/test_glayout.py gpu`).

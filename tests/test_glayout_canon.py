@@ -2,7 +2,7 @@
 """Compare canonicalizers without solving: python test_glayout_canon.py [gpu] [full]."""
 import sys, time
 import numpy as np
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_glayout
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.glayout as edc_glayout
 
 DEVICE = 'gpu' if 'gpu' in sys.argv else 'cpu'
 FULL = 'full' in sys.argv

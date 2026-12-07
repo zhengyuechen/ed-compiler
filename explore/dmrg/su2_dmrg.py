@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Layer DMRG with total spin and momentum on every bond: CPU reference.
 
-The chain is the layer chain of edc_dmrg (kagome YC cylinders: rings of 2c spins and layers of c spins).  Every bond
-label is (2j, k): the total spin and the momentum around the cylinder of everything to its left, as in edc_dmrg, but
+The chain is the layer chain of edc.dmrg.layer (kagome YC cylinders: rings of 2c spins and layers of c spins).  Every bond
+label is (2j, k): the total spin and the momentum around the cylinder of everything to its left, as in edc.dmrg.layer, but
 with j in place of S_z, so a bond index runs over MULTIPLETS.  Layers carry the multiplet bases of su2_layer.LayerSU2
 (real, at every momentum); every coupling of two layers is a sum of scalar products X_t . Y_t of vector operators, so
 only reduced matrix elements are stored (one term per q instead of three).
@@ -20,8 +20,8 @@ Every recoupling coefficient is computed from explicit Clebsch-Gordan tables (no
 get wrong); the scalar products in the effective Hamiltonian are su2_layer.w_left / w_right, checked there against
 exact singlet levels of 10 and 20 spins.
 
-Single-site sweeps with a sketched subspace expansion as in edc_dmrg (sketch of the terms with an open leg, plus a few
-random directions); the schedule of edc_dmrg.ground_state.  Plain numpy, block by block: a reference for correctness,
+Single-site sweeps with a sketched subspace expansion as in edc.dmrg.layer (sketch of the terms with an open leg, plus a few
+random directions); the schedule of edc.dmrg.layer.ground_state.  Plain numpy, block by block: a reference for correctness,
 not for speed.
 
 Usage: su2_dmrg.py Lx c D S2 K [tail]       (S2 = 2S; prints every sweep)"""
@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.join(_D, '..', '..'))
 sys.path.insert(0, os.path.join(_D, '..', '..', 'src'))
 import numpy as np
 import edc
-import edc_dmrg as ed
+import edc.dmrg.layer as ed
 from su2_layer import cg, unit, w_left, w_right, LayerSU2
 
 _SU2_LIB = None
@@ -692,7 +692,7 @@ class SU2DMRG:
 
 
 def ground_state(model, D, S2=0, K=0, sweeps=None, tol=3e-5, seed=0, log=None):
-    """Lowest state with total spin S2/2 and momentum K, the schedule of edc_dmrg.ground_state; D counts multiplets."""
+    """Lowest state with total spin S2/2 and momentum K, the schedule of edc.dmrg.layer.ground_state; D counts multiplets."""
     eng = SU2DMRG(model, S2, K, seed=seed); alphas = list(ALPHAS); t0 = time.perf_counter(); rows = []
     alphas = alphas[:sweeps] if sweeps and sweeps <= len(alphas) else alphas + [0.0]*((sweeps or 0) - len(alphas))
     sched = [(max(min(D, 64), D//4), 1e-2, tol, 1e-2), (max(min(D, 64), D//2), 1e-2, tol, 1e-2)] + [(D, al, tol if al > 0 else tol/30, 0.0) for al in alphas]

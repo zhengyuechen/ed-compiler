@@ -6,7 +6,7 @@ import sys, os, time, math, argparse, json
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'src'))
 import numpy as np
 import cupy as cp
-import edc, edc_lattices as L, edc_hubbard_sym as hs, edc_glayout
+import edc, edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.glayout as edc_glayout
 
 ap = argparse.ArgumentParser()
 ap.add_argument('kind'); ap.add_argument('vectors'); ap.add_argument('J'); ap.add_argument('alpha', type=float)

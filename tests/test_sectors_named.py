@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""edc_hubbard_sym.sectors_named: (1) the block dimensions times star and degeneracy add up to the whole (N_up, N_dn)
+"""edc.hubbard.sym.sectors_named: (1) the block dimensions times star and degeneracy add up to the whole (N_up, N_dn)
 space; (2) the levels of all blocks, repeated star * degeneracy times, are the lowest levels of a dense diagonalisation
 without any lattice symmetry; (3) fewer rows than the blocks of sectors().
 Usage: test_sectors_named.py"""
 import math
 import numpy as np
 import itertools
-import edc_lattices as L, edc_hubbard_sym as hs, edc_sub
+import edc.lattice.clusters as L, edc.hubbard.sym as hs, edc.ed.sub as edc_sub
 
 
 def dense(model, nup):

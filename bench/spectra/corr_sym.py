@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import edc, edc_lattices as L, edc_sub, edc_hubbard_sym as hs
+import edc, edc.lattice.clusters as L, edc.ed.sub as edc_sub, edc.hubbard.sym as hs
 import corr_tools as ct
 
 

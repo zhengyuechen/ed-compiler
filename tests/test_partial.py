@@ -4,7 +4,7 @@ fly.  Checks the product against the fully stored and the on-the-fly product, af
 energy and the multi-vector product.  Usage: test_partial.py [cpu|gpu]"""
 import sys, os, time
 import numpy as np
-import edc_lattices as L, edc_sub
+import edc.lattice.clusters as L, edc.ed.sub as edc_sub
 
 device = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 worst = 0.0

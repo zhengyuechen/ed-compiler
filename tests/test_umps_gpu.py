@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""edc_umps_gpu (VUMPS on the GPU) against the numpy reference explore/kagome_inf/umps.py.  Needs a GPU.
+"""edc.umps.vumps (VUMPS on the GPU) against the numpy reference explore/kagome_inf/umps.py.  Needs a GPU.
 
     test_umps_gpu.py [-yc8]
 
@@ -15,8 +15,8 @@ import sys, os, time
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_umps_gpu as ug
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
 import umps
 from test_umps import ladder
 

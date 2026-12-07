@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""edc_uexc_gpu (plane-wave excitations on the GPU) against the numpy reference explore/kagome_inf/uexc.py.  Needs a GPU.
+"""edc.umps.excitations (plane-wave excitations on the GPU) against the numpy reference explore/kagome_inf/uexc.py.  Needs a GPU.
 
     test_uexc_gpu.py
 
@@ -14,9 +14,9 @@ import sys, os, time, json
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(here, 'src')); sys.path.insert(0, os.path.join(here, 'explore', 'kagome_inf'))
 import numpy as np
 import cupy as cp
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_uexc_gpu as xg
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.excitations as xg
 import umps, uexc
 from test_umps import ladder
 from yc_uniform import sym_dims

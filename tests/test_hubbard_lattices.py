@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Hubbard engine on triangular, honeycomb, kagome (and square) clusters: every sector of the complete list
-(edc_hubbard_sym.sectors) against the independent projector reference of test_hubbard_sym; the sector spectra, each
+(edc.hubbard.sym.sectors) against the independent projector reference of test_hubbard_sym; the sector spectra, each
 counted with its momentum-orbit multiplicity, must rebuild the full spectrum.  Usage: test_hubbard_lattices.py [cpu|gpu]"""
 import sys
 import numpy as np, scipy.sparse as sps
-import edc_lattices as L, edc_hubbard_sym as hs
+import edc.lattice.clusters as L, edc.hubbard.sym as hs
 src = open(__file__.replace('test_hubbard_lattices.py', 'test_hubbard_sym.py')).read()
 exec(src[:src.index('ROT = (')])                   # full_hamiltonian, perm_sign (reference implementation)
 DEV = sys.argv[1] if len(sys.argv) > 1 else 'cpu'

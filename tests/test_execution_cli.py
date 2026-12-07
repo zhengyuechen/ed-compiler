@@ -6,7 +6,7 @@ from unittest import mock
 
 import numpy as np
 
-import edc_cli as cli
+import edc.cli as cli
 
 
 BASE = '''lattice kagome a1=2,0 a2=0,2
@@ -43,7 +43,7 @@ class ExecutionCliTests(unittest.TestCase):
         json.dumps(result)
 
     def test_options_and_optional_cache_reach_the_correct_factory(self):
-        import edc_execution
+        import edc.ed.execution as edc_execution
         spec = measured_spec()
         spec['solve'].update(expected_products='713', layout_memory_mib='1.5',
                              layout_candidates='3', layout_tuning_seconds='0.7',
@@ -67,7 +67,7 @@ class ExecutionCliTests(unittest.TestCase):
         cached_factory = mock.Mock(return_value=(fake, dict(report, cache_hit=True)))
         cache_module = SimpleNamespace(choose_execution_cached=cached_factory)
         spec['solve']['execution_cache'] = 'explicit-choice-cache.json'
-        with mock.patch.dict('sys.modules', {'edc_execution_cache': cache_module}):
+        with mock.patch.dict('sys.modules', {'edc.ed.execution_cache': cache_module}):
             with mock.patch.object(edc_execution, 'choose_execution', side_effect=AssertionError('wrong dispatch')):
                 cli._layout_engine(spec, model, 6, cl, (0., 0.), 'X0', 1, 'cpu', None)
         self.assertEqual(cached_factory.call_args.kwargs['cache_path'], 'explicit-choice-cache.json')

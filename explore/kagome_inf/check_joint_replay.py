@@ -7,12 +7,12 @@ V = sys.argv[1]; sys.path.insert(0, V); sys.path.insert(0, os.path.join(V, 'expl
 import numpy as np
 import cupy as cp
 from scipy.linalg import eigh_tridiagonal
-import edc_dmrg as ed
-import edc_umps_gpu as ug
-import edc_uexc_gpu as xg
-import edc_hubbard_sym as hs
-import edc_ublock as ub
-import edc_uslab as us
+import edc.dmrg.layer as ed
+import edc.umps.vumps as ug
+import edc.umps.excitations as xg
+import edc.hubbard.sym as hs
+import edc.umps.block as ub
+import edc.umps.slab as us
 import umps
 import big_layers
 
@@ -181,7 +181,7 @@ def run_case(name, hb, p, k, cap=None):
 def main():
     st = pickle.load(open(state, 'rb')); c = st['c']; theta = float(st.get('theta_over_pi', 0.0))
     if theta:
-        import edc_twist as tw
+        import edc.dmrg.twist as tw
         Mdl = lambda lat: tw.TwistModel(lat, theta*np.pi)
     else:
         Mdl = ed.Model

@@ -17,10 +17,10 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_autolayout as auto
-import edc_glayout as gl
-import edc_hubbard_sym as hs
-import edc_lattices as L
+import edc.ed.autolayout as auto
+import edc.ed.glayout as gl
+import edc.hubbard.sym as hs
+import edc.lattice.clusters as L
 
 
 def main():
@@ -46,7 +46,7 @@ def main():
         energy_tolerance=1e-12, relative_ritz_residual_tolerance=1e-11,
         expected_products=200, repeats=args.repeats, records=[],
         implementation_sha256={name: hashlib.sha256(((Path(__file__).resolve().parents[2]/'src'/name) if (Path(__file__).resolve().parents[2]/'src'/name).exists() else (Path(__file__).resolve().parents[2]/name)).read_bytes()).hexdigest()
-                               for name in ('edc_autolayout.py', 'edc_glayout.py')},
+                               for name in ('edc/ed/autolayout.py', 'edc/ed/glayout.py')},
     )
     modes = ['default', 'estimated', 'measured']
     energies = []

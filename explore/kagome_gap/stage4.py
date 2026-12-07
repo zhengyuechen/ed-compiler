@@ -8,10 +8,10 @@ record of every layer solve + the memory pool freed after every sweep) for repro
     stage4.py ENGINE_DIR new  Lx c D out.json sz=1 K=1 start=random|A|B|C|E seed=0 [ladders=2] [close=12] [end=x] [endL=x] [save=DIR]
 
 cont   each saved state is read back (centre on layer 0) and swept at D: `ladders` times the standard expansion ladder
-       (edc_dmrg.ALPHAS; tolerance 3e-5 while expanding, 1e-6 without), then closing sweeps (no expansion, 1e-6) until
+       (edc.dmrg.layer.ALPHAS; tolerance 3e-5 while expanding, 1e-6 without), then closing sweeps (no expansion, 1e-6) until
        no solve ends above its tolerance at the Krylov cap and the energy moves by less than 1e-7, at most `close`.
        fixed=n: exactly n closing sweeps, no stopping rule (for comparing two engines sweep by sweep).
-new    a new state: random start (two warm-up sweeps with noise at D/4 and D/2, as edc_dmrg_gpu.run) or patterned start
+new    a new state: random start (two warm-up sweeps with noise at D/4 and D/2, as edc.dmrg.gpu.run) or patterned start
        A / B (kg_run2.py: four sweeps at max(64, D/4) on a Hamiltonian whose rows next to even (A) or odd (B) rings are
        30 % stronger), then `ladders` ladders and the closing sweeps as above.  Start C: the warm-up Hamiltonian has its
        rows of bonds growing linearly from 1 at the central ring to 1.3 at the end rings, which puts an excitation in
@@ -25,17 +25,17 @@ end=x  the bonds inside the two end rings and between each end ring and its neig
 endL=x the left end block only (ring 0 and its row of bonds to layer 1, B_L of s4lat.py) gets an extra x: the end exchange
        is then no symmetry of H.  rehash=1 (cont): read states saved for other end couplings (same cylinder, same labels;
        the tensors are a valid start for any couplings) -- for following a saved state into a changed Hamiltonian.
-       A file whose centre is not on layer 0 (a mirror image of edc_dmrg_mirror has it on the last layer) is brought there
+       A file whose centre is not on layer 0 (a mirror image of edc.dmrg.mirror has it on the last layer) is brought there
        first, without truncation.  For these two cases the overlap with the source is taken with a copy of the tensors
        made right after reading (kept in host memory).
 
 Per state (out.json, rewritten after every state): energy per sweep, discarded weight per sweep (the sum over the
-moves of one sweep), seconds, pool size, the solve record per sweep (edc_dmrg_gpu3r.cap_table), the final energy and the
+moves of one sweep), seconds, pool size, the solve record per sweep (edc.dmrg.gpu.cap_table), the final energy and the
 discarded weight of the last sweep, <S_z> per layer, the energy of every row of bonds (profiles.py), overlap with the
 state it started from (cont), and the saved file."""
 import sys, os, json, time
 V = sys.argv[1]; sys.path.insert(0, V); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import numpy as np, edc_dmrg as ed
+import numpy as np, edc.dmrg.layer as ed
 from profiles import profiles
 import s4lat
 
@@ -48,12 +48,12 @@ end, endL = float(opt.get('end', 0.0)), float(opt.get('endL', 0.0)); lattice = s
 lat = lattice(Lx, c, ends); model = ed.Model(lat); N = lat.N
 if not end and not endL:
     assert sorted(lat.global_bonds()) == sorted(ed.kagome_cylinder(Lx, c).global_bonds())
-import cupy as cp, edc_dmrg_gpu as eg, edc_dmrg_gpu3r as e3r, edc_dmrg_state as st, edc_dmrg_excited as ex
+import cupy as cp, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3r, edc.dmrg.state as st, edc.dmrg.excited as ex
 if opt.get('cls', '1slab') == 'gr':
-    import edc_dmrg_gpu3gr as e3gr
+    import edc.dmrg.gpu as e3gr
     cls = e3gr.DMRGGPU3gr
 elif opt.get('cls', '1slab') == '1slab':                                                # v3gr2 with S^L and S^R of a Product in one block
-    import edc_dmrg_gpu3g1slab as e31s
+    import edc.dmrg.gpu as e31s
     cls = e31s.DMRGGPU3g1slab
 else:
     class cls(e3r.DMRGGPU3r):                                           # v3r with the same per-sweep log and pool release as v3gr
@@ -92,7 +92,7 @@ def recentre(eng, c0):
 
 
 def overlap_stored(eng, s):
-    """<s|state of eng> for a Stored copy s (edc_dmrg_excited.state_overlap for a file)."""
+    """<s|state of eng> for a Stored copy s (edc.dmrg.excited.state_overlap for a file)."""
     for r in range(eng.n-1, 0, -1):
         s.grow_right(eng, r, eng.M[r])
     v = eng.M[0]

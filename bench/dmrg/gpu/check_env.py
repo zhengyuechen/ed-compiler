@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Environments grown on the device (edc_dmrg_gpu2) against the host library, on the same tensors.
+"""Environments grown on the device (edc.dmrg.gpu) against the host library, on the same tensors.
 A host engine is swept twice; then every right environment RH[r], GR[r] is regrown on the device from the same
 M[r], RH[r+1], GR[r+1] and compared; after a half sweep to the right every left environment LH[r+1], GL[r+1] is
 regrown from M[r], LH[r], GL[r] and compared.   check_env.py [Lx c D tail]"""
@@ -7,7 +7,7 @@ import sys, os
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 sys.path.insert(0, _ROOT)
-import numpy as np, cupy as cp, edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu2 as e2
+import numpy as np, cupy as cp, edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e2
 
 Lx, c, D = (int(v) for v in sys.argv[1:4]) if len(sys.argv) > 3 else (3, 3, 200); tail = len(sys.argv) > 4 and sys.argv[4] == 'tail'
 lat = ed.kagome_cylinder(Lx, c, tail=tail); model = ed.Model(lat); worst = 0.0

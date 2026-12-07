@@ -15,11 +15,11 @@ _ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_ROOT / 'src'))
 sys.path.insert(0, str(_ROOT))
 import numpy as np
-import edc_autolayout as auto
-import edc_glayout as gl
-import edc_hubbard_sym as hs
-import edc_lattices as L
-from edc_glayout_native import native_matvec
+import edc.ed.autolayout as auto
+import edc.ed.glayout as gl
+import edc.hubbard.sym as hs
+import edc.lattice.clusters as L
+from edc.ed.glayout_native import native_matvec
 
 
 def main():

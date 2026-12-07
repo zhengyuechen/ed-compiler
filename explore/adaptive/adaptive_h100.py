@@ -5,14 +5,14 @@ premature stop: the state where the rule stopped, continued with the full standa
     adaptive_h100.py ENGINE_DIR KG_CODE_DIR Lx c D out.json sz=0 K=0 start=random|A|B seed=0 ladder=standard|1e-3,1e-4|...
                      [challenge=1] [continue=1] [save=DIR] [free=1]
 
-ENGINE_DIR  frozen v3r-state (edc_dmrg_gpu3r.DMRGGPU3r: v3 arithmetic plus a record of every layer solve; save/load);
+ENGINE_DIR  frozen v3r-state (edc.dmrg.gpu.DMRGGPU3r: v3 arithmetic plus a record of every layer solve; save/load);
 KG_CODE_DIR the kagome gap scripts (profiles.py: <S_z> per layer and energy of every row of bonds).
 
 Schedule of a run ("main"), the same as explore/kagome_gap/kg_run2.py except for the ladder:
-  start=random  two warm-up sweeps at D/4, D/2 (expansion 1e-2, noise 1e-2), as edc_dmrg_gpu.run;
+  start=random  two warm-up sweeps at D/4, D/2 (expansion 1e-2, noise 1e-2), as edc.dmrg.gpu.run;
   start=A / B   four sweeps at max(64, D/4) on the patterned Hamiltonian (rows of bonds 30 % stronger / weaker on even
                 rings), copied into the uniform model, as kg_run2.run_from;
-  ladder        expansion sweeps at D (tolerance 3e-5): 'standard' = edc_dmrg.ALPHAS without its two closing sweeps;
+  ladder        expansion sweeps at D (tolerance 3e-5): 'standard' = edc.dmrg.layer.ALPHAS without its two closing sweeps;
   closing       two sweeps without expansion (tolerance 1e-6), then the closing rule of kg_run2 with close=10: further
                 sweeps until the last sweep has no solve above tolerance at the Krylov cap and the energy moved < 1e-7.
 The time of "main" runs from the construction of the engine to the end of the last closing sweep (as kg_run2's
@@ -27,7 +27,7 @@ import sys, os, json, time
 from fractions import Fraction
 V, KG = sys.argv[1], sys.argv[2]; sys.path.insert(0, V); sys.path.insert(0, KG)
 import numpy as np
-import edc_dmrg as ed, edc_dmrg_gpu as eg, edc_dmrg_gpu3r as e3r, edc_dmrg_state as st
+import edc.dmrg.layer as ed, edc.dmrg.gpu as eg, edc.dmrg.gpu as e3r, edc.dmrg.state as st
 import cupy as cp
 from profiles import profiles
 

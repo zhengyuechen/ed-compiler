@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""src/edc_nlce.py: cluster counts of the triangular lattice (free and fixed polyhexes), the high-temperature limits
+"""src/edc/nlce.py: cluster counts of the triangular lattice (free and fixed polyhexes), the high-temperature limits
 C T^2 -> 3 (1 + 2 alpha^2) / 16 per site and S -> ln 2, M = 0 at zero field, and order-1 and order-2 sums against closed
 forms (a free spin; one bond).  CPU, a few seconds."""
 import os, sys, math
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
-import edc_nlce as N
+import edc.nlce as N
 
 C = N.clusters(6)
 assert [len(C[n]) for n in range(1, 7)] == [1, 1, 3, 7, 22, 82], [len(C[n]) for n in range(1, 7)]
