@@ -514,14 +514,14 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
                      ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
-                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + spmv_body + ' }'
+                     ' ' + spmv_body + ' }'
                      ' vt r = DG[i] * x[i] + acc * ISQVAL(STR[i]); y[i] = accumulate ? y[i] + r : r; } } }')
             o.append(f'void spmv32(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
                      ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
                      ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
                      ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
-                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + body32 + ' }'
+                     ' ' + body32 + ' }'
                      ' vt r = DG[i] * TOV(x[i]) + acc * ISQVAL(STR[i]); y[i] = TOX(accumulate ? TOV(y[i]) + r : r); } } }')
             o.append('void cb_count(i64 n, int P, const u64* restrict RP, const unsigned* restrict JJ, const unsigned* restrict cuts, unsigned* restrict cntq) {'
                      ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
@@ -542,14 +542,14 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
                      ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
-                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + spmv_body + ' }'
+                     ' ' + spmv_body + ' }'
                      ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * x[i]; y[i] = (mode == 0) ? r : (y[i] + r); } } }')
             o.append(f'void spmv32_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
                      ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
                      ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
                      ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
-                     ' if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12], 0, 0); ' + body32 + ' }'
+                     ' ' + body32 + ' }'
                      ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * TOV(x[i]); y[i] = TOX((mode == 0) ? r : (TOV(y[i]) + r)); } } }')
     o.append('DEV u64 bits_word(i64 w, i64 n) { u64 word = 0; for (int b = 0; b < 64 && w * 64 + b < n; b++)'
              ' if (stab_if_rep(state_at(w * 64 + b))) word |= 1ull << b; return word; }')
@@ -710,7 +710,6 @@ void spmm(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64
         for (int k = 0; k < KV; k++) acc[k] = 0.0;
         u64 e1 = RP[i + 1];
         for (u64 e = RP[i]; e < e1; e++) {{
-            if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12] * KV, 0, 0);
             vt v = VT[MM[e]]; const xt* xc = x + (i64)JJ[e] * KV;
             for (int k = 0; k < KV; k++) acc[k] += v * TOV(xc[k]);
         }}
@@ -727,7 +726,6 @@ void spmm_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* r
         for (int k = 0; k < KV; k++) acc[k] = 0.0;
         u64 e1 = RP[i + 1];
         for (u64 e = RP[i]; e < e1; e++) {{
-            if (e + 12 < e1) __builtin_prefetch(x + (i64)JJ[e + 12] * KV, 0, 0);
             vt v = VT[MM[e]]; const xt* xc = x + (i64)JJ[e] * KV;
             for (int k = 0; k < KV; k++) acc[k] += v * TOV(xc[k]);
         }}

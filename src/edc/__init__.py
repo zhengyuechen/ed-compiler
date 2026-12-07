@@ -318,7 +318,7 @@ class Gen:
             o.append(f'  #pragma omp parallel for schedule(static)\n  for (int64_t i = 0; i < NROW*{K}; i++) XS[i] = x[i] * ISQ[i/{K}];')
         o.append(f'  #pragma omp parallel for schedule({sched})\n  for (int64_t i = 0; i < NROW; i++) {{')
         o.append(f'    double d = diag_of(ST[i], i); double acc[{K}]; for (int q = 0; q < {K}; q++) acc[q] = 0.0;')
-        o.append(f'    int64_t p1 = PTR[i+1]; for (int64_t p = PTR[i]; p < p1; p++) {{ if (p + 12 < p1) __builtin_prefetch({X} + (int64_t)IDXS[p + 12]*{K}, 0, 0); int64_t j = IDXS[p]; for (int q = 0; q < {K}; q++) acc[q] += {X}[j*{K}+q]; }}')
+        o.append(f'    int64_t p1 = PTR[i+1]; for (int64_t p = PTR[i]; p < p1; p++) {{ int64_t j = IDXS[p]; for (int q = 0; q < {K}; q++) acc[q] += {X}[j*{K}+q]; }}')
         scale = 'SQ[i] * ' if sym else ''
         o.append(f'    for (int q = 0; q < {K}; q++) y[i*{K}+q] = d * x[i*{K}+q] + {scale}{self.coef!r} * acc[q];')
         o.append('  }\n}')
@@ -328,7 +328,7 @@ class Gen:
                 o.append('  #pragma omp parallel for schedule(static)\n  for (int64_t i = 0; i < NROW; i++) XS[i] = x[i] * ISQ[i];')
             o.append(f'  double al = 0.0;\n  #pragma omp parallel for schedule({sched}) reduction(+:al)\n  for (int64_t i = 0; i < NROW; i++) {{')
             o.append('    double d = diag_of(ST[i], i); double acc = 0.0;')
-            o.append(f'    int64_t p1 = PTR[i+1]; for (int64_t p = PTR[i]; p < p1; p++) {{ if (p + 12 < p1) __builtin_prefetch({X} + (int64_t)IDXS[p + 12], 0, 0); acc += {X}[IDXS[p]]; }}')
+            o.append(f'    int64_t p1 = PTR[i+1]; for (int64_t p = PTR[i]; p < p1; p++) {{ acc += {X}[IDXS[p]]; }}')
             o.append(f'    double wi = d * x[i] + {scale}{self.coef!r} * acc; y[i] = wi; al += x[i] * wi;')
             o.append('  }\n  return al;\n}')
         # (2b) row-blocked kernel: the bit string is split into high half (rows) and low half (columns).
