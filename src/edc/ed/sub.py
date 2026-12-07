@@ -949,7 +949,7 @@ class SubEngine:
             budget = None
             if device != 'gpu':
                 import os
-                ram = os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
+                ram = edc.host_memory()
                 budget = 0.5*ram - 3*self.dim*(8 if self.real else 16)
             import os as _os
             frac = _os.environ.get('EDC_STORED_FRACTION')            # test hook: budget = this fraction of the full need
@@ -1945,7 +1945,7 @@ class SubEngine:
             budget = 0.5*cp.cuda.runtime.memGetInfo()[0]
         else:
             import os
-            budget = 0.25*os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
+            budget = 0.25*edc.host_memory()
         keep = warm and max(0, int(budget/(self.dim*vsize)))  # keep up to this many Krylov vectors instead of replaying
         if keep and keep < 8:
             keep = False

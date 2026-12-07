@@ -19,7 +19,7 @@ kept and the T m vectors H_s v_i are recomputed when a vector is added (T m more
 import time, math
 import numpy as np
 import scipy.linalg as sl
-import edc.ed.sub as edc_sub
+import edc, edc.ed.sub as edc_sub
 from edc.hubbard.sym import ground_state_vector
 
 
@@ -106,7 +106,7 @@ def reduced_basis_scan(eng, models, tol=1e-10, solve_tol=1e-12, max_basis=64, st
         free = lambda: cp.cuda.runtime.memGetInfo()[0]
     else:
         import os
-        free = lambda: 0.5*os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
+        free = lambda: 0.5*edc.host_memory()
 
     def tune(p):
         if cur[0] != p:

@@ -464,6 +464,41 @@ class Gen:
 _LIBC = None
 
 
+def host_memory():
+    """Bytes of host memory this process may use: the smallest of the physical memory, the cgroup limit (v2
+    memory.max, v1 memory.limit_in_bytes) and the Slurm allocation (SLURM_MEM_PER_NODE, or SLURM_MEM_PER_CPU times the
+    CPUs of the job on this node; both in MB).  On a shared node the physical memory alone overstates what a job may
+    take and the job is killed when it uses more than its allocation."""
+    lim = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES')
+    for f in ('/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory/memory.limit_in_bytes'):
+        try:
+            v = open(f).read().strip()
+            if v.isdigit():
+                lim = min(lim, int(v))
+        except OSError:
+            pass
+    try:                                                            # cgroup v2: the process's group and its parents
+        with open('/proc/self/cgroup') as fh:                       # (Slurm sets the limit on job_<id>, above the task)
+            rel = next((ln.split(':', 2)[2].strip() for ln in fh if ln.startswith('0::')), '')
+        parts = [q for q in rel.split('/') if q]
+        for k in range(len(parts), 0, -1):
+            try:
+                v = open('/sys/fs/cgroup/' + '/'.join(parts[:k]) + '/memory.max').read().strip()
+            except OSError:
+                continue
+            if v.isdigit():
+                lim = min(lim, int(v))
+    except OSError:
+        pass
+    mb = os.environ.get('SLURM_MEM_PER_NODE')
+    if not mb and os.environ.get('SLURM_MEM_PER_CPU'):
+        cpus = os.environ.get('SLURM_CPUS_ON_NODE') or os.environ.get('SLURM_CPUS_PER_TASK') or '1'
+        mb = str(int(os.environ['SLURM_MEM_PER_CPU']) * int(cpus.split('(')[0]))
+    if mb and mb.isdigit() and int(mb) > 0:
+        lim = min(lim, int(mb) << 20)
+    return lim
+
+
 def advise_hugepage(arr, min_bytes=4 << 20):
     """Best-effort Linux MADV_HUGEPAGE hint for large contiguous NumPy arrays."""
     global _LIBC

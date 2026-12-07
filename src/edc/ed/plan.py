@@ -140,7 +140,7 @@ def plan(eng, vectors=1, reps=3, cache=True, log=None):
             import cupy as cp
             free = cp.cuda.runtime.memGetInfo()[0]
         else:
-            free = 0.5*os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
+            import edc; free = 0.5*edc.host_memory()
         del x, y
         for K in (2, 4, 8, 16):
             if K > vectors or 2.3*n*K*vs > free:

@@ -160,7 +160,7 @@ def run_lanczos(e, seed, R, nl):
     if xp is not np:
         cp.get_default_memory_pool().free_all_blocks(); free = cp.cuda.Device().mem_info[0]
     else:
-        free = 0.25*os.sysconf('SC_PAGE_SIZE')*os.sysconf('SC_PHYS_PAGES')
+        free = 0.25*edc.host_memory()
     K = next((k for k in (8, 4, 2) if k <= R and R % k == 0 and 2.3*e.dim*k*vs < free), 1)
     e.group = K
     if K == 1:
