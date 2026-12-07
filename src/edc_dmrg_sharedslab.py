@@ -16,7 +16,17 @@ for the Krylov reserve and ~70 n at the peak of a solve: about one sixth of the 
     eng = DMRGGPU3g1slab(model, nup, K, seed=0)       everything else as edc_dmrg_gpu3gr.DMRGGPU3gr
 
 Check without a GPU: bench/dmrg_gpu/check_shared_slab.py (identical sweeps, tensors and solve records against v3gr2 on the
-kernel emulation; the grouped cuBLAS path needs a GPU run)."""
+kernel emulation; the grouped cuBLAS path needs a GPU run).
+
+Option (2026-12-06, off by default): thick-restart Lanczos with an FP32 Krylov basis for the layer solves.
+
+    eng = DMRGGPU3g1slab(model, nup, K, seed=0, trlan=(12, 4))      basis of at most 12 vectors, 4 Ritz vectors kept
+                                                                      at a restart; trlan_fp32=False keeps it in FP64;
+                                                                      trlan_max_mv caps the products (default krylov)
+Products, dot products, the tridiagonal/arrow matrix and the Ritz vector are FP64; only the stored basis is FP32
+(two-pass classical Gram-Schmidt against it).  Same stop rule and solve record as v3r.  Device pool peak on YC6-60 and
+YC8-56 at D = 2400: 41-45 % lower; end energies 2e-6 to 1.3e-5 below the default in every run, against a seed-to-seed
+spread of the default of 7e-6 on YC8 (benchmarks/results/2026-12-06_dmrg-trlan-fp32/)."""
 import time
 import numpy as np
 import cupy as cp
@@ -43,20 +53,20 @@ class DMRGGPU3g1slab(e3gr.DMRGGPU3gr):
         if self.trlan is None:
             return super().solve(r, tol=tol, maxit=maxit)
         assert not self.host
+        n = int(self.M[r].size)                 # = the product's n
+        max_mv = min(int(maxit or self.trlan_max_mv or self.krylov), n)
+        m_max = min(int(self.trlan[0]), n)
+        if n <= 64 or max_mv <= m_max:          # no restart needed: the default solve (before any random draw)
+            return super().solve(r, tol=tol, maxit=max_mv)
+        self._free()
         t00 = time.perf_counter()
         H = self.product_cls(self, r, self.prof)
-        n = H.n
+        assert H.n == n
         v = self.M[r] / cp.linalg.norm(self.M[r])
         if self.noise > 0:
             xi = cp.random.standard_normal(n)
             v = v + (self.noise / float(cp.linalg.norm(xi))) * xi
             v /= cp.linalg.norm(v)
-
-        max_mv = min(int(maxit or self.trlan_max_mv or self.krylov), n)
-        m_max = min(int(self.trlan[0]), n)
-        if n <= 64 or max_mv <= m_max:
-            del v
-            return super().solve(r, tol=tol, maxit=max_mv)
 
         k_keep = min(int(self.trlan[1]), max(1, m_max - 2))
         v_dtype = cp.float32 if self.trlan_fp32 else cp.float64

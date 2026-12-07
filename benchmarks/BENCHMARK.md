@@ -91,6 +91,7 @@ Single-node 48-site communication scheduling + 2D FLOP/size balancing (`su2ed_di
 
 Ground states from FP32 products plus three FP64 products (FP32 Lanczos, then correction steps with FP32 inner solves): 36d and 42b energies with FP64 residuals of 1e-11, 0.5-0.9 % of the products in FP64; the usual FP64 Lanczos stop leaves 2-6e-12; on H100 an FP32 product is not faster than an FP64 one:
 [results/2026-12-05_su2ed-mixed-refine/README.md](results/2026-12-05_su2ed-mixed-refine/README.md).
+Option `cg32` (FP32 CG vectors): the same energies with three FP64 products, residuals 2-3e-12.
 
 ## Multi-GPU
 
@@ -685,6 +686,11 @@ General-momentum S(q,ω) (set by as the next item after the four acceptance item
 | 2026-11-28 | same as above, main / zeroing removed / zeroing removed + bgather4 | N=48, D=4000 | H100 80GB (the cluster, node not recorded, same GPU) | main ae91ada → gather-v4 9e56b60, merged into main 447c886 | per pass 105.3 / 101.5 → 102.8 / 99.8 → 94.5 / 89.7 s; Lanczos 75.3 / 73.6 → 72.4 / 70.9 → 67.2 / 65.2 s | E −20.836620004265303 / −20.836625948922638, all three bitwise identical; far_dev_check dirty-staging-area comparison 3e99 failed (valid) | 4739071 | results/2026-11-26_engine-perf/README.md | §10; vs original production 247.3 / 225.8 s records about 2.6× / 2.5×, approx. (cross-node) |
 
 ## DMRG: finite cylinders (YC6 / YC8, etc.)
+
+Layer solves by thick-restart Lanczos with an FP32 basis (`DMRGGPU3g1slab(trlan=(12, 4))`, off by default): device
+pool peak 41-45 % lower on YC6-60 and YC8-56 at D = 2400, end energies 2e-6 to 1.3e-5 below the default in every run
+(the default's seed-to-seed spread on YC8 is 7e-6):
+[results/2026-12-06_dmrg-trlan-fp32/README.md](results/2026-12-06_dmrg-trlan-fp32/README.md).
 
 | Date | workload | Size (N / sector / dim / D) | Hardware | Code | Measurement (wall; Per step / per sweep; peak memory) | Correctness (energy / residual / agreement) | job | Source (relative to benchmarks/) | Notes |
 |---|---|---|---|---|---|---|---|---|---|

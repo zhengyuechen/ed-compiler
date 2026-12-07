@@ -1,0 +1,409 @@
+{
+ "note": "refine_fp32_fp64.py with cg32: the three table runs and the 36d Gamma run with tol32=1e-4, eta=1e-2 (stop-rule check)",
+ "runs": {
+  "36d_g_cg32_def": {
+   "cluster": [
+    [
+     2,
+     2
+    ],
+    [
+     -2,
+     4
+    ]
+   ],
+   "S": 0,
+   "K": "G",
+   "irrep": "X0",
+   "cards": 1,
+   "chunks": [
+    1,
+    1,
+    1
+   ],
+   "tol32": 1e-08,
+   "eta": 0.0001,
+   "res_tol": 1e-09,
+   "cg32": true,
+   "env": {},
+   "N": 36,
+   "stored": 4349483,
+   "dim": 39815544,
+   "setup_s": 13.6,
+   "fp32_lanczos": {
+    "steps": 101,
+    "ritz0": -15.7815551399113,
+    "ritz_next": [
+     -15.767764580252631,
+     -15.652214329057585,
+     -15.629179843274603
+    ],
+    "lambda1_estimate": -15.767764580252631,
+    "products": 102,
+    "seconds": 4.0
+   },
+   "fp32_ritz_vector": {
+    "products": 101,
+    "seconds": 4.2
+   },
+   "pool_gib": 1.013,
+   "outer": [
+    {
+     "k": 0,
+     "theta": -15.781555098641068,
+     "residual": 0.00024012384908938544,
+     "bound": 4.1810946679024474e-06,
+     "fp32_products": 203,
+     "fp64_products": 1,
+     "cg_steps": 91,
+     "cg_relres": 8.913753346238884e-05
+    },
+    {
+     "k": 1,
+     "theta": -15.78155511899071,
+     "residual": 2.1413379384999592e-08,
+     "bound": 3.3249811729242155e-14,
+     "fp32_products": 294,
+     "fp64_products": 2,
+     "cg_steps": 93,
+     "cg_relres": 7.919985399241151e-05
+    },
+    {
+     "k": 2,
+     "theta": -15.781555118990712,
+     "residual": 1.6977499610162303e-12,
+     "bound": 2.0900959599000305e-22,
+     "fp32_products": 387,
+     "fp64_products": 3
+    }
+   ],
+   "energy": -15.781555118990712,
+   "residual": 1.6977499610162303e-12,
+   "energy_error_estimate": 2.0900959599000305e-22,
+   "converged": true,
+   "products": {
+    "fp32": 387,
+    "fp64": 3
+   },
+   "product_seconds": {
+    "fp32": 14.66,
+    "fp64": 0.07
+   },
+   "mean_product_s": {
+    "fp32": 0.0379,
+    "fp64": 0.0226
+   },
+   "fp64_share": 0.007692307692307693
+  },
+  "36d_m_cg32_def": {
+   "cluster": [
+    [
+     2,
+     2
+    ],
+    [
+     -2,
+     4
+    ]
+   ],
+   "S": 1,
+   "K": "M",
+   "irrep": "X2",
+   "cards": 1,
+   "chunks": [
+    2,
+    2,
+    2
+   ],
+   "tol32": 1e-08,
+   "eta": 0.0001,
+   "res_tol": 1e-09,
+   "cg32": true,
+   "env": {},
+   "N": 36,
+   "stored": 31323821,
+   "dim": 107472354,
+   "setup_s": 33.7,
+   "fp32_lanczos": {
+    "steps": 175,
+    "ritz0": -15.617365178370441,
+    "ritz_next": [
+     -15.600177971285031,
+     -15.588789808324654,
+     -15.571695441916795
+    ],
+    "lambda1_estimate": -15.600177971285031,
+    "products": 176,
+    "seconds": 47.8
+   },
+   "fp32_ritz_vector": {
+    "products": 175,
+    "seconds": 47.7
+   },
+   "pool_gib": 3.161,
+   "outer": [
+    {
+     "k": 0,
+     "theta": -15.617365146889645,
+     "residual": 0.0002583218762668133,
+     "bound": 3.882557163149899e-06,
+     "fp32_products": 351,
+     "fp64_products": 1,
+     "cg_steps": 168,
+     "cg_relres": 9.775232393772072e-05
+    },
+    {
+     "k": 1,
+     "theta": -15.617365217336566,
+     "residual": 2.5600543554018256e-08,
+     "bound": 3.813221898936335e-14,
+     "fp32_products": 519,
+     "fp64_products": 2,
+     "cg_steps": 163,
+     "cg_relres": 9.372982449704675e-05
+    },
+    {
+     "k": 2,
+     "theta": -15.617365217336571,
+     "residual": 2.416313646112157e-12,
+     "bound": 3.3970373257469745e-22,
+     "fp32_products": 682,
+     "fp64_products": 3
+    }
+   ],
+   "energy": -15.617365217336571,
+   "residual": 2.416313646112157e-12,
+   "energy_error_estimate": 3.3970373257469745e-22,
+   "products": {
+    "fp32": 682,
+    "fp64": 3
+   },
+   "product_seconds": {
+    "fp32": 182.04,
+    "fp64": 0.4
+   },
+   "mean_product_s": {
+    "fp32": 0.2669,
+    "fp64": 0.1335
+   },
+   "fp64_share": 0.004379562043795621
+  },
+  "42b_g_cg32_def": {
+   "cluster": [
+    [
+     2,
+     3
+    ],
+    [
+     -4,
+     1
+    ]
+   ],
+   "S": 0,
+   "K": "G",
+   "irrep": "X0",
+   "cards": 4,
+   "chunks": [
+    1,
+    1,
+    1
+   ],
+   "tol32": 1e-08,
+   "eta": 0.0001,
+   "res_tol": 1e-09,
+   "cg32": true,
+   "env": {},
+   "N": 42,
+   "stored": 891670659,
+   "dim": 1747565316,
+   "setup_s": 56.0,
+   "fp32_lanczos": {
+    "steps": 177,
+    "ritz0": -18.401988867276845,
+    "ritz_next": [
+     -18.372596705411265,
+     -18.355202252020927,
+     -18.339852717708442
+    ],
+    "lambda1_estimate": -18.372596705411265,
+    "products": 178,
+    "seconds": 333.1
+   },
+   "fp32_ritz_vector": {
+    "products": 177,
+    "seconds": 330.7
+   },
+   "pool_gib": 131.256,
+   "outer": [
+    {
+     "k": 0,
+     "theta": -18.401988851442155,
+     "residual": 0.0002813633544666701,
+     "bound": 2.693418070036023e-06,
+     "fp32_products": 355,
+     "fp64_products": 1,
+     "cg_steps": 153,
+     "cg_relres": 9.8391822745289e-05
+    },
+    {
+     "k": 1,
+     "theta": -18.401988921811764,
+     "residual": 2.80551391141817e-08,
+     "bound": 2.6778886627370055e-14,
+     "fp32_products": 508,
+     "fp64_products": 2,
+     "cg_steps": 146,
+     "cg_relres": 9.900285562517588e-05
+    },
+    {
+     "k": 2,
+     "theta": -18.401988921811768,
+     "residual": 2.792047606987203e-12,
+     "bound": 2.652242938558963e-22,
+     "fp32_products": 654,
+     "fp64_products": 3
+    }
+   ],
+   "energy": -18.401988921811768,
+   "residual": 2.792047606987203e-12,
+   "energy_error_estimate": 2.652242938558963e-22,
+   "products": {
+    "fp32": 654,
+    "fp64": 3
+   },
+   "product_seconds": {
+    "fp32": 1169.77,
+    "fp64": 2.34
+   },
+   "mean_product_s": {
+    "fp32": 1.7886,
+    "fp64": 0.779
+   },
+   "fp64_share": 0.0045662100456621
+  },
+  "36d_g_cg32_loose": {
+   "cluster": [
+    [
+     2,
+     2
+    ],
+    [
+     -2,
+     4
+    ]
+   ],
+   "S": 0,
+   "K": "G",
+   "irrep": "X0",
+   "cards": 1,
+   "chunks": [
+    1,
+    1,
+    1
+   ],
+   "tol32": 0.0001,
+   "eta": 0.01,
+   "res_tol": 1e-09,
+   "cg32": true,
+   "env": {},
+   "N": 36,
+   "stored": 4349483,
+   "dim": 39815544,
+   "setup_s": 14.7,
+   "fp32_lanczos": {
+    "steps": 41,
+    "ritz0": -15.77754231807904,
+    "ritz_next": [
+     -15.541395069100911,
+     -15.30814336745534,
+     -14.95010755999635
+    ],
+    "lambda1_estimate": -15.541395069100911,
+    "products": 42,
+    "seconds": 1.7
+   },
+   "fp32_ritz_vector": {
+    "products": 41,
+    "seconds": 1.9
+   },
+   "pool_gib": 1.013,
+   "outer": [
+    {
+     "k": 0,
+     "theta": -15.777542280455132,
+     "residual": 0.02633518792767029,
+     "bound": 0.0029369058360185314,
+     "fp32_products": 83,
+     "fp64_products": 1,
+     "cg_steps": 69,
+     "cg_relres": 0.008228856504842062
+    },
+    {
+     "k": 1,
+     "theta": -15.780737121972633,
+     "residual": 0.003264127531741358,
+     "bound": 4.4515906902421145e-05,
+     "fp32_products": 152,
+     "fp64_products": 2,
+     "cg_steps": 48,
+     "cg_relres": 0.009656604026500802
+    },
+    {
+     "k": 2,
+     "theta": -15.781551660381204,
+     "residual": 0.00022046535710022616,
+     "bound": 2.023886724166655e-07,
+     "fp32_products": 200,
+     "fp64_products": 3,
+     "cg_steps": 47,
+     "cg_relres": 0.008318514607469529
+    },
+    {
+     "k": 3,
+     "theta": -15.781555118987205,
+     "residual": 1.8350613590318416e-06,
+     "bound": 1.4021691755169706e-11,
+     "fp32_products": 247,
+     "fp64_products": 4,
+     "cg_steps": 62,
+     "cg_relres": 0.009297134757336241
+    },
+    {
+     "k": 4,
+     "theta": -15.781555118990715,
+     "residual": 1.706081459446122e-08,
+     "bound": 1.2119892328475847e-15,
+     "fp32_products": 309,
+     "fp64_products": 5,
+     "cg_steps": 33,
+     "cg_relres": 0.009354064883749506
+    },
+    {
+     "k": 5,
+     "theta": -15.781555118990715,
+     "residual": 1.5958798071374244e-10,
+     "bound": 1.0604729471023946e-19,
+     "fp32_products": 342,
+     "fp64_products": 6
+    }
+   ],
+   "energy": -15.781555118990715,
+   "residual": 1.5958798071374244e-10,
+   "energy_error_estimate": 1.0604729471023946e-19,
+   "converged": true,
+   "products": {
+    "fp32": 342,
+    "fp64": 6
+   },
+   "product_seconds": {
+    "fp32": 13.08,
+    "fp64": 0.14
+   },
+   "mean_product_s": {
+    "fp32": 0.0382,
+    "fp64": 0.023
+   },
+   "fp64_share": 0.017241379310344827
+  }
+ }
+}

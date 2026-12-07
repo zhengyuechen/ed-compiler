@@ -8,14 +8,18 @@
    Otherwise solve the projected correction equation (I - x x^T)(H - theta)(I - x x^T) t = -r, t orthogonal to x,
    by conjugate gradients whose products are FP32 (vectors and scalars FP64), to a relative residual eta; x <- x + t,
    normalised.  The operator is positive definite on the complement of x while theta lies below the second
-   eigenvalue of the sector.
+   eigenvalue of the sector.  Option "cg32": the CG vectors are FP32 (right-hand side scaled to unit norm, dot
+   products accumulated in FP64), which removes four FP64 vectors.
+   The steps also end when the residual falls by less than 10x over one step while the energy bound below is already
+   under 1e-13 |theta| (the rounding floor of the FP32 correction); "converged" in the record says whether either
+   stop was reached.
 
 Every product is counted.  The energy error bound 0 <= theta - E0 <= |r|^2 / (lambda_1 - theta) uses lambda_1 from
 the second Ritz value of the FP32 run (an estimate, not a bound).  Optional: an FP64 two-vector Lanczos in the same
 job for comparison ("ref").
 
     python refine_fp32_fp64.py OUT.json A1x A1y A2x A2y S K irrep cards chunks [tol32=1e-8] [eta=1e-4]
-                               [res_tol=1e-9] [ref]"""
+                               [res_tol=1e-9] [ref] [cg32]"""
 import sys, os, time, json
 import numpy as np
 import cupy as cp
@@ -38,6 +42,7 @@ res_tol = float(opt[2]) if len(opt) > 2 else 1e-9
 do_ref = 'ref' in a[10:]
 do_cg32 = 'cg32' in a[10:]
 MAXIT32, MAX_OUTER, MAX_CG = 1500, 8, 1000
+E_TOL = 1e-13                           # relative energy bound below which a slowly falling residual ends the steps
 
 rec = dict(cluster=[list(A1), list(A2)], S=St, K=Kname, irrep=irr, cards=P, chunks=[nK, nO, nI], tol32=tol32, eta=eta,
            res_tol=res_tol, cg32=do_cg32, env={k: v for k, v in os.environ.items() if k.startswith('SU2ED_')})
@@ -166,6 +171,7 @@ if do_cg32:
     t_, rr, p, q, x32 = (M32.empty() for _ in range(5))
     xs32 = ys32 = None
 else:
+    x32 = None
     xs32, ys32 = M32.empty(), M32.empty()
     t_, rr, p, q = (zeros64() for _ in range(4))
 
@@ -208,8 +214,8 @@ for k in range(MAX_OUTER + 1):
     print(json.dumps(o), flush=True)
     if rn <= res_tol or k == MAX_OUTER:
         break
-    if prev_rn is not None and rn > 0.1 * prev_rn:
-        o['stop'] = 'slow_reduction'
+    if prev_rn is not None and rn > 0.1 * prev_rn and o['bound'] <= E_TOL * max(1.0, abs(theta)):
+        o['stop'] = 'slow_reduction'     # at the rounding floor of the FP32 correction, energy already converged
         break
     prev_rn = rn
     if do_cg32:
@@ -278,14 +284,15 @@ rec['outer'] = outer
 fin = outer[-1]
 tot = count['fp32'] + count['fp64']
 rec.update(energy=fin['theta'], residual=fin['residual'], energy_error_estimate=fin['bound'],
+           converged=bool(fin['residual'] <= res_tol or fin['bound'] <= E_TOL * max(1.0, abs(fin['theta']))),
            products=dict(count), product_seconds={k_: round(v_, 2) for k_, v_ in tprod.items()},
            mean_product_s={k_: round(tprod[k_] / max(count[k_], 1), 4) for k_ in count},
            fp64_share=count['fp64'] / tot)
-print(json.dumps({k_: rec[k_] for k_ in ('energy', 'residual', 'energy_error_estimate', 'products', 'mean_product_s',
+print(json.dumps({k_: rec[k_] for k_ in ('energy', 'residual', 'energy_error_estimate', 'converged', 'products', 'mean_product_s',
                                           'fp64_share')}), flush=True)
 
 if do_ref:                              # FP64 two-vector Lanczos, the reference of the same job
-    del xs32, ys32, w, r, t_, rr, p, q
+    del xs32, ys32, w, r, t_, rr, p, q, x32
     t = time.time()
     e, it, tl, tmv = M64.lanczos2()
     rec['fp64_lanczos'] = dict(energy=float(e), steps=it, products=it + 1, seconds=round(time.time() - t, 1),

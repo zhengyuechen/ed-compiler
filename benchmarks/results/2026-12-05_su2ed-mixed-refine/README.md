@@ -44,6 +44,29 @@ Time.  An FP32 product is not faster than an FP64 one on H100: 36d 0.038 vs 0.02
 (`2026-12-05_su2ed-tflops`); H100 has no FP32 tensor-core instruction (only TF32, about 1e-3 relative error).  42b:
 refined run 688 s of products against 192 s for the FP64 Lanczos.  The method saves vector memory, not time.
 
+## Option `cg32`: FP32 conjugate-gradient vectors (2026-12-06)
+
+`cg32` keeps the four CG vectors and a copy of x in FP32 (the right-hand side is scaled to unit norm before the CG,
+dot products are accumulated in FP64); x, w and r stay FP64.  Same jobs as above, FP32 Lanczos to 1e-8, CG to 1e-4:
+
+| Sector | Cards | FP32 products (Lanczos, Ritz vector, CG) | FP64 products | Residual per FP64 product | Energy | Pool |
+|---|---|---|---|---|---|---|
+| 36d Gamma S=0 X0 | 1 | 387 (102, 101, 184) | 3 | 2.4e-4, 2.1e-8, 1.7e-12 | -15.781555118990713 | 1.01 GiB |
+| 36d M S=1 X2 (2x2x2) | 1 | 682 (176, 175, 331) | 3 | 2.6e-4, 2.6e-8, 2.4e-12 | -15.617365217336571 | 3.16 GiB |
+| 42b Gamma S=0 X0 | 4 | 654 (178, 177, 299) | 3 | 2.8e-4, 2.8e-8, 2.8e-12 | -18.401988921811768 | 131.3 GiB |
+
+The energies agree with the FP64 Lanczos runs without a stop test to 3e-15, 9e-15 and 0.  Pool on 36d Gamma with the
+looser settings below: 1.13 GiB with FP64 CG vectors, 1.01 GiB with `cg32`.  At 48 M S=1 the four CG vectors
+would take 0.98 TB in FP32 instead of 1.96 TB in FP64; the FP64 products themselves are unchanged.
+
+Stop rule.  The steps also end when one step lowers the residual by less than 10x, but only once the energy bound
+|r|^2/(lambda_1 - theta) is below 1e-13 |theta|; the record says `converged`.  Without the bound condition (first
+version of the rule) a run started from a poor Ritz vector stopped early and silently: 36d Gamma with FP32 Lanczos to
+1e-4 and CG to 1e-2 went 2.6e-2 -> 3.3e-3 in its first step and ended there, 8e-4 above E0.  With the bound
+condition the same run continues: residuals 2.6e-2, 3.3e-3, 2.2e-4, 1.8e-6, 1.7e-8, 1.6e-10 (six FP64 products, 342
+FP32), energy -15.781555118990715; the run with the settings of the table is unchanged (three FP64 products,
+1.7e-12).
+
 ## What it would take at 48 sites, M S=1
 
 FP32 products fit on eight H100 (dry-plan peak 68.7 GB per card at 8x16x16, `2026-12-05_su2ed-tflops`); FP64 products
@@ -60,8 +83,9 @@ python explore/su2ed/tflops/refine_fp32_fp64.py out.json 2 2 -2 4 0 G X0 1 1x1x1
 python explore/su2ed/tflops/refine_fp32_fp64.py out.json 2 2 -2 4 1 M X2 1 2x2x2 1e-6 1e-4 1e-9 ref   # 36d M S=1
 python explore/su2ed/tflops/refine_fp32_fp64.py out.json 2 3 -4 1 0 G X0 4 1x1x1 1e-6 1e-4 1e-9 ref   # 42b, 4 cards
 python explore/su2ed/tflops/long_lanczos.py out.json 2 3 -4 1 0 G X0 4 1x1x1 450                     # FP64 Lanczos, no stop test
+python explore/su2ed/tflops/refine_fp32_fp64.py out.json 2 2 -2 4 0 G X0 1 1x1x1 1e-8 1e-4 1e-9 cg32  # cg32 table rows
 ```
 
 Arguments after the chunks: FP32 Lanczos tolerance, CG relative residual, FP64 residual target; `ref` adds the FP64
 Lanczos of the same sector.  `refine_results.json` holds the records of the five refined runs (every correction step)
-and the Ritz values of the three long Lanczos runs.
+and the Ritz values of the three long Lanczos runs; `cg32_results.json` those of the `cg32` runs.

@@ -1,0 +1,437 @@
+{
+ "note": "trlan_seed_check.py runs, YC8-56 D=2400; yc8_tr32_s0b reproduces the seed-0 TRLan row of the main table",
+ "runs": {
+  "yc8_base_s1": {
+   "Lx": 5,
+   "c": 4,
+   "N": 56,
+   "D": 2400,
+   "seed": 1,
+   "mode": "base",
+   "sweeps": [
+    {
+     "phase": "warm",
+     "D": 600,
+     "E": -24.759820847734805
+    },
+    {
+     "phase": "warm",
+     "D": 1200,
+     "E": -24.8543191020668
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.01,
+     "E": -24.927979778254933
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.001,
+     "E": -24.933371892174563
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.0001,
+     "E": -24.934216868879986
+    },
+    {
+     "phase": "ladder",
+     "alpha": 1e-05,
+     "E": -24.93456028274802
+    },
+    {
+     "phase": "close",
+     "E": -24.934678670795137,
+     "products": 2660
+    },
+    {
+     "phase": "close",
+     "E": -24.9347157827896,
+     "products": 3060
+    },
+    {
+     "phase": "close",
+     "E": -24.934729379167266,
+     "products": 3434
+    },
+    {
+     "phase": "close",
+     "E": -24.934734805410866,
+     "products": 3778
+    },
+    {
+     "phase": "close",
+     "E": -24.934737193543185,
+     "products": 4075
+    },
+    {
+     "phase": "close",
+     "E": -24.934738337440407,
+     "products": 4301
+    },
+    {
+     "phase": "close",
+     "E": -24.934738940919395,
+     "products": 4512
+    },
+    {
+     "phase": "close",
+     "E": -24.93473929840644,
+     "products": 4711
+    },
+    {
+     "phase": "close",
+     "E": -24.934739531849967,
+     "products": 4903
+    },
+    {
+     "phase": "close",
+     "E": -24.934739692893405,
+     "products": 5028
+    },
+    {
+     "phase": "close",
+     "E": -24.93473981077352,
+     "products": 5122
+    },
+    {
+     "phase": "close",
+     "E": -24.934739897958337,
+     "products": 5179
+    }
+   ],
+   "E": -24.934739897958337,
+   "rayleigh": -24.93473989795833,
+   "ritz_minus_rayleigh": -7.105427357601002e-15,
+   "products": 5179,
+   "seconds": 904.9,
+   "peak_gib": 27.6,
+   "capped_solves": 85,
+   "solves": 306
+  },
+  "yc8_tr32_s1": {
+   "Lx": 5,
+   "c": 4,
+   "N": 56,
+   "D": 2400,
+   "seed": 1,
+   "mode": "trlan32",
+   "sweeps": [
+    {
+     "phase": "warm",
+     "D": 600,
+     "E": -24.76083820848594
+    },
+    {
+     "phase": "warm",
+     "D": 1200,
+     "E": -24.85188998835896
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.01,
+     "E": -24.926100458171785
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.001,
+     "E": -24.933359688239683
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.0001,
+     "E": -24.934208149734317
+    },
+    {
+     "phase": "ladder",
+     "alpha": 1e-05,
+     "E": -24.934550522681615
+    },
+    {
+     "phase": "close",
+     "E": -24.934677370502285,
+     "products": 2714
+    },
+    {
+     "phase": "close",
+     "E": -24.93471903629219,
+     "products": 3130
+    },
+    {
+     "phase": "close",
+     "E": -24.93473519123417,
+     "products": 3534
+    },
+    {
+     "phase": "close",
+     "E": -24.934742016676598,
+     "products": 3910
+    },
+    {
+     "phase": "close",
+     "E": -24.934745033059215,
+     "products": 4248
+    },
+    {
+     "phase": "close",
+     "E": -24.934746494618476,
+     "products": 4547
+    },
+    {
+     "phase": "close",
+     "E": -24.93474726343645,
+     "products": 4781
+    },
+    {
+     "phase": "close",
+     "E": -24.93474770538175,
+     "products": 4994
+    },
+    {
+     "phase": "close",
+     "E": -24.934747981424565,
+     "products": 5191
+    },
+    {
+     "phase": "close",
+     "E": -24.934748162587912,
+     "products": 5348
+    },
+    {
+     "phase": "close",
+     "E": -24.9347482899027,
+     "products": 5471
+    },
+    {
+     "phase": "close",
+     "E": -24.93474838171429,
+     "products": 5526
+    }
+   ],
+   "E": -24.93474838171429,
+   "rayleigh": -24.934748381714293,
+   "ritz_minus_rayleigh": 3.552713678800501e-15,
+   "products": 5526,
+   "seconds": 890.6,
+   "peak_gib": 14.14,
+   "capped_solves": 91,
+   "solves": 306
+  },
+  "yc8_tr32_s0b": {
+   "Lx": 5,
+   "c": 4,
+   "N": 56,
+   "D": 2400,
+   "seed": 0,
+   "mode": "trlan32",
+   "sweeps": [
+    {
+     "phase": "warm",
+     "D": 600,
+     "E": -24.76348939217277
+    },
+    {
+     "phase": "warm",
+     "D": 1200,
+     "E": -24.853976322010578
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.01,
+     "E": -24.927528245307904
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.001,
+     "E": -24.933360106582697
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.0001,
+     "E": -24.93419781955715
+    },
+    {
+     "phase": "ladder",
+     "alpha": 1e-05,
+     "E": -24.934545872770634
+    },
+    {
+     "phase": "close",
+     "E": -24.934673867161866,
+     "products": 2761
+    },
+    {
+     "phase": "close",
+     "E": -24.934716147474077,
+     "products": 3172
+    },
+    {
+     "phase": "close",
+     "E": -24.934732539078315,
+     "products": 3575
+    },
+    {
+     "phase": "close",
+     "E": -24.93473948238449,
+     "products": 3963
+    },
+    {
+     "phase": "close",
+     "E": -24.934742567676253,
+     "products": 4304
+    },
+    {
+     "phase": "close",
+     "E": -24.934744052130267,
+     "products": 4607
+    },
+    {
+     "phase": "close",
+     "E": -24.934744825116837,
+     "products": 4844
+    },
+    {
+     "phase": "close",
+     "E": -24.93474527245993,
+     "products": 5057
+    },
+    {
+     "phase": "close",
+     "E": -24.934745554522877,
+     "products": 5251
+    },
+    {
+     "phase": "close",
+     "E": -24.934745738690065,
+     "products": 5405
+    },
+    {
+     "phase": "close",
+     "E": -24.934745865402565,
+     "products": 5529
+    },
+    {
+     "phase": "close",
+     "E": -24.934745955459142,
+     "products": 5604
+    }
+   ],
+   "E": -24.934745955459142,
+   "rayleigh": -24.93474595545914,
+   "ritz_minus_rayleigh": -3.552713678800501e-15,
+   "products": 5604,
+   "seconds": 589.9,
+   "peak_gib": 14.42,
+   "capped_solves": 97,
+   "solves": 306
+  },
+  "yc8_tr64_s0b": {
+   "Lx": 5,
+   "c": 4,
+   "N": 56,
+   "D": 2400,
+   "seed": 0,
+   "mode": "trlan64",
+   "sweeps": [
+    {
+     "phase": "warm",
+     "D": 600,
+     "E": -24.763131160124097
+    },
+    {
+     "phase": "warm",
+     "D": 1200,
+     "E": -24.85400116160027
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.01,
+     "E": -24.927502768532005
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.001,
+     "E": -24.93335803204374
+    },
+    {
+     "phase": "ladder",
+     "alpha": 0.0001,
+     "E": -24.934199369496707
+    },
+    {
+     "phase": "ladder",
+     "alpha": 1e-05,
+     "E": -24.934546483267333
+    },
+    {
+     "phase": "close",
+     "E": -24.934678101208785,
+     "products": 2744
+    },
+    {
+     "phase": "close",
+     "E": -24.934721104998925,
+     "products": 3159
+    },
+    {
+     "phase": "close",
+     "E": -24.93473760376902,
+     "products": 3567
+    },
+    {
+     "phase": "close",
+     "E": -24.934744564128625,
+     "products": 3952
+    },
+    {
+     "phase": "close",
+     "E": -24.93474761403012,
+     "products": 4296
+    },
+    {
+     "phase": "close",
+     "E": -24.934749056184742,
+     "products": 4592
+    },
+    {
+     "phase": "close",
+     "E": -24.934749816145406,
+     "products": 4831
+    },
+    {
+     "phase": "close",
+     "E": -24.934750243904833,
+     "products": 5044
+    },
+    {
+     "phase": "close",
+     "E": -24.93475050742832,
+     "products": 5238
+    },
+    {
+     "phase": "close",
+     "E": -24.93475067627159,
+     "products": 5391
+    },
+    {
+     "phase": "close",
+     "E": -24.934750791290497,
+     "products": 5515
+    },
+    {
+     "phase": "close",
+     "E": -24.93475087160957,
+     "products": 5569
+    }
+   ],
+   "E": -24.93475087160957,
+   "rayleigh": -24.934750871609566,
+   "ritz_minus_rayleigh": -3.552713678800501e-15,
+   "products": 5569,
+   "seconds": 873.5,
+   "peak_gib": 17.77,
+   "capped_solves": 97,
+   "solves": 306
+  }
+ }
+}

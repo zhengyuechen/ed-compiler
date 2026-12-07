@@ -3,15 +3,21 @@
 import os
 import sys
 import unittest
-import cupy as cp
+try:
+    import cupy as cp
+    HAVE_GPU = cp.cuda.runtime.getDeviceCount() > 0
+except Exception:
+    HAVE_GPU = False
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
 
-import edc_dmrg as ed  # noqa: E402
-import edc_dmrg_sharedslab as e1s  # noqa: E402
+if HAVE_GPU:
+    import edc_dmrg as ed  # noqa: E402
+    import edc_dmrg_sharedslab as e1s  # noqa: E402
 
 
+@unittest.skipUnless(HAVE_GPU, 'needs a GPU')
 class TestDMRGTRLan(unittest.TestCase):
     def test_default_off_and_trlan_convergence(self):
         lat = ed.kagome_cylinder(3, 3)  # 24-spin YC6
@@ -39,10 +45,13 @@ class TestDMRGTRLan(unittest.TestCase):
         for _ in range(2):
             E_tr = eng_tr.sweep(400, 0.0, tol=1e-6, noise=0.0)
         peak_tr = eng_tr.peak
-        del eng_tr
+        _, H, x = eng_tr._dev                 # the Ritz value of the last solve is the FP64 Rayleigh quotient of its vector
+        rq = float(x @ H.apply(x)) / float(x @ x)
+        del eng_tr, H, x
         cp.get_default_memory_pool().free_all_blocks()
 
         self.assertLess(abs(E_tr - E_base), 1e-7)
+        self.assertLess(abs(E_tr - rq), 1e-10)
         self.assertLess(peak_tr, peak_base)
 
 
