@@ -4,11 +4,13 @@ compiler (edc.Engine: generated C, S_z sector, on the fly and stored; edc_k.KEng
 cylinder).
 
     OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 OPENBLAS_NUM_THREADS=1 ed_compare.py bonds.txt out.json [translation perm file]
+    ROUTE=scipy|edc_free|edc_stored|momentum   run one route only (default: all), so that the process peak memory
+                                               belongs to one code
 
 For each route: build (basis + Hamiltonian / compiled kernel and tables), one H v (median of repeats), ground state
 (whole solve), number of H v, energy."""
 import os, sys, json, time, itertools, math
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
 assert os.environ.get('OMP_NUM_THREADS') == '1'
 import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sla, scipy
 import edc, edc_k, edc_dmrg as ed
@@ -25,39 +27,41 @@ def med(f, reps=None):
     return float(np.median(ts)), n
 
 
-# ---- summer: SciPy sparse in the S_z sector (basis by combinations, column -> row by searchsorted), eigsh
-t0 = time.perf_counter()
-st = np.array([sum(1 << b for b in cb) for cb in itertools.combinations(range(N), nup)], dtype=np.int64); st.sort(); n = len(st)
-t_basis = time.perf_counter() - t0
-diag = np.zeros(n); rows, cols, vals = [], [], []
-for i, j, J in bonds:
-    bi, bj = (st >> i) & 1, (st >> j) & 1; diag += J*np.where(bi == bj, 0.25, -0.25)
-    sel = np.nonzero(bi != bj)[0]; rows.append(np.searchsorted(st, st[sel] ^ ((1 << i) | (1 << j)))); cols.append(sel); vals.append(np.full(len(sel), 0.5*J))
-H = (sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)) + sp.diags(diag)).tocsr()
-t_build = time.perf_counter() - t0; del rows, cols, vals
-x = np.random.default_rng(1).standard_normal(n)
-t_hv, reps = med(lambda: H @ x)
-calls = [0]
+ROUTE = os.environ.get('ROUTE', 'all')   # one route per process (peak RSS of one code): scipy | edc_free | edc_stored | momentum
+if ROUTE in ('all', 'scipy'):
+    # ---- summer: SciPy sparse in the S_z sector (basis by combinations, column -> row by searchsorted), eigsh
+    t0 = time.perf_counter()
+    st = np.array([sum(1 << b for b in cb) for cb in itertools.combinations(range(N), nup)], dtype=np.int64); st.sort(); n = len(st)
+    t_basis = time.perf_counter() - t0
+    diag = np.zeros(n); rows, cols, vals = [], [], []
+    for i, j, J in bonds:
+        bi, bj = (st >> i) & 1, (st >> j) & 1; diag += J*np.where(bi == bj, 0.25, -0.25)
+        sel = np.nonzero(bi != bj)[0]; rows.append(np.searchsorted(st, st[sel] ^ ((1 << i) | (1 << j)))); cols.append(sel); vals.append(np.full(len(sel), 0.5*J))
+    H = (sp.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)) + sp.diags(diag)).tocsr()
+    t_build = time.perf_counter() - t0; del rows, cols, vals
+    x = np.random.default_rng(1).standard_normal(n)
+    t_hv, reps = med(lambda: H @ x)
+    calls = [0]
 
 
-def mv(v):
-    calls[0] += 1
-    return H @ v
+    def mv(v):
+        calls[0] += 1
+        return H @ v
 
 
-op = sla.LinearOperator((n, n), matvec=mv, dtype=np.float64)
-t = time.perf_counter(); Es = float(sla.eigsh(op, k=1, which='SA', v0=np.ones(n), return_eigenvectors=False)[0]); t_solve = time.perf_counter() - t
-out['scipy'] = dict(symmetry='S_z (U(1)) only', dim=n, basis_seconds=t_basis, build_seconds=t_build, nnz=int(H.nnz), matrix_MiB=(H.data.nbytes + H.indices.nbytes + H.indptr.nbytes)/2**20,
-                    Hv_seconds=t_hv, Hv_reps=reps, solve_seconds=t_solve, Hv_calls=calls[0], E=Es, total_seconds=t_build + t_solve)
-print(f"SciPy  : dim {n:,}, build {t_build:.2f} s (basis {t_basis:.2f}), CSR {out['scipy']['matrix_MiB']:.0f} MiB, H v {t_hv*1e3:.1f} ms, eigsh {t_solve:.2f} s "
-      f"({calls[0]} H v), E = {Es:.12f}", flush=True)
-del H, op
+    op = sla.LinearOperator((n, n), matvec=mv, dtype=np.float64)
+    t = time.perf_counter(); Es = float(sla.eigsh(op, k=1, which='SA', v0=np.ones(n), return_eigenvectors=False)[0]); t_solve = time.perf_counter() - t
+    out['scipy'] = dict(symmetry='S_z (U(1)) only', dim=n, basis_seconds=t_basis, build_seconds=t_build, nnz=int(H.nnz), matrix_MiB=(H.data.nbytes + H.indices.nbytes + H.indptr.nbytes)/2**20,
+                        Hv_seconds=t_hv, Hv_reps=reps, solve_seconds=t_solve, Hv_calls=calls[0], E=Es, total_seconds=t_build + t_solve)
+    print(f"SciPy  : dim {n:,}, build {t_build:.2f} s (basis {t_basis:.2f}), CSR {out['scipy']['matrix_MiB']:.0f} MiB, H v {t_hv*1e3:.1f} ms, eigsh {t_solve:.2f} s "
+          f"({calls[0]} H v), E = {Es:.12f}", flush=True)
+    del H, op
 
 # ---- ED compiler, S_z sector (same symmetry): generated kernel on the fly and with stored connections
 m = edc.SpinHalfModel(N)
 for i, j, J in bonds:
     m.heisenberg(i, j, J)
-for kern in ('free', 'stored'):
+for kern in [k for k in ('free', 'stored') if ROUTE in ('all', 'edc_' + k)]:
     t0 = time.perf_counter(); e = edc.Engine(m, nup, threads=1); tb = time.perf_counter() - t0; ts = 0.0
     if kern == 'stored':
         ts = e.build_stored()
@@ -73,7 +77,7 @@ for kern in ('free', 'stored'):
 
 # ---- ED compiler with the translation around the cylinder (momentum sectors, complex vectors)
 lat = ed.kagome_cylinder(3, 3) if N == 24 else None
-if lat is not None and len(sys.argv) > 3 or lat is not None:
+if lat is not None and ROUTE in ('all', 'momentum'):
     tp = lat.translation(); c = lat.c; grp = [list(range(N))]
     for _ in range(c - 1):
         grp.append([tp[a] for a in grp[-1]])

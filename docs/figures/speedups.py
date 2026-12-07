@@ -3,14 +3,16 @@
 (numbers of docs/BENCHMARKS.md).  Plain SVG, no plotting library; mid-grey text reads on light and dark pages."""
 import os
 
-ROWS = [  # label, detail, their seconds, our seconds
-    ('TeNPy', 'DMRG to 1e-8, 24-spin kagome cylinder, same CPU node', 95.9, 4.6),
-    ('XDiag 0.6', 'ED Lanczos step, kagome 36, same 64-core node', 4.18, 0.291),
-    ('SciPy', 'ED, 24-spin kagome cylinder, one thread', 75.7, 5.8),
-    ('ITensor (CUDA)', 'DMRG D = 2400, 60-spin kagome cylinder, same H100', 646.2, 56.6),
-    ('GPU FTLM code', 'finite-T Lanczos, kagome 36, same H100', 1616.21, 236.0),
-    ('block2, SU(2)', 'DMRG singlet to 1e-4, one core', 113.0, 93.0),
-    ('block2, SU(2)', 'DMRG singlet to 1e-4, 8 cores', 173.0, 254.0),
+ROWS = [  # label, detail, their seconds, our seconds (2026-12-07, main 3ca6403)
+    ('TeNPy', 'DMRG to 1e-8, 24-spin kagome cylinder, same CPU node', 93.44, 4.07),
+    ('ITensor (CUDA)', 'DMRG D = 2400, 60-spin kagome cylinder, same H100', 640.3, 42.4),
+    ('XDiag 0.6', 'ED ground state, chain 36, same 64-core node', 536.91, 38.61),
+    ('block2, SU(2)', 'DMRG triplet, 60-spin kagome cylinder, 8 cores', 2232.5, 169.5),
+    ('SciPy', 'ED, 24-spin kagome cylinder, one thread', 75.51, 8.44),
+    ('GPU FTLM code', 'finite-T Lanczos, kagome 36, same H100', 1531.79, 226.3),
+    ('XDiag 0.6', 'ED ground state, kagome 36, fastest settings of both', 146.39, 45.13),
+    ('block2, SU(2)', 'DMRG singlet to 1e-4, 8 cores', 155.96, 68.2),
+    ('block2, SU(2)', 'DMRG singlet to 1e-4, 64 cores', 122.68, 78.2),
 ]
 W, left, right, top, row = 880, 410, 70, 16, 46
 xmax = 24.0

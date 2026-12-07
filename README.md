@@ -16,12 +16,12 @@ A model is a few lines of text, and the same file runs on a laptop CPU or on an 
 
 <p align="center">
   <img src="docs/figures/speedups.svg" width="860"
-       alt="Speed-up of ed-compiler over TeNPy (20.8x), XDiag (14.4x), SciPy (13.1x), ITensor CUDA (11.4x), a GPU FTLM code (6.8x) and block2 SU(2) (1.2x on one core, 0.7x on 8 cores), each on the same machine and problem">
+       alt="Speed-up of ed-compiler over TeNPy (23x), ITensor CUDA (15x), XDiag (13.9x on chain 36, 3.2x on kagome 36), block2 SU(2) (13x triplet, 2.3x singlet on 8 cores, 1.6x on 64 cores), SciPy (8.9x) and a GPU FTLM code (6.8x), each on the same machine and problem">
 </p>
 
 ## Highlights
 
-- **7–24× faster on the same machine and the same problem.** It beats XDiag, SciPy, TeNPy, ITensor (CUDA) and a published GPU finite-temperature Lanczos code, with equal ground-state energies. The one case where another code wins, block2 on eight cores, is in the [comparison](#comparison-with-other-packages).
+- **1.6–23× faster on the same machine and the same problem.** It beats XDiag, SciPy, TeNPy, block2, ITensor (CUDA) and a published GPU finite-temperature Lanczos code, with equal or lower energies, and in most of these comparisons it also needs less memory (2–23× less; see the [comparison](#comparison-with-other-packages) for the cases where it needs more).
 - **Large symmetry blocks on one GPU.**
   - A 6.4 × 10⁹-state block (periodic chain, 42 sites) runs in single precision on one H100.
   - A kagome 36 product costs 0.41 ns per basis state.
@@ -48,16 +48,20 @@ A model is a few lines of text, and the same file runs on a laptop CPU or on an 
 Every row is one problem, run on one machine by both codes. The two codes reach the same energy, except where the
 row gives both energies.
 
-| Package | Problem | Machine | Their time | ed-compiler | Speed-up |
-|---|---|---|---|---|---|
-| [XDiag](https://github.com/awietek/xdiag) 0.6 | one Lanczos step, same symmetry block: chain 36 / square 6×6 / triangular 36 / kagome 36 | 64-core Xeon Gold 6548Y+, 64 threads | 5.43 / 15.2 / 2.81 / 4.18 s | 0.635 / 1.567 / 0.115 / 0.291 s | 8.6 / 9.7 / 24 / 14× |
-| SciPy (`eigsh` on CSR) | ground state, 24-spin kagome cylinder, S_z = 0 | same node, one thread | 75.7 s | 5.8 s | 13× |
-| [TeNPy](https://github.com/tenpy/tenpy) | DMRG to 10⁻⁸, same cylinder (χ = 1200; ours D = 600) | same node, 8 threads | 95.9 s | 4.6 s | 21× |
-| [ITensorMPS.jl](https://github.com/ITensor/ITensorMPS.jl), CUDA | DMRG D = 2400, 60-spin kagome cylinder; E = −26.6445035 (theirs) vs −26.6445478 (ours) | one H100 | 646 s | 56.6 s | 11× |
-| GPU FTLM of Ghassemi Tabrizi & Kühne | their benchmark (arXiv:2607.17429): kagome 36, 30 blocks, R = 8, 60 steps | one H100 | 1616 s | 236 s (508 s without stored tables) | 6.8× |
-| [block2](https://github.com/block-hczhai/block2-preview), SU(2) | singlet of the 60-spin kagome cylinder to 10⁻⁴ J, SU(2) in both codes | one core / 8 cores | 113 / 173 s | 93 / 254 s | 1.2 / 0.68× |
+Measured on 7 December 2026 (main `3ca6403`); memory is the peak of the process (CPU) or of the card (GPU).
 
-**Basis setup.** For the two 36-site 2D clusters, XDiag takes 258–652 s to set up the basis and ed-compiler 2.6–3.9 s.
+| Package | Problem | Machine | Theirs | ed-compiler | Speed-up | Memory |
+|---|---|---|---|---|---|---|
+| [XDiag](https://github.com/awietek/xdiag) 0.6 | ground state, same symmetry block: chain 36 / square 6×6 (on the fly) | 64-core Xeon Gold 6548Y+, 64 threads | 537 / 587 s, 43.9 GiB | 38.6 / 69.7 s, 47.0 GiB | 13.9 / 8.4× | 0.93× |
+| XDiag 0.6 | ground state, kagome 36 Γ, space group: stored matrix / on the fly | same node | 146 / 825 s, 108 / 38 GiB | 45 / 343 s, 27 / 1.6 GiB | 3.2 / 2.4× | 4.0 / 23× |
+| SciPy (`eigsh` on CSR) | ground state, 24-spin kagome cylinder, S_z = 0 | same node, one thread | 75.5 s, 4.0 GiB | 8.4 s, 0.41 GiB | 8.9× | 9.8× |
+| [TeNPy](https://github.com/tenpy/tenpy) | DMRG to 10⁻⁸, same cylinder (χ = 1200; ours D = 600) | same node, 8 threads | 93.4 s, 0.94 GiB | 4.1 s, 0.42 GiB | 23× | 2.2× |
+| [block2](https://github.com/block-hczhai/block2-preview), SU(2) | 60-spin kagome cylinder, SU(2) in both codes: singlet to 10⁻⁴ J / triplet to 5 × 10⁻⁴ J | 8 cores | 156 / 2232 s, 1.2 / 2.2 GiB | 68 / 170 s, 0.57 / 0.93 GiB | 2.3 / 13× | 2.2 / 2.4× |
+| block2, SU(2) | same | 64 cores | 123 / 1310 s, 3.8 / 5.5 GiB | 78 / 142 s, 0.66 / 1.0 GiB | 1.6 / 9.2× | 5.7 / 5.4× |
+| [ITensorMPS.jl](https://github.com/ITensor/ITensorMPS.jl), CUDA | DMRG D = 2400, 60-spin kagome cylinder; E = −26.6445035 (theirs) vs −26.6445478 (ours) | one H100 | 640 s, whole card | 42.4 s, 11 GiB | 15× | – |
+| GPU FTLM of Ghassemi Tabrizi & Kühne | their benchmark (arXiv:2607.17429): kagome 36, 30 blocks, R = 8, 60 steps | one H100 | 1532 s, 30 GiB | 226 s, 65 GiB (527 s, 29 GiB without stored tables) | 6.8× | 0.46× |
+
+**Basis setup.** XDiag takes 155–345 s to set up the basis of these blocks, ed-compiler 0.6–7.4 s.
 
 **Published runs on other hardware.** Against the published numbers for the periodic Heisenberg chain:
 - XDiag needs 7.60 s (36 sites) and 131 s (40 sites) per step on a 64-thread node.
@@ -67,7 +71,8 @@ row gives both energies.
 The hardware differs, so these rows measure time for the same problem, not the method alone.
 
 **Where another code is the better choice.**
-- **Multi-core CPU singlets.** block2 parallelises its block loop over all cores, while ours is single-threaded Python. For SU(2) singlets on a multi-core CPU, block2 is faster.
+- **Device memory for FTLM.** With stored tables our finite-temperature Lanczos needs about twice the device memory of the GPU FTLM code above (65 against 30 GiB); computed on the fly it needs the same.
+- **Many cores for SU(2) DMRG singlets.** Our SU(2) solve does not speed up beyond 8 threads; on a full 64-core node block2 is within 1.6× for singlets.
 - **The largest clusters.** The record sizes (48–50 spins: Wietek & Läuchli 2018, Läuchli et al. 2019, Nakano & Sakai 2022) need terabytes per vector. They run on CPU supercomputers with distributed memory. ed-compiler works within one node; its multi-GPU paths are new.
 - **Broad model coverage.** QuSpin, XDiag, HΦ, ITensor and TeNPy cover many more models (bosons, multi-orbital fermions, generic operators) and have larger user communities.
 

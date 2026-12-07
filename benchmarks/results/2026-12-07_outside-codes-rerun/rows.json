@@ -1,0 +1,124 @@
+{
+ "rows": [
+  {
+   "group": "cpu-ed",
+   "label": "SciPy, ED (24 sites, 1 core)",
+   "other_time": 75.509,
+   "ours_time": 8.438,
+   "time": 8.948684522398672,
+   "other_mem": 4231164,
+   "ours_mem": 432224,
+   "memory": 9.789285185459391
+  },
+  {
+   "group": "cpu-ed",
+   "label": "XDiag, ED (chain 36, 64 cores)",
+   "other_time": 536.91,
+   "ours_time": 38.61,
+   "time": 13.905982905982905,
+   "other_mem": 46006956,
+   "ours_mem": 49291692,
+   "memory": 0.9333612650180481
+  },
+  {
+   "group": "cpu-ed",
+   "label": "XDiag, ED (square 6\u00d76, 64 cores)",
+   "other_time": 587.47,
+   "ours_time": 69.71,
+   "time": 8.427341844785541,
+   "other_mem": 46006004,
+   "ours_mem": 49294512,
+   "memory": 0.933288557557888
+  },
+  {
+   "group": "cpu-ed",
+   "label": "XDiag, ED (kagome 36, stored, 64 cores)",
+   "other_time": 146.39,
+   "ours_time": 45.13,
+   "time": 3.2437403057832923,
+   "other_mem": 113406152,
+   "ours_mem": 28570484,
+   "memory": 3.9693465465968303
+  },
+  {
+   "group": "cpu-ed",
+   "label": "XDiag, ED (kagome 36, on the fly, 64 cores)",
+   "other_time": 824.59,
+   "ours_time": 342.62,
+   "time": 2.406718813846244,
+   "other_mem": 40037540,
+   "ours_mem": 1723396,
+   "memory": 23.231770295393513
+  },
+  {
+   "group": "cpu-dmrg",
+   "label": "TeNPy, DMRG (24 sites, 8 cores)",
+   "other_time": 93.44,
+   "ours_time": 4.07,
+   "time": 22.958230958230956,
+   "other_mem": 987124,
+   "ours_mem": 442464,
+   "memory": 2.230970203225573
+  },
+  {
+   "group": "cpu-dmrg",
+   "label": "block2, SU(2) DMRG (S = 0, 8 cores)",
+   "other_time": 155.96,
+   "ours_time": 68.2,
+   "time": 2.2868035190615834,
+   "other_mem": 1297516,
+   "ours_mem": 600492,
+   "memory": 2.1607548476915595
+  },
+  {
+   "group": "cpu-dmrg",
+   "label": "block2, SU(2) DMRG (S = 0, 64 cores)",
+   "other_time": 122.68,
+   "ours_time": 78.2,
+   "time": 1.5687979539641943,
+   "other_mem": 3961824,
+   "ours_mem": 689888,
+   "memory": 5.742706062433323
+  },
+  {
+   "group": "cpu-dmrg",
+   "label": "block2, SU(2) DMRG (S = 1, 8 cores)",
+   "other_time": 2232.5,
+   "ours_time": 169.5,
+   "time": 13.171091445427729,
+   "other_mem": 2307616,
+   "ours_mem": 972516,
+   "memory": 2.372830884016304
+  },
+  {
+   "group": "cpu-dmrg",
+   "label": "block2, SU(2) DMRG (S = 1, 64 cores)",
+   "other_time": 1310.3,
+   "ours_time": 142.4,
+   "time": 9.201544943820224,
+   "other_mem": 5726068,
+   "ours_mem": 1067556,
+   "memory": 5.363716751158721
+  },
+  {
+   "group": "gpu",
+   "label": "ITensor, DMRG (60 sites, H100)",
+   "other_time": 640.3,
+   "ours_time": 42.4,
+   "time": 15.101415094339622,
+   "other_mem": null,
+   "ours_mem": null,
+   "memory": null
+  },
+  {
+   "group": "gpu",
+   "label": "FTLM code, FTLM (kagome 36, H100)",
+   "other_time": 1531.79,
+   "ours_time": 226.3,
+   "time": 6.7688466637207245,
+   "other_mem": 30501,
+   "ours_mem": 66625,
+   "memory": 0.45780112570356474
+  }
+ ]
+}

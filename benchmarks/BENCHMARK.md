@@ -1425,6 +1425,11 @@ pool peak 41-45 % lower on YC6-60 and YC8-56 at D = 2400, end energies 2e-6 to 1
 
 ## Comparison with other codes (block2, XDiag, QuSpin, TeNPy, ITensor, YASTN, same-machine FTLM, etc.)
 
+Rerun of every same-machine comparison with main 3ca6403 (2026-12-07), time and peak memory of both codes (XDiag,
+SciPy, TeNPy, block2 singlet and triplet on 8 and 64 cores, ITensorMPS.jl CUDA, the GPU FTLM code of arXiv:2607.17429):
+1.6–23× in time; memory 2.2–23× less except XDiag chain/square (0.93×) and the FTLM code with stored tables (0.46× of
+its device memory): [results/2026-12-07_outside-codes-rerun/README.md](results/2026-12-07_outside-codes-rerun/README.md).
+
 Rows that are cross-node, cross-hardware or quote literature values are marked "approx." in the notes.
 
 | Date | workload | Size (N / sector / dim / D) | Hardware | Code | Measurement (wall; Per step / per sweep; peak memory) | Correctness (energy / residual / agreement) | job | Source (relative to benchmarks/) | Notes |
