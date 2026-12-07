@@ -506,23 +506,22 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
             o.append('void sdiag(double* DG, i64 n) { refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                      ' for (i64 i = 0; i < n; i++) DG[i] = row_diag(i); }')
             o.append(f'void sfill(const u64* restrict RP, unsigned* restrict JJ, {mty}* restrict MM, double* restrict DG, unsigned short* restrict STR, i64 n) {{\n'
-                     ' refresh_unifz(); i64 trow[257]; int nt = split_rows(RP, n, trow);\n'
-                     '#pragma omp parallel num_threads(nt)\n { int tid = omp_get_thread_num();'
-                     ' for (i64 i = trow[tid]; i < trow[tid + 1]; i++) row_fill(i, JJ, MM, (i64)RP[i], DG, STR); } }')
+                     ' refresh_unifz();\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) row_fill(i, JJ, MM, (i64)RP[i], DG, STR); }')
             o.append(f'void spmv(const vt* restrict x, vt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
                      ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
-                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
-                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     '\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
                      ' ' + spmv_body + ' }'
-                     ' vt r = DG[i] * x[i] + acc * ISQVAL(STR[i]); y[i] = accumulate ? y[i] + r : r; } } }')
+                     ' vt r = DG[i] * x[i] + acc * ISQVAL(STR[i]); y[i] = accumulate ? y[i] + r : r; } }')
             o.append(f'void spmv32(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
                      ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
-                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
-                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     '\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
                      ' ' + body32 + ' }'
-                     ' vt r = DG[i] * TOV(x[i]) + acc * ISQVAL(STR[i]); y[i] = TOX(accumulate ? TOV(y[i]) + r : r); } } }')
+                     ' vt r = DG[i] * TOV(x[i]) + acc * ISQVAL(STR[i]); y[i] = TOX(accumulate ? TOV(y[i]) + r : r); } }')
             o.append('void cb_count(i64 n, int P, const u64* restrict RP, const unsigned* restrict JJ, const unsigned* restrict cuts, unsigned* restrict cntq) {'
                      ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
                      ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
@@ -539,18 +538,18 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
                      ' u64 p = pos[q]++; JJq[q][p] = j; MMq[q][p] = MM[e]; } } } }')
             o.append(f'void spmv_cb(const vt* restrict x, vt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
                      ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
-                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
-                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     '\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
                      ' ' + spmv_body + ' }'
-                     ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * x[i]; y[i] = (mode == 0) ? r : (y[i] + r); } } }')
+                     ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * x[i]; y[i] = (mode == 0) ? r : (y[i] + r); } }')
             o.append(f'void spmv32_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mty}* restrict MM,'
                      ' const double* restrict DG, const unsigned short* restrict STR' + vtarg + ') {\n'
-                     ' i64 trow[257]; int nt = split_rows(RP, n, trow);\n#pragma omp parallel num_threads(nt)\n'
-                     ' { int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {'
+                     '\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) {'
                      ' vt acc = 0.0; u64 e1 = RP[i + 1]; for (u64 e = RP[i]; e < e1; e++) {'
                      ' ' + body32 + ' }'
-                     ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * TOV(x[i]); y[i] = TOX((mode == 0) ? r : (TOV(y[i]) + r)); } } }')
+                     ' vt r = acc * ISQVAL(STR[i]); if (mode < 2) r += DG[i] * TOV(x[i]); y[i] = TOX((mode == 0) ? r : (TOV(y[i]) + r)); } }')
     o.append('DEV u64 bits_word(i64 w, i64 n) { u64 word = 0; for (int b = 0; b < 64 && w * 64 + b < n; b++)'
              ' if (stab_if_rep(state_at(w * 64 + b))) word |= 1ull << b; return word; }')
     if target == 'cuda':
@@ -685,27 +684,10 @@ typedef long long i64; typedef unsigned long long u64; typedef {vt} vt;
 #define KV {K}
 static const double ISQT[1024] = {{0.0, {', '.join(repr(1.0 / math.sqrt(v)) for v in range(1, 1024))}}};
 #define ISQVAL(s) ((s) < 1024 ? ISQT[s] : (1.0 / sqrt((double)(s))))
-static int split_rows(const u64* restrict RP, i64 n, i64* trow) {{
-    int nt = omp_get_max_threads(); if (nt < 1) nt = 1; if (nt > 256) nt = 256;
-    if (n <= 0) {{ trow[0] = 0; trow[1] = 0; return 1; }}
-    u64 tot = RP[n];
-    if (tot == 0 || nt == 1 || n < nt) {{
-        for (int t = 0; t < nt; t++) trow[t] = (n * t) / nt;
-        trow[nt] = n; return nt;
-    }}
-    trow[0] = 0; trow[nt] = n;
-    for (int t = 1; t < nt; t++) {{
-        u64 trg = (tot * (u64)t) / (u64)nt; i64 lo = trow[t - 1], hi = n;
-        while (lo < hi) {{ i64 mid = (lo + hi) >> 1; if (RP[mid] < trg) lo = mid + 1; else hi = mid; }}
-        trow[t] = lo;
-    }}
-    return nt;
-}}
 void spmm(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64* restrict RP, const unsigned* restrict JJ, const {mm}* restrict MM, const double* restrict DG,
           const unsigned short* restrict STR, const vt* restrict VT) {{
-    i64 trow[257]; int nt = split_rows(RP, n, trow);
-#pragma omp parallel num_threads(nt)
-    {{ int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {{
+#pragma omp parallel for schedule(dynamic, 1024)
+    for (i64 i = 0; i < n; i++) {{
         vt acc[KV];
         for (int k = 0; k < KV; k++) acc[k] = 0.0;
         u64 e1 = RP[i + 1];
@@ -715,13 +697,12 @@ void spmm(const xt* restrict x, xt* restrict y, i64 n, int accumulate, const u64
         }}
         double s = ISQVAL(STR[i]);
         for (int k = 0; k < KV; k++) {{ vt r = DG[i] * TOV(x[i * KV + k]) + acc[k] * s; y[i * KV + k] = TOX(accumulate ? TOV(y[i * KV + k]) + r : r); }}
-    }} }}
+    }}
 }}
 void spmm_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* restrict RP, const unsigned* restrict JJ, const {mm}* restrict MM, const double* restrict DG,
              const unsigned short* restrict STR, const vt* restrict VT) {{
-    i64 trow[257]; int nt = split_rows(RP, n, trow);
-#pragma omp parallel num_threads(nt)
-    {{ int tid = omp_get_thread_num(); for (i64 i = trow[tid]; i < trow[tid + 1]; i++) {{
+#pragma omp parallel for schedule(dynamic, 1024)
+    for (i64 i = 0; i < n; i++) {{
         vt acc[KV];
         for (int k = 0; k < KV; k++) acc[k] = 0.0;
         u64 e1 = RP[i + 1];
@@ -734,7 +715,7 @@ void spmm_cb(const xt* restrict x, xt* restrict y, i64 n, int mode, const u64* r
             vt r = acc[k] * s; if (mode < 2) r += DG[i] * TOV(x[i * KV + k]);
             y[i * KV + k] = TOX((mode == 0) ? r : (TOV(y[i * KV + k]) + r));
         }}
-    }} }}
+    }}
 }}
 """
 
@@ -1188,7 +1169,7 @@ class SubEngine:
             JJ = np.empty(nnz, np.uint32); MM = np.empty(nnz, mdt); DG = np.empty(ns); STR = np.empty(ns, np.uint16)
             lib.sfill(P(RP), P(JJ), P(MM), P(DG), P(STR), ctypes.c_int64(ns))
             blocks = None
-            cb_mib = float(os.environ.get('EDC_SUB_COLBLOCK_MIB', '64'))
+            cb_mib = float(os.environ.get('EDC_SUB_COLBLOCK_MIB', '0'))       # opt-in: faster single products, same Lanczos, 2x peak memory
             if cb_mib > 0 and compact and ns == n and n * vsize > cb_mib * (1 << 20):
                 P_blk = min(16, max(2, int(math.ceil(n * vsize / (cb_mib * (1 << 20))))))
                 extra = P_blk * (ns + 1) * 8
