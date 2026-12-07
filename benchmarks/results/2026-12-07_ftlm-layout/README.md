@@ -13,6 +13,7 @@ neighbours, field along z. Raw outputs of the probes: `data/raw_logs.txt`.
 |---|---|
 | `--engine sub\|layout\|auto` | `auto` (and `layout`) build a `LayoutEngine` for blocks above `--layout-min` (default 2e6) estimated states; `auto` falls back to `SubEngine` where the cluster has no sublattice layout. Blocks at or below `--dense` stay dense. |
 | `--seed S` | start vectors from another stream (0 reproduces earlier runs) |
+| `--real-form` | the layout engine holds a complex block in its real form where the block has one (`real_form=True`). The start vector is projected into the real space. The record's `dim` is the block's level count, 2 rows − self-conjugate rows (`rows` keeps the number of stored rows). |
 | `--deadline-seconds D` | a block is skipped if, at the slowest rate per state and chain measured so far on large blocks (this run or read back from the output), it would end later than D seconds after the start. The first block of a run always starts. |
 
 Layout-engine chains run one at a time. On a GPU the engine's "batched" product repeats the single-vector product
@@ -47,8 +48,7 @@ block, and there are six like it:
 - The tables of this block do not fit, so the engine computes rows and codes in the kernel (`expand='fly'`) and
   scatters the result.
 - In the FTLM run each of the six blocks took 1404–1406 s (8 chains × 160 steps).
-- The real form (`real_form=True`) gives 1.54× and half the memory. It is not used by `thermo_run.py` yet; see the last
-  section.
+- The real form (`real_form=True`) gives 1.54× and half the memory; `thermo_run.py --real-form` uses it (§6).
 
 ## 2. Whole runs
 
@@ -129,8 +129,11 @@ The engines differ from each other by no more than each differs from itself with
 - Lowest level per $M$ equal to 1.6e-14, and $\ln W/N=\ln 2$ in both runs.
 - RMS (max) difference of $C$ per site over $T/J_z$ = 0.1–2: $h=0$ 1.7e-3 (4.1e-3); $h=1$ 4.6e-3 (1.3e-2);
   $h=2$ 1.5e-3 (4.9e-3); $h=3.5$ 1.7e-5 (3.9e-5).
-- A second `auto` run with other start vectors is queued (job 4879734), to tell sampling spread from engine
-  difference at $h=1$.
+- A second `auto` run with other start vectors (job 4879734) agrees with the production run to 8.5e-4 RMS at $h=1$, and
+  differs from the first `auto` run by 4.8e-3 (max 1.4e-2). The first `auto` run is a sampling outlier at $h=1$, not
+  an engine difference. One FTLM run can be off by about 1e-2 in $C$ at some $(T, h)$ at 36 sites.
+- The second run (layout chains one at a time, warmer compile cache): 232 s set-up + 2,136 s Lanczos = 2,368 s,
+  job wall time 39 min 38 s, against 3,045 s and 51 min for the first.
 
 The half-split error of `thermo_post.py` (even against odd chains) is 2–3× smaller than this run-to-run spread where a
 sector has only $R=2$ chains. Taken at face value it made the engine differences look like 100–500 standard deviations.
@@ -172,11 +175,34 @@ The results agree to 2e-16 in FP64.
   were already bandwidth-bound.
 - On real blocks this is about 1.2× per product. Not integrated, because of the table memory at 39 sites.
 
+## 6. Real form for complex blocks
+
+A complex block whose character is mapped onto itself by complex conjugation times a lattice operation can be held as a
+real space. It has the same levels, half the stored numbers, and half the memory.
+
+- **FTLM weights.** A random vector in that real space, normalised in the real inner product $\mathrm{Re}\langle x|y\rangle$,
+  estimates the trace over the block's levels. The weight of a chain is therefore (levels) × |first component|², with
+  levels = 2 rows − self-conjugate rows.
+- **12 sites, CPU** (`tests/test_thermo_engine.py`; 54 blocks in real form): same blocks and multiplicities, lowest
+  levels to 1e-9, and $\ln W/N=\ln 2$ to 1e-12.
+- **27 sites, H100** (job 4879759; 116 of 130 Lanczos blocks in real form):
+  - lowest level per $M$ equal to the production run to 1.3e-13;
+  - $\ln W/N=\ln 2$ exactly without the converged-level correction;
+  - $C$ within the run-to-run spread of §4 (RMS against the production run 1.7e-3 at $h=0$, 5.1e-4 at $h=1$);
+  - Lanczos time summed over blocks 37.0 s against 41.2 s (blocks are small).
+- **36 sites, H100** (`--engine auto --seed 1 --real-form`, job 4879775, against the same run without real form,
+  4879734):
+  - lowest level per $M$ equal to the production run to 2.1e-14, and $\ln W/N=\ln 2$ exactly;
+  - $C$ within the run-to-run spread (RMS against the production run 3.6e-4 at $h=0$, 1.4e-3 at $h=1$, 2.6e-3 at $h=2$);
+  - 137 blocks in real form: 1,327 s against 1,852 s (1.40×), and the largest blocks 1.55–1.70× (dim 238,819,350: 42.1
+    against 71.6 s);
+  - whole run 1,844 s of block time, job wall time 30 min 54 s, against 2,368 s and 39 min 38 s.
+
+Against the production SubEngine run (23,580 s), the 36-site run with `--engine auto --real-form` takes 1,844 s, 12.8×
+less.
+
 ## Not done
 
-- **Real form for complex blocks in FTLM:** 1.54× and half the memory on the largest 39-site block. The FTLM weight
-  must count the block's levels (`2 dim − selfconjugate`), and the real inner product must be checked against a complex
-  run first.
 - **Pair kernel with the flips of a row computed once and shared across its columns:** the ELL gain without the table.
 - **Engine choice for repeated runs:** with a warm compile cache, a stored SubEngine is the faster choice for blocks
   it can store. `auto` does not yet look at that.

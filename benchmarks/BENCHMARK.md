@@ -553,7 +553,8 @@ The three kagome sublattices serve as blocks; multiplets within a block are labe
 Full-sector FTLM on the layout engine (`thermo_run.py --engine`): same thermodynamics within the run-to-run spread
 (27 sites, four runs); 39-site block dim 2.95e8: 0.107 s per vector against 0.433 s for the on-the-fly SubEngine with
 four vectors (4.0x); the largest 39-site block (dim 1.77e9, complex) 0.993 s per product; slower than a warm stored
-SubEngine on 36-site blocks it can store, faster on those it cannot:
+SubEngine on 36-site blocks it can store, faster on those it cannot; whole 36-site run with `--real-form` 1,844 s against
+23,580 s for the production SubEngine run:
 [results/2026-12-07_ftlm-layout/README.md](results/2026-12-07_ftlm-layout/README.md).
 
 | Date | workload | Size (N / sector / dim / D) | Hardware | Code | Measurement (wall; Per step / per sweep; peak memory) | Correctness (energy / residual / agreement) | job | Source (relative to benchmarks/) | Notes |

@@ -32,6 +32,8 @@ ap.add_argument('--engine', default='sub', choices=['sub', 'layout', 'auto'],
                 help='sub: edc_sub.SubEngine (stored where it fits); layout: edc_glayout.LayoutEngine for every Lanczos block; '
                      'auto: LayoutEngine for blocks above --layout-min states when the cluster admits a sublattice layout')
 ap.add_argument('--layout-min', type=float, default=2e6)
+ap.add_argument('--real-form', action='store_true',
+                help='layout engine: hold a complex block in its real form where the block has one (half the rows and memory; the weight counts its levels)')
 ap.add_argument('--seed', type=int, default=0, help='start-vector stream: 0 reproduces earlier runs, any other value gives independent chains')
 ap.add_argument('--deadline-seconds', type=float, default=0.0,
                 help='skip a block that, at the slowest rate (seconds per state and chain) of the large blocks timed so far, would end later than this many seconds after the start; the first block of a run always starts (0: off)')
@@ -125,6 +127,8 @@ def run_single(e, seed, R, nl):
     As, Bs = [], []
     for r in range(R):
         v = hs._random_vector(xp, e.dim, e.real, seed*64+r, False)
+        if getattr(e, 'antiunitary', False):
+            e.project(v)                                             # real form: a start vector in the block's real space
         v *= 1.0/math.sqrt(dot(v, v).real)
         u = xp.zeros(e.dim, dt)
         A, B = [], []
@@ -229,8 +233,8 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     if args.engine != 'sub' and (args.engine == 'layout' or cost / R_of(nup-NH) > args.layout_min):
         try:
             import edc_glayout
-            e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops); engine = 'layout'
-            if e.dim <= args.dense:                                       # tiny block: dense path with the default engine
+            e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops, real_form=args.real_form); engine = 'layout'
+            if e.levels <= args.dense:                                       # tiny block: dense path with the default engine
                 e = None; engine = 'sub'
         except (ValueError, AssertionError) as ex:
             if args.engine == 'layout':
@@ -240,25 +244,28 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     if e is None:
         e = edc_sub.SubEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops)
     sync(); t1 = time.perf_counter()
-    rec = dict(nup=nup, block=bi, k_over_pi=[v/math.pi for v in k], irrep=ir, flip=fl, mult=mult, dim=e.dim, J=J, N=N, engine=engine)
+    D = getattr(e, 'levels', e.dim)                                    # levels of the block (a real form holds fewer rows)
+    rec = dict(nup=nup, block=bi, k_over_pi=[v/math.pi for v in k], irrep=ir, flip=fl, mult=mult, dim=D, J=J, N=N, engine=engine)
+    if getattr(e, 'antiunitary', False):
+        rec.update(real_form=True, rows=e.dim)
     if args.alpha != 1.0:
         rec['alpha'] = args.alpha
     if args.seed:
         rec['seed'] = args.seed
-    if e.dim == 0:
+    if D == 0:
         pass
-    elif e.dim <= args.dense:
+    elif D <= args.dense:
         ev, herm = dense_spectrum(e)
         rec.update(real=e.real, eigs=ev.tolist(), hermiticity=herm, setup_seconds=t1-t0, solve_seconds=time.perf_counter()-t1)
     else:
         TIMES['apply'] = 0.0
-        A, B = run_lanczos(e, 100000*nup+bi+10000000*args.seed, R, min(NL, e.dim))
+        A, B = run_lanczos(e, 100000*nup+bi+10000000*args.seed, R, min(NL, D))
         sync(); t2 = time.perf_counter()
         rec.update(real=e.real, R=R, NL=A.shape[1], group=e.group, apply_seconds=TIMES['apply'], setup_seconds=t1-t0,
                    lanczos_seconds=t2-t1, stored=getattr(e, '_st', None) is not None,
                    stored_gib=getattr(e, 'stored_bytes', 0)/2**30, alphas=A.tolist(), betas=B.tolist())
-        if e.dim*R >= 1e7:
-            RATE = max(RATE, (t2-t0)/(e.dim*R))
+        if D*R >= 1e7:
+            RATE = max(RATE, (t2-t0)/(D*R))
     with open(args.out, 'a') as f:
         f.write(json.dumps(rec)+'\n')
     print(f'nup {nup} block {bi} {ir} flip {fl} dim {e.dim} R {rec.get("R", "dense")} '
