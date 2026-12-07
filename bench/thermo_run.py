@@ -28,6 +28,13 @@ ap.add_argument('--part', default='0/1'); ap.add_argument('--device', default='g
 ap.add_argument('--dense', type=int, default=2000); ap.add_argument('--max-seconds', type=float, default=1e18)
 ap.add_argument('--list', action='store_true', help='print the work list of this part and stop')
 ap.add_argument('--alpha', type=float, default=1.0)
+ap.add_argument('--engine', default='sub', choices=['sub', 'layout', 'auto'],
+                help='sub: edc_sub.SubEngine (stored where it fits); layout: edc_glayout.LayoutEngine for every Lanczos block; '
+                     'auto: LayoutEngine for blocks above --layout-min states when the cluster admits a sublattice layout')
+ap.add_argument('--layout-min', type=float, default=2e6)
+ap.add_argument('--seed', type=int, default=0, help='start-vector stream: 0 reproduces earlier runs, any other value gives independent chains')
+ap.add_argument('--deadline-seconds', type=float, default=0.0,
+                help='skip a block that, at the slowest rate (seconds per state and chain) of the large blocks timed so far, would end later than this many seconds after the start; the first block of a run always starts (0: off)')
 args = ap.parse_args()
 T_START = time.perf_counter()
 a = [int(v) for v in args.vectors.split(',')]; J = [float(v) for v in args.J.split(',')]
@@ -137,7 +144,11 @@ def run_single(e, seed, R, nl):
 
 
 def run_lanczos(e, seed, R, nl):
-    """R chains, K at a time (same start vectors whatever K is)."""
+    """R chains, K at a time (same start vectors whatever K is).  The layout engine runs one chain at a time: on a GPU its
+    batched product repeats the single-vector product through column copies, which cost 10-26 % on 36-site blocks."""
+    if type(e).__name__ == 'LayoutEngine':
+        e.group = 1
+        return run_single(e, seed, R, nl)
     vs = 8 if e.real else 16
     if xp is not np:
         cp.get_default_memory_pool().free_all_blocks(); free = cp.cuda.Device().mem_info[0]
@@ -184,7 +195,7 @@ for nup in range(lo, hi+1):
         tasks.append((est*R_of(nup-NH), nup, bi, b))
 tasks.sort(key=lambda t: (-t[0], t[1], t[2]))
 mine = [t for i, t in enumerate(tasks) if i % nparts == part]
-done = set()
+done = set(); RATE = 0.0; STARTED = 0
 if os.path.exists(args.out):
     for line in open(args.out):
         line = line.strip()
@@ -192,7 +203,9 @@ if os.path.exists(args.out):
             try:
                 r = json.loads(line); done.add((r['nup'], r['block']))
             except (ValueError, KeyError):
-                pass                                                     # a line cut by a time limit
+                continue                                                 # a line cut by a time limit
+            if r.get('R') and r['dim']*r['R'] >= 1e7:                    # time per state and chain of a large Lanczos block
+                RATE = max(RATE, (r.get('setup_seconds', 0.0)+r.get('lanczos_seconds', 0.0))/(r['dim']*r['R']))
 if args.list:
     for cost, nup, bi, b in mine:
         print(nup, bi, b[1], b[2], b[4], f'{cost:.3g}', 'done' if (nup, bi) in done else '')
@@ -204,13 +217,34 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     if time.perf_counter()-T_START > args.max_seconds:
         print('time limit reached before', nup, bi, file=sys.stderr, flush=True)
         break
+    el = time.perf_counter()-T_START
+    if args.deadline_seconds and STARTED and RATE and el+1.25*RATE*cost > args.deadline_seconds:
+        print(f'nup {nup} block {bi}: about {RATE*cost:.0f} s, would end after the deadline ({el:.0f} of {args.deadline_seconds:.0f} s): left for the next run',
+              file=sys.stderr, flush=True)
+        continue
+    STARTED += 1
     M = nup-NH; R = R_of(M)
     sync(); t0 = time.perf_counter()
-    e = edc_sub.SubEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops)
+    e = None; engine = 'sub'
+    if args.engine != 'sub' and (args.engine == 'layout' or cost / R_of(nup-NH) > args.layout_min):
+        try:
+            import edc_glayout
+            e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops); engine = 'layout'
+            if e.dim <= args.dense:                                       # tiny block: dense path with the default engine
+                e = None; engine = 'sub'
+        except (ValueError, AssertionError) as ex:
+            if args.engine == 'layout':
+                raise
+            print(f'layout engine not available for nup {nup} block {bi}: {ex}', file=sys.stderr, flush=True)
+            e = None; engine = 'sub'
+    if e is None:
+        e = edc_sub.SubEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops)
     sync(); t1 = time.perf_counter()
-    rec = dict(nup=nup, block=bi, k_over_pi=[v/math.pi for v in k], irrep=ir, flip=fl, mult=mult, dim=e.dim, J=J, N=N)
+    rec = dict(nup=nup, block=bi, k_over_pi=[v/math.pi for v in k], irrep=ir, flip=fl, mult=mult, dim=e.dim, J=J, N=N, engine=engine)
     if args.alpha != 1.0:
         rec['alpha'] = args.alpha
+    if args.seed:
+        rec['seed'] = args.seed
     if e.dim == 0:
         pass
     elif e.dim <= args.dense:
@@ -218,15 +252,17 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
         rec.update(real=e.real, eigs=ev.tolist(), hermiticity=herm, setup_seconds=t1-t0, solve_seconds=time.perf_counter()-t1)
     else:
         TIMES['apply'] = 0.0
-        A, B = run_lanczos(e, 100000*nup+bi, R, min(NL, e.dim))
+        A, B = run_lanczos(e, 100000*nup+bi+10000000*args.seed, R, min(NL, e.dim))
         sync(); t2 = time.perf_counter()
         rec.update(real=e.real, R=R, NL=A.shape[1], group=e.group, apply_seconds=TIMES['apply'], setup_seconds=t1-t0,
                    lanczos_seconds=t2-t1, stored=getattr(e, '_st', None) is not None,
                    stored_gib=getattr(e, 'stored_bytes', 0)/2**30, alphas=A.tolist(), betas=B.tolist())
+        if e.dim*R >= 1e7:
+            RATE = max(RATE, (t2-t0)/(e.dim*R))
     with open(args.out, 'a') as f:
         f.write(json.dumps(rec)+'\n')
     print(f'nup {nup} block {bi} {ir} flip {fl} dim {e.dim} R {rec.get("R", "dense")} '
-          f'stored {rec.get("stored")} K {rec.get("group")} {time.perf_counter()-t0:.1f} s', file=sys.stderr, flush=True)
+          f'stored {rec.get("stored")} K {rec.get("group")} {engine} {time.perf_counter()-t0:.1f} s', file=sys.stderr, flush=True)
     del e
     if xp is not np:
         cp.get_default_memory_pool().free_all_blocks()
