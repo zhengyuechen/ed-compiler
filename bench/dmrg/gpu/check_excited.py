@@ -2,7 +2,7 @@
 """Several states of one (S_z, K) sector with the layer DMRG, state by state against exact diagonalisation on a small
 cylinder.  Host engine by default (no GPU needed); gpu3, gpu3r, gpu3g or gpu3gr for a device back end.
 
-    check_excited.py Lx c tail(0|1) nup K D [states=3] [weight=4] [host|gpu3|gpu3r|gpu3g|gpu3gr] [out.json]
+    check_excited.py Lx c tail(0|1) nup K D [states=3] [weight=4] [host|gpu|gpu3|gpu3r|gpu3g|gpu3gr] [out.json]
 
 State 0 is ordinary DMRG; state p is DMRG for H + w sum_{q<p} |psi_q><psi_q| (edc.dmrg.excited), each from its own
 random start.  Every state is then written as a vector on the spins (edc.dmrg.vector) and measured with the Hamiltonian
@@ -26,6 +26,8 @@ if where == 'host':
     base = ed.DMRG
 elif where == 'gpu':
     from edc.dmrg.gpu import DMRGGPU3g1slab as base                  # the default engine
+elif where in ('gpu3', 'gpu3r', 'gpu3g', 'gpu3gr'):                    # earlier layers of the device engine
+    import edc.dmrg.gpu as eg; base = getattr(eg, {'gpu3': 'DMRGGPU3', 'gpu3r': 'DMRGGPU3r', 'gpu3g': 'DMRGGPU3g', 'gpu3gr': 'DMRGGPU3gr'}[where])
 else:
     raise SystemExit(f'unknown engine {where}')
 cls = ex.excited(base); tol = 3e-5
