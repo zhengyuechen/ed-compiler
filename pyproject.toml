@@ -71,6 +71,7 @@ py-modules = [
     "edc_link",
     "edc_measure",
     "edc_mgpu",
+    "edc_nlce",
     "edc_parton",
     "edc_plan",
     "edc_rows",
