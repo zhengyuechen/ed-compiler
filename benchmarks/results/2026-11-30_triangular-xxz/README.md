@@ -76,8 +76,9 @@ Figures (no titles; the captions are here):
 - 400 blocks; the FTLM sum of R × dimension is 2.9e10.
 - **Cost measured.** Parts 4–7 ran as GPU short jobs and took 4.8–6.7 minutes each on one H100 (4794757–60), so one α at 36 sites is about 45 H100-minutes.
   - On CPU nodes the same work is about 100 times slower: one 1.0e8-state block with R = 2 took 914 s on 64 cores.
-  - Parts 0–3 were therefore moved from CPU to GPU short jobs (4799208–12). They resume from the blocks already written.
-- When the results are in, the same script will produce the report, with a 27 → 36 size comparison.
+  - Parts 0–3 were therefore moved from CPU to GPU short jobs (4799208–12). They resumed from the blocks already written.
+- **Done.** All 400 blocks are complete for α = 0.6. The same runs, 27 and 36 sites, were then made for α = 0.595, 0.608, 0.636, 0.071 and 0.081 as short GPU jobs (one part at 27 sites, four parts at 36 sites per α; 25 jobs).
+- **Size check of the T = 0 plateau.** The 1/3 plateau edges change by less than 0.006 J_z between 27 and 36 sites for every α (for example α = 0.595: 0.8874–2.4668 at 27, 0.8874–2.4657 at 36). The plateau is gapped.
 
 ## 5. Literature and novelty (details in literature.md and literature_2.md)
 

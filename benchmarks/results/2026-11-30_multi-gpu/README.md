@@ -37,7 +37,7 @@ The table gives one product on an S_z sector (no lattice symmetry), in seconds, 
 - **Correctness.** kagome 36d nup 12 FP64 agrees with stream3g coefficient by coefficient on 1 and 4 cards (largest relative difference 4.9e-16). The small clusters agree with a sparse matrix on 1 and 2 cards, with peer copies and NCCL, in FP32 and FP64.
 - **Exchange.** Peer copies are slightly faster than NCCL (0.316 s vs 0.334 s on 4 cards).
 - **Bug fixed.** The overlap and split schedules ran out of memory for 2-card FP32 nup 18. After each product the input vector was still referenced, so every card held one vector too many. Fixed in ea450e9.
-- **4-card Lanczos.** The 4-card FP64 Lanczos for kagome 36d nup 18 (one vector is 73 GB, more than one card holds) came last in the same job. The timings before it used up the 30 minutes, so it did not finish. It has been resubmitted on its own; result pending.
+- **4-card Lanczos.** FP64 Lanczos for kagome 36d nup 18, the whole S_z = 0 sector without lattice symmetry. One vector is 9.08e9 numbers, 73 GB, more than one card holds. On 4 cards (job 4794819) it gave E = −15.78155511877 in 350 steps: 175 s in all, of which 137.5 s are products (0.39 s each). The exact value is −15.781555118991; the 2.2e-10 difference is the Lanczos stopping tolerance. A single sector of this size now runs on one 4-card node.
 
 ## 3. Scheme 1: sector-parallel (scan_parallel.py; a test run)
 
