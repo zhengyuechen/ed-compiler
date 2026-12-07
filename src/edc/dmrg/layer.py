@@ -40,7 +40,7 @@ stacks projected on the new basis; the subspace expansion is the same stack time
 Conventions.  Label code = m * mod + k.  Term t of a bond: X_t acts on the left layer and raises the label by dq_t,
 Y_t on the right layer.  LX_t[j], RY_t[j]: (D_{j+dq} x D_j);  GL_i[:, block t] = cf_t LX_t[i-dq],
 GR_j[block t, :] = cf_t RY_t[j-dq]^T."""
-import os, sys, math, time, ctypes, hashlib
+import os, sys, math, time, ctypes, hashlib, contextlib, functools
 from fractions import Fraction
 import numpy as np
 import scipy.sparse as sp
@@ -769,6 +769,85 @@ def _blas_pointer():
 _LIBS = {}
 
 
+_BLAS = None
+
+
+def _blas_controller():
+    """threadpoolctl's controller for the BLAS libraries loaded now (numpy's and scipy's may be two), or False."""
+    global _BLAS
+    if _BLAS is None:
+        try:
+            from threadpoolctl import ThreadpoolController
+            _BLAS = ThreadpoolController().select(user_api='blas')
+        except Exception:                                          # not installed, or an unknown library
+            _BLAS = False
+    return _BLAS
+
+
+_DEPTH = 0
+
+
+@contextlib.contextmanager
+def one_thread_blas():
+    """Every BLAS library of the process on one thread inside (the previous counts are restored after).  The DMRG
+    runs its blocks on the OpenMP threads of the compiled library, and each thread calls dgemm on its own block; a
+    multi-threaded BLAS inside would oversubscribe the cores, and its threads keep spinning after the small
+    factorisations and products between the calls (51-spin YC6 kagome, D = 1000, 64 cores: 39 s with one BLAS thread,
+    more than 200 s with 64).  Nested uses cost nothing."""
+    global _DEPTH
+    c = _blas_controller() if _DEPTH == 0 else None
+    _DEPTH += 1
+    try:
+        if c:
+            with c.limit(limits=1):
+                yield
+        else:
+            yield
+    finally:
+        _DEPTH -= 1
+
+
+def _one_thread_method(f):
+    @functools.wraps(f)
+    def g(*a, **k):
+        with one_thread_blas():
+            return f(*a, **k)
+    g._one_thread_blas = True
+    return g
+
+
+class _OneThreadBLAS:
+    """The compiled library with every call inside one_thread_blas() (a call outside a sweep: states, levels)."""
+
+    def __init__(self, lib):
+        self._lib = lib
+
+    def __getattr__(self, name):
+        f = getattr(self._lib, name)
+        if not callable(f) or name.startswith('set_'):
+            return f
+
+        def call(*a):
+            if _DEPTH:
+                return f(*a)
+            with one_thread_blas():
+                return f(*a)
+        object.__setattr__(self, name, call)
+        return call
+
+
+def _threads():
+    """Threads for the C loops: EDC_DMRG_THREADS, else OMP_NUM_THREADS, else the CPUs this process may run on."""
+    for k in ('EDC_DMRG_THREADS', 'OMP_NUM_THREADS'):
+        v = os.environ.get(k, '').split(',')[0].strip()
+        if v.isdigit() and int(v) > 0:
+            return int(v)
+    try:
+        return len(os.sched_getaffinity(0))
+    except AttributeError:
+        return os.cpu_count() or 1
+
+
 def library(model):
     src = emit_c(model); key = hashlib.sha1(src.encode()).hexdigest()
     if key not in _LIBS:
@@ -783,10 +862,18 @@ def library(model):
         lib.free_contract.argtypes = [V]; lib.free_contract.restype = None
         lib.vector_sub.argtypes = [ctypes.c_int64, ctypes.c_double, V, V]; lib.vector_sub.restype = None
         lib.vector_sum.argtypes = [ctypes.c_int64, ctypes.c_int, V, V, V]; lib.vector_sum.restype = None
-        nt = os.environ.get('EDC_DMRG_THREADS')
-        if nt is None:
-            nt = os.environ.get('OMP_NUM_THREADS', '1') if os.environ.get('OPENBLAS_NUM_THREADS') == '1' else '1'
-        lib.set_blas(_blas_pointer()); lib.set_threads(int(nt)); _LIBS[key] = (lib, dt)
+        lib.set_blas(_blas_pointer()); nt = _threads()
+        if nt > 1 and not _blas_controller() and os.environ.get('EDC_DMRG_THREADS') is None and \
+                os.environ.get('OPENBLAS_NUM_THREADS') != '1':
+            # without threadpoolctl the BLAS threads cannot be held at one: the C loops stay on one thread (the
+            # earlier default) unless EDC_DMRG_THREADS asks for more
+            import warnings
+            warnings.warn('edc.dmrg.layer: threadpoolctl is missing, so the BLAS threads cannot be held at one during '
+                          'the DMRG; the C loops run on one thread. Install threadpoolctl, or set OPENBLAS_NUM_THREADS=1 '
+                          '(and EDC_DMRG_THREADS) for the multi-threaded C loops.')
+            nt = 1
+        lib.set_threads(nt)
+        _LIBS[key] = (_OneThreadBLAS(lib), dt)
     return _LIBS[key]
 
 
@@ -862,6 +949,12 @@ def svd(A, full_matrices=False):
 
 
 class DMRG:
+    def __init_subclass__(cls, **kw):                           # a subclass's own sweep also runs with one-thread BLAS
+        super().__init_subclass__(**kw)
+        f = cls.__dict__.get('sweep')
+        if f is not None and not getattr(f, '_one_thread_blas', False):
+            cls.sweep = _one_thread_method(f)
+
     def __init__(self, model, nup, K=0, D0=2, seed=0, contraction='baseline', vector_ops='numpy'):
         self.model = model; self.n = n = model.n; self.lib, self.compile_time = library(model); self.rng = rng = np.random.default_rng(seed)
         if contraction not in ('baseline', 'cached', 'planned'):
@@ -1058,6 +1151,7 @@ class DMRG:
         self.plan[r] = p2; self.M[r] = M2; self.plan[r-1] = pp2; self.M[r-1] = Mp2/np.linalg.norm(Mp2)
         t0 = time.perf_counter(); self._grow_right(r); self.stats['t_env'] += time.perf_counter()-t0
 
+    @_one_thread_method
     def sweep(self, Dmax, alpha, tol=1e-6, noise=0.0):
         self.stats['truncation'] = 0.0; E = None; self.noise = noise   # random start: only in the warm-up sweeps at small bonds
         for r in range(self.n-1):

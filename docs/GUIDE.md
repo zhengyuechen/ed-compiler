@@ -151,9 +151,13 @@ The experimental total-spin and momentum implementation is in `explore/dmrg/`. R
 
 ## Running
 
-macOS: Python 3.12 with numpy and scipy; clang from the Command Line Tools; the OpenMP runtime in `src/edc/vendor/` is loaded
+macOS: Python 3.12 with numpy, scipy and threadpoolctl; clang from the Command Line Tools; the OpenMP runtime in `src/edc/vendor/` is loaded
 automatically. Linux: gcc with `-fopenmp`; CuPy (`cupy-cuda12x[ctk]`) for the GPU engines. Compiled libraries are
 cached in `~/.cache/edc` (override with `EDC_CACHE`).
+
+Threads: the compiled loops use `OMP_NUM_THREADS` (else the CPUs the process may run on); the CPU layer DMRG uses
+`EDC_DMRG_THREADS`, else the same count, and holds every BLAS library at one thread during its sweeps and calls.
+Automatic memory choices follow the job's limit (`edc.host_memory()`: Slurm allocation, cgroup, physical memory).
 
 ```bash
 python tests/test_edc.py
