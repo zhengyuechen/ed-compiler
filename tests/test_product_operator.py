@@ -9,7 +9,7 @@ the sector matrix is the full operator restricted to the invariant subspace up t
   dim = tr P; tr(P W) = tr(W_sector) for words W in H and O; product_operator(O^+) = product_operator(O)^+ elementwise;
   accumulate adds.  Device: PROBE_DEVICE=gpu (default cpu)."""
 import os, sys, math, cmath, itertools
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np, scipy.sparse as sps
 import edc_lattices as L, edc_sub
 import corr_tools as ct

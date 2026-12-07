@@ -33,8 +33,8 @@ For the kagome block XDiag ran with its fastest single-node setting (3-sublattic
 its default (automatic basis, on the fly). Per Lanczos step: chain 5.81 vs 0.51 s, square 10.2 vs 1.49 s, kagome
 0.76 vs 0.24 s (stored) and 3.34 vs 2.29 s (on the fly). An earlier per-step measurement on the triangular 36 cluster
 (Γ, all symmetries; 21 November) gave 2.81 s for XDiag and 0.115 s for ed-compiler; it was not repeated.
-Scripts: [`bench/e2e_xdiag.jl`](../bench/e2e_xdiag.jl), [`bench/e2e_xdiag_opts.jl`](../bench/e2e_xdiag_opts.jl),
-[`bench/e2e_edc.py`](../bench/e2e_edc.py), [`bench/sz_same_block_cpu.py`](../bench/sz_same_block_cpu.py).
+Scripts: [`bench/ed/e2e_xdiag.jl`](../bench/ed/e2e_xdiag.jl), [`bench/ed/e2e_xdiag_opts.jl`](../bench/ed/e2e_xdiag_opts.jl),
+[`bench/ed/e2e_edc.py`](../bench/ed/e2e_edc.py), [`bench/ed/sz_same_block_cpu.py`](../bench/ed/sz_same_block_cpu.py).
 
 ## Exact diagonalization and DMRG: SciPy and TeNPy, same CPU node
 
@@ -45,7 +45,7 @@ The model is the 24-spin kagome YC6 cylinder at S_z = 0.
 | SciPy (CSR matrix + `eigsh`) | ground state (579 products vs 112) | 1 | 75.5 s, 4.04 GiB | 8.44 s, 0.41 GiB | 8.9× | 9.8× |
 | TeNPy, two-site DMRG χ = 1200 | energy to 10⁻⁸ (ours: D = 600) | 8 | 93.4 s, 0.94 GiB | 4.07 s, 0.42 GiB | 23× | 2.2× |
 
-The scripts are in [`bench/summer_compare`](../bench/summer_compare).
+The scripts are in [`bench/compare/summer`](../bench/compare/summer).
 
 ## DMRG: block2 with SU(2), CPU
 
@@ -72,8 +72,8 @@ The model is the 60-spin kagome YC6 cylinder at S_z = 0 and D = 2400.
 | ITensorMPS.jl, dense tensors, CUDA, retuned sweep schedule | 640.3 s | −26.6445034613 | 79.2 GiB (whole card) |
 | ed-compiler, layer DMRG on the GPU (default engine) | 42.4 s | −26.6445477534 | 11.0 GiB |
 
-ed-compiler is 15.1× faster and reaches the lower energy. The scripts are [`bench/dmrg_gpu/itensor_kagome.jl`](../bench/dmrg_gpu/itensor_kagome.jl) and
-[`bench/dmrg_gpu/bench60.py`](../bench/dmrg_gpu/bench60.py) (`sharedslab`).
+ed-compiler is 15.1× faster and reaches the lower energy. The scripts are [`bench/dmrg/gpu/itensor_kagome.jl`](../bench/dmrg/gpu/itensor_kagome.jl) and
+[`bench/dmrg/gpu/bench60.py`](../bench/dmrg/gpu/bench60.py) (`sharedslab`).
 
 ## Finite-temperature Lanczos: GPU code of Ghassemi Tabrizi & Kühne, same H100
 
@@ -87,7 +87,7 @@ R = 8 random vectors and 60 Lanczos steps.
 | ed-compiler, stored tables | 226.3 s | 65.1 GiB | 0.50 GiB |
 
 ed-compiler is 6.8× faster with stored tables, at 2.2× their peak device memory. Their paper reports 1013 s (FP32)
-and 665 s (FP16) on a B200. The script is [`bench/ftlm.py`](../bench/ftlm.py).
+and 665 s (FP16) on a B200. The script is [`bench/ftlm/ftlm.py`](../bench/ftlm/ftlm.py).
 
 ## Published runs on other hardware
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Benchmark numbers of the first-order calculation (tests/data/kagome-ising-first-order/benchmarks.json).
 
-Recomputed here with bench/ising_eff.py, S_z = 0 only (about a minute on a laptop, no GPU): the number of Ising ground
+Recomputed here with bench/spectra/ising_eff.py, S_z = 0 only (about a minute on a laptop, no GPU): the number of Ising ground
 states, the lowest first-order level and the lowest level of every momentum sector on the 12-, 18- and both 24-site
 tori.  Read from the stored outputs and compared with the file: the 30-site tori.  Then the statements of the note:
 on a torus with a two-cell period the sectors of the half without the ground state have their lowest energy raised
 (all four on 24 sites; on 18 and 30 sites all but k = 0, which keeps one level low); without such a period no sector
 is raised."""
 import os, sys, json
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np
 import ising_eff as ie
 

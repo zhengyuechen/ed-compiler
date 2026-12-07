@@ -3,6 +3,13 @@
 Renamed 2026-11-28: each version is named after its largest change (family prefix + change). Old names stay valid as file names
 (the old module file is a one-line alias that returns the new module) and in old logs; this table maps them.
 
+## Which GPU DMRG engine to use
+
+- **Current production default (`dmrg-shared-slab`):** `edc_dmrg_sharedslab.DMRGGPU3g1slab` (grouped cuBLAS products with shared `S^L`/`S^R` device slab, optional `trlan=(12, 4)` FP32 Krylov basis).
+- **LUT / device-table variant:** `edc_dmrg_gpu3g1slab_lut.DMRGGPU3g1slabLUTDev`.
+- **Evolutionary base chain (inherited by newer engines):** `edc_dmrg_gpu` -> `edc_dmrg_devenv` -> `edc_dmrg_devmove` -> `edc_dmrg_grouped` -> `edc_dmrg_groupedlog` -> `edc_dmrg_sharedslab`. Extend the current top engine rather than adding features to earlier layers.
+- **Legacy one-line compatibility aliases (do not use in new code):** `edc_dmrg_gpu2.py`, `edc_dmrg_gpu3.py`, `edc_dmrg_gpu3g.py`, `edc_dmrg_gpu3g1slab.py`, `edc_dmrg_gpu3gr.py`, `edc_dmrg_gpu3r.py`, `edc_dmrg_gpu3s.py`.
+
 ## U(1) layer DMRG on the GPU (`edc_dmrg_*`)
 
 | version (logs) | old | largest change | file (old file kept as alias) |

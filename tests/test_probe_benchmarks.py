@@ -7,7 +7,7 @@ coefficients of every probe; the benchmark file agrees with the stored runs; the
 lowest triplet of its kind known from the level runs; the lowest
 pole of kind M B2 is the published spin gap of this cluster (0.164189901, Lauchli, Sudan and Sorensen 2011)."""
 import os, sys, json
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np
 import probe_post as pp
 

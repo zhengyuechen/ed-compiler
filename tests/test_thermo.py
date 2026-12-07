@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks of bench/thermo_run.py + bench/thermo_post.py against references that share no code with the engines:
+"""Checks of bench/ftlm/thermo_run.py + bench/ftlm/thermo_post.py against references that share no code with the engines:
   1. kagome 12, J1-J2: every eigenvalue of every S_z sector (blocks diagonalised exactly, repeated by their multiplicity)
      against a dense diagonalisation of the full 2^12 Hamiltonian;
   2. kagome 18, J1-J2: Tr H^p (p = 1..4) of every S_z sector from the block spectra against traces of a sparse matrix
@@ -20,13 +20,13 @@ tmp = tempfile.mkdtemp(prefix='thermo_test_')
 def run(kind, vec, J, out, *extra):
     if os.path.exists(out):
         os.remove(out)
-    subprocess.run([sys.executable, os.path.join(here, 'bench', 'thermo_run.py'), kind, vec, J, '--out', out, '--device', device, *extra],
+    subprocess.run([sys.executable, os.path.join(here, 'bench', 'ftlm', 'thermo_run.py'), kind, vec, J, '--out', out, '--device', device, *extra],
                    check=True, stderr=subprocess.DEVNULL)
     return [json.loads(l) for l in open(out) if l.strip()]
 
 
 def post(out_json, files, *extra):
-    subprocess.run([sys.executable, os.path.join(here, 'bench', 'thermo_post.py'), out_json, *files, *extra], check=True,
+    subprocess.run([sys.executable, os.path.join(here, 'bench', 'ftlm', 'thermo_post.py'), out_json, *files, *extra], check=True,
                    stdout=subprocess.DEVNULL)
     return json.load(open(out_json))
 

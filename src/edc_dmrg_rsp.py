@@ -39,7 +39,7 @@ The remaining schedule entries (D/2 warm-up, then the sweeps at D) run in parall
     seg = Segment(eng, rank, bounds, left_link, right_link); seg.run(schedule)     one rank of a parallel run
 
 Nearest-neighbour couplings only (like the GPU engines it drives).  Not for production: see the README of
-bench/dmrg_gpu/mgpu for what was measured."""
+bench/dmrg/gpu/mgpu for what was measured."""
 import time, hashlib
 import numpy as np
 import cupy as cp

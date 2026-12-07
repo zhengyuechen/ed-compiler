@@ -15,7 +15,7 @@ for the Krylov reserve and ~70 n at the peak of a solve: about one sixth of the 
 
     eng = DMRGGPU3g1slab(model, nup, K, seed=0)       everything else as edc_dmrg_gpu3gr.DMRGGPU3gr
 
-Check without a GPU: bench/dmrg_gpu/check_shared_slab.py (identical sweeps, tensors and solve records against v3gr2 on the
+Check without a GPU: bench/dmrg/gpu/check_shared_slab.py (identical sweeps, tensors and solve records against v3gr2 on the
 kernel emulation; the grouped cuBLAS path needs a GPU run).
 
 Option (2026-12-06, off by default): thick-restart Lanczos with an FP32 Krylov basis for the layer solves.

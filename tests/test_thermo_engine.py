@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""bench/thermo_run.py --engine: the layout engine gives the same blocks and the same lowest level per block as the sub
+"""bench/ftlm/thermo_run.py --engine: the layout engine gives the same blocks and the same lowest level per block as the sub
 engine, and the FTLM sum rule (total weight 2^N) holds exactly; --seed changes the start vectors and nothing else;
 --real-form holds complex blocks in their real form with the same levels, weights and lowest levels.
 Triangular 12 sites (2,2),(-2,4), alpha 0.6, every block by Lanczos (--dense 0), CPU, well under a minute."""
 import os, subprocess, sys, tempfile, json, math
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, 'bench'))
+sys.path.insert(0, os.path.join(ROOT, 'bench', 'ftlm'))
 import thermo_post as TP
 
 ARGS = ['triangular', '2,2,-2,4', '1', '--alpha', '0.6', '--device', 'cpu', '--dense', '0', '--NL', '400']
@@ -14,7 +14,7 @@ ARGS = ['triangular', '2,2,-2,4', '1', '--alpha', '0.6', '--device', 'cpu', '--d
 def run(work, name, extra):
     out = os.path.join(work, name + '.jsonl')
     env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, 'src'))
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'bench', 'thermo_run.py')] + ARGS + ['--out', out] + extra,
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'bench', 'ftlm', 'thermo_run.py')] + ARGS + ['--out', out] + extra,
                        capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr[-3000:]
     return out

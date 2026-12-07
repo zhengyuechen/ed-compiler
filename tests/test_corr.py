@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks of bench/corr_tools.py and bench/corr_full.py on the 12-site kagome torus against explicit spin operators."""
+"""Checks of bench/spectra/corr_tools.py and bench/spectra/corr_full.py on the 12-site kagome torus against explicit spin operators."""
 import os, sys, itertools
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np
 import edc, edc_lattices as L
 import corr_tools as ct, corr_full as cf
@@ -116,7 +116,7 @@ C = out['Gz']-np.outer(out['mz'], out['mz'])
 g = next(m for m in ct.modes(sp, C) if m['star'] == 'G' and m['irrep'] == 'A1')
 assert abs(g['values'][0]) < 1e-10
 
-# ---- bench/corr_sym.py (symmetric engine, translations only) against the full basis, where the lowest state of the
+# ---- bench/spectra/corr_sym.py (symmetric engine, translations only) against the full basis, where the lowest state of the
 #      zero-momentum sector is a single fully symmetric level
 import corr_sym as cs
 done = 0

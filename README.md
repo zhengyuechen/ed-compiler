@@ -150,7 +150,7 @@ For the GPU engines, install the GPU extra on a CUDA 12 system: `python -m pip i
 |---|---|
 | [`src/`](src) | the library: one module per engine (`edc.py`, `edc_sub.py`, `edc_glayout.py`, `edc_dmrg*.py`, …) and the command-line front end `edc_cli.py` |
 | [`tests/`](tests) | correctness checks against exact values, dense diagonalization and independent references; `tests/data` holds their reference numbers |
-| [`bench/`](bench) | benchmark drivers (ed-compiler, XDiag, QuSpin, ITensor, TeNPy, block2), figure scripts and `bench/regression.py` |
+| [`bench/`](bench/README.md) | benchmark and verification drivers organized by function (`ed/`, `dmrg/`, `ftlm/`, `spectra/`, `compare/`), recorded data (`data/`), and `bench/regression.py` |
 | [`examples/`](examples) | model files for `edc` |
 | [`explore/`](explore) | research drivers used by some modules: SU(2) × momentum ED (`su2ed`), SU(2) DMRG (`dmrg`), kagome tori and cylinders, infinite-cylinder references |
 | [`gapcert/`](gapcert) | the gap certificates |

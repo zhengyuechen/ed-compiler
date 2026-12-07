@@ -28,7 +28,7 @@ def _cublas():
     """The libcublas cupy uses, with cublasDgemmGroupedBatched, or None."""
     global _LIB
     if _LIB is None:
-        if not hasattr(cp.cuda, 'device'):                              # CPU stand-in (bench/dmrg_gpu/fakecupy): no cuBLAS
+        if not hasattr(cp.cuda, 'device'):                              # CPU stand-in (bench/dmrg/gpu/fakecupy): no cuBLAS
             _LIB = False
             return None
         cp.cuda.device.get_cublas_handle()                              # cupy loads its libcublas first

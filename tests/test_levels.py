@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks of bench/levels_run.py:
+"""Checks of bench/spectra/levels_run.py:
   1. kagome 12, J1-J2 and XXZ: the lowest levels of every block, repeated by multiplicity, against a dense
      diagonalisation of each S_z sector built in the plain basis (no symmetry code);
   2. kagome 18: the family scan along J2 and along delta against one direct solve per point;
@@ -18,7 +18,7 @@ tmp = tempfile.mkdtemp(prefix='levels_test_')
 def run(vec, out, *extra):
     if os.path.exists(out):
         os.remove(out)
-    subprocess.run([sys.executable, os.path.join(here, 'bench', 'levels_run.py'), 'kagome', vec, '--out', out, '--device', device, *extra],
+    subprocess.run([sys.executable, os.path.join(here, 'bench', 'spectra', 'levels_run.py'), 'kagome', vec, '--out', out, '--device', device, *extra],
                    check=True, stderr=subprocess.DEVNULL)
     return [json.loads(l) for l in open(out) if l.strip()]
 
@@ -77,7 +77,7 @@ for scan, fixed, direct in (('J2=-0.3:0.3:7', [], lambda v: ['--J', f'1,{v}']),
           f'methods {sorted({r.get("method") for r in fam if r["dim"]})}')
 # 3. kagome 18: several levels per block (Lanczos, blocks above 400 states) against the complete block spectra
 dense_out = os.path.join(tmp, 'k18_dense.jsonl')
-subprocess.run([sys.executable, os.path.join(here, 'bench', 'thermo_run.py'), 'kagome', vec, '1,0.2', '--out', dense_out, '--device', device,
+subprocess.run([sys.executable, os.path.join(here, 'bench', 'ftlm', 'thermo_run.py'), 'kagome', vec, '1,0.2', '--out', dense_out, '--device', device,
                 '--dense', '1000000', '--nup', '9:11'], check=True, stderr=subprocess.DEVNULL)
 dense = {(r['nup'], r['block']): np.array(r['eigs']) for r in (json.loads(l) for l in open(dense_out)) if r['dim']}
 for extra in ([], ['--mirror']):

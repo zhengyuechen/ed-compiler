@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""bench/ising_eff.py: momentum blocks against the full matrix (12 and 18 sites), and first-order levels against the
+"""bench/spectra/ising_eff.py: momentum blocks against the full matrix (12 and 18 sites), and first-order levels against the
 exact XXZ spectrum of 12 sites at small alpha."""
 import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bench', 'spectra'))
 import numpy as np, scipy.sparse as sps
 import edc_lattices as L
 import ising_eff as ie
