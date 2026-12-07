@@ -41,6 +41,9 @@ every layout half as many entries: half the memory and half the work.  `dim` is 
 number of levels of the block (2 dim - selfconjugate), `antiunitary` says whether the block has such an f (if not, the
 option changes nothing).  The product is real-linear only: vectors are combined with real coefficients (Lanczos does),
 start vectors go through `project`, and solvers that mix vectors with complex coefficients must not be used.
+`pair_unroll=True` (GPU, default): the pair kernel is compiled once per bond count with the bond loop unrolled, and
+classes with an even number of columns run two adjacent columns per thread (one bond loop, on real blocks one 2-wide load).
+Results bit-identical to the generic kernel; pair step 1.2-1.9x on triangular 36- and 39-site blocks (least on complex FP64).
 CPU batched products (`batched(R)`) share the expansion and fold mappings across R interleaved vectors and apply each
 pair transition to all columns together (double precision, complex blocks not in real form, folds from tables); in
 every other case, and on the GPU, they repeat the scalar product.
@@ -71,16 +74,54 @@ static __device__ __forceinline__ TA up(T z) { return TA((double)z.real(), (doub
 static __device__ __forceinline__ T dn(TA z) { return T((STORE_R)z.real(), (STORE_R)z.imag()); }
 static __device__ __forceinline__ double redot(TA a, TA b) { return a.real() * b.real() + a.imag() * b.imag(); }
 #endif
+// NBC: the number of bonds of the pair as a compile-time constant (0: read from nb), so the bond loop is unrolled
+// (1.2x on real and single-precision blocks of the triangular lattice; complex FP64 blocks are bandwidth-bound)
+#ifndef NBC
+#define NBC 0
+#endif
 extern "C" __global__ void pair(const T* X, T* Y, const unsigned int* W, const int* OFF, const int* IDX,
         const unsigned int* MASK, const double* JXY, const double* JZ, int nb, int M, long long n, int w, double dsum) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     long long r = i / M; int col = (int)(i - r * M);
     unsigned int wd = W[r], lom = (1u << w) - 1u; TA acc = 0.0; double d = dsum;
+#if NBC
+#pragma unroll
+    for (int b = 0; b < NBC; b++) {
+#else
     for (int b = 0; b < nb; b++) {
+#endif
         unsigned int m = MASK[b], t = wd & m;
         if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom]; acc += JXY[b] * up(X[rr * M + col]); }
     }
     Y[i] = dn(d * up(X[i]) + 0.5 * acc);
+}
+// two adjacent columns per thread (M even): one bond loop for both, and on real blocks one 2-wide load per neighbour row.
+// The sums run as in pair(), so the results are bit-identical; 1.2-1.5x on the pair step (triangular 36 and 39 sites).
+#if REALBLOCK
+typedef VEC2_T T2;
+#endif
+extern "C" __global__ void pair2(const T* __restrict__ X, T* __restrict__ Y, const unsigned int* __restrict__ W, const int* __restrict__ OFF,
+        const int* __restrict__ IDX, const unsigned int* __restrict__ MASK, const double* __restrict__ JXY, const double* __restrict__ JZ,
+        int nb, int M, long long n, int w, double dsum) {
+    long long i = 2 * ((long long)blockIdx.x * blockDim.x + threadIdx.x); if (i >= n) return;
+    long long r = i / M; int col = (int)(i - r * M);
+    unsigned int wd = W[r], lom = (1u << w) - 1u; TA a0 = 0.0, a1 = 0.0; double d = dsum;
+#if NBC
+#pragma unroll
+    for (int b = 0; b < NBC; b++) {
+#else
+    for (int b = 0; b < nb; b++) {
+#endif
+        unsigned int m = MASK[b], t = wd & m;
+        if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom];
+#if REALBLOCK
+            T2 x = reinterpret_cast<const T2*>(X)[(rr * M + col) >> 1]; a0 += JXY[b] * (double)x.x; a1 += JXY[b] * (double)x.y;
+#else
+            const T* p = X + rr * M + col; a0 += JXY[b] * up(p[0]); a1 += JXY[b] * up(p[1]);
+#endif
+        }
+    }
+    Y[i] = dn(d * up(X[i]) + 0.5 * a0); Y[i + 1] = dn(d * up(X[i + 1]) + 0.5 * a1);
 }
 // the same sum, not stored: S[i] = weight of the column * Re(conj(X[i]) (H_q X)[i]) in double precision, the entries X
 // expanded here from the vector (not rounded to the storage type).  The sum of S over the entries of all layouts is
@@ -474,11 +515,11 @@ class _Lay:
 
 class LayoutEngine:
     def __init__(self, model, nup, cl, k, irrep, flip=0, device='cpu', point_ops=None, parts=None, chunk=None, log=None, dry=False, fold=None, reserve_vectors=4, expand=None, buffer_entries=1 << 27,
-                 precision='fp64', rows64=None, real_form=False, canon='batched'):
+                 precision='fp64', rows64=None, real_form=False, canon='batched', pair_unroll=True):
         t0 = time.perf_counter(); log = log or (lambda *a: None); self._log = log
         if canon not in ('batched', 'loop'):
             raise ValueError("canon must be 'batched' or 'loop'")
-        self.canon = canon
+        self.canon = canon; self.pair_unroll = bool(pair_unroll)
         assert precision in ('fp64', 'fp32'); self.fp32 = precision == 'fp32'; self.precision = precision
         N = model.n; assert flip in (0, 1, -1) and (flip == 0 or 2*nup == N)
         assert not np.any(model.h), 'layout engine: fields are not written'
@@ -685,9 +726,10 @@ class LayoutEngine:
             src = src.replace('REALBLOCK', '1' if self.real else '0').replace('STORE_R', fl).replace('ANTIU', '1' if self.antiunitary else '0')
             src = src.replace('ROW_T', 'unsigned long long' if self._rtype is np.uint64 else 'unsigned int')
             src = src.replace('CODE_T', 'unsigned char' if self._ctype is np.uint8 else 'unsigned short')
-            src = src.replace('CONJ(', '(' if self.real else 'conj(')
+            src = src.replace('CONJ(', '(' if self.real else 'conj(').replace('VEC2_T', 'float2' if self.fp32 else 'double2')
             src = src.replace('ATOMIC_ADD(y + j, v);', f'atomicAdd(y + j, ({fl})v);' if self.real else
                               f'atomicAdd(({fl}*)(y + j), ({fl})v.real()); atomicAdd(({fl}*)(y + j) + 1, ({fl})v.imag());')
+            self._cuda_src = src; self._kpn = {}
             mod = xp.RawModule(code=src, options=('-std=c++17',))
             self._kp, self._ke, self._kf = mod.get_function('pair'), mod.get_function('expand'), mod.get_function('fold')
             self._kpd = mod.get_function('pairdot')
@@ -1117,15 +1159,13 @@ class LayoutEngine:
                                      H.g['BASE'], H.g['MC'], g['OFFT'], self._kIDX, self._BITS, self._RANK, self._SB, self._XR, self._XS,
                                      np.int64(self._nx), lay.PARC, g['AN']))
                             self._ke(((cnt+255)//256,), (256,), (x, X, Pc, PCc, self._TE, np.int64(cnt), np.int64(dim), self._CJ))
-                            self._kp(((cnt+255)//256,), (256,), (X, Yc, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'],
-                                     np.int32(b['nb']), np.int32(mc), np.int64(cnt), w, np.float64(b['dsum'])))
+                            self._pair_launch(b, n2, X, Yc, mc, cnt)
                             self._ks(((cnt+255)//256,), (256,), (Yc, y, Pc, PCc, self._TE, lay.CW[n2][c0:c0+mc], np.int32(mc), np.int64(cnt), np.int64(dim), self._CJ))
                         continue
                     if nrow and Mc:
                         b0 = int(lay._BASE[n2]); cnt = nrow*Mc; X = self._buf[0][:cnt]; Yc = Y[:cnt] if sc else Y[b0:b0+cnt]
                         self._ke(((cnt+255)//256,), (256,), (x, X, lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt], self._TE, np.int64(cnt), np.int64(dim), self._CJ))
-                        self._kp(((cnt+255)//256,), (256,), (X, Yc, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'],
-                                 np.int32(b['nb']), np.int32(Mc), np.int64(cnt), w, np.float64(b['dsum'])))
+                        self._pair_launch(b, n2, X, Yc, Mc, cnt)
                         if sc:
                             self._ks(((cnt+255)//256,), (256,), (Yc, y, lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt], self._TE, lay.CW[n2], np.int32(Mc),
                                      np.int64(cnt), np.int64(dim), self._CJ))
@@ -1152,6 +1192,27 @@ class LayoutEngine:
                 for F, FC in zip(lay.F, lay.FC):
                     lib.fold(P_(Y), P_(y), P_(F), P_(FC), P_(self._TF), I64(dim), P_(self._CJ))
         return y
+
+    def _pair_kernel(self, nb, two=False):
+        """The GPU pair kernel with the bond count of a bond set compiled in (loop unrolled), one column per thread or two
+        (`two`); `pair_unroll=False`, or more than 64 bonds, gives the generic one-column kernel."""
+        nb = int(nb)
+        if not self.pair_unroll or nb > 64 or nb < 1:
+            return self._kp
+        k = self._kpn.get(nb)
+        if k is None:
+            mod = self.xp.RawModule(code=f'#define NBC {nb}\n' + self._cuda_src, options=('-std=c++17',))
+            k = self._kpn[nb] = (mod.get_function('pair'), mod.get_function('pair2'))
+        return k[1] if two else k[0]
+
+    def _pair_launch(self, b, n2, X, Y, M, cnt):
+        """H_q on the cnt = rows x M entries of class n2 (columns adjacent in memory): two columns per thread where M is even."""
+        args = (X, Y, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'], np.int32(b['nb']), np.int32(M),
+                np.int64(cnt), np.int32(self.w), np.float64(b['dsum']))
+        if self.pair_unroll and M % 2 == 0 and 1 <= int(b['nb']) <= 64:
+            h = cnt // 2; self._pair_kernel(b['nb'], two=True)(((h+255)//256,), (256,), args)
+        else:
+            self._pair_kernel(b['nb'])(((cnt+255)//256,), (256,), args)
 
     def matvec(self, x, y, accumulate=False):
         """y (+)= H x."""

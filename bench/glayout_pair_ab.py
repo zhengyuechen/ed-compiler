@@ -44,7 +44,7 @@ def module(e):
     src = src.replace('REALBLOCK', '1' if e.real else '0').replace('STORE_R', fl).replace('ANTIU', '1' if e.antiunitary else '0')
     src = src.replace('ROW_T', 'unsigned long long' if e._rtype is np.uint64 else 'unsigned int')
     src = src.replace('CODE_T', 'unsigned char' if e._ctype is np.uint8 else 'unsigned short')
-    src = src.replace('CONJ(', '(' if e.real else 'conj(')
+    src = src.replace('CONJ(', '(' if e.real else 'conj(').replace('VEC2_T', 'float2' if e.fp32 else 'double2')
     src = src.replace('ATOMIC_ADD(y + j, v);', f'atomicAdd(y + j, ({fl})v);' if e.real else
                       f'atomicAdd(({fl}*)(y + j), ({fl})v.real()); atomicAdd(({fl}*)(y + j) + 1, ({fl})v.imag());')
     mod = cp.RawModule(code=src, options=('-std=c++17',))

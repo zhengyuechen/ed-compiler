@@ -165,7 +165,7 @@ assert w32[0] < 1e-6 and w32[1] < 1e-13 and w32[2] < 1e-5 and w32[3] < 1e-9, w32
 print(f'  single-precision vectors: product against double {w32[0]:.1e} (relative), <x|H|x> without a second vector {w32[1]:.1e}, '
       f'Ritz value of a run off by {w32[2]:.1e}, energy of its vector summed in double off by {w32[3]:.1e}')
 if device == 'gpu':                                                # the fold computed in the kernel against the fold through tables
-    worst = worst32 = worstE = worstR = worstR32 = 0.0; nreal = 0
+    worst = worst32 = worstE = worstR = worstR32 = worstU = 0.0; nreal = 0
     for kind, A1, A2, sh, nup in (('kagome', (3, 0), (0, 2), (1.0, 0.3), 9), ('kagome', (2, 2), (-2, 2), (1.0, 0.2), 13), ('triangular', (2, 2), (-2, 4), (1.0, 0.1), 6),
                                   ('square', (4, 2), (-2, 4), (1.0, 0.5), 10), ('square', (4, 0), (0, 4), (1.0, 0.5), 9)):
         cl = L.LatticeCluster(kind, A1, A2); m = xxz(cl, sh, 0.8)
@@ -178,6 +178,8 @@ if device == 'gpu':                                                # the fold co
             if not ga.real:
                 x = x + 1j*xp.asarray(np.random.default_rng(4).standard_normal(ga.dim))
             ga.matvec(x, ya); gb.matvec(x, yb); worst = max(worst, float(abs(ya-yb).max()))
+            gb.pair_unroll = False; yg = xp.zeros_like(x); gb.matvec(x, yg); gb.pair_unroll = True   # generic pair kernel
+            worstU = max(worstU, float(abs(yg-yb).max()))
             gc = edc_glayout.LayoutEngine(m, nup, cl, k, ir, fl, device='gpu', point_ops=pops, fold='scatter'); yc = xp.zeros_like(x)
             gc.matvec(x, yc); worst = max(worst, float(abs(yc-yb).max()))
             gd = edc_glayout.LayoutEngine(m, nup, cl, k, ir, fl, device='gpu', point_ops=pops, expand='fly', buffer_entries=3000); assert gd.dim == gb.dim
@@ -205,7 +207,8 @@ if device == 'gpu':                                                # the fold co
                     y2 = xp.zeros_like(x4); g2.matvec(x4, y2); e2, n2 = g2.expectation(x4)
                     worstR32 = max(worstR32, float(abs(y2-y8).max()/abs(y8).max())); worstR = max(worstR, abs(e2-E8)/nr); del g2
             del gr
-    assert worst < 1e-12 and worst32 < 1e-6 and worstE < 1e-13, (worst, worst32, worstE)
+    assert worst < 1e-12 and worst32 < 1e-6 and worstE < 1e-13 and worstU < 1e-12, (worst, worst32, worstE, worstU)
+    print(f'  pair kernel with the bond loop unrolled against the generic one: {worstU:.1e}')
     assert nreal > 0 and worstR < 1e-12 and worstR32 < 1e-6, (nreal, worstR, worstR32)
     print(f'  real form of {nreal} complex blocks: the other forms of the product against the table form {worstR:.1e} (products and <x|H|x>), single precision {worstR32:.1e}')
     print(f'  fold in the kernel, fold from the layout side and no tables at all against the table form, five clusters, every block of one sector: {worst:.1e}; '

@@ -557,6 +557,9 @@ SubEngine on 36-site blocks it can store, faster on those it cannot; whole 36-si
 23,580 s for the production SubEngine run:
 [results/2026-12-07_ftlm-layout/README.md](results/2026-12-07_ftlm-layout/README.md).
 
+Pair kernel of the layout engine (`pair_unroll=True`, two columns per thread where the class has an even number of columns): whole products 1.48x on a real 36-site triangular block, 1.30x on the real 39-site block, 1.09x complex, bit-identical; the kernel is limited by gathers, not by DRAM locality:
+[results/2026-12-07_pair-kernel/README.md](results/2026-12-07_pair-kernel/README.md).
+
 | Date | workload | Size (N / sector / dim / D) | Hardware | Code | Measurement (wall; Per step / per sweep; peak memory) | Correctness (energy / residual / agreement) | job | Source (relative to benchmarks/) | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-11-21 | kagome 36 (C6v⋉T, 144 elements), M=0, all 30 symmetry blocks, 8 Lanczos chains × 60 steps per block | M=0 90.75×10^8 dim; 30 blocks total 30.25×10^8 dim | H100 (the cluster), 4 parallel instances | edc_sub FTLM single | sum of 30 block times 2505 s; 4 GPUs wall clock 699 s (report; walls.txt 699 s) | lowest Ritz -15.781373157496182; lowest Ritz of the two run modes agrees to within 10⁻¹⁵ (report) | 4646957 / 4647516 / 4647628 / 4647629 / 4647807 (listed in the report, not matched one by one) | summary/2026-11-21_speed-comparison.md; results/2026-11-21_200000_comparison/ftlm/walls.txt; k36_single_*.jsonl | superseded (stored connectivity wall clock 226 s) |
