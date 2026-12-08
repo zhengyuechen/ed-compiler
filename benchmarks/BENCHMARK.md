@@ -362,7 +362,7 @@ The three kagome sublattices serve as blocks; multiplets within a block are labe
 
 ## Product kernels (SpMV, layout, precision, code generation, DMRG product terms)
 
-Hubbard model with lattice symmetries, stored connections with 2-byte coefficient codes (same bits as on the fly):
+Hubbard model with lattice symmetries, stored connections with 2-byte coefficient codes (equal to the on-the-fly product to rounding):
 20 sites Γ B1 flip + 4.33 -> 0.93 s per Lanczos step, 18 sites 0.143 -> 0.044 s against 1.13 s for XDiag 0.6, 4 × 4
 0.0112 -> 0.0039 s against 0.321 s; pages of large tables and Lanczos vectors interleaved over the NUMA nodes (`edc.ed.sub`
 kagome 36d 1.43×): [results/2026-12-07_hubbard-stored/README.md](results/2026-12-07_hubbard-stored/README.md).
@@ -562,7 +562,7 @@ column blocks off by default (same Lanczos time, half the memory), CPU layer DMR
 
 ## FTLM and thermodynamics
 
-What is left on the FTLM of the triangular XXZ model, measured before coding: one launch for all fold tables (same bits,
+What is left on the FTLM of the triangular XXZ model, measured before coding: one launch for all fold tables (same bits on the H100,
 2-4.5 % per product), room for two vectors (largest 39-site blocks 1.42-1.43×); not kept: a fused Lanczos step (±1.5 %),
 the stored-table engine (1.7-2.0× slower on complex blocks), several α in one pass (ceiling 1.25-1.3×), fewer chains or
 steps per block (1-8 % at 5e-4 in C): [results/2026-12-07_ftlm-engine-items/README.md](results/2026-12-07_ftlm-engine-items/README.md).

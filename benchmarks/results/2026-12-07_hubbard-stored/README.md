@@ -8,7 +8,7 @@ product on the same node.
 **Setup.** One exclusive node with two Xeon Gold 6548Y+ (64 cores, four NUMA domains), 64 threads, gcc `-O3
 -march=native`; square-lattice Hubbard model, t = 1, U = 4, half filling, Γ point. XDiag 0.6 (`Electron` block with
 the same permutation group and characters, `eigvals_lanczos` defaults) in the same job. Times per Lanczos step; energies
-agree to 1e-10 between the codes and to the last bit between our on-the-fly and stored products.
+agree to 1e-10 between the codes and to rounding between our on-the-fly and stored products.
 
 ## Before the change: on the fly against XDiag
 
@@ -23,7 +23,9 @@ agree to 1e-10 between the codes and to the last bit between our on-the-fly and 
 ## Stored connections
 
 The rows of the stored table come from the code that the on-the-fly product runs (a counting and a filling version of
-the generated row), so the terms keep their order and the product is the same bits. In a real sector whose characters
+the generated row), so the terms keep their order and the product agrees to rounding (bit for bit with gcc on the
+node below; a compiler may fuse a different multiply-add in the two kernels under `-ffp-contract=fast`, about 1e-16
+relative). In a real sector whose characters
 are all ±1 every coefficient is ±|t| √(stabiliser size): the table then holds a 2-byte code per connection and the
 product looks the value up in a table of a few hundred doubles built by the same arithmetic (other sectors keep the
 full value, 8 or 16 bytes). Per Lanczos step, same node:
@@ -57,7 +59,7 @@ sites could not be spread evenly; such nodes also ran unrelated jobs 1.5-6× slo
 ## Correctness
 
 `tests/test_hubbard_stored.py`: on 8-, 9- and 18-site clusters, real and complex sectors, spin flip ±1, rank-table and
-byte-table group actions, the stored product with and without accumulation equals the on-the-fly product bit for bit
+byte-table group actions, the stored product with and without accumulation equals the on-the-fly product to 1e-14 relative
 for both coefficient forms, and the Lanczos energies are equal; a budget too small leaves the engine on the fly. On
-larger sectors (4 × 4 with and without spin flip, k = (π/2, π/2), 18 and 20 sites) the products are equal bit for bit
+larger sectors (4 × 4 with and without spin flip, k = (π/2, π/2), 18 and 20 sites) the products were equal bit for bit on the node of the measurements
 as well. The GPU engine is unchanged; its 20-site product takes 0.289 s on one H100.
