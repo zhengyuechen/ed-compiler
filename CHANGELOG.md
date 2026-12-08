@@ -4,6 +4,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **CPU regressions fixed** (2026-12-07; [report](benchmarks/results/2026-12-07_cpu-regressions/README.md)): no
+  non-temporal prefetch in the stored CPU products (one-thread `edc.Engine` stored product 72.2 → 47.1 ms; `edc.ed.sub`
+  64 threads 0.457 → 0.344 s per step); `edc.ed.sub` CPU products and table fill on `schedule(dynamic, 1024)` again
+  (0.344 → 0.297 s per step, as before the CPU pass); L3 column blocks off by default (`EDC_SUB_COLBLOCK_MIB=64` turns
+  them on: same Lanczos time, twice the peak memory); the CPU layer DMRG takes its threads from `EDC_DMRG_THREADS`,
+  `OMP_NUM_THREADS` or the CPUs of the process and holds every BLAS library at one thread during sweeps and calls
+  (`threadpoolctl` is now a dependency); automatic memory choices follow the job's limit (`edc.host_memory()`).
 - **The library is now the package `edc`** (2026-12-07): `src/edc/` with the sub-packages `edc.lattice`, `edc.ed`, `edc.hubbard`, `edc.dmrg`, `edc.umps`; `import edc` is unchanged (the compiler core), every other module moves (table below). The command `edc` is now `edc.cli:main`. The GPU layer DMRG is one module, `edc.dmrg.gpu` (class names unchanged, `DMRGGPU3g1slab` the default); the versions `dmrg-threads` (`DMRGGPU1t`), `dmrg-factor` (`DMRGGPU3d`), `dmrg-factor-pick` (`edc_dmrg_factorpick`, `DMRGGPU3s`), the slab lookup-table variant (`edc_dmrg_gpu3g1slab_lut`) and the one-line alias modules `edc_dmrg_gpu2/3/3g/3g1slab/3gr/3r/3s` are removed (history: `docs/VERSIONS.md`, git). `bench/` is grouped by function (`bench/README.md` maps the old paths). Old module name to new:
 
   | old | new |

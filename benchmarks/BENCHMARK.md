@@ -362,6 +362,13 @@ The three kagome sublattices serve as blocks; multiplets within a block are labe
 
 ## Product kernels (SpMV, layout, precision, code generation, DMRG product terms)
 
+CPU regressions of the CPU pass (682eb97) found and fixed (2026-12-07): the non-temporal prefetch (one-thread stored
+product 72.2 → 47.1 ms), the static row split of `edc.ed.sub` (back to dynamic rows: as fast as before the pass),
+column blocks off by default (same Lanczos time, half the memory), CPU layer DMRG threads without
+`OPENBLAS_NUM_THREADS=1`, memory budgets from the job's limit; page placement on four-domain nodes left open (up to
+1.7× on `edc.ed.sub` products under interleaving):
+[results/2026-12-07_cpu-regressions/README.md](results/2026-12-07_cpu-regressions/README.md).
+
 | Date | workload | Size (N / sector / dim / D) | Hardware | Code | Measurement (wall; Per step / per sweep; peak memory) | Correctness (energy / residual / agreement) | job | Source (relative to benchmarks/) | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-11-21 | Heisenberg ring L=26, Sz=0 (no symmetry), one matvec | dim 10400600 | Mac, 1 / 8 threads | opc_test.py: generic C / generated unrolled / generated chain | generic 0.43941204180009663 / 0.07246787496842444 s; unrolled 0.2705835001543164 / 0.04202441708184779 s; chain 0.09456912497989833 / 0.01965212495997548 s | max_diff 0.0 | Not recorded | results/2026-11-21_000000_first-night/opc_L26.json | report: generic code is 4–5× slower than structured generated code |
