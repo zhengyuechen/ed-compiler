@@ -258,7 +258,9 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     if args.engine != 'sub' and (args.engine == 'layout' or cost / R_of(nup-NH) > args.layout_min):
         try:
             import edc.ed.glayout as edc_glayout
-            e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops, real_form=args.real_form); engine = 'layout'
+            # the layout engine runs one chain at a time (run_single: two vectors), so its mode choice keeps room for two
+            e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device=device, point_ops=pops, real_form=args.real_form,
+                                         reserve_vectors=2); engine = 'layout'
             if e.levels <= args.dense:                                       # tiny block: dense path with the default engine
                 e = None; engine = 'sub'
         except (ValueError, AssertionError) as ex:
