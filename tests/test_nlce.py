@@ -88,6 +88,28 @@ for alpha in (0.595, 1.0):
         assert d < 1e-10, ('triangle', alpha, k, d)
     print(f'triangle expansion, alpha {alpha}: orders 0-4 against the direct expansion, largest difference '
           f'{max(np.abs(np.array(fast[k]) - np.array(ref[k])).max() for k in fast):.1e}')
+# twin-pair reduction: every graph's spectrum (orders <= 4) is the union of its sub-problems' spectra; the C blocks
+# give the same moments as the whole graphs through order 5
+for alpha in (0.595, 1.0):
+    worst = 0.0
+    for u in range(len(XT['order'])):
+        if XT['order'][u] > 4:
+            continue
+        n = int(XT['nsites'][u]); B = [tuple(int(v) for v in b) for b in XT['edges'][2*XT['eoff'][u]:2*XT['eoff'][u+1]].reshape(-1, 2)]
+        full = {int(round(2*M)): np.sort(v) for M, v in N.spectra(n, B, alpha).items()}
+        red = {}
+        for dims, bonds, D, c in N.twin_problems(XT, u, alpha):
+            for m2, ev in N._mixed_spectrum(dims, bonds, D, c, alpha).items():
+                red.setdefault(m2, []).append(ev)
+        for m2 in full:
+            r = np.sort(np.concatenate(red[m2])); assert len(r) == len(full[m2]), (u, m2)
+            worst = max(worst, float(np.abs(r - full[m2]).max()))
+    assert worst < 1e-12, (alpha, worst)
+    X5 = N.expansion(5, cache=False, log=quiet, kind='triangle'); Tm = np.geomspace(0.05, 10, 13)
+    a = N.graph_moments(X5, Tm, alpha, kind='triangle', reduce=True, log=quiet); b = N.graph_moments(X5, Tm, alpha, kind='triangle', reduce=False, log=quiet)
+    d = max(float(np.abs(a[..., k] - b[..., k]).max()/max(1.0, np.abs(b[..., k]).max())) for k in range(3))
+    assert d < 1e-11, (alpha, d)
+    print(f'twin pairs, alpha {alpha}: spectra of every graph of orders <= 4 equal to {worst:.1e}; moments of orders <= 5 against whole graphs {d:.1e}')
 res, _ = N.run(5, 0.6, np.array([1e4, 1e5]), np.array([0.0]), log=quiet, cache=False, kind='triangle')
 assert np.allclose(res['S'][-1][:, 0], math.log(2), atol=1e-8) and np.allclose(res['C'][-1][:, 0]*np.array([1e4, 1e5])**2, 3*(1 + 2*0.36)/16, rtol=1e-3)
 print('test_nlce: ok')

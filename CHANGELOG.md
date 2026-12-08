@@ -4,6 +4,14 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **NLCE, twin-pair reduction** (2026-12-08): in the up-triangle expansion the two corners of a triangle that belong to
+  no other triangle enter only through their sum: the singlet decouples (energy J_z(-1/4 - alpha/2)), the symmetric
+  states are a spin 1 with J_z[D (S^z)^2 + E_t], D = (1 - alpha)/2, E_t = -1/4 + alpha/2, coupled by one XXZ bond.
+  Every graph becomes 2^k smaller mixed spin-1/2 / spin-1 problems (`edc.nlce.twin_problems`), diagonalised per S^z
+  sector and flip parity in C (`nlce_blocks`), all blocks in one queue, largest first, the big ones as many at a time
+  as the memory allows. Spectra equal the whole graphs' to 1e-14 (orders <= 4, dense check), moments to 1e-13 (order 7),
+  partial sums to 2e-13. Order 7: 51 s -> 6.4 s of spectra; order 8 (largest block 13,156): 7.5 min on 64 cores,
+  28 GB. `run(..., reduce=False)` keeps the whole-graph path.
 - **NLCE, up-triangle expansion** (2026-12-08): `edc.nlce.run(..., kind='triangle')` and `python -m edc.nlce NMAX ALPHA
   --kind triangle`: clusters of up-triangles of the triangular lattice that share sites (order = number of triangles,
   order 0 = a single site), identified up to translation and the six operations that keep up-triangles up; a cluster's

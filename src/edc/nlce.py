@@ -533,6 +533,117 @@ int nlce_moments(int K, const int *nv, const long *eoff, const int *e, const int
     return bad;
 }
 
+/* ---------------------------------------------------------------- mixed spin-1/2 and spin-1 blocks (twin-pair reduction)
+   Block b: sites s0[b] .. s0[b+1]-1 with local dimension sd[] (2: spin 1/2, 3: spin 1) and on-site term D[] (D (S^z)^2);
+   bonds b0[b] .. b0[b+1]-1 between local sites bij[2k], bij[2k+1]: bz S^z S^z + bxy/2 (S^+ S^- + S^- S^+); sector
+   2 S^z = m2[b]; par[b] = 0, or +1 / -1 for the even / odd states under the global flip m -> -m (at S^z = 0); dim[b] the
+   number of states of the sector before the flip split.  out[(b*nT + t)*3 + 0..2]: ln A - E0/T, mean, variance of the
+   block's Boltzmann weights, A = sum exp(-(E - E0)/T), E0 its lowest level.  Returns 0 or a LAPACK info. */
+static double cpl(int d, int v) { double s = 0.5*(d - 1), m = v - s; return sqrt(s*(s + 1) - m*(m + 1)); }   /* <m+1|S^+|m> */
+
+int nlce_blocks(int nb, const long *s0, const int *sd, const double *D, const long *b0, const int *bij, const double *bz,
+                const double *bxy, const int *m2, const int *par, const long *dim, int nT, const double *T, double *out,
+                void *fptr, int nth)
+{
+    dsyevd_t dsyevd = (dsyevd_t)fptr;
+    long dmax = 1; int nmx = 1;
+    for (int b = 0; b < nb; b++) { if (dim[b] > dmax) dmax = dim[b]; if (s0[b+1] - s0[b] > nmx) nmx = (int)(s0[b+1] - s0[b]); }
+    long hmax = dmax;                                     /* largest matrix (the flip split only shrinks it) */
+    int bad = 0;
+    if (nth < 1) nth = omp_get_max_threads();
+    #pragma omp parallel num_threads(nth)
+    {
+        u64 *st = (u64*)malloc(dmax*sizeof(u64)); double *H = (double*)malloc((size_t)hmax*hmax*sizeof(double));
+        double *E = (double*)malloc(hmax*sizeof(double)); char *rep = (char*)malloc(dmax);
+        char jz = 'N', up = 'L'; int dm = (int)hmax, lw = -1, liw = -1, info = 0; double wq; int iwq;
+        dsyevd(&jz, &up, &dm, H, &dm, E, &wq, &lw, &iwq, &liw, &info);
+        lw = (int)wq + 1; if (lw < 2*dm + 1) lw = 2*dm + 1; liw = iwq > 1 ? iwq : 1;
+        double *work = (double*)malloc((size_t)lw*sizeof(double)); int *iwork = (int*)malloc((size_t)liw*sizeof(int));
+        long *ridx = (long*)malloc(dmax*sizeof(long));
+        #pragma omp for schedule(dynamic, 1)
+        for (int b = 0; b < nb; b++) {
+            int n = (int)(s0[b+1] - s0[b]); const int *dd_ = sd + s0[b]; const double *Dl = D + s0[b];
+            int v[64]; memset(v, 0, sizeof v);
+            /* states of the sector in increasing code order (2 bits per site, site 0 lowest) */
+            long d = 0; int msum = 0; for (int i = 0; i < n; i++) msum -= dd_[i] - 1;
+            for (;;) {
+                if (msum == m2[b]) { u64 c = 0; for (int i = n - 1; i >= 0; i--) c = (c << 2) | (u64)v[i]; st[d++] = c; }
+                int i = 0;
+                while (i < n && v[i] == dd_[i] - 1) { msum -= 2*v[i]; v[i] = 0; i++; }
+                if (i == n) break;
+                v[i]++; msum += 2;
+            }
+            if (d != dim[b]) {
+                #pragma omp atomic write
+                bad = -1000 - b;
+                continue;
+            }
+            int p = par[b];
+            /* flip map: v -> d - 1 - v on every site */
+            #define FLIPC(c, f) do { u64 _c = (c), _f = 0; for (int _i = n - 1; _i >= 0; _i--) _f = (_f << 2) | (u64)(dd_[_i] - 1 - (int)((_c >> (2*_i)) & 3u)); (f) = _f; } while (0)
+            long nr = 0;
+            for (long k = 0; k < d; k++) {
+                if (!p) { rep[k] = 1; ridx[k] = nr++; continue; }
+                u64 f; FLIPC(st[k], f);
+                if (st[k] < f) { rep[k] = 1; ridx[k] = nr++; }              /* pair representative */
+                else if (st[k] == f) { if (p > 0) { rep[k] = 2; ridx[k] = nr++; } else { rep[k] = 0; ridx[k] = -1; } }   /* self-conjugate */
+                else { rep[k] = 0; ridx[k] = -1; }
+            }
+            long dd = nr;
+            for (long k = 0; k < dd*dd; k++) H[k] = 0.0;
+            const double r2 = sqrt(2.0);
+            for (long k = 0; k < d; k++) {
+                if (!rep[k]) continue;
+                u64 s = st[k]; long ck = ridx[k]; double fk = (p && rep[k] == 1) ? r2 : 1.0;
+                int w[64]; for (int i = 0; i < n; i++) w[i] = (int)((s >> (2*i)) & 3u);
+                double dg = 0.0;
+                for (int i = 0; i < n; i++) { double m = w[i] - 0.5*(dd_[i] - 1); dg += Dl[i]*m*m; }
+                for (long e = b0[b]; e < b0[b+1]; e++) {
+                    int i = bij[2*e], j = bij[2*e+1];
+                    double mi = w[i] - 0.5*(dd_[i] - 1), mj = w[j] - 0.5*(dd_[j] - 1);
+                    dg += bz[e]*mi*mj;
+                }
+                /* diagonal: the state maps onto itself (and onto its flip with the same energy) */
+                H[ck + ck*dd] += dg;
+                for (long e = b0[b]; e < b0[b+1]; e++) {
+                    if (bxy[e] == 0.0) continue;
+                    int i = bij[2*e], j = bij[2*e+1];
+                    for (int dir = 0; dir < 2; dir++) {
+                        int a = dir ? j : i, c = dir ? i : j;               /* raise a, lower c */
+                        if (w[a] >= dd_[a] - 1 || w[c] <= 0) continue;
+                        double amp = 0.5*bxy[e]*cpl(dd_[a], w[a])*cpl(dd_[c], w[c] - 1);
+                        u64 t = s + ((u64)1 << (2*a)) - ((u64)1 << (2*c));
+                        double sg = 1.0; u64 tt = t;
+                        if (p) { u64 ft; FLIPC(t, ft); if (ft < t) { tt = ft; sg = (double)p; } }
+                        long lo = 0, hi = d - 1;                           /* binary search for tt */
+                        while (lo < hi) { long mid = (lo + hi) >> 1; if (st[mid] < tt) lo = mid + 1; else hi = mid; }
+                        if (st[lo] != tt || ridx[lo] < 0) continue;
+                        long cr = ridx[lo]; double nr_ = (p && rep[lo] == 1) ? r2 : 1.0;
+                        H[cr + ck*dd] += fk*amp*sg/nr_;
+                    }
+                }
+            }
+            #undef FLIPC
+            int di = (int)dd; info = 0;
+            if (di > 0) dsyevd(&jz, &up, &di, H, &di, E, work, &lw, iwork, &liw, &info);
+            if (info) {
+                #pragma omp atomic write
+                bad = info;
+            }
+            double E0 = E[0]; for (long k = 1; k < dd; k++) if (E[k] < E0) E0 = E[k];
+            double *o = out + (long)b*nT*3;
+            for (int t = 0; t < nT; t++) {
+                double A = 0, s1 = 0, s2 = 0, iT = 1.0/T[t];
+                for (long k = 0; k < dd; k++) { double x = E[k] - E0, wgt = exp(-x*iT); A += wgt; s1 += wgt*x; s2 += wgt*x*x; }
+                double m1 = s1/A, mm = s2/A;
+                o[3*t] = log(A) - E0*iT; o[3*t+1] = E0 + m1; o[3*t+2] = mm - m1*m1;
+            }
+        }
+        free(st); free(H); free(E); free(rep); free(work); free(iwork); free(ridx);
+    }
+    return bad;
+}
+
 /* partial sums: out[((n-1)*5 + q)*nT*nh + t*nh + j] = sum_u coef[u*nmax + n-1] P_q(u; T_t, h_j),
    P = ln Z, <H - h M>, Var(H - h M), <M>, Var(M) */
 void nlce_accumulate(int K, const int *nv, const int *ord, int omin, int MH, int nT, const double *T, int nh, const double *h,
@@ -597,6 +708,8 @@ def _lib():
         lib.nlce_canon.argtypes = [I, I, _P(I), _P(I), I, _P(U64)]; lib.nlce_canon.restype = I
         lib.nlce_moments.argtypes = [I, _P(I), _P(L), _P(I), _P(I), _P(D), _P(D), I, _P(D), I, _P(D), V, I]; lib.nlce_moments.restype = I
         lib.nlce_accumulate.argtypes = [I, _P(I), _P(I), I, I, I, _P(D), I, _P(D), _P(D), I, _P(D), _P(D)]; lib.nlce_accumulate.restype = None
+        lib.nlce_blocks.argtypes = [I, _P(L), _P(I), _P(D), _P(L), _P(I), _P(D), _P(D), _P(I), _P(I), _P(L), I, _P(D), _P(D), V, I]
+        lib.nlce_blocks.restype = I
         lib.nlce_free.argtypes = []; lib.nlce_free.restype = None
         _LIB = lib
     return _LIB
@@ -715,21 +828,19 @@ def _threads_for(nv):
     return max(1, min(cores, int(0.6*edc.host_memory()/per)))
 
 
-def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site'):
-    """Partial sums through orders omin..nmax of C, S, m, chi per site on the grid T x h (arrays (orders, nT, nh)), and
-    the geometric cluster counts per order (dict n -> count).  kind: 'site' (orders 1..nmax, clusters of nmax sites)
-    or 'triangle' (orders 0..nmax, clusters of nmax up-triangles, up to 2 nmax + 1 sites)."""
+def graph_moments(X, T, alpha, Jz=1.0, kind='site', reduce=True, log=print):
+    """Boltzmann moments of every graph and S^z sector >= 0: array (K, MH, nT, 3) with ln Z_M, <E>_M, Var(E)_M
+    (kind='triangle' with reduce=True: through the twin-pair reduction; otherwise every graph whole, in C)."""
     from threadpoolctl import threadpool_limits
-    T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
-    X = expansion(nmax, cache=cache, log=log, kind=kind)
-    omin = int(X['omin']) if 'omin' in X else 1
+    T = np.ascontiguousarray(np.asarray(T, np.float64))
     order = np.ascontiguousarray(X['order'].astype(np.int32)); K = len(order)
     nv = np.ascontiguousarray((X['nsites'] if 'nsites' in X else X['order']).astype(np.int32))
     eoff = np.ascontiguousarray(X['eoff'].astype(np.int64)); edges = np.ascontiguousarray(X['edges'].astype(np.int32))
-    ecol = np.ones(eoff[K], np.int32); Jzv = np.array([Jz], np.float64); Jxy = np.array([Jz*alpha], np.float64)
-    MH = int(nv.max())//2 + 1; nT, nh = len(T), len(h)
-    mom = np.zeros(K*MH*nT*3)
-    lib = _lib(); t0 = time.perf_counter()
+    Jzv = np.array([Jz], np.float64); Jxy = np.array([Jz*alpha], np.float64)
+    MH = int(nv.max())//2 + 1; nT = len(T)
+    mom = np.zeros(K*MH*nT*3); lib = _lib()
+    if kind == 'triangle' and reduce:
+        return _twin_moments(X, T, alpha, Jz, MH, log)
     with threadpool_limits(limits=1, user_api='blas'):
         for n in sorted(set(nv.tolist()), reverse=True):        # by graph size: the thread count follows the memory
             us = np.flatnonzero(nv == n).astype(np.int64)
@@ -743,6 +854,25 @@ def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site'):
                                     _ptr(T, ctypes.c_double), MH, _ptr(sub_mom, ctypes.c_double), _dsyevd(), _threads_for(n))
             assert info == 0, f'LAPACK dsyevd info {info}'
             mom.reshape(K, -1)[us] = sub_mom.reshape(len(us), -1)
+    return mom.reshape(K, MH, nT, 3)
+
+
+def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site', reduce=True):
+    """Partial sums through orders omin..nmax of C, S, m, chi per site on the grid T x h (arrays (orders, nT, nh)), and
+    the geometric cluster counts per order (dict n -> count).  kind: 'site' (orders 1..nmax, clusters of nmax sites)
+    or 'triangle' (orders 0..nmax, clusters of nmax up-triangles, up to 2 nmax + 1 sites)."""
+    from threadpoolctl import threadpool_limits
+    T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
+    X = expansion(nmax, cache=cache, log=log, kind=kind)
+    omin = int(X['omin']) if 'omin' in X else 1
+    order = np.ascontiguousarray(X['order'].astype(np.int32)); K = len(order)
+    nv = np.ascontiguousarray((X['nsites'] if 'nsites' in X else X['order']).astype(np.int32))
+    eoff = np.ascontiguousarray(X['eoff'].astype(np.int64)); edges = np.ascontiguousarray(X['edges'].astype(np.int32))
+    ecol = np.ones(eoff[K], np.int32); Jzv = np.array([Jz], np.float64); Jxy = np.array([Jz*alpha], np.float64)
+    MH = int(nv.max())//2 + 1; nT, nh = len(T), len(h)
+    t0 = time.perf_counter()
+    mom = np.ascontiguousarray(graph_moments(X, T, alpha, Jz, kind, reduce, log)).ravel()
+    lib = _lib()
     t1 = time.perf_counter()
     nc = nmax - omin + 1
     coef = np.ascontiguousarray(X['coef'][:, :nc].astype(np.float64))
@@ -755,6 +885,175 @@ def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site'):
     Tg = T[None, :, None]
     out = dict(C=varh/Tg**2, S=lnZ + eh/Tg, m=2*m1, chi=varm/Tg)
     return out, {omin + n: int(c) for n, c in enumerate(X['geometric'][:nc])}
+
+
+# ------------------------------------------------------------------ twin-pair reduction (up-triangle expansion)
+def _graph_triangles(X, u):
+    """The triangles of graph u as site triples (its bonds come in threes, one triangle after the other)."""
+    e = np.asarray(X['edges'][2*X['eoff'][u]:2*X['eoff'][u+1]]).reshape(-1, 2)
+    return [tuple(sorted(set(e[3*k:3*k+3].ravel().tolist()))) for k in range(len(e)//3)]
+
+
+def twin_problems(X, u, alpha, Jz=1.0):
+    """Sub-problems of graph u (up-triangle expansion) after the twin-pair reduction: [(dims, bonds, D, const)].
+    The two corners of a triangle that belong to no other triangle (a twin pair) enter only through S_i + S_j: the
+    antisymmetric (singlet) state decouples with energy J_z(-1/4 - alpha/2); the symmetric states form a spin 1 with
+    J_z[D (S^z)^2 + E_t], D = (1 - alpha)/2, E_t = -1/4 + alpha/2, coupled to the third corner by one XXZ bond.  Every
+    choice of singlet or spin 1 for each pair is one sub-problem; their spectra together are the graph's spectrum.
+    dims: 2 (spin 1/2) or 3 (spin 1) per site; bonds: pairs of local sites (all with J_z, J_xy = alpha J_z); D: on-site
+    (S^z)^2 coefficient; const: energy added to every level."""
+    n = int(X['nsites'][u]); tris = _graph_triangles(X, u)
+    cnt = {}
+    for t in tris:
+        for x in t:
+            cnt[x] = cnt.get(x, 0) + 1
+    pairs = []
+    for t in tris:
+        free = [x for x in t if cnt[x] == 1]
+        if len(free) >= 2:
+            pairs.append((free[-2], free[-1]))
+    paired = {x: k for k, pr in enumerate(pairs) for x in pr}
+    bonds = [tuple(int(v) for v in b) for b in np.asarray(X['edges'][2*X['eoff'][u]:2*X['eoff'][u+1]]).reshape(-1, 2)]
+    Es, Et, Dt = Jz*(-0.25 - alpha/2), Jz*(-0.25 + alpha/2), Jz*(1 - alpha)/2
+    out = []
+    for mask in range(1 << len(pairs)):
+        sing = [(mask >> k) & 1 for k in range(len(pairs))]
+        idx, dims, D = {}, [], []
+        for x in range(n):
+            if x not in paired:
+                idx[x] = len(dims); dims.append(2); D.append(0.0)
+        pidx = {}
+        for k in range(len(pairs)):
+            if not sing[k]:
+                pidx[k] = len(dims); dims.append(3); D.append(Dt)
+        nb, seen = [], set()
+        for (i, j) in bonds:
+            ki, kj = paired.get(i), paired.get(j)
+            if ki is not None and ki == kj:
+                continue                                       # the pair's own bond: in Es / Et and D
+            if ki is not None or kj is not None:
+                k, other = (ki, j) if ki is not None else (kj, i)
+                if sing[k] or (k, other) in seen:
+                    continue                                   # singlet: decoupled; S_A.(S_i + S_j) = one bond to the spin 1
+                seen.add((k, other)); nb.append((idx[other], pidx[k]))
+            else:
+                nb.append((idx[i], idx[j]))
+        out.append((dims, nb, D, sum(sing)*Es + (len(pairs) - sum(sing))*Et))
+    return out
+
+
+def _sector_dims(dims):
+    """{2 S^z: number of states} for local dimensions dims (2 or 3)."""
+    cur = {0: 1}
+    for d in dims:
+        nxt = {}
+        for m, c in cur.items():
+            for v in range(d):
+                k = m + 2*v - (d - 1); nxt[k] = nxt.get(k, 0) + c
+        cur = nxt
+    return cur
+
+
+def _solve_blocks(blocks, T, alpha, Jz, log, big=4000):
+    """Moments of every block (dims, bonds, D, 2 S^z, parity, dimension): array (nb, nT, 3), largest blocks first, big
+    ones with multi-threaded LAPACK a few at a time (memory permitting), the others one per thread."""
+    from threadpoolctl import threadpool_limits
+    import edc
+    nb = len(blocks); out = np.zeros((nb, len(T), 3))
+    if not nb:
+        return out
+    order = sorted(range(nb), key=lambda b: -blocks[b][5])
+    cores = int(os.environ.get('OMP_NUM_THREADS', os.cpu_count() or 1))
+    lib = _lib()
+    def call(sel, nth, blas):
+        s0 = [0]; sd = []; D = []; b0 = [0]; bij = []; m2 = []; par = []; dim = []
+        for b in sel:
+            dims, bonds, Dl, mm, pp, d = blocks[b]
+            sd += dims; D += Dl; s0.append(len(sd)); bij += [x for e in bonds for x in e]; b0.append(len(bij)//2)
+            m2.append(mm); par.append(pp); dim.append(d)
+        ne = b0[-1]
+        arr = lambda a, t: np.ascontiguousarray(np.array(a if len(a) else [0], t))
+        s0a, sda, Da, b0a = arr(s0, np.int64), arr(sd, np.int32), arr(D, np.float64), arr(b0, np.int64)
+        bija = arr(bij, np.int32); bz = np.full(max(ne, 1), Jz); bxy = np.full(max(ne, 1), Jz*alpha)
+        m2a, para, dima = arr(m2, np.int32), arr(par, np.int32), arr(dim, np.int64)
+        o = np.zeros(len(sel)*len(T)*3)
+        with threadpool_limits(limits=blas, user_api='blas'):
+            info = lib.nlce_blocks(len(sel), _ptr(s0a, ctypes.c_long), _ptr(sda, ctypes.c_int), _ptr(Da, ctypes.c_double),
+                                   _ptr(b0a, ctypes.c_long), _ptr(bija, ctypes.c_int), _ptr(bz, ctypes.c_double),
+                                   _ptr(bxy, ctypes.c_double), _ptr(m2a, ctypes.c_int), _ptr(para, ctypes.c_int),
+                                   _ptr(dima, ctypes.c_long), len(T), _ptr(T, ctypes.c_double), _ptr(o, ctypes.c_double), _dsyevd(), nth)
+        assert info == 0, f'nlce_blocks: {info}'
+        out[list(sel)] = o.reshape(len(sel), len(T), 3)
+    bigs = [b for b in order if blocks[b][5] >= big]; smalls = [b for b in order if blocks[b][5] < big]
+    t0 = time.perf_counter(); i = 0
+    while i < len(bigs):
+        d = blocks[bigs[i]][5]
+        g = max(1, min(cores, len(bigs) - i, int(0.6*edc.host_memory()/(8.0*d*d + 2e8))))
+        call(bigs[i:i+g], g, max(1, cores//g)); i += g
+    t1 = time.perf_counter()
+    if smalls:
+        call(smalls, cores, 1)
+    t2 = time.perf_counter()
+    log(f'{nb:,d} blocks (largest {blocks[order[0]][5]:,d}): {len(bigs)} big ones {t1-t0:.1f} s, {len(smalls):,d} others {t2-t1:.1f} s')
+    return out
+
+
+def _twin_moments(X, T, alpha, Jz, MH, log):
+    """Moments per graph and S^z sector (K, MH, nT, 3) of the up-triangle expansion through the twin-pair reduction."""
+    K = len(X['order']); nT = len(T); blocks = []; owner = []; const = []
+    for u in range(K):
+        n = int(X['nsites'][u])
+        for dims, bonds, D, c in twin_problems(X, u, alpha, Jz):
+            for m2, d in sorted(_sector_dims(dims).items()):
+                if m2 < 0:
+                    continue
+                i = (m2 - (n & 1))//2
+                if m2 == 0:
+                    sc = 1 if 2 not in dims else 0                 # the one state with every spin 1 at m = 0
+                    for p, dd in ((1, (d + sc)//2), (-1, (d - sc)//2)):
+                        if dd:
+                            blocks.append((dims, bonds, D, m2, p, d)); owner.append((u, i)); const.append(c)
+                else:
+                    blocks.append((dims, bonds, D, m2, 0, d)); owner.append((u, i)); const.append(c)
+    o = _solve_blocks(blocks, T, alpha, Jz, log)
+    const = np.array(const)
+    lnA = o[:, :, 0] - const[:, None]/T[None, :]; mu = o[:, :, 1] + const[:, None]; var = o[:, :, 2]
+    key = np.array([u*MH + i for u, i in owner]); srt = np.argsort(key, kind='stable'); key = key[srt]
+    lnA, mu, var = lnA[srt], mu[srt], var[srt]
+    starts = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
+    mx = np.maximum.reduceat(lnA, starts, axis=0); grp = np.repeat(np.arange(len(starts)), np.diff(np.r_[starts, len(key)]))
+    w = np.exp(lnA - mx[grp]); W = np.add.reduceat(w, starts, axis=0)
+    mu_t = np.add.reduceat(w*mu, starts, axis=0)/W
+    var_t = np.add.reduceat(w*(var + (mu - mu_t[grp])**2), starts, axis=0)/W
+    mom = np.zeros((K*MH, nT, 3)); k = key[starts]
+    mom[k, :, 0] = mx + np.log(W); mom[k, :, 1] = mu_t; mom[k, :, 2] = var_t
+    return mom.reshape(K, MH, nT, 3)
+
+
+def _mixed_spectrum(dims, bonds, D, const, alpha, Jz=1.0):
+    """{2 S^z: eigenvalues} of a small mixed problem, dense over all states (reference for tests)."""
+    import itertools
+    states = list(itertools.product(*[range(d) for d in dims])); pos = {s: k for k, s in enumerate(states)}
+    m = lambda d, v: v - 0.5*(d - 1)
+    H = np.zeros((len(states),)*2)
+    for k, s in enumerate(states):
+        H[k, k] += const + sum(D[i]*m(dims[i], s[i])**2 for i in range(len(dims)))
+        for (i, j) in bonds:
+            H[k, k] += Jz*m(dims[i], s[i])*m(dims[j], s[j])
+            for a, c in ((i, j), (j, i)):
+                if s[a] < dims[a] - 1 and s[c] > 0:
+                    t = list(s); t[a] += 1; t[c] -= 1
+                    H[pos[tuple(t)], k] += 0.5*Jz*alpha*cpl_py(dims[a], s[a])*cpl_py(dims[c], s[c] - 1)
+    out = {}
+    m2s = np.array([int(round(2*sum(m(dims[i], s[i]) for i in range(len(dims))))) for s in states])
+    for mm in sorted(set(m2s.tolist())):
+        sel = np.flatnonzero(m2s == mm); out[mm] = np.linalg.eigvalsh(H[np.ix_(sel, sel)])
+    return out
+
+
+def cpl_py(d, v):
+    s = 0.5*(d - 1); mm = v - s
+    return math.sqrt(s*(s + 1) - mm*(mm + 1))
 
 
 # ------------------------------------------------------------------ reference implementation (per geometric cluster)
