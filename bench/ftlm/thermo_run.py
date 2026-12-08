@@ -12,9 +12,15 @@ Odd N: sectors N_up >= (N+1)/2; every one has a mirror image, none has spin flip
 Recurrence per chain: u <- u + H v; alpha = <v|u>; u <- u - alpha v; beta = |u|; (v, u) <- (u/beta, -beta v).
 
 --alpha a: XXZ model, H = sum_shells J_s sum_bonds [S^z S^z + a (S^x S^x + S^y S^y)] (a = 1: Heisenberg; a < 1: Ising side).
+--disorder SIGMA: weak bond disorder, nearest-neighbour bond b scaled as a whole, J_1 (1 + delta_b) [S^z S^z + a (...)],
+delta_b = sqrt(3) SIGMA u_b with base draws u_b uniform in [-1, 1] from realization --draw of --draw-seed (the same u_b for
+every SIGMA; bonds in the order of LatticeCluster.bonds(1)); no lattice symmetry (as --nosym); every record carries
+sigma, draw, the bonds and u_b.  The start vectors depend on the draw (and --seed), not on SIGMA.
+--nosym: plain S^z basis (identity group): one block per sector, spin-flip parity at S^z = 0.
 
 Usage: thermo_run.py <kind> <A1x,A1y,A2x,A2y> <J1[,J2,..]> --out file.jsonl [--NL 160] [--R spec] [--nup a:b]
-                     [--part i/n] [--device gpu|cpu] [--dense 2000] [--max-seconds S] [--alpha 1]"""
+                     [--part i/n] [--device gpu|cpu] [--dense 2000] [--max-seconds S] [--alpha 1]
+                     [--nosym] [--disorder SIGMA --draw r [--draw-seed s]]"""
 import sys, os, json, time, math, argparse
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(_HERE))
@@ -44,6 +50,11 @@ ap.add_argument('--dry-modes', type=float, default=0.0, metavar='GIB',
 ap.add_argument('--real-form', action='store_true',
                 help='layout engine: hold a complex block in its real form where the block has one (half the rows and memory; the weight counts its levels)')
 ap.add_argument('--seed', type=int, default=0, help='start-vector stream: 0 reproduces earlier runs, any other value gives independent chains')
+ap.add_argument('--nosym', action='store_true', help='no lattice symmetry: one block per S^z sector (spin flip at S^z = 0)')
+ap.add_argument('--disorder', type=float, default=None, metavar='SIGMA',
+                help='random nearest-neighbour bonds J_1 (1 + sqrt(3) SIGMA u_b), u_b uniform in [-1, 1] (implies --nosym)')
+ap.add_argument('--draw', type=int, default=0, help='--disorder: realization index (base draws u_b)')
+ap.add_argument('--draw-seed', type=int, default=20261208, help='--disorder: seed of the base draws')
 ap.add_argument('--deadline-seconds', type=float, default=0.0,
                 help='skip a block that, at the slowest rate (seconds per state and chain) of the large blocks timed so far, would end later than this many seconds after the start; the first block of a run always starts (0: off)')
 args = ap.parse_args()
@@ -51,8 +62,20 @@ T_START = time.perf_counter()
 a = [int(v) for v in args.vectors.split(',')]; J = [float(v) for v in args.J.split(',')]
 NL, device = args.NL, args.device
 part, nparts = (int(v) for v in args.part.split('/'))
-cl = L.LatticeCluster(args.kind, (a[0], a[1]), (a[2], a[3])); model = cl.heisenberg(*J); N = cl.N
-if args.alpha != 1.0:
+NOSYM = args.nosym or args.disorder is not None
+cl = (L.NoSymmetry if NOSYM else L.LatticeCluster)(args.kind, (a[0], a[1]), (a[2], a[3])); model = cl.heisenberg(*J); N = cl.N
+DIS = None
+if args.disorder is not None:
+    assert all(v == 0 for v in J[1:]), '--disorder: nearest-neighbour bonds only'
+    bl, u, w = L.bond_disorder(cl, args.disorder, args.draw, args.draw_seed)
+    assert np.all(w > 0), 'a bond changes sign'
+    model = edc.SpinHalfModel(N)
+    for (b0, b1), wb in zip(bl, w):
+        model.zz(b0, b1, J[0]*wb); model.exchange(b0, b1, J[0]*args.alpha*wb)
+    DIS = dict(sigma=args.disorder, draw=args.draw, draw_seed=args.draw_seed, bonds=bl, u=u.tolist())
+    if not args.seed:
+        args.seed = 1 + args.draw                                    # start vectors per draw, the same for every sigma
+elif args.alpha != 1.0:
     model = edc.SpinHalfModel(N)
     for sh, Jv in enumerate(J, start=1):
         if Jv:
@@ -99,9 +122,51 @@ extern "C" __global__ void coldots(const double* __restrict__ x, const double* _
 else:
     xp = np
     sync = lambda: None
-    coldot = lambda x, y: np.einsum('ij,ij->j', x, y)
-    def axpy_c(v, a_, u): u -= a_*v
-    def scal_c(a_, u): u *= a_
+    # column operations on (n, C) float64 arrays in C/OpenMP (numpy runs them on one thread: on 64 cores they took 90 %
+    # of a 27-site Lanczos step); fixed thread count and static schedule, so the sums are reproducible
+    _vops = edc.compile_source(r'''
+#include <stdlib.h>
+#include <omp.h>
+void coldot(const double *x, const double *y, double *out, long n, int C) {
+    int nth = omp_get_max_threads(); double *acc = (double*)calloc((size_t)nth*C, sizeof(double));
+    #pragma omp parallel
+    {
+        double *my = acc + (long)omp_get_thread_num()*C;
+        #pragma omp for schedule(static)
+        for (long i = 0; i < n; i++) for (int k = 0; k < C; k++) my[k] += x[i*C + k]*y[i*C + k];
+    }
+    for (int k = 0; k < C; k++) { double s = 0; for (int t = 0; t < nth; t++) s += acc[(long)t*C + k]; out[k] = s; }
+    free(acc);
+}
+void colaxpy(const double *v, const double *a, double *u, long n, int C) {
+    #pragma omp parallel for schedule(static)
+    for (long i = 0; i < n; i++) for (int k = 0; k < C; k++) u[i*C + k] -= a[k]*v[i*C + k];
+}
+void colscal(const double *a, double *u, long n, int C) {
+    #pragma omp parallel for schedule(static)
+    for (long i = 0; i < n; i++) for (int k = 0; k < C; k++) u[i*C + k] *= a[k];
+}
+''', 'thermo_vops')[0]
+    import ctypes as _ct
+    _PD = _ct.POINTER(_ct.c_double)
+    for _f in ('coldot', 'colaxpy', 'colscal'):
+        getattr(_vops, _f).restype = None
+    def _flat(x):
+        assert x.flags.c_contiguous
+        return x.view(np.float64).reshape(x.shape[0], -1)
+    def _coef(a_, C):
+        a_ = np.ascontiguousarray(np.asarray(a_, np.float64).ravel())
+        return np.repeat(a_, C//len(a_)) if len(a_) != C else a_
+    def coldot(x, y):
+        X, Y = _flat(x), _flat(y); n, C = X.shape; out = np.zeros(C)
+        _vops.coldot(X.ctypes.data_as(_PD), Y.ctypes.data_as(_PD), out.ctypes.data_as(_PD), _ct.c_long(n), _ct.c_int(C))
+        return out
+    def axpy_c(v, a_, u):
+        V, U = _flat(v), _flat(u); n, C = U.shape; A = _coef(a_, C)
+        _vops.colaxpy(V.ctypes.data_as(_PD), A.ctypes.data_as(_PD), U.ctypes.data_as(_PD), _ct.c_long(n), _ct.c_int(C))
+    def scal_c(a_, u):
+        U = _flat(u); n, C = U.shape; A = _coef(a_, C)
+        _vops.colscal(A.ctypes.data_as(_PD), U.ctypes.data_as(_PD), _ct.c_long(n), _ct.c_int(C))
 
 
 def re_dots(X, Y):
@@ -206,13 +271,19 @@ def dense_spectrum(e):
 
 # ------------------------------------------------------------------ work list
 tasks = []
+def blocks_of(nup):
+    if NOSYM:                                                         # (k, irrep, flip, point_ops, multiplicity)
+        return [((0.0, 0.0), 'A', f, None, 1) for f in ((1, -1) if 2*nup == N else (0,))]
+    return hs.sectors(cl, nup, N-nup)
+
+
 for nup in range(lo, hi+1):
-    blocks = hs.sectors(cl, nup, N-nup)
+    blocks = blocks_of(nup)
     per_k = {}
     for b in blocks:
         per_k[b[0]] = per_k.get(b[0], 0)+1
     for bi, b in enumerate(blocks):
-        est = math.comb(N, nup)/(cl.Nc*per_k[b[0]])                  # estimate of the block dimension
+        est = math.comb(N, nup)/((1 if NOSYM else cl.Nc)*per_k[b[0]])   # estimate of the block dimension
         tasks.append((est*R_of(nup-NH), nup, bi, b))
 tasks.sort(key=lambda t: (-t[0], t[1], t[2]))
 mine = [t for i, t in enumerate(tasks) if i % nparts == part]
@@ -266,7 +337,7 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     M = nup-NH; R = R_of(M)
     sync(); t0 = time.perf_counter()
     e = None; engine = 'sub'
-    if args.engine != 'sub' and (args.engine == 'layout' or cost / R_of(nup-NH) > args.layout_min):
+    if not NOSYM and args.engine != 'sub' and (args.engine == 'layout' or cost / R_of(nup-NH) > args.layout_min):
         try:
             import edc.ed.glayout as edc_glayout
             # the layout engine runs one chain at a time (run_single: two vectors), so its mode choice keeps room for two
@@ -290,6 +361,10 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
         rec['alpha'] = args.alpha
     if args.seed:
         rec['seed'] = args.seed
+    if NOSYM:
+        rec['nosym'] = True
+    if DIS:
+        rec.update(DIS)
     if D == 0:
         pass
     elif D <= args.dense:

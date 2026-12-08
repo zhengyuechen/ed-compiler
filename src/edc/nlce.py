@@ -37,7 +37,7 @@ bonds of its triangles only; order 0 is a single site and every cluster subtract
 subsets of triangles; graphs are identified by the incidence graph of sites and triangles (the bonds alone do not show
 which three-cycles are building blocks).  The partial sums run over orders 0..NMAX.
 CLI: python -m edc.nlce NMAX ALPHA --out file.json [--kind site|triangle] [--T lo:hi:n] [--h lo:hi:n] [--no-cache]"""
-import sys, os, json, math, argparse, time, ctypes, hashlib
+import sys, os, json, math, argparse, time, ctypes, hashlib, itertools
 import numpy as np
 
 NEIGH = ((1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1))
@@ -667,6 +667,37 @@ int nlce_blocks(int nb, const long *s0, const int *sd, const double *D, const lo
     return bad;
 }
 
+/* properties of every graph: out[((u*5 + q)*nT + t)*nh + j] = P_q(u; T_t, h_j), P = ln Z, <H - h M>, Var(H - h M), <M>,
+   Var(M), from the sector moments (as nlce_accumulate, without the sum) */
+void nlce_props(int K, const int *nv, int MH, int nT, const double *T, int nh, const double *h, const double *mom, double *out)
+{
+    #pragma omp parallel for schedule(static)
+    for (int u = 0; u < K; u++) {
+        int n = nv[u], nM = n/2 + 1; double M0 = (n & 1) ? 0.5 : 0.0;
+        const double *mo = mom + (long)u*MH*nT*3;
+        double Ms[2*MAXV+2], la[2*MAXV+2], mu[2*MAXV+2], va[2*MAXV+2], x[2*MAXV+2];
+        for (int t = 0; t < nT; t++) {
+            int ns = 0;
+            for (int i = 0; i < nM; i++) {
+                double M = M0 + i; const double *q = mo + ((long)i*nT + t)*3;
+                Ms[ns] = M; la[ns] = q[0]; mu[ns] = q[1]; va[ns] = q[2]; ns++;
+                if (M > 0) { Ms[ns] = -M; la[ns] = q[0]; mu[ns] = q[1]; va[ns] = q[2]; ns++; }
+            }
+            for (int j = 0; j < nh; j++) {
+                double xm = -INFINITY;
+                for (int k = 0; k < ns; k++) { x[k] = la[k] + h[j]*Ms[k]/T[t]; if (x[k] > xm) xm = x[k]; }
+                double Z = 0; for (int k = 0; k < ns; k++) { x[k] = exp(x[k] - xm); Z += x[k]; }
+                double lnZ = xm + log(Z), eh = 0, m1 = 0;
+                for (int k = 0; k < ns; k++) { x[k] /= Z; eh += x[k]*(mu[k] - h[j]*Ms[k]); m1 += x[k]*Ms[k]; }
+                double vh = 0, vm = 0;
+                for (int k = 0; k < ns; k++) { double de = mu[k] - h[j]*Ms[k] - eh, dm = Ms[k] - m1; vh += x[k]*(va[k] + de*de); vm += x[k]*dm*dm; }
+                double P[5] = {lnZ, eh, vh, m1, vm};
+                for (int q = 0; q < 5; q++) out[(((long)u*5 + q)*nT + t)*nh + j] = P[q];
+            }
+        }
+    }
+}
+
 /* partial sums: out[((n-1)*5 + q)*nT*nh + t*nh + j] = sum_u coef[u*nmax + n-1] P_q(u; T_t, h_j),
    P = ln Z, <H - h M>, Var(H - h M), <M>, Var(M) */
 void nlce_accumulate(int K, const int *nv, const int *ord, int omin, int MH, int nT, const double *T, int nh, const double *h,
@@ -731,6 +762,7 @@ def _lib():
         lib.nlce_canon.argtypes = [I, I, _P(I), _P(I), I, _P(U64)]; lib.nlce_canon.restype = I
         lib.nlce_moments.argtypes = [I, _P(I), _P(L), _P(I), _P(I), _P(D), _P(D), I, _P(D), I, _P(D), V, I]; lib.nlce_moments.restype = I
         lib.nlce_accumulate.argtypes = [I, _P(I), _P(I), I, I, I, _P(D), I, _P(D), _P(D), I, _P(D), _P(D)]; lib.nlce_accumulate.restype = None
+        lib.nlce_props.argtypes = [I, _P(I), I, I, _P(D), I, _P(D), _P(D), _P(D)]; lib.nlce_props.restype = None
         lib.nlce_blocks.argtypes = [I, _P(L), _P(I), _P(D), _P(L), _P(I), _P(D), _P(D), _P(I), _P(L), _P(L), _P(I), _P(I), _P(I), _P(L), I, _P(D), _P(D), V, V, L, I]
         lib.nlce_blocks.restype = I
         lib.nlce_free.argtypes = []; lib.nlce_free.restype = None
@@ -1286,21 +1318,23 @@ def connected_subsets(c, ops=None):
     return out
 
 
-def spectra(n, B, alpha, Jz=1.0):
-    """{M: eigenvalues} of H = Jz sum_bonds [S^z S^z + alpha (S^x S^x + S^y S^y)] on n sites (dense, per S^z sector)."""
+def spectra(n, B, alpha, Jz=1.0, w=None):
+    """{M: eigenvalues} of H = Jz sum_bonds w_b [S^z S^z + alpha (S^x S^x + S^y S^y)] on n sites (dense, per S^z sector;
+    w_b = 1 unless given)."""
     out = {}
+    w = np.ones(len(B)) if w is None else np.asarray(w, float)
     for nup in range(n + 1):
         states = np.array([s for s in range(1 << n) if bin(s).count('1') == nup], dtype=np.int64)
         d = len(states); H = np.zeros((d, d))
         pos = {int(s): k for k, s in enumerate(states)}
-        for (i, j) in B:
+        for (i, j), wb in zip(B, w):
             bi = (states >> i) & 1; bj = (states >> j) & 1
-            H[np.arange(d), np.arange(d)] += Jz * 0.25 * np.where(bi == bj, 1.0, -1.0)
+            H[np.arange(d), np.arange(d)] += wb * Jz * 0.25 * np.where(bi == bj, 1.0, -1.0)
             anti = np.nonzero(bi != bj)[0]
             if alpha != 0.0 and len(anti):
                 flipped = states[anti] ^ ((1 << i) | (1 << j))
                 cols = np.array([pos[int(f)] for f in flipped])
-                H[cols, anti] += Jz * alpha * 0.5
+                H[cols, anti] += wb * Jz * alpha * 0.5
         out[nup - n / 2] = np.linalg.eigvalsh(H) if d > 1 else np.array([H[0, 0]])
     return out
 
@@ -1395,6 +1429,140 @@ def run_reference_triangle(nmax, alpha, T, h, log=print):
     lnZ, eh, varh, m1, varm = [P[:, i] for i in range(5)]
     Tg = T[None, :, None]
     return dict(C=varh/Tg**2, S=lnZ + eh/Tg, m=2*m1, chi=varm/Tg), {0: 1, **{n: len(C[n]) for n in C}}
+
+
+# ------------------------------------------------------------------ bond disorder (up-triangle expansion)
+DISORDER_DRAWS = {2: 4096, 3: 4096, 4: 4096, 5: 1024, 6: 512, 7: 64, 8: 32, 9: 16}
+
+
+def _tri_masks(tri):
+    """Connected non-empty subsets of the triangles tri (site triples; connected through shared sites) as bitmasks,
+    by size, and for each one its connected proper subsets (indices into the list)."""
+    n = len(tri); share = [[bool(set(tri[a]) & set(tri[b])) for b in range(n)] for a in range(n)]
+    masks = []
+    for m in range(1, 1 << n):
+        bits = [k for k in range(n) if (m >> k) & 1]; seen = {bits[0]}; st = [bits[0]]
+        while st:
+            a = st.pop()
+            for b in bits:
+                if b not in seen and share[a][b]:
+                    seen.add(b); st.append(b)
+        if len(seen) == len(bits):
+            masks.append(m)
+    masks.sort(key=lambda m: (bin(m).count('1'), m)); pos = {m: i for i, m in enumerate(masks)}
+    subs = [[pos[s] for s in masks[:i] if s & m == s] for i, m in enumerate(masks)]
+    return masks, subs
+
+
+def _mask_problem(tri, edges, m):
+    """(sites, local bonds, global bond indices) of the sub-cluster of triangles in bitmask m (bonds 3k..3k+2 belong to
+    triangle k)."""
+    sites = sorted({v for k in range(len(tri)) if (m >> k) & 1 for v in tri[k]}); loc = {v: i for i, v in enumerate(sites)}
+    gid = [3*k + j for k in range(len(tri)) if (m >> k) & 1 for j in range(3)]
+    return len(sites), [(loc[int(edges[g][0])], loc[int(edges[g][1])]) for g in gid], gid
+
+
+def _site_props(T, h):
+    return props({-0.5: np.zeros(1), 0.5: np.zeros(1)}, T, h)
+
+
+def _props_batch(entries, Jz_tab, Jxy_tab, T, h):
+    """Properties (len(entries), 5, nT, nh) of the problems [(nsites, local bonds, colour of each bond)] with couplings
+    Jz_tab[c - 1], Jxy_tab[c - 1]."""
+    from threadpoolctl import threadpool_limits
+    lib = _lib(); K = len(entries); nT, nh = len(T), len(h)
+    nv = np.ascontiguousarray(np.array([e[0] for e in entries], np.int32))
+    eoff = np.zeros(K + 1, np.int64); eoff[1:] = np.cumsum([len(e[1]) for e in entries])
+    ed = np.ascontiguousarray(np.array([x for e in entries for b in e[1] for x in b] or [0, 0], np.int32))
+    col = np.ascontiguousarray(np.array([c for e in entries for c in e[2]] or [1], np.int32))
+    Jz_tab = np.ascontiguousarray(Jz_tab, np.float64); Jxy_tab = np.ascontiguousarray(Jxy_tab, np.float64)
+    MH = int(nv.max())//2 + 1; mom = np.zeros(K*MH*nT*3)
+    with threadpool_limits(limits=1, user_api='blas'):
+        info = lib.nlce_moments(K, _ptr(nv, ctypes.c_int), _ptr(eoff, ctypes.c_long), _ptr(ed, ctypes.c_int), _ptr(col, ctypes.c_int),
+                                _ptr(Jz_tab, ctypes.c_double), _ptr(Jxy_tab, ctypes.c_double), nT, _ptr(T, ctypes.c_double), MH,
+                                _ptr(mom, ctypes.c_double), _dsyevd(), _threads_for(int(nv.max())))
+    assert info == 0, f'LAPACK dsyevd info {info}'
+    out = np.zeros(K*5*nT*nh)
+    lib.nlce_props(K, _ptr(nv, ctypes.c_int), MH, nT, _ptr(T, ctypes.c_double), nh, _ptr(h, ctypes.c_double),
+                   _ptr(mom, ctypes.c_double), _ptr(out, ctypes.c_double))
+    return out.reshape(K, 5, nT, nh)
+
+
+def _quantities(W, T):
+    """(..., 5, nT, nh) extensive sums -> (..., 4, nT, nh): C, S, m, chi per site."""
+    Tg = T[:, None]
+    return np.stack([W[..., 2, :, :]/Tg**2, W[..., 0, :, :] + W[..., 1, :, :]/Tg, 2*W[..., 3, :, :], W[..., 4, :, :]/Tg], axis=-3)
+
+
+def disorder_weights(X, u, alpha, sigmas, T, h, U, Jz=1.0, max_entries=6000):
+    """Weights W(g; delta) of graph u of the up-triangle expansion for base draws U (nd x nbonds, uniform in [-1, 1];
+    bond b of the graph gets J_z (1 + sqrt(3) sigma U_b) [S^z S^z + alpha (S^x S^x + S^y S^y)]): array
+    (len(sigmas), nd, 4, nT, nh) of C, S, m, chi.  The graph and every connected proper sub-cluster (subset of its
+    triangles, and its sites) are solved with the same bond values, and W follows by inclusion-exclusion draw by draw."""
+    tri = _graph_triangles(X, u); edges = np.asarray(X['edges'][2*X['eoff'][u]:2*X['eoff'][u+1]]).reshape(-1, 2)
+    masks, subs = _tri_masks(tri); probs = [_mask_problem(tri, edges, m) for m in masks]
+    ns = np.array([p[0] for p in probs], float); Ps = _site_props(T, h)
+    nsig, nd = len(sigmas), len(U); nm = len(masks); nT, nh = len(T), len(h)
+    out = np.zeros((nsig, nd, 4, nT, nh))
+    step = max(1, max_entries//(nsig*nm))
+    for d0 in range(0, nd, step):
+        Ud = U[d0:d0+step]; nb = Ud.shape[1]
+        w = 1.0 + math.sqrt(3.0)*np.asarray(sigmas, float)[:, None, None]*Ud[None, :, :]     # (nsig, nd', nbonds)
+        Jz_tab = (Jz*w).ravel(); Jxy_tab = (Jz*alpha*w).ravel()
+        entries = []
+        for si in range(nsig):
+            for di in range(len(Ud)):
+                base = (si*len(Ud) + di)*nb
+                for nsites, lb, gid in probs:
+                    entries.append((nsites, lb, [base + g + 1 for g in gid]))
+        P = _props_batch(entries, Jz_tab, Jxy_tab, T, h).reshape(nsig, len(Ud), nm, 5, nT, nh)
+        W = np.empty_like(P)
+        for i in range(nm):
+            W[:, :, i] = P[:, :, i] - ns[i]*Ps
+            for j in subs[i]:
+                W[:, :, i] -= W[:, :, j]
+        out[:, d0:d0+len(Ud)] = _quantities(W[:, :, -1], T)
+    return out
+
+
+def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antithetic=True, gl=12, Jz=1.0, log=print, cache=True):
+    """Disorder-averaged up-triangle expansion of the XXZ model with random bonds J_z (1 + delta_b), delta_b uniform in
+    [-sqrt(3) sigma, sqrt(3) sigma] (mean 0, standard deviation sigma), for every sigma in sigmas with the same base draws.
+    Order 0: one site; order 1 (one triangle): Gauss-Legendre with gl points per bond (exact averages); order n >= 2:
+    draws[n] base draws per graph (default DISORDER_DRAWS), each with its mirror -u when antithetic.  Every draw gives
+    the weight of the graph by inclusion-exclusion over its own sub-clusters with the same bond values; the weights are
+    averaged over draws, and P/N through order n = sum over graphs of order <= n of L(g) <W(g)>.
+    Returns dict: T, h, sigmas, 'mean' and 'se' (len(sigmas), orders 0..nmax, 4, nT, nh) for C, S, m, chi partial sums
+    (se: standard error of the draw averages, graphs independent), 'draws' per order, and per-graph means."""
+    T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
+    draws = {**DISORDER_DRAWS, **(draws or {})}
+    X = expansion(nmax, cache=cache, log=log, kind='triangle')
+    K = len(X['order']); nsig, nT, nh = len(sigmas), len(T), len(h)
+    mean = np.zeros((nsig, nmax + 1, 4, nT, nh)); var = np.zeros_like(mean)
+    gmean = np.zeros((K, nsig, 4, nT, nh))
+    gmean[0] = _quantities(_site_props(T, h), T)[None]
+    mean[:, 0] = gmean[0]
+    xg, wg = np.polynomial.legendre.leggauss(gl); wg = wg/2.0
+    for u in range(1, K):
+        n = int(X['order'][u]); t0 = time.perf_counter(); nb = 3*n
+        if n == 1:
+            U = np.array(list(itertools.product(xg, repeat=3))); pw = np.prod(np.array(list(itertools.product(wg, repeat=3))), axis=1)
+            Wd = disorder_weights(X, u, alpha, sigmas, T, h, U, Jz)
+            m_ = np.einsum('d,sd...->s...', pw, Wd); v_ = np.zeros_like(m_); nd = len(U)
+        else:
+            nd = draws[n]
+            U = np.random.default_rng([seed, n, u]).uniform(-1.0, 1.0, (nd, nb))
+            Wd = disorder_weights(X, u, alpha, sigmas, T, h, U, Jz)
+            if antithetic:
+                Wd = 0.5*(Wd + disorder_weights(X, u, alpha, sigmas, T, h, -U, Jz))
+            m_ = Wd.mean(axis=1); v_ = Wd.var(axis=1, ddof=1)/nd if nd > 1 else np.zeros_like(m_)
+        gmean[u] = m_; L = float(X['L'][u])
+        mean[:, n] += L*m_; var[:, n] += L*L*v_
+        log(f'disorder NLCE order {n} graph {u}: {nd} draws{" x 2 (antithetic)" if antithetic and n > 1 else ""}, '
+            f'{time.perf_counter()-t0:.1f} s')
+    return dict(T=T, h=h, sigmas=list(sigmas), mean=np.cumsum(mean, axis=1), se=np.sqrt(np.cumsum(var, axis=1)),
+                order_mean=mean, order_se=np.sqrt(var), draws={1: f'Gauss-Legendre {gl}^3', **{n: draws[n] for n in range(2, nmax + 1)}},
+                graph_mean=gmean, antithetic=antithetic, seed=seed)
 
 
 def wynn(S):

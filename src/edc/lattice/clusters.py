@@ -308,3 +308,21 @@ class LatticeCluster:
         chars = [complex(table[name])*cmath.exp(-1j*(k[0]*i+k[1]*j))
                  for name in ops for j in range(self.m) for i in range(self.n1)]
         return perms, chars, ops[:]
+
+
+class NoSymmetry(LatticeCluster):
+    """The same cluster with the identity as its only symmetry: group() returns the identity, so SubEngine works in the
+    plain S^z basis (one block per sector; the spin flip at S^z = 0 is still available).  For couplings that break the
+    lattice symmetry, e.g. random bonds."""
+
+    def group(self, k=(0.0, 0.0), irrep='A', ops=None, allowed=None):
+        return [list(range(self.N))], [1.0+0j], ['E']
+
+
+def bond_disorder(cl, sigma, draw, seed=20261208, shell=1):
+    """Weak bond disorder on the shell-th neighbour bonds of cl: (bonds, u, w) with bonds in the order of cl.bonds(shell),
+    base draws u_b uniform in [-1, 1] from numpy's default_rng([seed, draw]) (the same for every sigma) and weights
+    w_b = 1 + sqrt(3) sigma u_b (mean 1, standard deviation sigma)."""
+    bl = [tuple(int(v) for v in b) for b in cl.bonds(shell)]
+    u = np.random.default_rng([seed, draw]).uniform(-1.0, 1.0, len(bl))
+    return bl, u, 1.0 + math.sqrt(3.0)*sigma*u
