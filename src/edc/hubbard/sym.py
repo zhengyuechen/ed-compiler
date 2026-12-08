@@ -198,6 +198,8 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
     chk += [' return st; }']
     o.append(' '.join(chk))
     # hopping families
+    amps = sorted({abs(float(tv)) for f in fams for (b_, tv) in f.values()})   # distinct |t| (stored coefficient codes)
+    o.append(f'#define NSTC {2*ngr + 1}')
     body = []
     for fi, f in enumerate(fams):
         flipm, bet, amp = [0]*L, [0]*L, [0.0]*L
@@ -211,6 +213,7 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
         o.append(f'GLOB const st_t FL{fi}[NS] = {{{", ".join(_hex(v) for v in flipm)}}};')
         o.append(f'GLOB const st_t BT{fi}[NS] = {{{", ".join(_hex(v) for v in bet)}}};')
         o.append(f'GLOB const double AM{fi}[NS] = {{{", ".join(repr(float(v)) for v in amp)}}};')
+        o.append(f'GLOB const unsigned short AMI{fi}[NS] = {{{", ".join(str(amps.index(abs(float(v))) if v else 0) for v in amp)}}};')
         for sp in ('u', 'd'):
             ex = ' | '.join(f'(({sp} ^ ({sp} >> {dd})) & {_hex(m)})' if dd > 0 else f'(({sp} ^ ({sp} << {-dd})) & {_hex(m)})'
                             for dd, m in sorted(groups.items()))
@@ -246,6 +249,21 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
         o.append('DEV void row_fill(i64 i, unsigned* JJ, vt* VV, i64 k) { ' + head)
         o += ['  ' + b.replace(term, 'JJ[k] = (unsigned)j; VV[k] = (h * SQVAL(st)) * ph; k++;') for b in body]
         o.append('  }')
+        if real:
+            # coefficient codes: |v| = |t| sqrt(st) exactly when every character is +-1, so (|t| index, st, sign) names v
+            o.append('DEV void row_fill16(i64 i, unsigned* JJ, unsigned short* MM, i64 k) { ' + head)
+            o += ['  ' + b.replace(term, f'{{ double v_ = (h * SQVAL(st)) * ph; JJ[k] = (unsigned)j; '
+                                         f'MM[k] = (unsigned short)((((unsigned)AMI{bi // 2}[a] * NSTC + (unsigned)st) << 1) | (v_ < 0.0 ? 1u : 0u)); k++; }}')
+                  for bi, b in enumerate(body)]
+            o.append('  }')
+            o.append('void sfill16(const u64* RP, unsigned* JJ, unsigned short* MM, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                     ' for (i64 i = 0; i < n; i++) row_fill16(i, JJ, MM, (i64)RP[i]); }')
+            o.append('void smv16(const vt* x, vt* y, i64 n, int accumulate, const u64* RP, const unsigned* JJ, const unsigned short* MM, const double* VT) {\n'
+                     '#pragma omp parallel for schedule(dynamic, 1024)\n for (i64 i = 0; i < n; i++) { vt acc = 0.0;'
+                     ' for (u64 e = RP[i]; e < RP[i + 1]; e++) acc += VT[MM[e]] * x[JJ[e]];'
+                     ' int st_; if (STAB) st_ = (int)STAB[i]; else { ' + (('int rq, st; long long rb; vt ph; rep_t(ranku(STU[i]), rankd(STD[i]), &rq, &rb, &st, &ph);')
+                     if tab else 'st_t ru, rd; int st; vt ph; rep_of(STU[i], STD[i], &ru, &rd, &st, &ph);') + ' st_ = st; }'
+                     f' vt r = ({float(U)!r} * (double)POPC(STU[i] & STD[i])) * x[i] + acc * ISQVAL(st_); y[i] = accumulate ? y[i] + r : r; }} }}')
         o.append('void scnt(i64* c, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n for (i64 i = 0; i < n; i++) c[i] = row_cnt(i); }')
         o.append('void sfill(const u64* RP, unsigned* JJ, vt* VV, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                  ' for (i64 i = 0; i < n; i++) row_fill(i, JJ, VV, (i64)RP[i]); }')
@@ -311,7 +329,7 @@ class HubbardSym:
     device: 'cpu' (generated C + OpenMP) or 'gpu' (generated CUDA via CuPy)."""
 
     def __init__(self, cl, bonds, U, nup, ndn, k=(0.0, 0.0), irrep='A1', flip=0, device='cpu', point_ops=None, tab=None,
-                 block=256, stored=False):
+                 block=256, stored='auto'):
         t0 = time.perf_counter()
         L = cl.N
         assert L <= 32
@@ -412,6 +430,7 @@ class HubbardSym:
         sflip = (nup*ndn) & 1
         target = 'cuda' if device == 'gpu' else 'c'
         self.src = source(L, nup, ndn, fams, U, ngr, nch, flip != 0, self.real, target, fs, sflip, self.tab)
+        self._amps = sorted({abs(float(tv)) for f in fams for (b_, tv) in f.values()}); self._nstc = 2*ngr + 1
         self.cpu_tables_seconds = time.perf_counter()-t0
         nbits = self.nq*self.dd
         nw = (nbits+63)//64
@@ -420,7 +439,8 @@ class HubbardSym:
         else:
             self._setup_cpu(nbits, nw)
         self._st = None; self.stored_bytes = None; self.nnz = None
-        if stored and device == 'cpu':                         # stored connections: True must fit, 'auto' falls back
+        if stored and device == 'cpu':                         # stored connections (CPU): True must fit, 'auto' (the
+                                                               # default) stores within the memory budget, else on the fly
             ok = self.build_stored()
             assert ok or stored == 'auto', 'stored connections do not fit in the memory budget'
         self.setup_seconds = time.perf_counter()-t0
@@ -513,19 +533,49 @@ class HubbardSym:
         assert n < (1 << 32)
         cnt = np.empty(max(n, 1), np.int64)
         self.lib.scnt(cnt.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(n))
-        RP = np.zeros(n+1, np.uint64); RP[1:] = np.cumsum(cnt[:n]); del cnt
-        nnz = int(RP[-1]); need = nnz*(4+vs) + (n+1)*8
+        RP = np.zeros(n+1, np.uint64); edc.interleave(RP); RP[1:] = np.cumsum(cnt[:n]); del cnt
+        nnz = int(RP[-1])
+        codes = self._codes_ok() and os.environ.get('EDC_HUB_CODES', '1') != '0'
+        need = nnz*(4+(2 if codes else vs)) + (n+1)*8
         if budget is None:
             budget = 0.5*edc.host_memory() - 3*n*vs
         if need > budget:
             return False
+        if codes:                                              # 2-byte coefficient codes into a small table
+            JJ = np.empty(max(nnz, 1), np.uint32); MM = np.empty(max(nnz, 1), np.uint16)
+            edc.interleave(JJ); edc.interleave(MM)
+            self.lib.sfill16(RP.ctypes.data_as(ctypes.c_void_p), JJ.ctypes.data_as(ctypes.c_void_p), MM.ctypes.data_as(ctypes.c_void_p),
+                             ctypes.c_int64(n))
+            for a in (JJ, MM):
+                edc.advise_hugepage(a)
+            self._st = (RP, JJ, MM, self._code_table()); self.stored_bytes = need; self.nnz = nnz
+            return True
         JJ = np.empty(max(nnz, 1), np.uint32); VV = np.empty(max(nnz, 1), np.float64 if self.real else np.complex128)
+        edc.interleave(JJ); edc.interleave(VV)                 # before the fill: pages spread over the NUMA nodes
         self.lib.sfill(RP.ctypes.data_as(ctypes.c_void_p), JJ.ctypes.data_as(ctypes.c_void_p), VV.ctypes.data_as(ctypes.c_void_p),
                        ctypes.c_int64(n))
         for a in (JJ, VV):
             edc.advise_hugepage(a)
         self._st = (RP, JJ, VV); self.stored_bytes = need; self.nnz = nnz
         return True
+
+    def _codes_ok(self):
+        """Coefficient codes are exact when the sector is real and every character is +-1 (then each coefficient is
+        +-|t| sqrt(stabiliser size)) and the codes fit in 16 bits."""
+        chr_ = np.asarray(self.host['CHR'])
+        return (self.real and bool(np.all((chr_ == 1.0) | (chr_ == -1.0))) and hasattr(self.lib, 'smv16')
+                and 2*len(self._amps)*self._nstc <= 65536)
+
+    def _code_table(self):
+        """VT[code] for code = ((|t| index * NSTC + st) << 1) | sign: the same double the on-the-fly product forms,
+        (|t| * sqrt(st)) with the sign of the term (sqrt of an integer and a product: correctly rounded in C and here)."""
+        VT = np.zeros(2*len(self._amps)*self._nstc)
+        for ia, t in enumerate(self._amps):
+            for st in range(1, self._nstc):
+                v = t*float(repr(math.sqrt(st)) if st < 1024 else math.sqrt(float(st)))
+                c = (ia*self._nstc + st) << 1
+                VT[c], VT[c | 1] = v, -v
+        return VT
 
     # -------------------------------------------------- products and Lanczos
     def _ensure_bound(self):
@@ -541,10 +591,13 @@ class HubbardSym:
         if self.device == 'gpu':
             self.kern((self.grid,), (self.block,), (x, y, np.int64(self.dim), np.int32(1 if accumulate else 0)))
         elif self._st is not None:
-            RP, JJ, VV = self._st
-            self.lib.smv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
-                         ctypes.c_int(1 if accumulate else 0), RP.ctypes.data_as(ctypes.c_void_p), JJ.ctypes.data_as(ctypes.c_void_p),
-                         VV.ctypes.data_as(ctypes.c_void_p))
+            P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
+            if len(self._st) == 4:
+                RP, JJ, MM, VT = self._st
+                self.lib.smv16(P(x), P(y), ctypes.c_int64(self.dim), ctypes.c_int(1 if accumulate else 0), P(RP), P(JJ), P(MM), P(VT))
+            else:
+                RP, JJ, VV = self._st
+                self.lib.smv(P(x), P(y), ctypes.c_int64(self.dim), ctypes.c_int(1 if accumulate else 0), P(RP), P(JJ), P(VV))
         else:
             self.lib.mv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
                         ctypes.c_int(1 if accumulate else 0))
@@ -637,6 +690,8 @@ extern "C" __global__ void dot32(const float* __restrict__ x, const float* __res
 def _random_vector(xp, n, real, seed, fp32=False):
     dt = (np.float32 if real else np.complex64) if fp32 else (np.float64 if real else np.complex128)
     v = xp.empty(n, dt)
+    if xp is np:
+        edc.interleave(v)                                     # before the single-threaded fill below
     rng = (np.random.default_rng(seed) if xp is np else xp.random.default_rng(seed))
     ch = 1 << 26
     for i in range(0, n, ch):                                # in chunks: no host- or device-sized temporaries
@@ -864,6 +919,8 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
         eng.project(v)                                        # engines whose vectors live in a subspace of the stored numbers
     v *= 1.0/math.sqrt(dot(v, v).real)
     u = xp.zeros(n, dt)
+    if xp is np:
+        edc.interleave(u)
     scale2 = None
     if xp is np and hasattr(eng, 'lib'):       # threaded loops from the generated library
         lib, m = eng.lib, n*(1 if eng.real else 2)
