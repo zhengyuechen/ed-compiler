@@ -75,7 +75,8 @@ every gather is cache-resident. "Copy" is a device-to-device copy of the class.
   arithmetic of the substitution). The kernel is not limited by DRAM traffic or by the order of the rows; reordering rows
   for locality would not help.
 - A complex FP64 entry gathers about 19 entries of 16 B. 43 million entries in 2.2 ms means about 6 TB/s of gathered
-  bytes, close to the L2 bandwidth.
+  bytes: an effective rate from the measured time and the data volume, above the 3.35 TB/s of the card's HBM3, so most
+  gathers are served from the caches.
 - Real entries gather half the bytes. There the instructions around the gathers (bond tests, lookups, one 8 B load per
   gather) set the time.
 - Kagome ($M$ = 40, 24 bonds) is the exception: locality would gain 1.5×.
