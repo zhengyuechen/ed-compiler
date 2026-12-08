@@ -6,25 +6,657 @@ Clusters.  A cluster is a connected set of lattice sites with every nearest-neig
 generated order by order by adding one neighbouring site, and identified up to translation and the twelve point-group
 operations of the triangular lattice (canonical form: the smallest sorted coordinate tuple over the twelve images, each
 translated to its minimum).  The lattice constant L(c), the number of embeddings per site, is the number of distinct
-images.  A cluster's subclusters are its connected proper subsets; their canonical forms and multiplicities give the
-weights by inclusion-exclusion,
+images.  A cluster's subclusters are its connected proper subsets; their multiplicities give the weights by
+inclusion-exclusion,
         W(c) = P(c) - sum_{s proper, connected subset of c} W(s),      P/N (thermodynamic limit) = sum_c L(c) W(c),
 for every extensive property P: here ln Z, <H_h>, Var(H_h), <M>, Var(M), with H_h = H - h M, M = S^z_total.
 
-Spectra.  H = J_z sum_bonds [S^z S^z + alpha (S^x S^x + S^y S^y)] conserves S^z: each cluster is diagonalised exactly in
-every S^z sector (dense, generic bit-string builder: no code generation, so no per-cluster compilation); a field along z
-only shifts the levels by -h M, so one set of spectra serves every field.
+Topological reduction.  The Hamiltonian of a cluster depends only on its bond graph, so clusters with isomorphic graphs
+have the same spectra and the same subcluster multiplicities.  The clusters of every order are grouped by a canonical
+form of the graph (individualisation and refinement, exhaustive; edges may carry colours, so a second kind of bond can be
+added later), and the expansion is rewritten as
+        P/N through order n = sum_g a_n(g) P(g),
+with integer coefficients a_n(g) per graph g from the lattice constants and the subgraph multiplicities (computed once per
+order, independent of the couplings, the temperatures and the field, and cached on disk).  A change of alpha, T or h
+touches only the spectra.
+
+Spectra.  H = J_z sum_bonds [S^z S^z + alpha (S^x S^x + S^y S^y)] conserves S^z and is even under the global spin flip:
+each graph is diagonalised (eigenvalues only, LAPACK dsyevd, one graph per OpenMP thread) in the sectors with
+N_up >= N/2 (the others are mirror images), the S^z = 0 sector split by the flip parity.  Per sector the moments of the
+Boltzmann weights on the temperature grid are kept (ln A_M, mean, variance); a field along z only shifts the levels by
+-h M, so the sectors are combined with e^{h M / T} for every field.
 
 Resummation.  The partial sums S_n (orders 1..n) are returned together with Wynn's epsilon of the last orders.
 
-Usage (module): run(nmax, alpha, T, h) -> dict with 'orders' (partial sums per order: C, S, m, chi per site), 'counts'.
-CLI: edc.nlce.py NMAX ALPHA --out file.json [--T lo:hi:n] [--h lo:hi:n]"""
-import sys, json, math, argparse, time
+Usage (module): run(nmax, alpha, T, h) -> (dict with the partial sums per order: C, S, m, chi per site; counts of
+clusters per order).  run_reference(...) is the previous direct implementation (per geometric cluster, Python), kept as
+the reference for tests.
+CLI: python -m edc.nlce NMAX ALPHA --out file.json [--T lo:hi:n] [--h lo:hi:n] [--no-cache]"""
+import sys, os, json, math, argparse, time, ctypes, hashlib
 import numpy as np
 
 NEIGH = ((1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1))
 
+# ------------------------------------------------------------------ native code
+_C_SRC = r'''
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <omp.h>
+typedef unsigned long long u64;
+typedef unsigned int u32;
+typedef unsigned char u8;
+typedef void (*dsyevd_t)(char*, char*, int*, double*, int*, double*, double*, int*, int*, int*, int*);
 
+#define MAXN 16          /* geometric clusters: a site is one byte (a << 4 | b), so coordinates and sizes below 16 */
+#define MAXV 20          /* graphs: vertices */
+#define KW 6             /* canonical code: 2 bits per vertex pair, 6 words = 192 pairs (20 vertices) */
+
+/* ---------------------------------------------------------------- geometric clusters of the triangular lattice */
+static int OPS[12][4];
+static const int NB[6][2] = {{1,0},{0,1},{-1,1},{-1,0},{0,-1},{1,-1}};
+
+static void init_ops(void)
+{
+    int M[4] = {1, 0, 0, 1};
+    for (int r = 0; r < 6; r++) {
+        OPS[2*r][0] = M[0]; OPS[2*r][1] = M[1]; OPS[2*r][2] = M[2]; OPS[2*r][3] = M[3];          /* M */
+        OPS[2*r+1][0] = M[1]; OPS[2*r+1][1] = M[0]; OPS[2*r+1][2] = M[3]; OPS[2*r+1][3] = M[2];  /* M F */
+        int n0 = -M[2], n1 = -M[3], n2 = M[0] + M[2], n3 = M[1] + M[3];                          /* R M */
+        M[0] = n0; M[1] = n1; M[2] = n2; M[3] = n3;
+    }
+}
+
+static void sort8(u8 *x, int n)
+{
+    for (int i = 1; i < n; i++) { u8 v = x[i]; int j = i - 1; while (j >= 0 && x[j] > v) { x[j+1] = x[j]; j--; } x[j+1] = v; }
+}
+
+/* canonical form (sorted bytes of the smallest image) and the number of distinct images */
+static int canon_geo(const int *a, const int *b, int n, u8 *best)
+{
+    u8 img[12][MAXN];
+    for (int o = 0; o < 12; o++) {
+        int qa[MAXN], qb[MAXN], ma = 1 << 30, mb = 1 << 30;
+        for (int i = 0; i < n; i++) {
+            qa[i] = OPS[o][0]*a[i] + OPS[o][1]*b[i]; qb[i] = OPS[o][2]*a[i] + OPS[o][3]*b[i];
+            if (qa[i] < ma) ma = qa[i];
+            if (qb[i] < mb) mb = qb[i];
+        }
+        for (int i = 0; i < n; i++) img[o][i] = (u8)(((qa[i] - ma) << 4) | (qb[i] - mb));
+        sort8(img[o], n);
+    }
+    int bi = 0, L = 0;
+    for (int o = 0; o < 12; o++) {
+        int dup = 0;
+        for (int q = 0; q < o; q++) if (!memcmp(img[q], img[o], n)) { dup = 1; break; }
+        if (!dup) L++;
+        if (memcmp(img[o], img[bi], n) < 0) bi = o;
+    }
+    memcpy(best, img[bi], n);
+    return L;
+}
+
+static void pack16(const u8 *c, int n, u64 *k0, u64 *k1)
+{
+    u8 buf[16]; memset(buf, 0, 16); memcpy(buf, c, n);
+    u64 x = 0, y = 0;
+    for (int i = 0; i < 8; i++) { x = (x << 8) | buf[i]; y = (y << 8) | buf[8+i]; }
+    *k0 = x; *k1 = y;
+}
+
+static u64 mix(u64 h)
+{
+    h ^= h >> 31; h *= 0xBF58476D1CE4E5B9ull; h ^= h >> 27; h *= 0x94D049BB133111EBull; h ^= h >> 31; return h;
+}
+
+typedef struct { u64 k0, k1; int n, idx; } GE;
+static GE *GT = 0; static u64 GCAP = 0, GCNT = 0;
+static u8 *GP[MAXN+1]; static int *GL[MAXN+1]; static long GN[MAXN+1], GC[MAXN+1];
+static int *GCLS[MAXN+1];                      /* class (graph) of every geometric cluster */
+
+static GE *gslot(u64 k0, u64 k1, int n)
+{
+    u64 m = GCAP - 1, i = mix(k0 * 0x9E3779B97F4A7C15ull ^ mix(k1 + (u64)n)) & m;
+    while (GT[i].n) {
+        if (GT[i].n == n && GT[i].k0 == k0 && GT[i].k1 == k1) return &GT[i];
+        i = (i + 1) & m;
+    }
+    return &GT[i];
+}
+
+static void ggrow(void)
+{
+    GE *old = GT; u64 oc = GCAP;
+    GCAP *= 2; GT = (GE*)calloc(GCAP, sizeof(GE));
+    for (u64 i = 0; i < oc; i++) if (old[i].n) { GE *s = gslot(old[i].k0, old[i].k1, old[i].n); *s = old[i]; }
+    free(old);
+}
+
+static void gadd(int n, const u8 *pts, int L)
+{
+    if (GN[n] == GC[n]) {
+        GC[n] = GC[n] ? 2*GC[n] : 1024;
+        GP[n] = (u8*)realloc(GP[n], GC[n]*n); GL[n] = (int*)realloc(GL[n], GC[n]*sizeof(int));
+    }
+    memcpy(GP[n] + GN[n]*n, pts, n); GL[n][GN[n]] = L; GN[n]++;
+}
+
+void nlce_free(void)
+{
+    for (int n = 0; n <= MAXN; n++) { free(GP[n]); free(GL[n]); free(GCLS[n]); GP[n] = 0; GL[n] = 0; GCLS[n] = 0; GN[n] = GC[n] = 0; }
+    free(GT); GT = 0; GCAP = GCNT = 0;
+}
+
+/* every geometric cluster of 1..nmax sites; counts per order in cnt[1..nmax] */
+int nlce_enumerate(int nmax, long *cnt)
+{
+    if (nmax < 1 || nmax > MAXN) return -1;
+    nlce_free(); init_ops();
+    GCAP = 1 << 16; GT = (GE*)calloc(GCAP, sizeof(GE));
+    u8 one = 0; gadd(1, &one, 1);
+    { u64 k0, k1; pack16(&one, 1, &k0, &k1); GE *s = gslot(k0, k1, 1); s->k0 = k0; s->k1 = k1; s->n = 1; s->idx = 0; GCNT = 1; }
+    for (int n = 2; n <= nmax; n++) {
+        long np = GN[n-1]; int cap = 6*(n-1); const long CH = 8192;
+        u8 *cand = (u8*)malloc(CH*cap*MAXN); int *cL = (int*)malloc(CH*cap*sizeof(int)); int *cc = (int*)malloc(CH*sizeof(int));
+        for (long s0 = 0; s0 < np; s0 += CH) {
+            long e0 = s0 + CH < np ? s0 + CH : np;
+            #pragma omp parallel for schedule(dynamic, 64)
+            for (long q = s0; q < e0; q++) {
+                const u8 *p = GP[n-1] + q*(n-1);
+                int a[MAXN], b[MAXN]; u8 occ[20][20], tried[20][20]; memset(occ, 0, sizeof occ); memset(tried, 0, sizeof tried);
+                for (int i = 0; i < n-1; i++) { a[i] = p[i] >> 4; b[i] = p[i] & 15; occ[a[i]+2][b[i]+2] = 1; }
+                int c = 0;
+                for (int i = 0; i < n-1; i++)
+                    for (int d = 0; d < 6; d++) {
+                        int na = a[i] + NB[d][0], nb = b[i] + NB[d][1];
+                        if (occ[na+2][nb+2] || tried[na+2][nb+2]) continue;
+                        tried[na+2][nb+2] = 1; a[n-1] = na; b[n-1] = nb;
+                        long slot = (q - s0)*cap + c;
+                        cL[slot] = canon_geo(a, b, n, cand + slot*MAXN); c++;
+                    }
+                cc[q - s0] = c;
+            }
+            for (long q = s0; q < e0; q++)
+                for (int c = 0; c < cc[q - s0]; c++) {
+                    long slot = (q - s0)*cap + c; u64 k0, k1; pack16(cand + slot*MAXN, n, &k0, &k1);
+                    GE *s = gslot(k0, k1, n);
+                    if (!s->n) {
+                        s->k0 = k0; s->k1 = k1; s->n = n; s->idx = (int)GN[n]; gadd(n, cand + slot*MAXN, cL[slot]);
+                        if (++GCNT * 2 > GCAP) ggrow();
+                    }
+                }
+        }
+        free(cand); free(cL); free(cc);
+    }
+    for (int n = 1; n <= nmax; n++) cnt[n] = GN[n];
+    return 0;
+}
+
+/* ---------------------------------------------------------------- canonical form of a graph with edge colours */
+typedef struct { int n, ncol, have; u8 c[MAXV][MAXV]; u64 best[KW]; } CS;
+
+static int refine(const CS *s, int *cid, int k)
+{
+    int n = s->n, ncol = s->ncol;
+    static __thread int sig[MAXV][MAXV*3];
+    for (;;) {
+        int L = k*ncol, ord[MAXV], nid[MAXV];
+        for (int v = 0; v < n; v++) {
+            memset(sig[v], 0, L*sizeof(int));
+            for (int u = 0; u < n; u++) if (s->c[v][u]) sig[v][cid[u]*ncol + s->c[v][u] - 1]++;
+        }
+        for (int v = 0; v < n; v++) ord[v] = v;
+        for (int i = 1; i < n; i++) {                       /* order by (cell, counts per cell and colour) */
+            int v = ord[i], j = i - 1;
+            while (j >= 0) {
+                int w = ord[j], r;
+                if (cid[w] != cid[v]) r = cid[w] < cid[v] ? -1 : 1;
+                else { r = 0; for (int t = 0; t < L; t++) if (sig[w][t] != sig[v][t]) { r = sig[w][t] < sig[v][t] ? -1 : 1; break; } }
+                if (r <= 0) break;
+                ord[j+1] = w; j--;
+            }
+            ord[j+1] = v;
+        }
+        int nk = 0;
+        for (int i = 0; i < n; i++) {
+            if (i > 0) {
+                int w = ord[i-1], v = ord[i], same = cid[w] == cid[v];
+                if (same) for (int t = 0; t < L; t++) if (sig[w][t] != sig[v][t]) { same = 0; break; }
+                if (!same) nk++;
+            }
+            nid[ord[i]] = nk;
+        }
+        nk++;
+        memcpy(cid, nid, n*sizeof(int));
+        if (nk == k) return k;
+        k = nk;
+    }
+}
+
+static void leaf(CS *s, const int *cid)
+{
+    int inv[MAXV]; u64 code[KW]; memset(code, 0, sizeof code);
+    for (int v = 0; v < s->n; v++) inv[cid[v]] = v;
+    int p = 0;
+    for (int i = 0; i < s->n; i++)
+        for (int j = i + 1; j < s->n; j++, p++)
+            code[p >> 5] |= (u64)(s->c[inv[i]][inv[j]] & 3) << (62 - 2*(p & 31));
+    int better = !s->have;
+    if (!better) for (int w = 0; w < KW; w++) if (code[w] != s->best[w]) { better = code[w] < s->best[w]; break; }
+    if (better) { memcpy(s->best, code, sizeof code); s->have = 1; }
+}
+
+static void search(CS *s, int *cid, int k)
+{
+    k = refine(s, cid, k);
+    if (k == s->n) { leaf(s, cid); return; }
+    int cnt[MAXV]; memset(cnt, 0, sizeof cnt);
+    for (int v = 0; v < s->n; v++) cnt[cid[v]]++;
+    int t = 0; while (cnt[t] < 2) t++;
+    for (int v = 0; v < s->n; v++) if (cid[v] == t) {
+        int c2[MAXV];
+        for (int u = 0; u < s->n; u++) c2[u] = cid[u] > t ? cid[u] + 1 : cid[u];
+        for (int u = 0; u < s->n; u++) if (cid[u] == t && u != v) c2[u] = t + 1;
+        search(s, c2, k + 1);
+    }
+}
+
+static void canon_graph(CS *s, u64 *out)
+{
+    int cid[MAXV]; memset(cid, 0, sizeof cid); s->have = 0;
+    search(s, cid, 1);
+    memcpy(out, s->best, KW*sizeof(u64));
+}
+
+/* canonical codes of arbitrary graphs (for tests and for other expansions): edges e[2*i], e[2*i+1] with colour col[i] */
+int nlce_canon(int n, int ne, const int *e, const int *col, int ncol, u64 *out)
+{
+    if (n > MAXV || ncol > 3) return -1;
+    CS s; memset(&s, 0, sizeof s); s.n = n; s.ncol = ncol;
+    for (int i = 0; i < ne; i++) { s.c[e[2*i]][e[2*i+1]] = (u8)col[i]; s.c[e[2*i+1]][e[2*i]] = (u8)col[i]; }
+    canon_graph(&s, out);
+    return 0;
+}
+
+static void geo_graph(const u8 *p, int n, CS *s)
+{
+    memset(s, 0, sizeof *s); s->n = n; s->ncol = 1;
+    for (int i = 0; i < n; i++)
+        for (int j = i + 1; j < n; j++) {
+            int da = (p[j] >> 4) - (p[i] >> 4), db = (p[j] & 15) - (p[i] & 15);
+            for (int d = 0; d < 6; d++) if (da == NB[d][0] && db == NB[d][1]) { s->c[i][j] = s->c[j][i] = 1; break; }
+        }
+}
+
+/* ---------------------------------------------------------------- graphs (topological classes) */
+static long TK = 0, TC = 0; static int *TORD = 0; static long *TREP = 0; static long long *TL = 0;
+
+typedef struct { u64 k[KW]; int id; } CE;
+
+/* group the clusters of every order by the canonical form of their graph; counts per order in tcnt[1..nmax] */
+long nlce_classify(int nmax, long *tcnt)
+{
+    free(TORD); free(TREP); free(TL); TORD = 0; TREP = 0; TL = 0; TK = TC = 0;
+    for (int n = 1; n <= nmax; n++) {
+        long m = GN[n]; u64 *codes = (u64*)malloc(m*KW*sizeof(u64));
+        #pragma omp parallel for schedule(dynamic, 256)
+        for (long q = 0; q < m; q++) { CS s; geo_graph(GP[n] + q*n, n, &s); canon_graph(&s, codes + q*KW); }
+        u64 cap = 64; while (cap < 2*(u64)m) cap *= 2;
+        CE *H = (CE*)malloc(cap*sizeof(CE)); for (u64 i = 0; i < cap; i++) H[i].id = -1;
+        free(GCLS[n]); GCLS[n] = (int*)malloc(m*sizeof(int)); long t0 = TK;
+        for (long q = 0; q < m; q++) {
+            u64 *k = codes + q*KW, h = 0;
+            for (int w = 0; w < KW; w++) h = mix(h ^ (k[w] + 0x9E3779B97F4A7C15ull*(w+1)));
+            u64 i = h & (cap - 1);
+            while (H[i].id >= 0 && memcmp(H[i].k, k, KW*sizeof(u64))) i = (i + 1) & (cap - 1);
+            if (H[i].id < 0) {
+                memcpy(H[i].k, k, KW*sizeof(u64)); H[i].id = (int)TK;
+                if (TK == TC) {
+                    TC = TC ? 2*TC : 1024;
+                    TORD = (int*)realloc(TORD, TC*sizeof(int)); TREP = (long*)realloc(TREP, TC*sizeof(long)); TL = (long long*)realloc(TL, TC*sizeof(long long));
+                }
+                TORD[TK] = n; TREP[TK] = q; TL[TK] = 0; TK++;
+            }
+            GCLS[n][q] = H[i].id; TL[H[i].id] += GL[n][q];
+        }
+        tcnt[n] = TK - t0;
+        free(H); free(codes);
+    }
+    return TK;
+}
+
+/* the graphs: order, summed lattice constant, sites of a representative cluster (MAXN bytes each) */
+void nlce_classes(int *ord, long long *L, u8 *pts)
+{
+    for (long t = 0; t < TK; t++) {
+        ord[t] = TORD[t]; L[t] = TL[t];
+        memset(pts + t*MAXN, 0, MAXN); memcpy(pts + t*MAXN, GP[TORD[t]] + TREP[t]*TORD[t], TORD[t]);
+    }
+}
+
+/* bonds of the representatives: eoff[TK+1], e[2*nbonds] */
+long nlce_bonds(long *eoff, int *e)
+{
+    long ne = 0;
+    for (long t = 0; t < TK; t++) {
+        CS s; int n = TORD[t]; geo_graph(GP[n] + TREP[t]*n, n, &s);
+        if (eoff) eoff[t] = ne;
+        for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (s.c[i][j]) { if (e) { e[2*ne] = i; e[2*ne+1] = j; } ne++; }
+    }
+    if (eoff) eoff[TK] = ne;
+    return ne;
+}
+
+/* proper connected subclusters of every graph: (graph, subgraph, multiplicity) */
+static int **SUB = 0; static int *SUBN = 0;
+
+static int cmpi(const void *x, const void *y) { int a = *(const int*)x, b = *(const int*)y; return (a > b) - (a < b); }
+
+long nlce_subsets(void)
+{
+    SUB = (int**)calloc(TK, sizeof(int*)); SUBN = (int*)calloc(TK, sizeof(int));
+    #pragma omp parallel for schedule(dynamic, 1)
+    for (long t = 0; t < TK; t++) {
+        int n = TORD[t]; const u8 *p = GP[n] + TREP[t]*n; CS s; geo_graph(p, n, &s);
+        u32 adj[MAXN]; for (int i = 0; i < n; i++) { adj[i] = 0; for (int j = 0; j < n; j++) if (s.c[i][j]) adj[i] |= 1u << j; }
+        u32 full = (n == 32) ? 0xffffffffu : ((1u << n) - 1u);
+        int *ids = (int*)malloc(((size_t)1 << n)*sizeof(int)); long m = 0;
+        for (u32 mask = 1; mask < full; mask++) {
+            u32 seen = mask & (0u - mask), fr = seen;
+            while (fr) { int i = __builtin_ctz(fr); fr &= fr - 1; u32 nb = adj[i] & mask & ~seen; seen |= nb; fr |= nb; }
+            if (seen != mask) continue;
+            int a[MAXN], b[MAXN], k = 0;
+            for (int i = 0; i < n; i++) if ((mask >> i) & 1u) { a[k] = p[i] >> 4; b[k] = p[i] & 15; k++; }
+            u8 c[MAXN]; canon_geo(a, b, k, c); u64 k0, k1; pack16(c, k, &k0, &k1);
+            GE *g = gslot(k0, k1, k);
+            ids[m++] = g->n ? GCLS[k][g->idx] : -1;
+        }
+        qsort(ids, m, sizeof(int), cmpi);
+        int nd = 0; for (long i = 0; i < m; i++) if (i == 0 || ids[i] != ids[i-1]) nd++;
+        int *o = (int*)malloc(2*(size_t)(nd ? nd : 1)*sizeof(int)); int r = -1;
+        for (long i = 0; i < m; i++) { if (i == 0 || ids[i] != ids[i-1]) { r++; o[2*r] = ids[i]; o[2*r+1] = 0; } o[2*r+1]++; }
+        SUB[t] = o; SUBN[t] = nd; free(ids);
+    }
+    long tot = 0; for (long t = 0; t < TK; t++) tot += SUBN[t];
+    return tot;
+}
+
+void nlce_subsets_get(int *tt, int *ss, int *mm)
+{
+    long k = 0;
+    for (long t = 0; t < TK; t++) {
+        for (int i = 0; i < SUBN[t]; i++) { tt[k] = (int)t; ss[k] = SUB[t][2*i]; mm[k] = SUB[t][2*i+1]; k++; }
+        free(SUB[t]);
+    }
+    free(SUB); free(SUBN); SUB = 0; SUBN = 0;
+}
+
+/* ---------------------------------------------------------------- spectra: moments per S^z sector */
+static double binom(int n, int k) { double r = 1; for (int i = 1; i <= k; i++) r = r*(n - k + i)/i; return r; }
+
+/* out[(u*MH + i)*nT*3 + t*3 + (0: ln A, 1: mean, 2: variance)] for N_up = ceil(n/2) + i; returns 0 or a LAPACK info */
+int nlce_moments(int K, const int *nv, const long *eoff, const int *e, const int *ecol, const double *Jz, const double *Jxy,
+                 int nT, const double *T, int MH, double *out, void *fptr)
+{
+    dsyevd_t dsyevd = (dsyevd_t)fptr;
+    int nmx = 1; for (int u = 0; u < K; u++) if (nv[u] > nmx) nmx = nv[u];
+    long dmax = 1; for (int n = 1; n <= nmx; n++) { long d = (long)binom(n, (n + 1)/2); if (d > dmax) dmax = d; }
+    int bad = 0;
+    #pragma omp parallel
+    {
+        int *idx = (int*)malloc(((size_t)1 << nmx)*sizeof(int)); u32 *st = (u32*)malloc(dmax*sizeof(u32));
+        double *H = (double*)malloc((size_t)dmax*dmax*sizeof(double)), *E = (double*)malloc(dmax*sizeof(double));
+        char jz = 'N', up = 'L'; int dm = (int)dmax, lw = -1, liw = -1, info = 0; double wq; int iwq;
+        dsyevd(&jz, &up, &dm, H, &dm, E, &wq, &lw, &iwq, &liw, &info);
+        lw = (int)wq + 1; if (lw < 2*dm + 1) lw = 2*dm + 1; liw = iwq > 1 ? iwq : 1;
+        double *work = (double*)malloc((size_t)lw*sizeof(double)); int *iwork = (int*)malloc((size_t)liw*sizeof(int));
+        #pragma omp for schedule(dynamic, 1)
+        for (int u = 0; u < K; u++) {
+            int n = nv[u]; u32 full = (1u << n) - 1u;
+            for (int nup = (n + 1)/2; nup <= n; nup++) {
+                long d = 0;
+                for (u32 s = (1u << nup) - 1u; s <= full; ) {
+                    st[d] = s; idx[s] = (int)d; d++;
+                    if (s == 0) break;
+                    u32 c = s & (0u - s), r = s + c; if (r == 0 || r > full) break;
+                    s = (((r ^ s) >> 2) / c) | r;
+                }
+                long ne = 0; int split = (2*nup == n);
+                int npar = split ? 2 : 1;
+                for (int par = 0; par < npar; par++) {
+                    double pf = par ? -1.0 : 1.0; long dd = 0;
+                    if (split) { for (long k = 0; k < d; k++) if (st[k] < (st[k] ^ full)) idx[st[k]] = (int)dd++; }
+                    else dd = d;
+                    for (long k = 0; k < dd*dd; k++) H[k] = 0.0;
+                    for (long k = 0, col = 0; k < d; k++) {
+                        u32 s = st[k];
+                        if (split && !(s < (s ^ full))) continue;
+                        long cidx = split ? col++ : k; double dg = 0.0;
+                        for (long b = eoff[u]; b < eoff[u+1]; b++) {
+                            int i = e[2*b], j = e[2*b+1], cl = ecol[b] - 1; u32 bi = (s >> i) & 1u, bj = (s >> j) & 1u;
+                            dg += Jz[cl]*(bi == bj ? 0.25 : -0.25);
+                            if (bi != bj && Jxy[cl] != 0.0) {
+                                u32 t = s ^ ((1u << i) | (1u << j)); double f = 0.5*Jxy[cl];
+                                long ridx;
+                                if (split) { if (t < (t ^ full)) ridx = idx[t]; else { ridx = idx[t ^ full]; f *= pf; } }
+                                else ridx = idx[t];
+                                H[ridx + cidx*dd] += f;
+                            }
+                        }
+                        H[cidx + cidx*dd] += dg;
+                    }
+                    int di = (int)dd; info = 0;
+                    dsyevd(&jz, &up, &di, H, &di, E + ne, work, &lw, iwork, &liw, &info);
+                    if (info) {
+                        #pragma omp atomic write
+                        bad = info;
+                    }
+                    ne += dd;
+                }
+                double E0 = E[0]; for (long k = 1; k < ne; k++) if (E[k] < E0) E0 = E[k];
+                double *o = out + ((long)u*MH + (nup - (n + 1)/2))*nT*3;
+                for (int t = 0; t < nT; t++) {
+                    double A = 0, s1 = 0, s2 = 0, iT = 1.0/T[t];
+                    for (long k = 0; k < ne; k++) { double x = E[k] - E0, w = exp(-x*iT); A += w; s1 += w*x; s2 += w*x*x; }
+                    double m1 = s1/A, m2 = s2/A;
+                    o[3*t] = log(A) - E0*iT; o[3*t+1] = E0 + m1; o[3*t+2] = m2 - m1*m1;
+                }
+            }
+        }
+        free(idx); free(st); free(H); free(E); free(work); free(iwork);
+    }
+    return bad;
+}
+
+/* partial sums: out[((n-1)*5 + q)*nT*nh + t*nh + j] = sum_u coef[u*nmax + n-1] P_q(u; T_t, h_j),
+   P = ln Z, <H - h M>, Var(H - h M), <M>, Var(M) */
+void nlce_accumulate(int K, const int *nv, int MH, int nT, const double *T, int nh, const double *h, const double *mom,
+                     int nmax, const double *coef, double *out)
+{
+    int nth = omp_get_max_threads(); long S = (long)nmax*5*nT*nh;
+    double *acc = (double*)calloc((size_t)nth*S, sizeof(double));
+    #pragma omp parallel
+    {
+        double *my = acc + (long)omp_get_thread_num()*S;
+        #pragma omp for schedule(static)
+        for (int u = 0; u < K; u++) {
+            int n = nv[u], nM = n/2 + 1; double M0 = (n & 1) ? 0.5 : 0.0;
+            const double *mo = mom + (long)u*MH*nT*3;
+            double Ms[2*MAXV+2], la[2*MAXV+2], mu[2*MAXV+2], va[2*MAXV+2], x[2*MAXV+2];
+            for (int t = 0; t < nT; t++) {
+                int ns = 0;
+                for (int i = 0; i < nM; i++) {
+                    double M = M0 + i; const double *q = mo + ((long)i*nT + t)*3;
+                    Ms[ns] = M; la[ns] = q[0]; mu[ns] = q[1]; va[ns] = q[2]; ns++;
+                    if (M > 0) { Ms[ns] = -M; la[ns] = q[0]; mu[ns] = q[1]; va[ns] = q[2]; ns++; }
+                }
+                for (int j = 0; j < nh; j++) {
+                    double xm = -INFINITY;
+                    for (int k = 0; k < ns; k++) { x[k] = la[k] + h[j]*Ms[k]/T[t]; if (x[k] > xm) xm = x[k]; }
+                    double Z = 0; for (int k = 0; k < ns; k++) { x[k] = exp(x[k] - xm); Z += x[k]; }
+                    double lnZ = xm + log(Z), eh = 0, m1 = 0;
+                    for (int k = 0; k < ns; k++) { x[k] /= Z; eh += x[k]*(mu[k] - h[j]*Ms[k]); m1 += x[k]*Ms[k]; }
+                    double vh = 0, vm = 0;
+                    for (int k = 0; k < ns; k++) { double de = mu[k] - h[j]*Ms[k] - eh, dm = Ms[k] - m1; vh += x[k]*(va[k] + de*de); vm += x[k]*dm*dm; }
+                    double P[5] = {lnZ, eh, vh, m1, vm};
+                    for (int nn = n; nn <= nmax; nn++) {
+                        double c = coef[(long)u*nmax + nn - 1];
+                        if (c == 0.0) continue;
+                        for (int q = 0; q < 5; q++) my[(((long)(nn - 1)*5 + q)*nT + t)*nh + j] += c*P[q];
+                    }
+                }
+            }
+        }
+    }
+    for (long i = 0; i < S; i++) { double s = 0; for (int r = 0; r < nth; r++) s += acc[(long)r*S + i]; out[i] = s; }
+    free(acc);
+}
+'''
+
+_LIB = None
+_P = ctypes.POINTER
+
+
+def _lib():
+    global _LIB
+    if _LIB is None:
+        import edc
+        lib, _, _ = edc.compile_source(_C_SRC, 'nlce')
+        I, L, D, U8, U64, V = ctypes.c_int, ctypes.c_long, ctypes.c_double, ctypes.c_uint8, ctypes.c_uint64, ctypes.c_void_p
+        lib.nlce_enumerate.argtypes = [I, _P(L)]; lib.nlce_enumerate.restype = I
+        lib.nlce_classify.argtypes = [I, _P(L)]; lib.nlce_classify.restype = L
+        lib.nlce_classes.argtypes = [_P(I), _P(ctypes.c_longlong), _P(U8)]; lib.nlce_classes.restype = None
+        lib.nlce_bonds.argtypes = [V, V]; lib.nlce_bonds.restype = L
+        lib.nlce_subsets.argtypes = []; lib.nlce_subsets.restype = L
+        lib.nlce_subsets_get.argtypes = [_P(I), _P(I), _P(I)]; lib.nlce_subsets_get.restype = None
+        lib.nlce_canon.argtypes = [I, I, _P(I), _P(I), I, _P(U64)]; lib.nlce_canon.restype = I
+        lib.nlce_moments.argtypes = [I, _P(I), _P(L), _P(I), _P(I), _P(D), _P(D), I, _P(D), I, _P(D), V]; lib.nlce_moments.restype = I
+        lib.nlce_accumulate.argtypes = [I, _P(I), I, I, _P(D), I, _P(D), _P(D), I, _P(D), _P(D)]; lib.nlce_accumulate.restype = None
+        lib.nlce_free.argtypes = []; lib.nlce_free.restype = None
+        _LIB = lib
+    return _LIB
+
+
+def _ptr(a, t):
+    return a.ctypes.data_as(_P(t))
+
+
+def _dsyevd():
+    import scipy.linalg.cython_lapack as cl
+    cap = cl.__pyx_capi__['dsyevd']; api = ctypes.pythonapi
+    api.PyCapsule_GetName.restype = ctypes.c_char_p; api.PyCapsule_GetName.argtypes = [ctypes.py_object]
+    api.PyCapsule_GetPointer.restype = ctypes.c_void_p; api.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
+    return api.PyCapsule_GetPointer(cap, api.PyCapsule_GetName(cap))
+
+
+def canon_code(n, edges, colors=None, ncol=None):
+    """Canonical code of a graph on n vertices (edges as pairs, optional colours 1..3): equal codes <=> isomorphic
+    graphs (with colours).  Returns a tuple (n, six 64-bit words)."""
+    e = np.ascontiguousarray(np.array(edges, np.int32).reshape(-1, 2))
+    c = np.ascontiguousarray(np.ones(len(e), np.int32) if colors is None else np.array(colors, np.int32))
+    ncol = ncol or (int(c.max()) if len(c) else 1)
+    out = np.zeros(6, np.uint64)
+    assert _lib().nlce_canon(n, len(e), _ptr(e, ctypes.c_int), _ptr(c, ctypes.c_int), ncol, _ptr(out, ctypes.c_uint64)) == 0
+    return (n,) + tuple(int(v) for v in out)
+
+
+# ------------------------------------------------------------------ expansion data (graphs, integer coefficients)
+def _cache_path(nmax):
+    import edc
+    key = hashlib.sha1(_C_SRC.encode()).hexdigest()[:12]
+    return os.path.join(edc.CACHE, 'nlce', f'tri_site_n{nmax}_{key}.npz')
+
+
+def expansion(nmax, cache=True, log=print):
+    """Graphs of the site expansion through order nmax: dict with 'order', 'L' (summed lattice constants), 'eoff',
+    'edges' (bonds of a representative), 'coef' (K x nmax: a_n(g), P/N through order n = sum_g a_n(g) P(g)),
+    'geometric' and 'topological' counts per order.  Cached on disk (EDC_CACHE/nlce/) unless cache=False."""
+    path = _cache_path(nmax)
+    if cache and os.path.exists(path):
+        z = np.load(path)
+        log(f'expansion through order {nmax} from {path}')
+        return {k: z[k] for k in z.files}
+    lib = _lib(); t0 = time.perf_counter()
+    cnt = np.zeros(17, np.int64); assert lib.nlce_enumerate(nmax, _ptr(cnt, ctypes.c_long)) == 0
+    t1 = time.perf_counter()
+    tcnt = np.zeros(17, np.int64); K = lib.nlce_classify(nmax, _ptr(tcnt, ctypes.c_long))
+    t2 = time.perf_counter()
+    order = np.zeros(K, np.int32); L = np.zeros(K, np.int64); pts = np.zeros((K, 16), np.uint8)
+    lib.nlce_classes(_ptr(order, ctypes.c_int), _ptr(L, ctypes.c_longlong), _ptr(pts, ctypes.c_uint8))
+    ne = lib.nlce_bonds(None, None); eoff = np.zeros(K + 1, np.int64); edges = np.zeros(2*ne, np.int32)
+    lib.nlce_bonds(eoff.ctypes.data, edges.ctypes.data)
+    npair = lib.nlce_subsets(); tt = np.zeros(npair, np.int32); ss = np.zeros(npair, np.int32); mm = np.zeros(npair, np.int32)
+    lib.nlce_subsets_get(_ptr(tt, ctypes.c_int), _ptr(ss, ctypes.c_int), _ptr(mm, ctypes.c_int))
+    lib.nlce_free()
+    t3 = time.perf_counter()
+    assert (ss >= 0).all(), 'a subcluster was not found among the enumerated clusters'
+    coef = coefficients(order, L, tt, ss, mm, nmax)
+    t4 = time.perf_counter()
+    log(f'expansion through order {nmax}: geometric clusters {cnt[1:nmax+1].tolist()}, graphs {tcnt[1:nmax+1].tolist()}; '
+        f'enumeration {t1-t0:.1f} s, graphs {t2-t1:.1f} s, subgraphs {t3-t2:.1f} s ({npair:,d} pairs), coefficients {t4-t3:.1f} s')
+    X = dict(order=order, L=L, pts=pts, eoff=eoff, edges=edges, coef=coef, geometric=cnt[1:nmax+1], topological=tcnt[1:nmax+1],
+             sub_t=tt, sub_s=ss, sub_m=mm)
+    if cache:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f'{path}.{os.getpid()}.npz'; np.savez(tmp, **X); os.replace(tmp, path)
+    return X
+
+
+def coefficients(order, L, tt, ss, mm, nmax):
+    """a_n(g) for n = 1..nmax by back-substitution over the orders: c_s = L_s - sum_{t > s} m(s, t) c_t, starting from
+    c_t = L_t for the graphs of order <= n (exact integers; checked against an overflow bound)."""
+    import scipy.sparse as sp
+    K = len(order)
+    M = sp.csr_matrix((mm.astype(np.int64), (ss.astype(np.int64), tt.astype(np.int64))), shape=(K, K), dtype=np.int64)
+    Mf = M.astype(np.float64)
+    coef = np.zeros((K, nmax), np.int64)
+    sel = [np.flatnonzero(order == k) for k in range(nmax + 1)]
+    for n in range(1, nmax + 1):
+        c = np.zeros(K, np.int64); cf = np.zeros(K)
+        for k in range(n, 0, -1):
+            s = sel[k]
+            c[s] = L[s] - M[s] @ c; cf[s] = L[s] - Mf[s] @ cf
+        big = float(np.abs(cf).max())
+        assert big < 2.0**52 and np.allclose(c, cf, rtol=1e-9, atol=0.5), f'coefficients too large for exact arithmetic (order {n}: {big:.3e})'
+        coef[:, n - 1] = c
+    return coef
+
+
+# ------------------------------------------------------------------ thermodynamics
+def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0):
+    """Partial sums through orders 1..nmax of C, S, m, chi per site on the grid T x h (arrays (nmax, nT, nh)), and the
+    geometric cluster counts per order (dict n -> count)."""
+    from threadpoolctl import threadpool_limits
+    T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
+    X = expansion(nmax, cache=cache, log=log)
+    order = X['order']; keep = order <= nmax
+    K = int(keep.sum()); nv = np.ascontiguousarray(order[:K].astype(np.int32))     # graphs are stored by order
+    assert keep[:K].all()
+    eoff = np.ascontiguousarray(X['eoff'][:K + 1].astype(np.int64)); edges = np.ascontiguousarray(X['edges'][:2*eoff[K]].astype(np.int32))
+    ecol = np.ones(eoff[K], np.int32); Jzv = np.array([Jz], np.float64); Jxy = np.array([Jz*alpha], np.float64)
+    MH = nmax//2 + 1; nT, nh = len(T), len(h)
+    mom = np.zeros(K*MH*nT*3)
+    lib = _lib(); t0 = time.perf_counter()
+    with threadpool_limits(limits=1, user_api='blas'):
+        info = lib.nlce_moments(K, _ptr(nv, ctypes.c_int), _ptr(eoff, ctypes.c_long), _ptr(edges, ctypes.c_int), _ptr(ecol, ctypes.c_int),
+                                _ptr(Jzv, ctypes.c_double), _ptr(Jxy, ctypes.c_double), nT, _ptr(T, ctypes.c_double), MH,
+                                _ptr(mom, ctypes.c_double), _dsyevd())
+    assert info == 0, f'LAPACK dsyevd info {info}'
+    t1 = time.perf_counter()
+    coef = np.ascontiguousarray(X['coef'][:K, :nmax].astype(np.float64))
+    acc = np.zeros((nmax, 5, nT, nh))
+    lib.nlce_accumulate(K, _ptr(nv, ctypes.c_int), MH, nT, _ptr(T, ctypes.c_double), nh, _ptr(h, ctypes.c_double),
+                        _ptr(mom, ctypes.c_double), nmax, _ptr(coef, ctypes.c_double), _ptr(acc, ctypes.c_double))
+    t2 = time.perf_counter()
+    log(f'spectra of {K:,d} graphs {t1-t0:.1f} s, sums {t2-t1:.1f} s')
+    lnZ, eh, varh, m1, varm = [acc[:, i] for i in range(5)]
+    Tg = T[None, :, None]
+    out = dict(C=varh/Tg**2, S=lnZ + eh/Tg, m=2*m1, chi=varm/Tg)
+    return out, {n + 1: int(c) for n, c in enumerate(X['geometric'][:nmax])}
+
+
+# ------------------------------------------------------------------ reference implementation (per geometric cluster)
 def _ops():
     """The twelve point-group operations as integer 2x2 matrices on (a, b) coordinates (a1 = (1, 0), a2 = (1/2, s3/2))."""
     R = np.array([[0, -1], [1, 1]])                # rotation by 60 degrees: (a, b) -> (-b, a + b)
@@ -88,7 +720,6 @@ def connected_subsets(c):
         adj[i] |= 1 << j; adj[j] |= 1 << i
     full = (1 << n) - 1; out = {}
     for m in range(1, full):
-        # connectivity of the set m
         start = m & -m; seen = start; frontier = start
         while frontier:
             i = frontier.bit_length() - 1; frontier &= ~(1 << i)
@@ -135,25 +766,8 @@ def props(spec, T, h):
     return np.stack([lnZ, e1, e2 - e1 ** 2, m1, m2 - m1 ** 2])
 
 
-def wynn(S):
-    """Wynn's epsilon algorithm on partial sums S[0..n-1] (axis 0, elementwise); returns eps_{2l}^{(k)} of the highest
-    even column, the estimate that uses the last partial sums.  Columns with a zero difference keep the previous estimate."""
-    S = np.asarray(S, float); n = len(S)
-    if n < 3:
-        return S[-1].copy()
-    prev = np.zeros((n + 1,) + S.shape[1:]); cur = S.copy(); best = S[-1].copy(); j = 0
-    while len(cur) > 1:
-        d = cur[1:] - cur[:-1]
-        with np.errstate(divide='ignore', invalid='ignore'):
-            nxt = prev[1:len(cur)] + 1.0 / d
-        prev, cur = cur, nxt; j += 1
-        if j % 2 == 0:
-            ok = np.isfinite(cur[-1])
-            best = np.where(ok, cur[-1], best)
-    return best
-
-
-def run(nmax, alpha, T, h, log=print):
+def run_reference(nmax, alpha, T, h, log=print):
+    """The direct expansion: every geometric cluster diagonalised, weights by inclusion-exclusion on floating arrays."""
     t0 = time.perf_counter()
     C = clusters(nmax); log(f'clusters per order: {[len(C[n]) for n in range(1, nmax + 1)]}  ({time.perf_counter() - t0:.1f} s)')
     W = {}; partial = []; total = np.zeros((5, len(T), len(h)))
@@ -175,17 +789,46 @@ def run(nmax, alpha, T, h, log=print):
     return out, {n: len(C[n]) for n in C}
 
 
+def wynn(S):
+    """Wynn's epsilon algorithm on partial sums S[0..n-1] (axis 0, elementwise); returns eps_{2l}^{(k)} of the highest
+    even column, the estimate that uses the last partial sums.  Columns with a zero difference keep the previous estimate."""
+    S = np.asarray(S, float); n = len(S)
+    if n < 3:
+        return S[-1].copy()
+    prev = np.zeros((n + 1,) + S.shape[1:]); cur = S.copy(); best = S[-1].copy(); j = 0
+    while len(cur) > 1:
+        d = cur[1:] - cur[:-1]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            nxt = prev[1:len(cur)] + 1.0 / d
+        prev, cur = cur, nxt; j += 1
+        if j % 2 == 0:
+            ok = np.isfinite(cur[-1])
+            best = np.where(ok, cur[-1], best)
+    return best
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('nmax', type=int); ap.add_argument('alpha', type=float); ap.add_argument('--out', required=True)
     ap.add_argument('--T', default='0.05:20:80'); ap.add_argument('--h', default='0:9:25')
+    ap.add_argument('--no-cache', action='store_true', help='do not read or write the cached expansion (EDC_CACHE/nlce/)')
+    ap.add_argument('--reference', action='store_true', help='the direct per-cluster implementation (slow; for checks)')
     a = ap.parse_args()
     lo, hi, n = a.T.split(':'); T = np.geomspace(float(lo), float(hi), int(n))
     lo, hi, n = a.h.split(':'); h = np.linspace(float(lo), float(hi), int(n))
-    res, counts = run(a.nmax, a.alpha, T, h, log=lambda *x: print(*x, file=sys.stderr, flush=True))
+    log = lambda *x: print(*x, file=sys.stderr, flush=True)
+    t0 = time.perf_counter()
+    if a.reference:
+        res, counts = run_reference(a.nmax, a.alpha, T, h, log=log); topo = None
+    else:
+        res, counts = run(a.nmax, a.alpha, T, h, log=log, cache=not a.no_cache)
+        topo = {k + 1: int(v) for k, v in enumerate(expansion(a.nmax, log=lambda *x: None)['topological'][:a.nmax])} if not a.no_cache else None
     out = dict(nmax=a.nmax, alpha=a.alpha, T=T.tolist(), h=h.tolist(), counts=counts,
                orders={k: v.tolist() for k, v in res.items()},
                wynn={k: wynn(v).tolist() for k, v in res.items()})
+    if topo:
+        out['graphs'] = topo
+    out['seconds'] = round(time.perf_counter() - t0, 1)
     json.dump(out, open(a.out, 'w'))
 
 

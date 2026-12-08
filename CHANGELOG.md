@@ -4,6 +4,19 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **NLCE over graphs** (2026-12-07): `edc.nlce` groups the clusters of every order by their bond graph (canonical form
+  by individualisation and refinement, edge colours allowed) and sums the expansion as `sum_g a_n(g) P(g)` with integer
+  coefficients from the lattice constants and subgraph multiplicities, cached on disk (`EDC_CACHE/nlce/`); spectra per
+  S^z sector (N_up >= N/2, flip parity at S^z = 0, eigenvalues only) and the Boltzmann moments per sector in C/OpenMP,
+  combined with the field afterwards. Graph counts and summed lattice constants equal Rigol, Bryant and Singh (2007)
+  Table V through 13 sites (49,138 graphs). Triangular XXZ, alpha 0.595, order 11: 20 s on 32 cores and 0.28 GB
+  (before: 4 h 47 min on one core, 14.7 GB), same partial sums to their rounding floor; order 12: 4.2 min on 64 cores.
+  The direct implementation stays as `run_reference`. Same CLI and JSON (`python -m edc.nlce`), plus `graphs`.
+- **FTLM error bars** (2026-12-07): `bench/ftlm/thermo_post.py` writes for every quantity a jackknife error (`<k>_jack`:
+  each chain of each Lanczos block left out in turn) and the typicality estimate (`<k>_sigma`: covariance of the
+  random-vector trace from the block's own Ritz values, real or complex vectors, levels fixed by `--fix` left out).
+  Triangular XXZ 36 and 39 sites: the two agree within ~20 % except 36 sites at h = 0, T = 0.1-0.2 with `--fix`
+  (typicality 1.3-1.8x low); test against the spread over 120 independent start-vector sets: `tests/test_thermo_errors.py`.
 - **Long-range zz couplings** (2026-12-07): `bench/ftlm/thermo_run.py --zz FILE` adds S^z S^z couplings, one line `i j V`
   per pair (dipolar terms, for example). On the GPU the layout engine reads the energy of the zz couplings without
   exchange from six small tables per pair of parts instead of looping over them (`EDC_DIAG_LUT=0` puts them back in the

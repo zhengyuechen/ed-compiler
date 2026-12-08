@@ -33,7 +33,7 @@ Run the commands from the repository root after `python -m pip install -e .` (or
 
 | Module (in `src/`, package `edc`) | What |
 |---|---|
-| `edc/nlce.py` | site-based numerical linked-cluster expansion (NLCE) for spin-1/2 XXZ models on the triangular lattice in a field along z, with Wynn resummation |
+| `edc/nlce.py` | site-based numerical linked-cluster expansion (NLCE) for spin-1/2 XXZ models on the triangular lattice in a field along z, with Wynn resummation: clusters grouped by bond graph (canonical form with edge colours), integer coefficients per graph cached on disk, spectra per S^z sector in C/OpenMP (`python -m edc.nlce NMAX ALPHA --out f.json`) |
 | `edc/ed/levels.py`, `edc/tridiag.py` | the lowest distinct levels of one block by two-vector Lanczos, stopped by an error bound on every Ritz value; tridiagonal eigensolver helpers |
 | `edc/ed/scan.py`, `edc/ed/family.py` | H_A + λ H_B parameter scans as one family (reduced basis on one stored connectivity) |
 | `edc/ed/measure.py` | spin structure factor S(Q), M²(Q) of a sector's ground state on any lattice (Cartesian positions, star of Q) |
