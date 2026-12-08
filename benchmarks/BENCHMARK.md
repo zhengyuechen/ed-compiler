@@ -362,6 +362,11 @@ The three kagome sublattices serve as blocks; multiplets within a block are labe
 
 ## Product kernels (SpMV, layout, precision, code generation, DMRG product terms)
 
+Hubbard model with lattice symmetries, stored connections with 2-byte coefficient codes (same bits as on the fly):
+20 sites Γ B1 flip + 4.33 -> 0.93 s per Lanczos step, 18 sites 0.143 -> 0.044 s against 1.13 s for XDiag 0.6, 4 × 4
+0.0112 -> 0.0039 s against 0.321 s; pages of large tables and Lanczos vectors interleaved over the NUMA nodes (`edc.ed.sub`
+kagome 36d 1.43×): [results/2026-12-07_hubbard-stored/README.md](results/2026-12-07_hubbard-stored/README.md).
+
 CPU regressions of the CPU pass (682eb97) found and fixed (2026-12-07): the non-temporal prefetch (one-thread stored
 product 72.2 → 47.1 ms), the static row split of `edc.ed.sub` (back to dynamic rows: as fast as before the pass),
 column blocks off by default (same Lanczos time, half the memory), CPU layer DMRG threads without
@@ -556,6 +561,11 @@ column blocks off by default (same Lanczos time, half the memory), CPU layer DMR
 | 2026-11-26 | 36d LayoutEngine warm construction loop / batched (earlier) | dim 31527894 | H100 (the cluster <node>) | glayout-canon 7d99c47 (on main 1a2d4f3) | construction 3.540384914726019 / 1.550662709865719 s; solve 2.436209414154291 / 2.295108168851584 s | E −15.78155511899068, 166 its; tables identical | 4718896 | results/2026-11-26_engine-perf/2_layout/glcanon-4718896.out | superseded |
 
 ## FTLM and thermodynamics
+
+What is left on the FTLM of the triangular XXZ model, measured before coding: one launch for all fold tables (same bits,
+2-4.5 % per product), room for two vectors (largest 39-site blocks 1.42-1.43×); not kept: a fused Lanczos step (±1.5 %),
+the stored-table engine (1.7-2.0× slower on complex blocks), several α in one pass (ceiling 1.25-1.3×), fewer chains or
+steps per block (1-8 % at 5e-4 in C): [results/2026-12-07_ftlm-engine-items/README.md](results/2026-12-07_ftlm-engine-items/README.md).
 
 Full-sector FTLM on the layout engine (`thermo_run.py --engine`): same thermodynamics within the run-to-run spread
 (27 sites, four runs); 39-site block dim 2.95e8: 0.107 s per vector against 0.433 s for the on-the-fly SubEngine with

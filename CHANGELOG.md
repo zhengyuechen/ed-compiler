@@ -4,6 +4,15 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **Hubbard model, stored connections** (2026-12-07; [report](benchmarks/results/2026-12-07_hubbard-stored/README.md)):
+  `edc.hubbard.sym` stores the connections of every row on the CPU by default where they fit (`stored='auto'`), with
+  2-byte coefficient codes in real sectors whose characters are ±1; the product is the same bits as on the fly. Per
+  Lanczos step on 64 cores: 20 sites Γ B1 with spin flip 4.33 -> 0.93 s, 18 sites 0.143 -> 0.044 s (XDiag 0.6: 1.13 s).
+  `edc.interleave()` spreads large tables and the Lanczos vectors over the NUMA nodes (`edc.ed.sub` kagome 36d
+  stored: 0.318 -> 0.221 s per step).
+- **Layout engine** (2026-12-07; [report](benchmarks/results/2026-12-07_ftlm-engine-items/README.md)): every fold table of a
+  layout in one GPU kernel (same bits, 2-4.5 % per product); `mode_needs()` and `thermo_run --dry-modes`; the FTLM driver
+  lets the engine keep room for two vectors, not four (the largest 39-site blocks: fly/scatter -> table/scatter, 1.43×).
 - **CPU regressions fixed** (2026-12-07; [report](benchmarks/results/2026-12-07_cpu-regressions/README.md)): no
   non-temporal prefetch in the stored CPU products (one-thread `edc.Engine` stored product 72.2 → 47.1 ms; `edc.ed.sub`
   64 threads 0.457 → 0.344 s per step); `edc.ed.sub` CPU products and table fill on `schedule(dynamic, 1024)` again
