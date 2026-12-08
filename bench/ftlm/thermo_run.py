@@ -35,6 +35,9 @@ ap.add_argument('--engine', default='sub', choices=['sub', 'layout', 'auto'],
                 help='sub: edc_sub.SubEngine (stored where it fits); layout: edc_glayout.LayoutEngine for every Lanczos block; '
                      'auto: LayoutEngine for blocks above --layout-min states when the cluster admits a sublattice layout')
 ap.add_argument('--layout-min', type=float, default=2e6)
+ap.add_argument('--dry-modes', type=float, default=0.0, metavar='GIB',
+                help='print, for every block of this part that would use the layout engine, the device bytes of each mode and the '
+                     'mode chosen with GIB free on the card, keeping 4 or 2 vectors; sizes only (no basis, no device), then stop')
 ap.add_argument('--real-form', action='store_true',
                 help='layout engine: hold a complex block in its real form where the block has one (half the rows and memory; the weight counts its levels)')
 ap.add_argument('--seed', type=int, default=0, help='start-vector stream: 0 reproduces earlier runs, any other value gives independent chains')
@@ -213,6 +216,25 @@ if os.path.exists(args.out):
                 continue                                                 # a line cut by a time limit
             if r.get('R') and r['dim']*r['R'] >= 1e7:                    # time per state and chain of a large Lanczos block
                 RATE = max(RATE, (r.get('setup_seconds', 0.0)+r.get('lanczos_seconds', 0.0))/(r['dim']*r['R']))
+if args.dry_modes:
+    import edc.ed.glayout as edc_glayout
+    free = args.dry_modes*2**30; G = 2**30
+    print('nup block dim(est) vectorGiB  Et  | GiB needed (table,table) (table,fly) (table,scatter) (fly,scatter) | mode with 4 / 2 vectors')
+    for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
+        if not (args.engine == 'layout' or (args.engine == 'auto' and cost / R_of(nup-NH) > args.layout_min)):
+            continue
+        try:
+            e = edc_glayout.LayoutEngine(model, nup, cl, k, ir, fl, device='cpu', point_ops=pops, real_form=args.real_form, dry=True)
+        except (ValueError, AssertionError) as ex:
+            print(nup, bi, 'no layout:', ex, flush=True); continue
+        pick = {}
+        for rv in (4, 2):
+            need, forced, sz = e.mode_needs(rv)
+            pick[rv] = '/'.join(('fly', 'scatter') if forced else next((m for m in need if need[m] <= 0.92*free), ('fly', 'scatter')))
+        print(nup, bi, sz['dim'], f"{sz['vector_bytes']/G:.2f}", f"{sz['Et']:.3g}", '|', ' '.join(f'{need[m]/G:7.1f}' for m in need), '|',
+              pick[4], '/', pick[2], flush=True)
+        del e
+    sys.exit(0)
 if args.list:
     for cost, nup, bi, b in mine:
         print(nup, bi, b[1], b[2], b[4], f'{cost:.3g}', 'done' if (nup, bi) in done else '')

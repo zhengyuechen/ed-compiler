@@ -761,24 +761,34 @@ class LayoutEngine:
     def _dev(self, a):
         return self.xp.asarray(a)
 
+    def mode_needs(self, reserve_vectors=None):
+        """Device bytes of each (expand, fold) combination beside reserve_vectors vectors of the block (default: the
+        engine's own count), from the layout sizes alone, so also after a dry construction.  Returns (need, forced,
+        sizes); forced: entry or row numbers do not fit the tables, only (fly, scatter) is possible."""
+        rv = self.reserve_vectors if reserve_vectors is None else reserve_vectors
+        vs = (8 if self.real else 16)//(2 if self.fp32 else 1); cs = 5
+        lays = [self._tables(q) for q in sorted(self._bs)]; E0 = self._home.nexp; Et = sum(l.nexp for l in lays)
+        dim = min(l.nexp//len(l.D) for l in lays)
+        cmax = max(int((self._NROW*l._Mc).max()) for l in lays); ymax = max(l.nexp for l in lays); t = sum(len(l.D) for l in lays)
+        forced = ymax >= 2**32 or dim >= 0.9*2**32
+        res = rv*dim*vs; rows = 6*dim
+        need = {('table', 'table'): max(Et*cs + t*dim*cs + (cmax+ymax)*vs + rows + res, 17*E0),
+                ('table', 'fly'): max(Et*cs + (cmax+ymax)*vs + rows + res, 17*E0),
+                ('table', 'scatter'): max(Et*cs + 2*cmax*vs + rows + res, 17*E0),
+                ('fly', 'scatter'): 2*self._chunk_entries(lays)*vs + self._chunk_entries(lays)*cs + E0//5 + dim//6 + res}
+        return need, forced, dict(dim=dim, Et=Et, E0=E0, cmax=cmax, ymax=ymax, vector_bytes=dim*vs)
+
     def _choose_mode(self):
         """(expand, fold): the fastest combination whose tables and buffers fit in the free device memory beside
         reserve_vectors vectors of the block.  (table, table) is the fastest; (table, fly) has no fold tables; (table,
         scatter) holds both buffers class by class; (fly, scatter) stores no table per entry at all.  Decided before the
         basis is built, from the layout sizes: the dimension is at most about (entries of a layout) / (pairs in its orbit).
         Measured on one H100: fold fly 6 to 13 % slower than table, scatter 20 to 32 %."""
-        xp = self.xp; vs = (8 if self.real else 16)//(2 if self.fp32 else 1); cs = 5
-        lays = [self._tables(q) for q in sorted(self._bs)]; E0 = self._home.nexp; Et = sum(l.nexp for l in lays)
-        dim = min(l.nexp//len(l.D) for l in lays)
-        cmax = max(int((self._NROW*l._Mc).max()) for l in lays); ymax = max(l.nexp for l in lays); t = sum(len(l.D) for l in lays)
+        xp = self.xp
+        need, forced, _ = self.mode_needs()
         free = xp.cuda.Device().mem_info[0] + xp.get_default_memory_pool().free_bytes()
-        if ymax >= 2**32 or dim >= 0.9*2**32:                    # entry or row numbers do not fit the tables: nothing stored per entry
+        if forced:                                               # entry or row numbers do not fit the tables: nothing stored per entry
             return ('fly', 'scatter')
-        res = self.reserve_vectors*dim*vs; rows = 6*dim
-        need = {('table', 'table'): max(Et*cs + t*dim*cs + (cmax+ymax)*vs + rows + res, 17*E0),
-                ('table', 'fly'): max(Et*cs + (cmax+ymax)*vs + rows + res, 17*E0),
-                ('table', 'scatter'): max(Et*cs + 2*cmax*vs + rows + res, 17*E0),
-                ('fly', 'scatter'): 2*self._chunk_entries(lays)*vs + self._chunk_entries(lays)*cs + E0//5 + dim//6 + res}
         self.mode_need = {'/'.join(k): int(v) for k, v in need.items()}; self.mode_free = int(free)
         return next((k for k in need if need[k] <= 0.92*free), ('fly', 'scatter'))
 
