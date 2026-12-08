@@ -1525,7 +1525,8 @@ def disorder_weights(X, u, alpha, sigmas, T, h, U, Jz=1.0, max_entries=6000):
     return out
 
 
-def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antithetic=True, gl=12, Jz=1.0, log=print, cache=True):
+def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antithetic=True, gl=12, Jz=1.0, log=print, cache=True,
+                 store=None, deadline=None, chunk=16):
     """Disorder-averaged up-triangle expansion of the XXZ model with random bonds J_z (1 + delta_b), delta_b uniform in
     [-sqrt(3) sigma, sqrt(3) sigma] (mean 0, standard deviation sigma), for every sigma in sigmas with the same base draws.
     Order 0: one site; order 1 (one triangle): Gauss-Legendre with gl points per bond (exact averages); order n >= 2:
@@ -1533,7 +1534,10 @@ def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antitheti
     the weight of the graph by inclusion-exclusion over its own sub-clusters with the same bond values; the weights are
     averaged over draws, and P/N through order n = sum over graphs of order <= n of L(g) <W(g)>.
     Returns dict: T, h, sigmas, 'mean' and 'se' (len(sigmas), orders 0..nmax, 4, nT, nh) for C, S, m, chi partial sums
-    (se: standard error of the draw averages, graphs independent), 'draws' per order, and per-graph means."""
+    (se: standard error of the draw averages, graphs independent), 'draws' per order, and per-graph means.
+    store: a directory that keeps, per graph, the running sums over the draws done so far (chunk draws at a time), so an
+    interrupted run continues where it stopped; deadline: time.time() after which no new chunk starts (the call then
+    returns None and the stored sums stay for the next call)."""
     T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
     draws = {**DISORDER_DRAWS, **(draws or {})}
     X = expansion(nmax, cache=cache, log=log, kind='triangle')
@@ -1552,10 +1556,30 @@ def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antitheti
         else:
             nd = draws[n]
             U = np.random.default_rng([seed, n, u]).uniform(-1.0, 1.0, (nd, nb))
-            Wd = disorder_weights(X, u, alpha, sigmas, T, h, U, Jz)
-            if antithetic:
-                Wd = 0.5*(Wd + disorder_weights(X, u, alpha, sigmas, T, h, -U, Jz))
-            m_ = Wd.mean(axis=1); v_ = Wd.var(axis=1, ddof=1)/nd if nd > 1 else np.zeros_like(m_)
+            f = None
+            if store:
+                key = hashlib.sha1(json.dumps([nmax, alpha, list(map(float, sigmas)), T.tolist(), h.tolist(), seed, antithetic, Jz,
+                                               int(u), nd]).encode()).hexdigest()[:12]
+                f = os.path.join(store, f'disorder_n{n}_g{u}_{key}.npz')
+            S1 = np.zeros((nsig, 4, nT, nh)); S2 = np.zeros_like(S1); K0 = None; done = 0     # sums of x - K0 (K0: first sample)
+            if f and os.path.exists(f):
+                z = np.load(f); S1, S2, K0, done = z['S1'], z['S2'], z['K0'], int(z['done'])
+            while done < nd:
+                if deadline is not None and time.time() > deadline:
+                    log(f'disorder NLCE: deadline reached at order {n} graph {u} ({done}/{nd} draws); sums kept in {f}')
+                    return None
+                Uc = U[done:done + chunk]
+                Wd = disorder_weights(X, u, alpha, sigmas, T, h, Uc, Jz)
+                if antithetic:
+                    Wd = 0.5*(Wd + disorder_weights(X, u, alpha, sigmas, T, h, -Uc, Jz))
+                if K0 is None:
+                    K0 = Wd[:, 0].copy()
+                dW = Wd - K0[:, None]
+                S1 += dW.sum(axis=1); S2 += (dW*dW).sum(axis=1); done += len(Uc)
+                if f:
+                    os.makedirs(store, exist_ok=True); tmp = f'{f}.{os.getpid()}.npz'
+                    np.savez(tmp, S1=S1, S2=S2, K0=K0, done=done); os.replace(tmp, f)
+            m_ = K0 + S1/nd; v_ = np.maximum(S2 - S1*S1/nd, 0.0)/(nd*(nd - 1)) if nd > 1 else np.zeros_like(S1)
         gmean[u] = m_; L = float(X['L'][u])
         mean[:, n] += L*m_; var[:, n] += L*L*v_
         log(f'disorder NLCE order {n} graph {u}: {nd} draws{" x 2 (antithetic)" if antithetic and n > 1 else ""}, '
@@ -1591,11 +1615,38 @@ def main():
     ap.add_argument('--no-cache', action='store_true', help='do not read or write the cached expansion (EDC_CACHE/nlce/)')
     ap.add_argument('--reference', action='store_true', help='the direct per-cluster implementation (slow; for checks)')
     ap.add_argument('--kind', default='site', choices=KINDS_NLCE, help='site expansion (orders 1..NMAX) or up-triangle expansion (orders 0..NMAX triangles)')
+    ap.add_argument('--disorder', default='', metavar='S1,S2,..',
+                    help='up-triangle expansion with random bonds J_z (1 + sqrt(3) sigma u_b) for these sigmas (run_disorder); ALPHA on all bonds')
+    ap.add_argument('--draws', default='', metavar='n:count,..', help='--disorder: base draws per graph of order n (default DISORDER_DRAWS)')
+    ap.add_argument('--draw-seed', type=int, default=20261208); ap.add_argument('--no-antithetic', action='store_true')
+    ap.add_argument('--store', default='', help='--disorder: directory for the running sums per graph (restartable)')
+    ap.add_argument('--max-seconds', type=float, default=0.0, help='--disorder: start no new chunk of draws after this many seconds (exit 3)')
     a = ap.parse_args()
     T = np.unique(np.concatenate([np.geomspace(float(lo), float(hi), int(n)) for lo, hi, n in (g.split(':') for g in a.T.split(','))]))
     lo, hi, n = a.h.split(':'); h = np.linspace(float(lo), float(hi), int(n))
     log = lambda *x: print(*x, file=sys.stderr, flush=True)
     t0 = time.perf_counter()
+    if a.disorder:
+        assert a.kind == 'triangle', '--disorder needs --kind triangle'
+        sig = [float(v) for v in a.disorder.split(',')]
+        dr = {int(k): int(v) for k, v in (p_.split(':') for p_ in a.draws.split(','))} if a.draws else None
+        R = run_disorder(a.nmax, a.alpha, sig, T, h, draws=dr, seed=a.draw_seed, antithetic=not a.no_antithetic, log=log,
+                         cache=not a.no_cache, store=a.store or None, deadline=(time.time() + a.max_seconds) if a.max_seconds else None)
+        if R is None:
+            log('incomplete: run again with the same arguments to continue'); sys.exit(3)
+        Q = ('C', 'S', 'm', 'chi')
+        out = dict(kind='triangle-disorder', nmax=a.nmax, alpha=a.alpha, sigmas=sig, T=T.tolist(), h=h.tolist(),
+                   draws={str(k): v for k, v in R['draws'].items()}, draw_seed=a.draw_seed, antithetic=R['antithetic'],
+                   note='per sigma: partial sums through orders 0..NMAX (mean over draws) and their standard errors; '
+                        'order_mean/order_se: the contribution of each order alone',
+                   per_sigma={str(s_): dict(orders={k: R['mean'][i, :, q].tolist() for q, k in enumerate(Q)},
+                                            se={k: R['se'][i, :, q].tolist() for q, k in enumerate(Q)},
+                                            order_mean={k: R['order_mean'][i, :, q].tolist() for q, k in enumerate(Q)},
+                                            order_se={k: R['order_se'][i, :, q].tolist() for q, k in enumerate(Q)})
+                              for i, s_ in enumerate(sig)},
+                   seconds=round(time.perf_counter() - t0, 1))
+        json.dump(out, open(a.out, 'w'))
+        return
     if a.reference:
         res, counts = (run_reference if a.kind == 'site' else run_reference_triangle)(a.nmax, a.alpha, T, h, log=log); topo = None
     else:

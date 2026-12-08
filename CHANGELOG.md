@@ -17,7 +17,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   `edc.nlce.run_disorder`: disorder-averaged up-triangle expansion; per draw the graph and all its connected
   sub-clusters with the same bond values and inclusion-exclusion draw by draw, then the average (order 1 by
   Gauss-Legendre, antithetic pairs). Equal to the clean expansion at sigma = 0 (order 5) and to an independent dense
-  inclusion-exclusion per draw (2.5e-12, orders 1-3); C T^2 -> 3 (1 + 2 alpha^2)(1 + sigma^2)/16.
+  inclusion-exclusion per draw (2.5e-12, orders 1-3); C T^2 -> 3 (1 + 2 alpha^2)(1 + sigma^2)/16. Running sums per graph
+  can be kept on disk (`store=`, chunks of draws, sums shifted by the first sample) so a run stops at a deadline and
+  continues; CLI `python -m edc.nlce NMAX ALPHA --kind triangle --disorder S1,S2,.. [--draws n:count,..] [--store DIR]
+  [--max-seconds S]` (exit code 3 while incomplete).
 
 - **NLCE, automorphism blocks** (2026-12-08): every twin-pair sub-problem whose largest S^z sector has at least 500
   states is split further by a group Z2^r of commuting involutions among its automorphisms (site permutations that keep

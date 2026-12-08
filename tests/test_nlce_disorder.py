@@ -73,4 +73,12 @@ for si, s in enumerate(sig):
     assert np.all(np.abs(ct2/target - 1) < 1e-3), (s, ct2, target)
     assert abs(Dh['mean'][si, 3, 1, 0, 0] - math.log(2)) < 1e-6
 print('disorder NLCE: partial sums from the per-graph draw averages; C T^2 -> 3(1+2a^2)(1+sigma^2)/16 at orders 1-3')
+# restartable: running sums per graph in a store, interrupted by a deadline, continued; equal to one uninterrupted run
+import tempfile, time
+with tempfile.TemporaryDirectory() as td:
+    kw = dict(draws={2: 5, 3: 5}, log=quiet, cache=False, chunk=2)
+    assert N.run_disorder(3, alpha, sig, T, h, store=td, deadline=time.time() - 1, **kw) is None
+    R1 = N.run_disorder(3, alpha, sig, T, h, store=td, **kw); R0 = N.run_disorder(3, alpha, sig, T, h, **kw)
+    assert np.abs(R1['mean'] - R0['mean']).max() < 1e-12 and np.abs(R1['se'] - R0['se']).max() < 1e-12
+print('disorder NLCE: interrupted and continued from the store = one run')
 print('test_nlce_disorder: ok')
