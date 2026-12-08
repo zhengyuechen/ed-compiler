@@ -22,8 +22,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 - **FTLM error bars** (2026-12-07): `bench/ftlm/thermo_post.py` writes for every quantity a jackknife error (`<k>_jack`:
   each chain of each Lanczos block left out in turn) and the typicality estimate (`<k>_sigma`: covariance of the
   random-vector trace from the block's own Ritz values, real or complex vectors, levels fixed by `--fix` left out).
-  Triangular XXZ 36 and 39 sites: the two agree within ~20 % except 36 sites at h = 0, T = 0.1-0.2 with `--fix`
-  (typicality 1.3-1.8x low); test against the spread over 120 independent start-vector sets: `tests/test_thermo_errors.py`.
+  Without `--fix` both are the statistical error (test against the spread over 120 independent start-vector sets:
+  `tests/test_thermo_errors.py`; 27-site XXZ, four independent runs: spread / jackknife 0.82). With `--fix` both are
+  about 2x too small (spread / jackknife 1.85 median), because the set of levels that get the exact weight depends on
+  the chains; for such runs use the spread of independent `--seed` runs.
 - **Long-range zz couplings** (2026-12-07): `bench/ftlm/thermo_run.py --zz FILE` adds S^z S^z couplings, one line `i j V`
   per pair (dipolar terms, for example). On the GPU the layout engine reads the energy of the zz couplings without
   exchange from six small tables per pair of parts instead of looping over them (`EDC_DIAG_LUT=0` puts them back in the

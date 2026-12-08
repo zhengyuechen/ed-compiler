@@ -12,6 +12,12 @@ vectors (real blocks and real forms).  With A, B = f(H) for f = e^{-d/T} times 1
 signs of M from the same chains), the traces come from the block's own Ritz values and weights; levels that --fix gives
 their exact weight carry no error and are left out; a block of multiplicity m and R chains adds m^2 cov / R.  The
 errors of C, S, chi and m follow to first order in the five sums.
+Jackknife (<k>_jack): every chain of every Lanczos block is left out in turn (the other blocks unchanged); the half
+difference is one sample of it.
+Without --fix both are the statistical error (27 sites, four independent runs: run-to-run spread / jackknife = 0.82).
+With --fix both are too small: which levels get the exact weight depends on the chains themselves, and neither estimate
+sees that (27 sites, four independent runs, T 0.1-1, h 0-2: spread / jackknife 1.85 median, 1.3-2.4 interquartile).
+For --fix runs take the spread of independent runs (--seed of thermo_run.py), or about twice the jackknife.
 
 Usage: thermo_post.py out.json file.jsonl [...] [--T lo:hi:n] [--h h1,h2,..] [--allow-missing] [--fix]
 As a module: load(files) -> Data; Data.thermo(T, h, which='all')."""
@@ -216,6 +222,8 @@ if __name__ == '__main__':
     ap.add_argument('--fix', action='store_true', help='exact weight for the levels every chain of a block has converged')
     args = ap.parse_args()
     d = load(args.files, args.allow_missing, args.fix)
+    if args.fix:
+        print('note: with --fix the _jack and _sigma errors are about 2x too small (see the module docstring)', file=sys.stderr)
     lo, hi, n = args.T.split(':'); T = np.geomspace(float(lo), float(hi), int(n))
     hs_ = [float(v) for v in args.h.split(',')]
     out = d.summary(); out['T'] = T.tolist(); out['fields'] = {}
