@@ -1167,6 +1167,8 @@ class SubEngine:
                     return False
                 RP = RP[:ns+1].copy(); nnz = int(RP[-1]); need = nnz*esize + ns*18
             JJ = np.empty(nnz, np.uint32); MM = np.empty(nnz, mdt); DG = np.empty(ns); STR = np.empty(ns, np.uint16)
+            for a_ in (JJ, MM, DG, STR):
+                edc.interleave(a_)                                    # before the fill: pages spread over the NUMA nodes
             lib.sfill(P(RP), P(JJ), P(MM), P(DG), P(STR), ctypes.c_int64(ns))
             blocks = None
             cb_mib = float(os.environ.get('EDC_SUB_COLBLOCK_MIB', '0'))       # opt-in: faster single products, same Lanczos, 2x peak memory

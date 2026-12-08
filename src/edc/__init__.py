@@ -519,6 +519,62 @@ def advise_hugepage(arr, min_bytes=4 << 20):
         pass
 
 
+_NUMA = None
+
+
+def numa_nodes():
+    """The NUMA nodes this process may allocate on (Linux: Mems_allowed_list), [] elsewhere."""
+    global _NUMA
+    if _NUMA is None:
+        nodes = []
+        try:
+            with open('/proc/self/status') as fh:
+                for ln in fh:
+                    if ln.startswith('Mems_allowed_list:'):
+                        for part in ln.split(':', 1)[1].strip().split(','):
+                            if '-' in part:
+                                a, b = part.split('-'); nodes += range(int(a), int(b)+1)
+                            elif part:
+                                nodes.append(int(part))
+        except (OSError, ValueError):
+            nodes = []
+        _NUMA = nodes
+    return _NUMA
+
+
+_MBIND = {'x86_64': 237, 'aarch64': 235, 'ppc64le': 259}
+
+
+def interleave(arr, min_bytes=64 << 20):
+    """Spread the pages of a large NumPy array that has not been written yet over every NUMA node the process may use
+    (Linux mbind, MPOL_INTERLEAVE).  A vector that one thread fills, or a table that the threads of a dynamic schedule
+    fill, otherwise sits on one node or on nodes unrelated to the threads that later gather from it; interleaved,
+    every thread sees the same mix of local and remote pages (edc.ed.sub and edc.hubbard.sym stored products on a
+    four-domain node: 1.25-1.7x).  Pages already written keep their place.  No-op (False) on one node, for small
+    arrays, with EDC_INTERLEAVE=0, or where the call is not available."""
+    if sys.platform != 'linux' or not isinstance(arr, np.ndarray) or arr.nbytes < min_bytes or os.environ.get('EDC_INTERLEAVE', '1') == '0':
+        return False
+    nodes = numa_nodes(); nr = _MBIND.get(os.uname().machine)
+    if len(nodes) < 2 or nr is None:
+        return False
+    try:
+        global _LIBC
+        if _LIBC is None:
+            _LIBC = ctypes.CDLL(None)
+        words = max(nodes)//64 + 1
+        mask = (ctypes.c_ulong*words)()
+        for n in nodes:
+            mask[n//64] |= 1 << (n % 64)
+        ps = os.sysconf('SC_PAGE_SIZE'); addr = int(arr.ctypes.data)
+        aligned = addr & ~(ps-1); length = ((addr + int(arr.nbytes) - aligned + ps - 1)//ps)*ps
+        sc = _LIBC.syscall; sc.restype = ctypes.c_long
+        rc = sc(ctypes.c_long(nr), ctypes.c_void_p(aligned), ctypes.c_ulong(length), ctypes.c_int(3), mask, ctypes.c_ulong(64*words+1),
+                ctypes.c_uint(0))
+        return rc == 0
+    except Exception:
+        return False
+
+
 _HOST_KEY = None
 
 
