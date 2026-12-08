@@ -31,7 +31,12 @@ Resummation.  The partial sums S_n (orders 1..n) are returned together with Wynn
 Usage (module): run(nmax, alpha, T, h) -> (dict with the partial sums per order: C, S, m, chi per site; counts of
 clusters per order).  run_reference(...) is the previous direct implementation (per geometric cluster, Python), kept as
 the reference for tests.
-CLI: python -m edc.nlce NMAX ALPHA --out file.json [--T lo:hi:n] [--h lo:hi:n] [--no-cache]"""
+Up-triangle expansion (kind='triangle', Rigol, Bryant and Singh 2007): clusters of up-triangles that share sites,
+identified up to translation and the six operations that keep up-triangles up; a cluster's Hamiltonian holds the
+bonds of its triangles only; order 0 is a single site and every cluster subtracts its sites and its connected proper
+subsets of triangles; graphs are identified by the incidence graph of sites and triangles (the bonds alone do not show
+which three-cycles are building blocks).  The partial sums run over orders 0..NMAX.
+CLI: python -m edc.nlce NMAX ALPHA --out file.json [--kind site|triangle] [--T lo:hi:n] [--h lo:hi:n] [--no-cache]"""
 import sys, os, json, math, argparse, time, ctypes, hashlib
 import numpy as np
 
@@ -49,11 +54,11 @@ typedef unsigned char u8;
 typedef void (*dsyevd_t)(char*, char*, int*, double*, int*, double*, double*, int*, int*, int*, int*);
 
 #define MAXN 16          /* geometric clusters: a site is one byte (a << 4 | b), so coordinates and sizes below 16 */
-#define MAXV 20          /* graphs: vertices */
-#define KW 6             /* canonical code: 2 bits per vertex pair, 6 words = 192 pairs (20 vertices) */
+#define MAXV 32          /* graphs: vertices (a triangle cluster: its sites and its triangles) */
+#define KW 16            /* canonical code: 2 bits per vertex pair, 16 words = 512 pairs (32 vertices) */
 
 /* ---------------------------------------------------------------- geometric clusters of the triangular lattice */
-static int OPS[12][4];
+static int OPS[12][4]; static int NOP = 12; static int OPL[12] = {0,1,2,3,4,5,6,7,8,9,10,11}; static int KIND = 0;
 static const int NB[6][2] = {{1,0},{0,1},{-1,1},{-1,0},{0,-1},{1,-1}};
 
 static void init_ops(void)
@@ -76,18 +81,18 @@ static void sort8(u8 *x, int n)
 static int canon_geo(const int *a, const int *b, int n, u8 *best)
 {
     u8 img[12][MAXN];
-    for (int o = 0; o < 12; o++) {
-        int qa[MAXN], qb[MAXN], ma = 1 << 30, mb = 1 << 30;
+    for (int oi = 0; oi < NOP; oi++) {
+        int o = OPL[oi], qa[MAXN], qb[MAXN], ma = 1 << 30, mb = 1 << 30;
         for (int i = 0; i < n; i++) {
             qa[i] = OPS[o][0]*a[i] + OPS[o][1]*b[i]; qb[i] = OPS[o][2]*a[i] + OPS[o][3]*b[i];
             if (qa[i] < ma) ma = qa[i];
             if (qb[i] < mb) mb = qb[i];
         }
-        for (int i = 0; i < n; i++) img[o][i] = (u8)(((qa[i] - ma) << 4) | (qb[i] - mb));
-        sort8(img[o], n);
+        for (int i = 0; i < n; i++) img[oi][i] = (u8)(((qa[i] - ma) << 4) | (qb[i] - mb));
+        sort8(img[oi], n);
     }
     int bi = 0, L = 0;
-    for (int o = 0; o < 12; o++) {
+    for (int o = 0; o < NOP; o++) {
         int dup = 0;
         for (int q = 0; q < o; q++) if (!memcmp(img[q], img[o], n)) { dup = 1; break; }
         if (!dup) L++;
@@ -149,10 +154,12 @@ void nlce_free(void)
 }
 
 /* every geometric cluster of 1..nmax sites; counts per order in cnt[1..nmax] */
-int nlce_enumerate(int nmax, long *cnt)
+int nlce_enumerate(int nmax, long *cnt, int kind)
 {
-    if (nmax < 1 || nmax > MAXN) return -1;
-    nlce_free(); init_ops();
+    if (nmax < 1 || nmax > MAXN || kind < 0 || kind > 1 || (kind == 1 && nmax > 10)) return -1;
+    nlce_free(); init_ops(); KIND = kind;
+    if (kind == 1) { static const int d3[6] = {0, 1, 4, 5, 8, 9}; NOP = 6; for (int i = 0; i < 6; i++) OPL[i] = d3[i]; }
+    else { NOP = 12; for (int i = 0; i < 12; i++) OPL[i] = i; }
     GCAP = 1 << 16; GT = (GE*)calloc(GCAP, sizeof(GE));
     u8 one = 0; gadd(1, &one, 1);
     { u64 k0, k1; pack16(&one, 1, &k0, &k1); GE *s = gslot(k0, k1, 1); s->k0 = k0; s->k1 = k1; s->n = 1; s->idx = 0; GCNT = 1; }
@@ -194,7 +201,7 @@ int nlce_enumerate(int nmax, long *cnt)
 }
 
 /* ---------------------------------------------------------------- canonical form of a graph with edge colours */
-typedef struct { int n, ncol, have; u8 c[MAXV][MAXV]; u64 best[KW]; } CS;
+typedef struct { int n, ncol, have, nv0; u8 c[MAXV][MAXV]; u8 vc[MAXV]; u64 best[KW]; } CS;   /* vc: vertex colour 0, 1, ... */
 
 static int refine(const CS *s, int *cid, int k)
 {
@@ -264,8 +271,9 @@ static void search(CS *s, int *cid, int k)
 
 static void canon_graph(CS *s, u64 *out)
 {
-    int cid[MAXV]; memset(cid, 0, sizeof cid); s->have = 0;
-    search(s, cid, 1);
+    int cid[MAXV], k = 1; s->have = 0;
+    for (int v = 0; v < s->n; v++) { cid[v] = s->vc[v]; if (s->vc[v] + 1 > k) k = s->vc[v] + 1; }
+    search(s, cid, k);
     memcpy(out, s->best, KW*sizeof(u64));
 }
 
@@ -279,9 +287,50 @@ int nlce_canon(int n, int ne, const int *e, const int *col, int ncol, u64 *out)
     return 0;
 }
 
+/* sites of a cluster of up-triangles (corner t: sites t, t + (1, 0), t + (0, 1)) and the three site indices of each */
+static int tri_sites(const u8 *p, int n, u8 *site, int (*tri)[3])
+{
+    int ns = 0;
+    for (int i = 0; i < n; i++) {
+        int a = p[i] >> 4, b = p[i] & 15, va[3] = {a, a + 1, a}, vb[3] = {b, b, b + 1};
+        for (int k = 0; k < 3; k++) {
+            u8 c = (u8)((va[k] << 4) | vb[k]); int j = 0;
+            while (j < ns && site[j] != c) j++;
+            if (j == ns) site[ns++] = c;
+            tri[i][k] = j;
+        }
+    }
+    return ns;
+}
+
+/* nearest-neighbour adjacency of points (sites, or triangle corners) */
+static void nn_adj(const u8 *p, int n, u32 *adj)
+{
+    for (int i = 0; i < n; i++) {
+        adj[i] = 0;
+        for (int j = 0; j < n; j++) {
+            int da = (p[j] >> 4) - (p[i] >> 4), db = (p[j] & 15) - (p[i] & 15);
+            for (int d = 0; d < 6; d++) if (da == NB[d][0] && db == NB[d][1]) { adj[i] |= 1u << j; break; }
+        }
+    }
+}
+
+/* the graph that fixes the Hamiltonian and the subclusters: site clusters: the bond graph; triangle clusters: the
+   incidence graph of sites (colour 0) and triangles (colour 1), since the bonds alone do not show which three-cycles
+   are building blocks */
 static void geo_graph(const u8 *p, int n, CS *s)
 {
-    memset(s, 0, sizeof *s); s->n = n; s->ncol = 1;
+    memset(s, 0, sizeof *s); s->ncol = 1;
+    if (KIND == 1) {
+        u8 site[3*MAXN]; int tri[MAXN][3]; int ns = tri_sites(p, n, site, tri);
+        s->n = ns + n; s->nv0 = ns;
+        for (int i = 0; i < n; i++) {
+            s->vc[ns + i] = 1;
+            for (int k = 0; k < 3; k++) { int j = tri[i][k]; s->c[j][ns + i] = s->c[ns + i][j] = 1; }
+        }
+        return;
+    }
+    s->n = n; s->nv0 = n;
     for (int i = 0; i < n; i++)
         for (int j = i + 1; j < n; j++) {
             int da = (p[j] >> 4) - (p[i] >> 4), db = (p[j] & 15) - (p[i] & 15);
@@ -290,47 +339,50 @@ static void geo_graph(const u8 *p, int n, CS *s)
 }
 
 /* ---------------------------------------------------------------- graphs (topological classes) */
-static long TK = 0, TC = 0; static int *TORD = 0; static long *TREP = 0; static long long *TL = 0;
+static long TK = 0, TC = 0; static int *TORD = 0, *TNS = 0; static long *TREP = 0; static long long *TL = 0;
 
-typedef struct { u64 k[KW]; int id; } CE;
+typedef struct { u64 k[KW]; int nv, nv0, id; } CE;
 
 /* group the clusters of every order by the canonical form of their graph; counts per order in tcnt[1..nmax] */
 long nlce_classify(int nmax, long *tcnt)
 {
-    free(TORD); free(TREP); free(TL); TORD = 0; TREP = 0; TL = 0; TK = TC = 0;
+    free(TORD); free(TNS); free(TREP); free(TL); TORD = 0; TNS = 0; TREP = 0; TL = 0; TK = TC = 0;
     for (int n = 1; n <= nmax; n++) {
-        long m = GN[n]; u64 *codes = (u64*)malloc(m*KW*sizeof(u64));
+        long m = GN[n]; u64 *codes = (u64*)malloc(m*KW*sizeof(u64)); int *nvq = (int*)malloc(2*m*sizeof(int));
         #pragma omp parallel for schedule(dynamic, 256)
-        for (long q = 0; q < m; q++) { CS s; geo_graph(GP[n] + q*n, n, &s); canon_graph(&s, codes + q*KW); }
+        for (long q = 0; q < m; q++) {
+            CS s; geo_graph(GP[n] + q*n, n, &s); canon_graph(&s, codes + q*KW); nvq[2*q] = s.n; nvq[2*q+1] = s.nv0;
+        }
         u64 cap = 64; while (cap < 2*(u64)m) cap *= 2;
         CE *H = (CE*)malloc(cap*sizeof(CE)); for (u64 i = 0; i < cap; i++) H[i].id = -1;
         free(GCLS[n]); GCLS[n] = (int*)malloc(m*sizeof(int)); long t0 = TK;
         for (long q = 0; q < m; q++) {
-            u64 *k = codes + q*KW, h = 0;
+            u64 *k = codes + q*KW, h = mix((u64)nvq[2*q]*131 + (u64)nvq[2*q+1]);
             for (int w = 0; w < KW; w++) h = mix(h ^ (k[w] + 0x9E3779B97F4A7C15ull*(w+1)));
             u64 i = h & (cap - 1);
-            while (H[i].id >= 0 && memcmp(H[i].k, k, KW*sizeof(u64))) i = (i + 1) & (cap - 1);
+            while (H[i].id >= 0 && (H[i].nv != nvq[2*q] || H[i].nv0 != nvq[2*q+1] || memcmp(H[i].k, k, KW*sizeof(u64)))) i = (i + 1) & (cap - 1);
             if (H[i].id < 0) {
-                memcpy(H[i].k, k, KW*sizeof(u64)); H[i].id = (int)TK;
+                memcpy(H[i].k, k, KW*sizeof(u64)); H[i].nv = nvq[2*q]; H[i].nv0 = nvq[2*q+1]; H[i].id = (int)TK;
                 if (TK == TC) {
                     TC = TC ? 2*TC : 1024;
-                    TORD = (int*)realloc(TORD, TC*sizeof(int)); TREP = (long*)realloc(TREP, TC*sizeof(long)); TL = (long long*)realloc(TL, TC*sizeof(long long));
+                    TORD = (int*)realloc(TORD, TC*sizeof(int)); TNS = (int*)realloc(TNS, TC*sizeof(int));
+                    TREP = (long*)realloc(TREP, TC*sizeof(long)); TL = (long long*)realloc(TL, TC*sizeof(long long));
                 }
-                TORD[TK] = n; TREP[TK] = q; TL[TK] = 0; TK++;
+                TORD[TK] = n; TNS[TK] = nvq[2*q+1]; TREP[TK] = q; TL[TK] = 0; TK++;
             }
             GCLS[n][q] = H[i].id; TL[H[i].id] += GL[n][q];
         }
         tcnt[n] = TK - t0;
-        free(H); free(codes);
+        free(H); free(codes); free(nvq);
     }
     return TK;
 }
 
 /* the graphs: order, summed lattice constant, sites of a representative cluster (MAXN bytes each) */
-void nlce_classes(int *ord, long long *L, u8 *pts)
+void nlce_classes(int *ord, long long *L, u8 *pts, int *nsites)
 {
     for (long t = 0; t < TK; t++) {
-        ord[t] = TORD[t]; L[t] = TL[t];
+        ord[t] = TORD[t]; L[t] = TL[t]; nsites[t] = TNS[t];
         memset(pts + t*MAXN, 0, MAXN); memcpy(pts + t*MAXN, GP[TORD[t]] + TREP[t]*TORD[t], TORD[t]);
     }
 }
@@ -340,9 +392,20 @@ long nlce_bonds(long *eoff, int *e)
 {
     long ne = 0;
     for (long t = 0; t < TK; t++) {
-        CS s; int n = TORD[t]; geo_graph(GP[n] + TREP[t]*n, n, &s);
+        int n = TORD[t]; const u8 *p = GP[n] + TREP[t]*n;
         if (eoff) eoff[t] = ne;
-        for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (s.c[i][j]) { if (e) { e[2*ne] = i; e[2*ne+1] = j; } ne++; }
+        if (KIND == 1) {                                         /* the three bonds of every triangle */
+            u8 site[3*MAXN]; int tri[MAXN][3]; tri_sites(p, n, site, tri);
+            for (int i = 0; i < n; i++)
+                for (int x = 0; x < 3; x++) for (int y = x + 1; y < 3; y++) {
+                    int u = tri[i][x], v = tri[i][y];
+                    if (e) { e[2*ne] = u < v ? u : v; e[2*ne+1] = u < v ? v : u; }
+                    ne++;
+                }
+            continue;
+        }
+        u32 adj[MAXN]; nn_adj(p, n, adj);
+        for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if ((adj[i] >> j) & 1u) { if (e) { e[2*ne] = i; e[2*ne+1] = j; } ne++; }
     }
     if (eoff) eoff[TK] = ne;
     return ne;
@@ -358,8 +421,8 @@ long nlce_subsets(void)
     SUB = (int**)calloc(TK, sizeof(int*)); SUBN = (int*)calloc(TK, sizeof(int));
     #pragma omp parallel for schedule(dynamic, 1)
     for (long t = 0; t < TK; t++) {
-        int n = TORD[t]; const u8 *p = GP[n] + TREP[t]*n; CS s; geo_graph(p, n, &s);
-        u32 adj[MAXN]; for (int i = 0; i < n; i++) { adj[i] = 0; for (int j = 0; j < n; j++) if (s.c[i][j]) adj[i] |= 1u << j; }
+        int n = TORD[t]; const u8 *p = GP[n] + TREP[t]*n;
+        u32 adj[MAXN]; nn_adj(p, n, adj);                          /* sites, or triangles that share a site */
         u32 full = (n == 32) ? 0xffffffffu : ((1u << n) - 1u);
         int *ids = (int*)malloc(((size_t)1 << n)*sizeof(int)); long m = 0;
         for (u32 mask = 1; mask < full; mask++) {
@@ -397,13 +460,14 @@ static double binom(int n, int k) { double r = 1; for (int i = 1; i <= k; i++) r
 
 /* out[(u*MH + i)*nT*3 + t*3 + (0: ln A, 1: mean, 2: variance)] for N_up = ceil(n/2) + i; returns 0 or a LAPACK info */
 int nlce_moments(int K, const int *nv, const long *eoff, const int *e, const int *ecol, const double *Jz, const double *Jxy,
-                 int nT, const double *T, int MH, double *out, void *fptr)
+                 int nT, const double *T, int MH, double *out, void *fptr, int nth)
 {
     dsyevd_t dsyevd = (dsyevd_t)fptr;
     int nmx = 1; for (int u = 0; u < K; u++) if (nv[u] > nmx) nmx = nv[u];
     long dmax = 1; for (int n = 1; n <= nmx; n++) { long d = (long)binom(n, (n + 1)/2); if (d > dmax) dmax = d; }
     int bad = 0;
-    #pragma omp parallel
+    if (nth < 1) nth = omp_get_max_threads();
+    #pragma omp parallel num_threads(nth)
     {
         int *idx = (int*)malloc(((size_t)1 << nmx)*sizeof(int)); u32 *st = (u32*)malloc(dmax*sizeof(u32));
         double *H = (double*)malloc((size_t)dmax*dmax*sizeof(double)), *E = (double*)malloc(dmax*sizeof(double));
@@ -471,10 +535,10 @@ int nlce_moments(int K, const int *nv, const long *eoff, const int *e, const int
 
 /* partial sums: out[((n-1)*5 + q)*nT*nh + t*nh + j] = sum_u coef[u*nmax + n-1] P_q(u; T_t, h_j),
    P = ln Z, <H - h M>, Var(H - h M), <M>, Var(M) */
-void nlce_accumulate(int K, const int *nv, int MH, int nT, const double *T, int nh, const double *h, const double *mom,
-                     int nmax, const double *coef, double *out)
+void nlce_accumulate(int K, const int *nv, const int *ord, int omin, int MH, int nT, const double *T, int nh, const double *h,
+                     const double *mom, int nmax, const double *coef, double *out)
 {
-    int nth = omp_get_max_threads(); long S = (long)nmax*5*nT*nh;
+    int nth = omp_get_max_threads(), nc = nmax - omin + 1; long S = (long)nc*5*nT*nh;
     double *acc = (double*)calloc((size_t)nth*S, sizeof(double));
     #pragma omp parallel
     {
@@ -500,10 +564,10 @@ void nlce_accumulate(int K, const int *nv, int MH, int nT, const double *T, int 
                     double vh = 0, vm = 0;
                     for (int k = 0; k < ns; k++) { double de = mu[k] - h[j]*Ms[k] - eh, dm = Ms[k] - m1; vh += x[k]*(va[k] + de*de); vm += x[k]*dm*dm; }
                     double P[5] = {lnZ, eh, vh, m1, vm};
-                    for (int nn = n; nn <= nmax; nn++) {
-                        double c = coef[(long)u*nmax + nn - 1];
+                    for (int nn = ord[u]; nn <= nmax; nn++) {
+                        double c = coef[(long)u*nc + nn - omin];
                         if (c == 0.0) continue;
-                        for (int q = 0; q < 5; q++) my[(((long)(nn - 1)*5 + q)*nT + t)*nh + j] += c*P[q];
+                        for (int q = 0; q < 5; q++) my[(((long)(nn - omin)*5 + q)*nT + t)*nh + j] += c*P[q];
                     }
                 }
             }
@@ -524,15 +588,15 @@ def _lib():
         import edc
         lib, _, _ = edc.compile_source(_C_SRC, 'nlce')
         I, L, D, U8, U64, V = ctypes.c_int, ctypes.c_long, ctypes.c_double, ctypes.c_uint8, ctypes.c_uint64, ctypes.c_void_p
-        lib.nlce_enumerate.argtypes = [I, _P(L)]; lib.nlce_enumerate.restype = I
+        lib.nlce_enumerate.argtypes = [I, _P(L), I]; lib.nlce_enumerate.restype = I
         lib.nlce_classify.argtypes = [I, _P(L)]; lib.nlce_classify.restype = L
-        lib.nlce_classes.argtypes = [_P(I), _P(ctypes.c_longlong), _P(U8)]; lib.nlce_classes.restype = None
+        lib.nlce_classes.argtypes = [_P(I), _P(ctypes.c_longlong), _P(U8), _P(I)]; lib.nlce_classes.restype = None
         lib.nlce_bonds.argtypes = [V, V]; lib.nlce_bonds.restype = L
         lib.nlce_subsets.argtypes = []; lib.nlce_subsets.restype = L
         lib.nlce_subsets_get.argtypes = [_P(I), _P(I), _P(I)]; lib.nlce_subsets_get.restype = None
         lib.nlce_canon.argtypes = [I, I, _P(I), _P(I), I, _P(U64)]; lib.nlce_canon.restype = I
-        lib.nlce_moments.argtypes = [I, _P(I), _P(L), _P(I), _P(I), _P(D), _P(D), I, _P(D), I, _P(D), V]; lib.nlce_moments.restype = I
-        lib.nlce_accumulate.argtypes = [I, _P(I), I, I, _P(D), I, _P(D), _P(D), I, _P(D), _P(D)]; lib.nlce_accumulate.restype = None
+        lib.nlce_moments.argtypes = [I, _P(I), _P(L), _P(I), _P(I), _P(D), _P(D), I, _P(D), I, _P(D), V, I]; lib.nlce_moments.restype = I
+        lib.nlce_accumulate.argtypes = [I, _P(I), _P(I), I, I, I, _P(D), I, _P(D), _P(D), I, _P(D), _P(D)]; lib.nlce_accumulate.restype = None
         lib.nlce_free.argtypes = []; lib.nlce_free.restype = None
         _LIB = lib
     return _LIB
@@ -552,38 +616,47 @@ def _dsyevd():
 
 def canon_code(n, edges, colors=None, ncol=None):
     """Canonical code of a graph on n vertices (edges as pairs, optional colours 1..3): equal codes <=> isomorphic
-    graphs (with colours).  Returns a tuple (n, six 64-bit words)."""
+    graphs (with colours).  Returns a tuple (n, sixteen 64-bit words)."""
     e = np.ascontiguousarray(np.array(edges, np.int32).reshape(-1, 2))
     c = np.ascontiguousarray(np.ones(len(e), np.int32) if colors is None else np.array(colors, np.int32))
     ncol = ncol or (int(c.max()) if len(c) else 1)
-    out = np.zeros(6, np.uint64)
+    out = np.zeros(16, np.uint64)                                  # KW words
     assert _lib().nlce_canon(n, len(e), _ptr(e, ctypes.c_int), _ptr(c, ctypes.c_int), ncol, _ptr(out, ctypes.c_uint64)) == 0
     return (n,) + tuple(int(v) for v in out)
 
 
 # ------------------------------------------------------------------ expansion data (graphs, integer coefficients)
-def _cache_path(nmax):
+KINDS_NLCE = ('site', 'triangle')
+
+
+def _cache_path(nmax, kind='site'):
     import edc
     key = hashlib.sha1(_C_SRC.encode()).hexdigest()[:12]
-    return os.path.join(edc.CACHE, 'nlce', f'tri_site_n{nmax}_{key}.npz')
+    return os.path.join(edc.CACHE, 'nlce', f'tri_{kind}_n{nmax}_{key}.npz')
 
 
-def expansion(nmax, cache=True, log=print):
-    """Graphs of the site expansion through order nmax: dict with 'order', 'L' (summed lattice constants), 'eoff',
-    'edges' (bonds of a representative), 'coef' (K x nmax: a_n(g), P/N through order n = sum_g a_n(g) P(g)),
-    'geometric' and 'topological' counts per order.  Cached on disk (EDC_CACHE/nlce/) unless cache=False."""
-    path = _cache_path(nmax)
+def expansion(nmax, cache=True, log=print, kind='site'):
+    """Graphs of the expansion through order nmax: dict with 'order' (sites, or up-triangles), 'nsites', 'L' (summed
+    lattice constants per site), 'eoff', 'edges' (bonds of a representative), 'coef' (K x orders: a_n(g), P/N through
+    order n = sum_g a_n(g) P(g)), 'omin' (first order: 1 for sites, 0 = the single site for triangles), 'geometric' and
+    'topological' counts per order.  Cached on disk (EDC_CACHE/nlce/) unless cache=False.
+    kind='triangle': clusters of up-triangles connected through shared sites, identified up to translation and the six
+    operations that keep up-triangles up; the Hamiltonian of a cluster holds the bonds of its triangles only (every bond
+    of the lattice belongs to one up-triangle); order 0 is a single site, and every cluster subtracts its sites
+    (Rigol, Bryant and Singh 2007)."""
+    assert kind in KINDS_NLCE
+    path = _cache_path(nmax, kind)
     if cache and os.path.exists(path):
         z = np.load(path)
-        log(f'expansion through order {nmax} from {path}')
+        log(f'{kind} expansion through order {nmax} from {path}')
         return {k: z[k] for k in z.files}
-    lib = _lib(); t0 = time.perf_counter()
-    cnt = np.zeros(17, np.int64); assert lib.nlce_enumerate(nmax, _ptr(cnt, ctypes.c_long)) == 0
+    lib = _lib(); t0 = time.perf_counter(); kc = KINDS_NLCE.index(kind)
+    cnt = np.zeros(17, np.int64); assert lib.nlce_enumerate(nmax, _ptr(cnt, ctypes.c_long), kc) == 0, 'order too large'
     t1 = time.perf_counter()
     tcnt = np.zeros(17, np.int64); K = lib.nlce_classify(nmax, _ptr(tcnt, ctypes.c_long))
     t2 = time.perf_counter()
-    order = np.zeros(K, np.int32); L = np.zeros(K, np.int64); pts = np.zeros((K, 16), np.uint8)
-    lib.nlce_classes(_ptr(order, ctypes.c_int), _ptr(L, ctypes.c_longlong), _ptr(pts, ctypes.c_uint8))
+    order = np.zeros(K, np.int32); L = np.zeros(K, np.int64); pts = np.zeros((K, 16), np.uint8); ns = np.zeros(K, np.int32)
+    lib.nlce_classes(_ptr(order, ctypes.c_int), _ptr(L, ctypes.c_longlong), _ptr(pts, ctypes.c_uint8), _ptr(ns, ctypes.c_int))
     ne = lib.nlce_bonds(None, None); eoff = np.zeros(K + 1, np.int64); edges = np.zeros(2*ne, np.int32)
     lib.nlce_bonds(eoff.ctypes.data, edges.ctypes.data)
     npair = lib.nlce_subsets(); tt = np.zeros(npair, np.int32); ss = np.zeros(npair, np.int32); mm = np.zeros(npair, np.int32)
@@ -591,69 +664,97 @@ def expansion(nmax, cache=True, log=print):
     lib.nlce_free()
     t3 = time.perf_counter()
     assert (ss >= 0).all(), 'a subcluster was not found among the enumerated clusters'
-    coef = coefficients(order, L, tt, ss, mm, nmax)
+    omin = 1
+    geo, topo = cnt[1:nmax+1], tcnt[1:nmax+1]
+    if kind == 'triangle':                         # class 0: the single site; every cluster contains nsites of it
+        omin = 0
+        order = np.concatenate([[0], order]).astype(np.int32); L = np.concatenate([[1], L]); ns = np.concatenate([[1], ns]).astype(np.int32)
+        pts = np.concatenate([np.zeros((1, 16), np.uint8), pts]); eoff = np.concatenate([[0], eoff])
+        tt = np.concatenate([tt + 1, np.arange(1, K + 1)]).astype(np.int32); ss = np.concatenate([ss + 1, np.zeros(K, np.int32)]).astype(np.int32)
+        mm = np.concatenate([mm, ns[1:]]).astype(np.int32); K += 1
+        geo, topo = np.concatenate([[1], geo]), np.concatenate([[1], topo])
+    coef = coefficients(order, L, tt, ss, mm, nmax, omin)
     t4 = time.perf_counter()
-    log(f'expansion through order {nmax}: geometric clusters {cnt[1:nmax+1].tolist()}, graphs {tcnt[1:nmax+1].tolist()}; '
+    log(f'{kind} expansion through order {nmax}: geometric clusters {geo.tolist()}, graphs {topo.tolist()}; '
         f'enumeration {t1-t0:.1f} s, graphs {t2-t1:.1f} s, subgraphs {t3-t2:.1f} s ({npair:,d} pairs), coefficients {t4-t3:.1f} s')
-    X = dict(order=order, L=L, pts=pts, eoff=eoff, edges=edges, coef=coef, geometric=cnt[1:nmax+1], topological=tcnt[1:nmax+1],
-             sub_t=tt, sub_s=ss, sub_m=mm)
+    X = dict(order=order, nsites=ns, L=L, pts=pts, eoff=eoff, edges=edges, coef=coef, geometric=geo, topological=topo,
+             sub_t=tt, sub_s=ss, sub_m=mm, omin=np.array(omin))
     if cache:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = f'{path}.{os.getpid()}.npz'; np.savez(tmp, **X); os.replace(tmp, path)
     return X
 
 
-def coefficients(order, L, tt, ss, mm, nmax):
-    """a_n(g) for n = 1..nmax by back-substitution over the orders: c_s = L_s - sum_{t > s} m(s, t) c_t, starting from
-    c_t = L_t for the graphs of order <= n (exact integers; checked against an overflow bound)."""
+def coefficients(order, L, tt, ss, mm, nmax, omin=1):
+    """a_n(g) for n = omin..nmax by back-substitution over the orders: c_s = L_s - sum_{t > s} m(s, t) c_t, starting
+    from c_t = L_t for the graphs of order <= n (exact integers; checked against an overflow bound).  Column n - omin."""
     import scipy.sparse as sp
     K = len(order)
     M = sp.csr_matrix((mm.astype(np.int64), (ss.astype(np.int64), tt.astype(np.int64))), shape=(K, K), dtype=np.int64)
     Mf = M.astype(np.float64)
-    coef = np.zeros((K, nmax), np.int64)
+    coef = np.zeros((K, nmax - omin + 1), np.int64)
     sel = [np.flatnonzero(order == k) for k in range(nmax + 1)]
-    for n in range(1, nmax + 1):
+    for n in range(omin, nmax + 1):
         c = np.zeros(K, np.int64); cf = np.zeros(K)
-        for k in range(n, 0, -1):
+        for k in range(n, omin - 1, -1):
             s = sel[k]
             c[s] = L[s] - M[s] @ c; cf[s] = L[s] - Mf[s] @ cf
         big = float(np.abs(cf).max())
         assert big < 2.0**52 and np.allclose(c, cf, rtol=1e-9, atol=0.5), f'coefficients too large for exact arithmetic (order {n}: {big:.3e})'
-        coef[:, n - 1] = c
+        coef[:, n - omin] = c
     return coef
 
 
 # ------------------------------------------------------------------ thermodynamics
-def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0):
-    """Partial sums through orders 1..nmax of C, S, m, chi per site on the grid T x h (arrays (nmax, nT, nh)), and the
-    geometric cluster counts per order (dict n -> count)."""
+def _threads_for(nv):
+    """OpenMP threads for the spectra of graphs with nv sites: every thread holds the dense matrix of the largest sector."""
+    import edc
+    d = math.comb(nv, (nv + 1)//2)
+    per = 8.0*d*d + 8.0*80*d + 4.0*(1 << nv) + 64e6
+    cores = int(os.environ.get('OMP_NUM_THREADS', os.cpu_count() or 1))
+    return max(1, min(cores, int(0.6*edc.host_memory()/per)))
+
+
+def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site'):
+    """Partial sums through orders omin..nmax of C, S, m, chi per site on the grid T x h (arrays (orders, nT, nh)), and
+    the geometric cluster counts per order (dict n -> count).  kind: 'site' (orders 1..nmax, clusters of nmax sites)
+    or 'triangle' (orders 0..nmax, clusters of nmax up-triangles, up to 2 nmax + 1 sites)."""
     from threadpoolctl import threadpool_limits
     T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
-    X = expansion(nmax, cache=cache, log=log)
-    order = X['order']; keep = order <= nmax
-    K = int(keep.sum()); nv = np.ascontiguousarray(order[:K].astype(np.int32))     # graphs are stored by order
-    assert keep[:K].all()
-    eoff = np.ascontiguousarray(X['eoff'][:K + 1].astype(np.int64)); edges = np.ascontiguousarray(X['edges'][:2*eoff[K]].astype(np.int32))
+    X = expansion(nmax, cache=cache, log=log, kind=kind)
+    omin = int(X['omin']) if 'omin' in X else 1
+    order = np.ascontiguousarray(X['order'].astype(np.int32)); K = len(order)
+    nv = np.ascontiguousarray((X['nsites'] if 'nsites' in X else X['order']).astype(np.int32))
+    eoff = np.ascontiguousarray(X['eoff'].astype(np.int64)); edges = np.ascontiguousarray(X['edges'].astype(np.int32))
     ecol = np.ones(eoff[K], np.int32); Jzv = np.array([Jz], np.float64); Jxy = np.array([Jz*alpha], np.float64)
-    MH = nmax//2 + 1; nT, nh = len(T), len(h)
+    MH = int(nv.max())//2 + 1; nT, nh = len(T), len(h)
     mom = np.zeros(K*MH*nT*3)
     lib = _lib(); t0 = time.perf_counter()
     with threadpool_limits(limits=1, user_api='blas'):
-        info = lib.nlce_moments(K, _ptr(nv, ctypes.c_int), _ptr(eoff, ctypes.c_long), _ptr(edges, ctypes.c_int), _ptr(ecol, ctypes.c_int),
-                                _ptr(Jzv, ctypes.c_double), _ptr(Jxy, ctypes.c_double), nT, _ptr(T, ctypes.c_double), MH,
-                                _ptr(mom, ctypes.c_double), _dsyevd())
-    assert info == 0, f'LAPACK dsyevd info {info}'
+        for n in sorted(set(nv.tolist()), reverse=True):        # by graph size: the thread count follows the memory
+            us = np.flatnonzero(nv == n).astype(np.int64)
+            sub_nv = np.ascontiguousarray(nv[us]); offs = [0]; sub_e = []
+            for u in us:
+                sub_e.append(edges[2*eoff[u]:2*eoff[u+1]]); offs.append(offs[-1] + eoff[u+1] - eoff[u])
+            sub_eoff = np.ascontiguousarray(np.array(offs, np.int64)); sub_e = np.ascontiguousarray(np.concatenate(sub_e).astype(np.int32)) if offs[-1] else np.zeros(2, np.int32)
+            sub_col = np.ones(max(1, offs[-1]), np.int32); sub_mom = np.zeros(len(us)*MH*nT*3)
+            info = lib.nlce_moments(len(us), _ptr(sub_nv, ctypes.c_int), _ptr(sub_eoff, ctypes.c_long), _ptr(sub_e, ctypes.c_int),
+                                    _ptr(sub_col, ctypes.c_int), _ptr(Jzv, ctypes.c_double), _ptr(Jxy, ctypes.c_double), nT,
+                                    _ptr(T, ctypes.c_double), MH, _ptr(sub_mom, ctypes.c_double), _dsyevd(), _threads_for(n))
+            assert info == 0, f'LAPACK dsyevd info {info}'
+            mom.reshape(K, -1)[us] = sub_mom.reshape(len(us), -1)
     t1 = time.perf_counter()
-    coef = np.ascontiguousarray(X['coef'][:K, :nmax].astype(np.float64))
-    acc = np.zeros((nmax, 5, nT, nh))
-    lib.nlce_accumulate(K, _ptr(nv, ctypes.c_int), MH, nT, _ptr(T, ctypes.c_double), nh, _ptr(h, ctypes.c_double),
-                        _ptr(mom, ctypes.c_double), nmax, _ptr(coef, ctypes.c_double), _ptr(acc, ctypes.c_double))
+    nc = nmax - omin + 1
+    coef = np.ascontiguousarray(X['coef'][:, :nc].astype(np.float64))
+    acc = np.zeros((nc, 5, nT, nh))
+    lib.nlce_accumulate(K, _ptr(nv, ctypes.c_int), _ptr(order, ctypes.c_int), omin, MH, nT, _ptr(T, ctypes.c_double), nh,
+                        _ptr(h, ctypes.c_double), _ptr(mom, ctypes.c_double), nmax, _ptr(coef, ctypes.c_double), _ptr(acc, ctypes.c_double))
     t2 = time.perf_counter()
     log(f'spectra of {K:,d} graphs {t1-t0:.1f} s, sums {t2-t1:.1f} s')
     lnZ, eh, varh, m1, varm = [acc[:, i] for i in range(5)]
     Tg = T[None, :, None]
     out = dict(C=varh/Tg**2, S=lnZ + eh/Tg, m=2*m1, chi=varm/Tg)
-    return out, {n + 1: int(c) for n, c in enumerate(X['geometric'][:nmax])}
+    return out, {omin + n: int(c) for n, c in enumerate(X['geometric'][:nc])}
 
 
 # ------------------------------------------------------------------ reference implementation (per geometric cluster)
@@ -676,11 +777,11 @@ def _norm(pts):
     return tuple(sorted((p[0] - a, p[1] - b) for p in pts))
 
 
-def canon(pts):
-    """(canonical form, number of distinct images) of a set of sites."""
+def canon(pts, ops=None):
+    """(canonical form, number of distinct images) of a set of sites (or triangle corners) under ops (default: all twelve)."""
     imgs = set()
     P = np.array(pts)
-    for O in OPS:
+    for O in (OPS if ops is None else ops):
         Q = P @ O.T
         imgs.add(_norm([tuple(q) for q in Q]))
     return min(imgs), len(imgs)
@@ -713,8 +814,8 @@ def bonds_of(c):
     return B
 
 
-def connected_subsets(c):
-    """Canonical forms and multiplicities of the connected proper subsets (size >= 1) of cluster c."""
+def connected_subsets(c, ops=None):
+    """Canonical forms and multiplicities of the connected proper subsets (size >= 1) of cluster c (canonical under ops)."""
     n = len(c); B = bonds_of(c); adj = [0] * n
     for i, j in B:
         adj[i] |= 1 << j; adj[j] |= 1 << i
@@ -728,7 +829,7 @@ def connected_subsets(c):
         if seen != m:
             continue
         pts = [c[i] for i in range(n) if (m >> i) & 1]
-        cf, _ = canon(pts)
+        cf, _ = canon(pts, ops)
         out[cf] = out.get(cf, 0) + 1
     return out
 
@@ -789,6 +890,61 @@ def run_reference(nmax, alpha, T, h, log=print):
     return out, {n: len(C[n]) for n in C}
 
 
+D3 = [OPS[i] for i in (0, 1, 4, 5, 8, 9)]                 # the operations that keep up-triangles up
+
+
+def tri_clusters(nmax):
+    """{n: {canonical corners: lattice constant per site}} of clusters of n up-triangles (connected through shared sites)."""
+    out = {1: {((0, 0),): 1}}
+    for n in range(2, nmax + 1):
+        cur = {}
+        for c in out[n - 1]:
+            s = set(c)
+            for (a, b) in c:
+                for da, db in NEIGH:
+                    q = (a + da, b + db)
+                    if q not in s:
+                        cf, L = canon(list(s | {q}), D3)
+                        cur[cf] = L
+        out[n] = cur
+    return out
+
+
+def tri_hamiltonian(c):
+    """(number of sites, bonds) of a cluster of up-triangles given by its corners: the three bonds of every triangle."""
+    sites, B = [], []
+    for (a, b) in c:
+        idx = []
+        for v in ((a, b), (a + 1, b), (a, b + 1)):
+            if v not in sites:
+                sites.append(v)
+            idx.append(sites.index(v))
+        B += [(idx[0], idx[1]), (idx[0], idx[2]), (idx[1], idx[2])]
+    return len(sites), B
+
+
+def run_reference_triangle(nmax, alpha, T, h, log=print):
+    """The direct up-triangle expansion (order 0: one site; every cluster subtracts its sites and its connected proper
+    subsets of triangles)."""
+    Ps = props(spectra(1, [], alpha), T, h); W = {}; total = Ps.copy(); partial = [total.copy()]
+    C = tri_clusters(nmax)
+    for n in range(1, nmax + 1):
+        add = np.zeros_like(total)
+        for c, L in C[n].items():
+            ns, B = tri_hamiltonian(list(c))
+            w = props(spectra(ns, B, alpha), T, h) - ns*Ps
+            if n > 1:
+                for s_, mult in connected_subsets(list(c), D3).items():
+                    w -= mult*W[s_]
+            W[c] = w; add += L*w
+        total = total + add; partial.append(total.copy())
+        log(f'triangle order {n}: {len(C[n])} clusters')
+    P = np.array(partial)
+    lnZ, eh, varh, m1, varm = [P[:, i] for i in range(5)]
+    Tg = T[None, :, None]
+    return dict(C=varh/Tg**2, S=lnZ + eh/Tg, m=2*m1, chi=varm/Tg), {0: 1, **{n: len(C[n]) for n in C}}
+
+
 def wynn(S):
     """Wynn's epsilon algorithm on partial sums S[0..n-1] (axis 0, elementwise); returns eps_{2l}^{(k)} of the highest
     even column, the estimate that uses the last partial sums.  Columns with a zero difference keep the previous estimate."""
@@ -813,17 +969,22 @@ def main():
     ap.add_argument('--T', default='0.05:20:80'); ap.add_argument('--h', default='0:9:25')
     ap.add_argument('--no-cache', action='store_true', help='do not read or write the cached expansion (EDC_CACHE/nlce/)')
     ap.add_argument('--reference', action='store_true', help='the direct per-cluster implementation (slow; for checks)')
+    ap.add_argument('--kind', default='site', choices=KINDS_NLCE, help='site expansion (orders 1..NMAX) or up-triangle expansion (orders 0..NMAX triangles)')
     a = ap.parse_args()
     lo, hi, n = a.T.split(':'); T = np.geomspace(float(lo), float(hi), int(n))
     lo, hi, n = a.h.split(':'); h = np.linspace(float(lo), float(hi), int(n))
     log = lambda *x: print(*x, file=sys.stderr, flush=True)
     t0 = time.perf_counter()
     if a.reference:
-        res, counts = run_reference(a.nmax, a.alpha, T, h, log=log); topo = None
+        res, counts = (run_reference if a.kind == 'site' else run_reference_triangle)(a.nmax, a.alpha, T, h, log=log); topo = None
     else:
-        res, counts = run(a.nmax, a.alpha, T, h, log=log, cache=not a.no_cache)
-        topo = {k + 1: int(v) for k, v in enumerate(expansion(a.nmax, log=lambda *x: None)['topological'][:a.nmax])} if not a.no_cache else None
-    out = dict(nmax=a.nmax, alpha=a.alpha, T=T.tolist(), h=h.tolist(), counts=counts,
+        res, counts = run(a.nmax, a.alpha, T, h, log=log, cache=not a.no_cache, kind=a.kind)
+        if not a.no_cache:
+            X = expansion(a.nmax, log=lambda *x: None, kind=a.kind); om = int(X['omin'])
+            topo = {om + k: int(v) for k, v in enumerate(X['topological'])}
+        else:
+            topo = None
+    out = dict(kind=a.kind, nmax=a.nmax, alpha=a.alpha, T=T.tolist(), h=h.tolist(), counts=counts,
                orders={k: v.tolist() for k, v in res.items()},
                wynn={k: wynn(v).tolist() for k, v in res.items()})
     if topo:

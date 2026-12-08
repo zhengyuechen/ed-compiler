@@ -4,6 +4,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **NLCE, up-triangle expansion** (2026-12-08): `edc.nlce.run(..., kind='triangle')` and `python -m edc.nlce NMAX ALPHA
+  --kind triangle`: clusters of up-triangles of the triangular lattice that share sites (order = number of triangles,
+  order 0 = a single site), identified up to translation and the six operations that keep up-triangles up; a cluster's
+  Hamiltonian holds the bonds of its triangles only; graphs identified by the site-triangle incidence graph (the
+  canonical form now takes vertex colours). Graph counts equal Rigol, Bryant and Singh (2007) Table VI through 8
+  triangles; orders 0-4 equal a direct implementation (`run_reference_triangle`). Spectra run with as many threads as
+  the job's memory allows for the largest sector (17 sites at 8 triangles). Order 7 (up to 15 sites): 48 s on 64 cores.
 - **NLCE over graphs** (2026-12-07): `edc.nlce` groups the clusters of every order by their bond graph (canonical form
   by individualisation and refinement, edge colours allowed) and sums the expansion as `sum_g a_n(g) P(g)` with integer
   coefficients from the lattice constants and subgraph multiplicities, cached on disk (`EDC_CACHE/nlce/`); spectra per

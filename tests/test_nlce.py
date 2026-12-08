@@ -2,8 +2,10 @@
 """src/edc/nlce.py: cluster counts of the triangular lattice (free and fixed polyhexes) from the reference and the native
 enumeration; graph counts (non-isomorphic bond graphs) per order; the canonical graph code under relabelling, with edge
 colours; the high-temperature limits C T^2 -> 3 (1 + 2 alpha^2) / 16 per site and S -> ln 2, M = 0 at zero field;
-order-1 and order-2 sums against closed forms (a free spin; one bond); and the expansion over graphs with integer
-coefficients against the direct per-cluster reference through order 7 (every order, C, S, m, chi on a T x h grid).
+order-1 and order-2 sums against closed forms (a free spin; one bond); the expansion over graphs with integer
+coefficients against the direct per-cluster reference through order 7 (every order, C, S, m, chi on a T x h grid); the
+up-triangle expansion: graph counts of Rigol, Bryant and Singh (2007) Table VI, lattice constants, the direct
+implementation through order 4, high-temperature limits.
 CPU, under a minute."""
 import os, sys, math
 import numpy as np
@@ -68,4 +70,24 @@ for alpha in (0.595, 1.0):
         assert d < 1e-10, (alpha, k, d)
     print(f'alpha {alpha}: orders 1-7 against the direct expansion, largest difference '
           f'{max(np.abs(np.array(fast[k]) - np.array(ref[k])).max() for k in fast):.1e}')
+# up-triangle expansion: graph counts (Rigol, Bryant and Singh 2007, Table VI), lattice constants per site (the corners
+# of up-triangles are the sites of a triangular lattice), against the direct implementation through order 4
+XT = N.expansion(8, cache=False, log=quiet, kind='triangle')
+assert XT['topological'].tolist() == [1, 1, 1, 3, 5, 12, 35, 98, 299], XT['topological']
+LsT = [int(XT['L'][XT['order'] == n].sum()) for n in range(0, 9)]
+assert LsT == [1, 1, 3, 11, 44, 186, 814, 3652, 16689], LsT
+print(f'triangle clusters per order {XT["geometric"].tolist()}, graphs {XT["topological"].tolist()}')
+T = np.geomspace(0.2, 20, 9); h = np.array([0.0, 0.7, 3.0])
+for alpha in (0.595, 1.0):
+    fast, cf = N.run(4, alpha, T, h, log=quiet, cache=False, kind='triangle')
+    ref, cr = N.run_reference_triangle(4, alpha, T, h, log=quiet)
+    assert cf == cr, (cf, cr)
+    for k in ('C', 'S', 'm', 'chi'):
+        a, b = np.array(fast[k]), np.array(ref[k]); assert a.shape == b.shape == (5, len(T), len(h))
+        d = np.abs(a - b).max()/max(1.0, np.abs(b).max())
+        assert d < 1e-10, ('triangle', alpha, k, d)
+    print(f'triangle expansion, alpha {alpha}: orders 0-4 against the direct expansion, largest difference '
+          f'{max(np.abs(np.array(fast[k]) - np.array(ref[k])).max() for k in fast):.1e}')
+res, _ = N.run(5, 0.6, np.array([1e4, 1e5]), np.array([0.0]), log=quiet, cache=False, kind='triangle')
+assert np.allclose(res['S'][-1][:, 0], math.log(2), atol=1e-8) and np.allclose(res['C'][-1][:, 0]*np.array([1e4, 1e5])**2, 3*(1 + 2*0.36)/16, rtol=1e-3)
 print('test_nlce: ok')
