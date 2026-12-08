@@ -56,7 +56,7 @@ its stored connectivity where that fits whole, with a fifth of the memory.
 Single precision: a third less device memory with tables, half without, products 8 to 11 % faster; a block of
 6.4e9 states (chain of 42 sites) runs on one 80 GB card.
 """
-import time, math, ctypes
+import os, time, math, ctypes
 import numpy as np
 import edc
 
@@ -172,6 +172,26 @@ extern "C" __global__ void fold(const T* Y, T* y, const unsigned int* F, const C
     if (cj & 2) v = TA(v.real(), 0.0);
 #endif
     y[r] = dn(up(y[r]) + v);
+}
+// every fold table of a layout in one pass: y[r] is read and written once, the tables are added in their order with the
+// same rounding as one fold launch per table (same bits)
+extern "C" __global__ void foldm(const T* Y, T* y, const unsigned long long* FP, const unsigned long long* FCP, int nt, const TA* TF,
+                                 long long n, const unsigned char* CJ) {
+    long long r = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (r >= n) return;
+    T yr = y[r];
+    for (int t = 0; t < nt; t++) {
+        const unsigned int* F = (const unsigned int*)FP[t]; const CODE_T* FC = (const CODE_T*)FCP[t];
+        TA v = up(Y[F[r]]);
+#if ANTIU
+        unsigned char cj = CJ[FC[r]]; if (cj & 1) v = conj(v);
+#endif
+        v = TF[FC[r]] * v;
+#if ANTIU
+        if (cj & 2) v = TA(v.real(), 0.0);
+#endif
+        yr = dn(up(yr) + v);
+    }
+    y[r] = yr;
 }
 // rows and codes of the entries of one class without a stored table: the representative of the state's orbit is the
 // smallest home entry among its images (one per pair of the home orbit, more where the spectator has a stabiliser);
@@ -732,6 +752,7 @@ class LayoutEngine:
             self._cuda_src = src; self._kpn = {}
             mod = xp.RawModule(code=src, options=('-std=c++17',))
             self._kp, self._ke, self._kf = mod.get_function('pair'), mod.get_function('expand'), mod.get_function('fold')
+            self._kfm = mod.get_function('foldm'); self._fold_fused = os.environ.get('EDC_FOLD_FUSED', '1') != '0'
             self._kpd = mod.get_function('pairdot')
             self._kff = mod.get_function('foldfly'); self._ks = mod.get_function('scatter'); self._kc = mod.get_function('canon')
             self._g = dict(WTT=xp.asarray(self._WTT.reshape(-1).astype(np.int32)), SRC=xp.asarray(self._SRC.reshape(-1).astype(np.int32)),
@@ -1179,8 +1200,15 @@ class LayoutEngine:
                         if sc:
                             self._ks(((cnt+255)//256,), (256,), (Yc, y, lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt], self._TE, lay.CW[n2], np.int32(Mc),
                                      np.int64(cnt), np.int64(dim), self._CJ))
-                for F, FC in zip(lay.F, lay.FC):
-                    self._kf(((dim+255)//256,), (256,), (Y, y, F, FC, self._TF, np.int64(dim), self._CJ))
+                if len(lay.F) > 1 and self._fold_fused:          # all tables in one pass (same bits)
+                    key = tuple(f.data.ptr for f in lay.F) + tuple(f.data.ptr for f in lay.FC)
+                    if getattr(lay, '_FPkey', None) != key:          # table pointers, rebuilt whenever the tables are
+                        lay._FP = xp.asarray(np.array([f.data.ptr for f in lay.F], np.uint64))
+                        lay._FCP = xp.asarray(np.array([f.data.ptr for f in lay.FC], np.uint64)); lay._FPkey = key
+                    self._kfm(((dim+255)//256,), (256,), (Y, y, lay._FP, lay._FCP, np.int32(len(lay.F)), self._TF, np.int64(dim), self._CJ))
+                else:
+                    for F, FC in zip(lay.F, lay.FC):
+                        self._kf(((dim+255)//256,), (256,), (Y, y, F, FC, self._TF, np.int64(dim), self._CJ))
                 if self.fold == 'fly':
                     g, H = self._g, self._home
                     for par in lay.PAR:
