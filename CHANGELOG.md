@@ -4,6 +4,19 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **NLCE, automorphism blocks** (2026-12-08): every twin-pair sub-problem whose largest S^z sector has at least 500
+  states is split further by a group Z2^r of commuting involutions among its automorphisms (site permutations that keep
+  the local spins and the bonds; chosen greedily, largest support first) times the spin flip at S^z = 0. All
+  characters are +-1, so the blocks stay real: orbit representatives whose stabiliser has character 1, H[r, s] =
+  sum_t amp chi(h_t) sqrt(|Stab r|/|Stab s|). Block sizes come from fixed-point counts and are checked against the
+  basis the C code builds. The block queue now holds every block, largest first, one per thread, with buffers that
+  grow per block; only blocks that would not fit 64 at a time run first in groups. Moments equal the whole graphs' to
+  1e-14 (order 5) and the sub-problems without the group to 2e-14 (order 6); partial sums through order 8 equal the
+  previous version's to 2e-13. Order 7: spectra 6.4 s -> 4.6 s; order 8 (largest block 13,156 -> 9,691): 454 s ->
+  146 s on 64 cores, 28 GB -> 17 GB. Order 9: sum of d^3 over blocks 9.1e15 -> 4.0e15, largest block 50,193 ->
+  37,037. `EDC_NLCE_2STAGE=n` uses LAPACK dsyevd_2stage for blocks of at least n states (off: with 64 blocks at once
+  it was 1.25-3x slower than dsyevd for n 300-4000). `python -m edc.nlce --T` merges several grids joined by commas.
+
 - **NLCE, twin-pair reduction** (2026-12-08): in the up-triangle expansion the two corners of a triangle that belong to
   no other triangle enter only through their sum: the singlet decouples (energy J_z(-1/4 - alpha/2)), the symmetric
   states are a spin 1 with J_z[D (S^z)^2 + E_t], D = (1 - alpha)/2, E_t = -1/4 + alpha/2, coupled by one XXZ bond.

@@ -536,38 +536,80 @@ int nlce_moments(int K, const int *nv, const long *eoff, const int *e, const int
 /* ---------------------------------------------------------------- mixed spin-1/2 and spin-1 blocks (twin-pair reduction)
    Block b: sites s0[b] .. s0[b+1]-1 with local dimension sd[] (2: spin 1/2, 3: spin 1) and on-site term D[] (D (S^z)^2);
    bonds b0[b] .. b0[b+1]-1 between local sites bij[2k], bij[2k+1]: bz S^z S^z + bxy/2 (S^+ S^- + S^- S^+); sector
-   2 S^z = m2[b]; par[b] = 0, or +1 / -1 for the even / odd states under the global flip m -> -m (at S^z = 0); dim[b] the
-   number of states of the sector before the flip split.  out[(b*nT + t)*3 + 0..2]: ln A - E0/T, mean, variance of the
-   block's Boltzmann weights, A = sum exp(-(E - E0)/T), E0 its lowest level.  Returns 0 or a LAPACK info. */
+   2 S^z = m2[b]; symmetry group: elements g0[b] .. g0[b+1]-1 (element 0 the identity, at most 256), each a site
+   permutation gp[gpo[b] + e*n + i] = image of site i, optionally followed by the flip m -> -m (gf[e] = 1), with character gc[e] = +-1 (a
+   real one-dimensional representation of an abelian group of involutions); dim[b] the number of basis states (orbit
+   representatives whose stabiliser has character 1).  The symmetric states (1/sqrt N) sum_g chi(g) g|s> give a real
+   symmetric matrix: H[r, s] = sum_t amp(s -> t) chi(h_t) sqrt(|Stab r| / |Stab s|), h_t t = r.
+   out[(b*nT + t)*3 + 0..2]: ln A - E0/T, mean, variance of the block's Boltzmann weights, A = sum exp(-(E - E0)/T).
+   Eigenvalues by fptr (LAPACK dsyevd), or by fptr2 (same arguments, e.g. dsyevd_2stage) for blocks of at least n2 states.
+   Returns 0, a LAPACK info, or -1000 - b when the basis size differs from dim[b]. */
 static double cpl(int d, int v) { double s = 0.5*(d - 1), m = v - s; return sqrt(s*(s + 1) - m*(m + 1)); }   /* <m+1|S^+|m> */
 
-int nlce_blocks(int nb, const long *s0, const int *sd, const double *D, const long *b0, const int *bij, const double *bz,
-                const double *bxy, const int *m2, const int *par, const long *dim, int nT, const double *T, double *out,
-                void *fptr, int nth)
+static inline u64 gimage(u64 c, int n, const int *dd_, const int *perm, int flip)
 {
-    dsyevd_t dsyevd = (dsyevd_t)fptr;
-    long dmax = 1; int nmx = 1;
-    for (int b = 0; b < nb; b++) { if (dim[b] > dmax) dmax = dim[b]; if (s0[b+1] - s0[b] > nmx) nmx = (int)(s0[b+1] - s0[b]); }
-    long hmax = dmax;                                     /* largest matrix (the flip split only shrinks it) */
+    u64 r = 0;
+    for (int i = 0; i < n; i++) {
+        int v = (int)((c >> (2*i)) & 3u); if (flip) v = dd_[i] - 1 - v;
+        r |= (u64)v << (2*perm[i]);
+    }
+    return r;
+}
+
+int nlce_blocks(int nb, const long *s0, const int *sd, const double *D, const long *b0, const int *bij, const double *bz,
+                const double *bxy, const int *m2, const long *g0, const long *gpo, const int *gp, const int *gf, const int *gc,
+                const long *dim,
+                int nT, const double *T, double *out, void *fptr, void *fptr2, long n2, int nth)
+{
+    dsyevd_t dsyevd = (dsyevd_t)fptr, dsyevd2 = (dsyevd_t)(fptr2 ? fptr2 : fptr);
     int bad = 0;
     if (nth < 1) nth = omp_get_max_threads();
     #pragma omp parallel num_threads(nth)
     {
-        u64 *st = (u64*)malloc(dmax*sizeof(u64)); double *H = (double*)malloc((size_t)hmax*hmax*sizeof(double));
-        double *E = (double*)malloc(hmax*sizeof(double)); char *rep = (char*)malloc(dmax);
-        char jz = 'N', up = 'L'; int dm = (int)hmax, lw = -1, liw = -1, info = 0; double wq; int iwq;
-        dsyevd(&jz, &up, &dm, H, &dm, E, &wq, &lw, &iwq, &liw, &info);
-        lw = (int)wq + 1; if (lw < 2*dm + 1) lw = 2*dm + 1; liw = iwq > 1 ? iwq : 1;
-        double *work = (double*)malloc((size_t)lw*sizeof(double)); int *iwork = (int*)malloc((size_t)liw*sizeof(int));
-        long *ridx = (long*)malloc(dmax*sizeof(long));
+        /* buffers grow with the blocks a thread meets (largest first, so mostly once) */
+        long cap = 0; u64 *st = NULL; int *stab = NULL; double *H = NULL, *E = NULL, *work = NULL; int *iwork = NULL;
+        char jz = 'N', up = 'L'; int lw = 0, liw = 0, info = 0;
         #pragma omp for schedule(dynamic, 1)
         for (int b = 0; b < nb; b++) {
+            if (dim[b] > cap) {
+                free(st); free(stab); free(H); free(E); free(work); free(iwork);
+                cap = dim[b]; int dm = (int)cap, l1 = -1, l2 = -1; double wq; int iwq = 1;
+                st = (u64*)malloc(cap*sizeof(u64)); stab = (int*)malloc(cap*sizeof(int));
+                H = (double*)malloc((size_t)cap*cap*sizeof(double)); E = (double*)malloc(cap*sizeof(double));
+                dsyevd(&jz, &up, &dm, H, &dm, E, &wq, &l1, &iwq, &l2, &info);
+                lw = (int)wq + 1; if (lw < 2*dm + 1) lw = 2*dm + 1; liw = iwq > 1 ? iwq : 1;
+                if (cap >= n2) {
+                    l1 = -1; l2 = -1; iwq = 1;
+                    dsyevd2(&jz, &up, &dm, H, &dm, E, &wq, &l1, &iwq, &l2, &info);
+                    if ((int)wq + 1 > lw) lw = (int)wq + 1;
+                    if (iwq > liw) liw = iwq;
+                }
+                work = (double*)malloc((size_t)lw*sizeof(double)); iwork = (int*)malloc((size_t)liw*sizeof(int));
+                if (!st || !stab || !H || !E || !work || !iwork) {
+                    #pragma omp atomic write
+                    bad = -2000 - b;
+                    cap = 0; continue;
+                }
+            }
+            long dmax = cap;
             int n = (int)(s0[b+1] - s0[b]); const int *dd_ = sd + s0[b]; const double *Dl = D + s0[b];
+            int ng = (int)(g0[b+1] - g0[b]); const int *Pe[256]; int Fe[256], Ce[256];
+            if (ng > 256) ng = 256;
+            for (int e = 0; e < ng; e++) { Pe[e] = gp + gpo[b] + (long)e*n; Fe[e] = gf[g0[b] + e]; Ce[e] = gc[g0[b] + e]; }
             int v[64]; memset(v, 0, sizeof v);
-            /* states of the sector in increasing code order (2 bits per site, site 0 lowest) */
             long d = 0; int msum = 0; for (int i = 0; i < n; i++) msum -= dd_[i] - 1;
+            /* basis: states of the sector that are their own orbit minimum and whose stabiliser has character 1 */
             for (;;) {
-                if (msum == m2[b]) { u64 c = 0; for (int i = n - 1; i >= 0; i--) c = (c << 2) | (u64)v[i]; st[d++] = c; }
+                if (msum == m2[b]) {
+                    u64 c = 0; for (int i = n - 1; i >= 0; i--) c = (c << 2) | (u64)v[i];
+                    int own = 1, ns = 0, triv = 1;
+                    for (int e = 0; e < ng && own; e++) {
+                        u64 im = gimage(c, n, dd_, Pe[e], Fe[e]);
+                        if (im < c) own = 0;
+                        else if (im == c) { ns++; if (Ce[e] < 0) triv = 0; }
+                    }
+                    if (own && triv) { if (d < dmax) { st[d] = c; stab[d] = ns; } d++; }
+                }
                 int i = 0;
                 while (i < n && v[i] == dd_[i] - 1) { msum -= 2*v[i]; v[i] = 0; i++; }
                 if (i == n) break;
@@ -578,33 +620,16 @@ int nlce_blocks(int nb, const long *s0, const int *sd, const double *D, const lo
                 bad = -1000 - b;
                 continue;
             }
-            int p = par[b];
-            /* flip map: v -> d - 1 - v on every site */
-            #define FLIPC(c, f) do { u64 _c = (c), _f = 0; for (int _i = n - 1; _i >= 0; _i--) _f = (_f << 2) | (u64)(dd_[_i] - 1 - (int)((_c >> (2*_i)) & 3u)); (f) = _f; } while (0)
-            long nr = 0;
+            for (long k = 0; k < d*d; k++) H[k] = 0.0;
             for (long k = 0; k < d; k++) {
-                if (!p) { rep[k] = 1; ridx[k] = nr++; continue; }
-                u64 f; FLIPC(st[k], f);
-                if (st[k] < f) { rep[k] = 1; ridx[k] = nr++; }              /* pair representative */
-                else if (st[k] == f) { if (p > 0) { rep[k] = 2; ridx[k] = nr++; } else { rep[k] = 0; ridx[k] = -1; } }   /* self-conjugate */
-                else { rep[k] = 0; ridx[k] = -1; }
-            }
-            long dd = nr;
-            for (long k = 0; k < dd*dd; k++) H[k] = 0.0;
-            const double r2 = sqrt(2.0);
-            for (long k = 0; k < d; k++) {
-                if (!rep[k]) continue;
-                u64 s = st[k]; long ck = ridx[k]; double fk = (p && rep[k] == 1) ? r2 : 1.0;
-                int w[64]; for (int i = 0; i < n; i++) w[i] = (int)((s >> (2*i)) & 3u);
+                u64 s = st[k]; int w[64]; for (int i = 0; i < n; i++) w[i] = (int)((s >> (2*i)) & 3u);
                 double dg = 0.0;
                 for (int i = 0; i < n; i++) { double m = w[i] - 0.5*(dd_[i] - 1); dg += Dl[i]*m*m; }
                 for (long e = b0[b]; e < b0[b+1]; e++) {
                     int i = bij[2*e], j = bij[2*e+1];
-                    double mi = w[i] - 0.5*(dd_[i] - 1), mj = w[j] - 0.5*(dd_[j] - 1);
-                    dg += bz[e]*mi*mj;
+                    dg += bz[e]*(w[i] - 0.5*(dd_[i] - 1))*(w[j] - 0.5*(dd_[j] - 1));
                 }
-                /* diagonal: the state maps onto itself (and onto its flip with the same energy) */
-                H[ck + ck*dd] += dg;
+                H[k + k*d] += dg;
                 for (long e = b0[b]; e < b0[b+1]; e++) {
                     if (bxy[e] == 0.0) continue;
                     int i = bij[2*e], j = bij[2*e+1];
@@ -613,33 +638,31 @@ int nlce_blocks(int nb, const long *s0, const int *sd, const double *D, const lo
                         if (w[a] >= dd_[a] - 1 || w[c] <= 0) continue;
                         double amp = 0.5*bxy[e]*cpl(dd_[a], w[a])*cpl(dd_[c], w[c] - 1);
                         u64 t = s + ((u64)1 << (2*a)) - ((u64)1 << (2*c));
-                        double sg = 1.0; u64 tt = t;
-                        if (p) { u64 ft; FLIPC(t, ft); if (ft < t) { tt = ft; sg = (double)p; } }
-                        long lo = 0, hi = d - 1;                           /* binary search for tt */
-                        while (lo < hi) { long mid = (lo + hi) >> 1; if (st[mid] < tt) lo = mid + 1; else hi = mid; }
-                        if (st[lo] != tt || ridx[lo] < 0) continue;
-                        long cr = ridx[lo]; double nr_ = (p && rep[lo] == 1) ? r2 : 1.0;
-                        H[cr + ck*dd] += fk*amp*sg/nr_;
+                        u64 r = t; int ch = 1;
+                        for (int g = 1; g < ng; g++) { u64 im = gimage(t, n, dd_, Pe[g], Fe[g]); if (im < r) { r = im; ch = Ce[g]; } }
+                        long lo = 0, hi = d - 1;
+                        while (lo < hi) { long mid = (lo + hi) >> 1; if (st[mid] < r) lo = mid + 1; else hi = mid; }
+                        if (st[lo] != r) continue;                          /* the orbit of t carries no state of this character */
+                        H[lo + k*d] += amp*ch*sqrt((double)stab[lo]/(double)stab[k]);
                     }
                 }
             }
-            #undef FLIPC
-            int di = (int)dd; info = 0;
-            if (di > 0) dsyevd(&jz, &up, &di, H, &di, E, work, &lw, iwork, &liw, &info);
+            int di = (int)d; info = 0;
+            if (di > 0) (di >= n2 ? dsyevd2 : dsyevd)(&jz, &up, &di, H, &di, E, work, &lw, iwork, &liw, &info);
             if (info) {
                 #pragma omp atomic write
                 bad = info;
             }
-            double E0 = E[0]; for (long k = 1; k < dd; k++) if (E[k] < E0) E0 = E[k];
+            double E0 = E[0]; for (long k = 1; k < d; k++) if (E[k] < E0) E0 = E[k];
             double *o = out + (long)b*nT*3;
             for (int t = 0; t < nT; t++) {
                 double A = 0, s1 = 0, s2 = 0, iT = 1.0/T[t];
-                for (long k = 0; k < dd; k++) { double x = E[k] - E0, wgt = exp(-x*iT); A += wgt; s1 += wgt*x; s2 += wgt*x*x; }
+                for (long k = 0; k < d; k++) { double x = E[k] - E0, wgt = exp(-x*iT); A += wgt; s1 += wgt*x; s2 += wgt*x*x; }
                 double m1 = s1/A, mm = s2/A;
                 o[3*t] = log(A) - E0*iT; o[3*t+1] = E0 + m1; o[3*t+2] = mm - m1*m1;
             }
         }
-        free(st); free(H); free(E); free(rep); free(work); free(iwork); free(ridx);
+        free(st); free(stab); free(H); free(E); free(work); free(iwork);
     }
     return bad;
 }
@@ -708,7 +731,7 @@ def _lib():
         lib.nlce_canon.argtypes = [I, I, _P(I), _P(I), I, _P(U64)]; lib.nlce_canon.restype = I
         lib.nlce_moments.argtypes = [I, _P(I), _P(L), _P(I), _P(I), _P(D), _P(D), I, _P(D), I, _P(D), V, I]; lib.nlce_moments.restype = I
         lib.nlce_accumulate.argtypes = [I, _P(I), _P(I), I, I, I, _P(D), I, _P(D), _P(D), I, _P(D), _P(D)]; lib.nlce_accumulate.restype = None
-        lib.nlce_blocks.argtypes = [I, _P(L), _P(I), _P(D), _P(L), _P(I), _P(D), _P(D), _P(I), _P(I), _P(L), I, _P(D), _P(D), V, I]
+        lib.nlce_blocks.argtypes = [I, _P(L), _P(I), _P(D), _P(L), _P(I), _P(D), _P(D), _P(I), _P(L), _P(L), _P(I), _P(I), _P(I), _P(L), I, _P(D), _P(D), V, V, L, I]
         lib.nlce_blocks.restype = I
         lib.nlce_free.argtypes = []; lib.nlce_free.restype = None
         _LIB = lib
@@ -725,6 +748,28 @@ def _dsyevd():
     api.PyCapsule_GetName.restype = ctypes.c_char_p; api.PyCapsule_GetName.argtypes = [ctypes.py_object]
     api.PyCapsule_GetPointer.restype = ctypes.c_void_p; api.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
     return api.PyCapsule_GetPointer(cap, api.PyCapsule_GetName(cap))
+
+
+_DSYEVD2 = []
+
+
+def _dsyevd2():
+    """Address of LAPACK dsyevd_2stage (eigenvalues only) in the OpenBLAS that SciPy ships, or None."""
+    if not _DSYEVD2:
+        import glob, scipy
+        base = os.path.dirname(os.path.dirname(scipy.__file__)); addr = None
+        for p in sorted(glob.glob(os.path.join(base, 'scipy.libs', '*openblas*')) + glob.glob(os.path.join(base, 'scipy', '.dylibs', '*openblas*'))):
+            try:
+                L = ctypes.CDLL(p)
+            except OSError:
+                continue
+            for sym in ('scipy_dsyevd_2stage_', 'dsyevd_2stage_'):
+                if hasattr(L, sym):
+                    addr = ctypes.cast(getattr(L, sym), ctypes.c_void_p).value; break
+            if addr:
+                break
+        _DSYEVD2.append(addr)
+    return _DSYEVD2[0]
 
 
 def canon_code(n, edges, colors=None, ncol=None):
@@ -828,7 +873,7 @@ def _threads_for(nv):
     return max(1, min(cores, int(0.6*edc.host_memory()/per)))
 
 
-def graph_moments(X, T, alpha, Jz=1.0, kind='site', reduce=True, log=print):
+def graph_moments(X, T, alpha, Jz=1.0, kind='site', reduce=True, log=print, symmetry=True, sym_min=500):
     """Boltzmann moments of every graph and S^z sector >= 0: array (K, MH, nT, 3) with ln Z_M, <E>_M, Var(E)_M
     (kind='triangle' with reduce=True: through the twin-pair reduction; otherwise every graph whole, in C)."""
     from threadpoolctl import threadpool_limits
@@ -840,7 +885,7 @@ def graph_moments(X, T, alpha, Jz=1.0, kind='site', reduce=True, log=print):
     MH = int(nv.max())//2 + 1; nT = len(T)
     mom = np.zeros(K*MH*nT*3); lib = _lib()
     if kind == 'triangle' and reduce:
-        return _twin_moments(X, T, alpha, Jz, MH, log)
+        return _twin_moments(X, T, alpha, Jz, MH, log, symmetry=symmetry, sym_min=sym_min)
     with threadpool_limits(limits=1, user_api='blas'):
         for n in sorted(set(nv.tolist()), reverse=True):        # by graph size: the thread count follows the memory
             us = np.flatnonzero(nv == n).astype(np.int64)
@@ -857,7 +902,7 @@ def graph_moments(X, T, alpha, Jz=1.0, kind='site', reduce=True, log=print):
     return mom.reshape(K, MH, nT, 3)
 
 
-def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site', reduce=True):
+def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site', reduce=True, symmetry=True):
     """Partial sums through orders omin..nmax of C, S, m, chi per site on the grid T x h (arrays (orders, nT, nh)), and
     the geometric cluster counts per order (dict n -> count).  kind: 'site' (orders 1..nmax, clusters of nmax sites)
     or 'triangle' (orders 0..nmax, clusters of nmax up-triangles, up to 2 nmax + 1 sites)."""
@@ -871,7 +916,7 @@ def run(nmax, alpha, T, h, log=print, cache=True, Jz=1.0, kind='site', reduce=Tr
     ecol = np.ones(eoff[K], np.int32); Jzv = np.array([Jz], np.float64); Jxy = np.array([Jz*alpha], np.float64)
     MH = int(nv.max())//2 + 1; nT, nh = len(T), len(h)
     t0 = time.perf_counter()
-    mom = np.ascontiguousarray(graph_moments(X, T, alpha, Jz, kind, reduce, log)).ravel()
+    mom = np.ascontiguousarray(graph_moments(X, T, alpha, Jz, kind, reduce, log, symmetry)).ravel()
     lib = _lib()
     t1 = time.perf_counter()
     nc = nmax - omin + 1
@@ -954,67 +999,175 @@ def _sector_dims(dims):
     return cur
 
 
-def _solve_blocks(blocks, T, alpha, Jz, log, big=4000):
-    """Moments of every block (dims, bonds, D, 2 S^z, parity, dimension): array (nb, nT, 3), largest blocks first, big
-    ones with multi-threaded LAPACK a few at a time (memory permitting), the others one per thread."""
+def _automorphisms(dims, bonds, cap=4096):
+    """Site permutations that keep the local dimensions and the bond set (up to cap of them), by refinement and
+    backtracking."""
+    n = len(dims); adj = [set() for _ in range(n)]
+    for i, j in bonds:
+        adj[i].add(j); adj[j].add(i)
+    col = [dims[i]*1000 + len(adj[i]) for i in range(n)]
+    for _ in range(n):
+        sig = [(col[i], tuple(sorted(col[j] for j in adj[i]))) for i in range(n)]
+        m = {k: c for c, k in enumerate(sorted(set(sig)))}; new = [m[x] for x in sig]
+        if len(set(new)) == len(set(col)):
+            col = new; break
+        col = new
+    cls = {}
+    for i in range(n):
+        cls.setdefault(col[i], []).append(i)
+    order = sorted(range(n), key=lambda i: (len(cls[col[i]]), i))
+    out, mp, used = [], [-1]*n, [False]*n
+    def bt(k):
+        if len(out) >= cap:
+            return
+        if k == n:
+            out.append(tuple(mp)); return
+        v = order[k]
+        for w in cls[col[v]]:
+            if used[w]:
+                continue
+            if all((u in adj[v]) == (mp[u] in adj[w]) for u in order[:k]):
+                mp[v] = w; used[w] = True; bt(k + 1); used[w] = False; mp[v] = -1
+    bt(0)
+    return out
+
+
+def _z2_generators(dims, bonds, rmax=7):
+    """Commuting involutions among the automorphisms, chosen greedily (largest support first): generators of a group
+    Z2^r with real characters."""
+    n = len(dims); ident = tuple(range(n))
+    inv = [g for g in _automorphisms(dims, bonds) if g != ident and all(g[g[i]] == i for i in range(n))]
+    inv.sort(key=lambda g: -sum(g[i] != i for i in range(n)))
+    comp = lambda a, b: tuple(a[b[i]] for i in range(n))
+    gens, group = [], {ident}
+    for g in inv:
+        if len(gens) >= rmax:
+            break
+        if g in group or any(comp(g, h) != comp(h, g) for h in gens):
+            continue
+        gens.append(g); group |= {comp(g, x) for x in group}
+    return gens
+
+
+def _fixed_count(dims, perm, flip, m2):
+    """Number of states with 2 S^z = m2 left unchanged by the permutation perm (then the flip if flip)."""
+    n = len(dims); seen = [False]*n; poly = {0: 1}
+    for i in range(n):
+        if seen[i]:
+            continue
+        L, j = 0, i
+        while not seen[j]:
+            seen[j] = True; j = perm[j]; L += 1
+        d = dims[i]
+        if flip:
+            f = {0: d} if L % 2 == 0 else ({0: 1} if d == 3 else {})
+        else:
+            f = {L*(2*v - (d - 1)): 1 for v in range(d)}
+        nxt = {}
+        for a, ca in poly.items():
+            for b_, cb in f.items():
+                nxt[a + b_] = nxt.get(a + b_, 0) + ca*cb
+        poly = nxt
+    return poly.get(m2, 0)
+
+
+def _symmetry_blocks(dims, bonds, use_group=True):
+    """[(2 S^z, elements [(perm, flip)], characters, basis size)] over the sectors 2 S^z >= 0 and the real characters of
+    Z2^r (automorphism involutions) x the flip at S^z = 0."""
+    n = len(dims); ident = tuple(range(n))
+    gens = _z2_generators(dims, bonds) if use_group else []
+    out = []
+    for m2, dfull in sorted(_sector_dims(dims).items()):
+        if m2 < 0:
+            continue
+        g = [(p, 0) for p in gens] + ([(ident, 1)] if m2 == 0 else [])
+        r = len(g); els = []
+        for mask in range(1 << r):
+            perm, fl = ident, 0
+            for k in range(r):
+                if (mask >> k) & 1:
+                    perm = tuple(g[k][0][perm[i]] for i in range(n)); fl ^= g[k][1]
+            els.append((perm, fl))
+        fix = [_fixed_count(dims, p, f, m2) for p, f in els]
+        for sg in range(1 << r):
+            ch = [(-1)**bin(mask & sg).count('1') for mask in range(1 << r)]
+            dim = sum(c*f for c, f in zip(ch, fix))
+            assert dim % (1 << r) == 0
+            dim //= (1 << r)
+            if dim:
+                out.append((m2, els, ch, dim))
+    return out
+
+
+def _solve_blocks(blocks, T, alpha, Jz, log):
+    """Moments of every block (dims, bonds, D, 2 S^z, group elements, characters, basis size): array (nb, nT, 3).
+    One queue, largest blocks first, one block per thread; only the largest blocks whose 64 (cores) at a time would not
+    fit in memory run first in groups (as many as fit, multi-threaded LAPACK)."""
     from threadpoolctl import threadpool_limits
     import edc
     nb = len(blocks); out = np.zeros((nb, len(T), 3))
     if not nb:
         return out
-    order = sorted(range(nb), key=lambda b: -blocks[b][5])
+    order = sorted(range(nb), key=lambda b: -blocks[b][6])
     cores = int(os.environ.get('OMP_NUM_THREADS', os.cpu_count() or 1))
-    lib = _lib()
+    # EDC_NLCE_2STAGE=n: LAPACK dsyevd_2stage for blocks of at least n states run one per thread (off by default: with
+    # 64 blocks at once it was 2-3x slower than dsyevd for n <= 2000 on a 64-core Xeon, 2026-12-08)
+    lib = _lib(); n2 = int(os.environ.get('EDC_NLCE_2STAGE', '0')); f2 = _dsyevd2() if n2 > 0 else None
     def call(sel, nth, blas):
-        s0 = [0]; sd = []; D = []; b0 = [0]; bij = []; m2 = []; par = []; dim = []
+        s0 = [0]; sd = []; D = []; b0 = [0]; bij = []; m2 = []; g0 = [0]; gpo = []; gp = []; gf = []; gc = []; dim = []
         for b in sel:
-            dims, bonds, Dl, mm, pp, d = blocks[b]
+            dims, bonds, Dl, mm, els, ch, d = blocks[b]
             sd += dims; D += Dl; s0.append(len(sd)); bij += [x for e in bonds for x in e]; b0.append(len(bij)//2)
-            m2.append(mm); par.append(pp); dim.append(d)
+            m2.append(mm); dim.append(d); gpo.append(len(gp))
+            for (perm, fl), c in zip(els, ch):
+                gp += list(perm); gf.append(fl); gc.append(c)
+            g0.append(len(gf))
         ne = b0[-1]
         arr = lambda a, t: np.ascontiguousarray(np.array(a if len(a) else [0], t))
         s0a, sda, Da, b0a = arr(s0, np.int64), arr(sd, np.int32), arr(D, np.float64), arr(b0, np.int64)
         bija = arr(bij, np.int32); bz = np.full(max(ne, 1), Jz); bxy = np.full(max(ne, 1), Jz*alpha)
-        m2a, para, dima = arr(m2, np.int32), arr(par, np.int32), arr(dim, np.int64)
+        m2a, g0a, gpoa, gpa, gfa, gca, dima = (arr(m2, np.int32), arr(g0, np.int64), arr(gpo, np.int64), arr(gp, np.int32),
+                                               arr(gf, np.int32), arr(gc, np.int32), arr(dim, np.int64))
         o = np.zeros(len(sel)*len(T)*3)
         with threadpool_limits(limits=blas, user_api='blas'):
             info = lib.nlce_blocks(len(sel), _ptr(s0a, ctypes.c_long), _ptr(sda, ctypes.c_int), _ptr(Da, ctypes.c_double),
                                    _ptr(b0a, ctypes.c_long), _ptr(bija, ctypes.c_int), _ptr(bz, ctypes.c_double),
-                                   _ptr(bxy, ctypes.c_double), _ptr(m2a, ctypes.c_int), _ptr(para, ctypes.c_int),
-                                   _ptr(dima, ctypes.c_long), len(T), _ptr(T, ctypes.c_double), _ptr(o, ctypes.c_double), _dsyevd(), nth)
+                                   _ptr(bxy, ctypes.c_double), _ptr(m2a, ctypes.c_int), _ptr(g0a, ctypes.c_long),
+                                   _ptr(gpoa, ctypes.c_long), _ptr(gpa, ctypes.c_int), _ptr(gfa, ctypes.c_int), _ptr(gca, ctypes.c_int),
+                                   _ptr(dima, ctypes.c_long), len(T), _ptr(T, ctypes.c_double), _ptr(o, ctypes.c_double), _dsyevd(),
+                                   f2, n2 if (blas == 1 and f2) else 1 << 62, nth)
         assert info == 0, f'nlce_blocks: {info}'
         out[list(sel)] = o.reshape(len(sel), len(T), 3)
-    bigs = [b for b in order if blocks[b][5] >= big]; smalls = [b for b in order if blocks[b][5] < big]
+    budget = 0.6*edc.host_memory(); mem = lambda d: 8.5*d*d + 2e7
+    dd = [blocks[b][6] for b in order]
+    k = 0                                                       # blocks before k run in groups
+    while k < nb and sum(mem(d) for d in dd[k:k+cores]) > budget:
+        k += 1
     t0 = time.perf_counter(); i = 0
-    while i < len(bigs):
-        d = blocks[bigs[i]][5]
-        g = max(1, min(cores, len(bigs) - i, int(0.6*edc.host_memory()/(8.0*d*d + 2e8))))
-        call(bigs[i:i+g], g, max(1, cores//g)); i += g
+    while i < k:
+        g = max(1, min(cores, k - i, int(budget/mem(dd[i]))))
+        call(order[i:i+g], g, max(1, cores//g)); i += g
     t1 = time.perf_counter()
-    if smalls:
-        call(smalls, cores, 1)
+    if k < nb:
+        call(order[k:], cores, 1)
     t2 = time.perf_counter()
-    log(f'{nb:,d} blocks (largest {blocks[order[0]][5]:,d}): {len(bigs)} big ones {t1-t0:.1f} s, {len(smalls):,d} others {t2-t1:.1f} s')
+    log(f'{nb:,d} blocks (largest {dd[0]:,d}): {k} in groups {t1-t0:.1f} s, {nb-k:,d} in one queue {t2-t1:.1f} s '
+        f'(two-stage solver from {n2 if f2 else "-"} states)')
     return out
 
 
-def _twin_moments(X, T, alpha, Jz, MH, log):
-    """Moments per graph and S^z sector (K, MH, nT, 3) of the up-triangle expansion through the twin-pair reduction."""
-    K = len(X['order']); nT = len(T); blocks = []; owner = []; const = []
+def _twin_moments(X, T, alpha, Jz, MH, log, symmetry=True, sym_min=500):
+    """Moments per graph and S^z sector (K, MH, nT, 3) of the up-triangle expansion through the twin-pair reduction;
+    with symmetry, problems whose largest sector has at least sym_min states are split further by a Z2^r group of
+    their automorphisms (real characters)."""
+    K = len(X['order']); nT = len(T); blocks = []; owner = []; const = []; t0 = time.perf_counter()
     for u in range(K):
         n = int(X['nsites'][u])
         for dims, bonds, D, c in twin_problems(X, u, alpha, Jz):
-            for m2, d in sorted(_sector_dims(dims).items()):
-                if m2 < 0:
-                    continue
-                i = (m2 - (n & 1))//2
-                if m2 == 0:
-                    sc = 1 if 2 not in dims else 0                 # the one state with every spin 1 at m = 0
-                    for p, dd in ((1, (d + sc)//2), (-1, (d - sc)//2)):
-                        if dd:
-                            blocks.append((dims, bonds, D, m2, p, d)); owner.append((u, i)); const.append(c)
-                else:
-                    blocks.append((dims, bonds, D, m2, 0, d)); owner.append((u, i)); const.append(c)
+            use = symmetry and max(_sector_dims(dims).values()) >= sym_min
+            for m2, els, ch, d in _symmetry_blocks(dims, bonds, use):
+                blocks.append((dims, bonds, D, m2, els, ch, d)); owner.append((u, (m2 - (n & 1))//2)); const.append(c)
+    log(f'blocks set up in {time.perf_counter()-t0:.1f} s')
     o = _solve_blocks(blocks, T, alpha, Jz, log)
     const = np.array(const)
     lnA = o[:, :, 0] - const[:, None]/T[None, :]; mu = o[:, :, 1] + const[:, None]; var = o[:, :, 2]
@@ -1265,12 +1418,13 @@ def wynn(S):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('nmax', type=int); ap.add_argument('alpha', type=float); ap.add_argument('--out', required=True)
-    ap.add_argument('--T', default='0.05:20:80'); ap.add_argument('--h', default='0:9:25')
+    ap.add_argument('--T', default='0.05:20:80', help='LO:HI:N geometric grid; several grids joined by commas are merged '
+                    '(e.g. 0.05:20:80,0.1:1:160)'); ap.add_argument('--h', default='0:9:25')
     ap.add_argument('--no-cache', action='store_true', help='do not read or write the cached expansion (EDC_CACHE/nlce/)')
     ap.add_argument('--reference', action='store_true', help='the direct per-cluster implementation (slow; for checks)')
     ap.add_argument('--kind', default='site', choices=KINDS_NLCE, help='site expansion (orders 1..NMAX) or up-triangle expansion (orders 0..NMAX triangles)')
     a = ap.parse_args()
-    lo, hi, n = a.T.split(':'); T = np.geomspace(float(lo), float(hi), int(n))
+    T = np.unique(np.concatenate([np.geomspace(float(lo), float(hi), int(n)) for lo, hi, n in (g.split(':') for g in a.T.split(','))]))
     lo, hi, n = a.h.split(':'); h = np.linspace(float(lo), float(hi), int(n))
     log = lambda *x: print(*x, file=sys.stderr, flush=True)
     t0 = time.perf_counter()

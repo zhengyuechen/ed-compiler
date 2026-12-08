@@ -5,7 +5,9 @@ colours; the high-temperature limits C T^2 -> 3 (1 + 2 alpha^2) / 16 per site an
 order-1 and order-2 sums against closed forms (a free spin; one bond); the expansion over graphs with integer
 coefficients against the direct per-cluster reference through order 7 (every order, C, S, m, chi on a T x h grid); the
 up-triangle expansion: graph counts of Rigol, Bryant and Singh (2007) Table VI, lattice constants, the direct
-implementation through order 4, high-temperature limits.
+implementation through order 4, high-temperature limits; the twin-pair reduction (spectra of every graph through order
+4, moments through order 5); the automorphism blocks (Z2^r x spin flip) against the whole graphs (order 5) and against
+the sub-problems without the group (order 6), also with the two-stage eigensolver for every block.
 CPU, under a minute."""
 import os, sys, math
 import numpy as np
@@ -110,6 +112,21 @@ for alpha in (0.595, 1.0):
     d = max(float(np.abs(a[..., k] - b[..., k]).max()/max(1.0, np.abs(b[..., k]).max())) for k in range(3))
     assert d < 1e-11, (alpha, d)
     print(f'twin pairs, alpha {alpha}: spectra of every graph of orders <= 4 equal to {worst:.1e}; moments of orders <= 5 against whole graphs {d:.1e}')
+    # automorphism blocks (Z2^r x flip) on every sub-problem: same moments as the whole graphs (order 5) and as the
+    # sub-problems without the group (order 6)
+    c = N.graph_moments(X5, Tm, alpha, kind='triangle', reduce=True, log=quiet, sym_min=0)
+    d5 = max(float(np.abs(c[..., k] - b[..., k]).max()/max(1.0, np.abs(b[..., k]).max())) for k in range(3))
+    X6 = N.expansion(6, cache=False, log=quiet, kind='triangle')
+    e = N.graph_moments(X6, Tm, alpha, kind='triangle', reduce=True, log=quiet, sym_min=0)
+    f = N.graph_moments(X6, Tm, alpha, kind='triangle', reduce=True, log=quiet, symmetry=False)
+    d6 = max(float(np.abs(e[..., k] - f[..., k]).max()/max(1.0, np.abs(f[..., k]).max())) for k in range(3))
+    os.environ['EDC_NLCE_2STAGE'] = '1'                      # every block through the two-stage eigensolver
+    g = N.graph_moments(X6, Tm, alpha, kind='triangle', reduce=True, log=quiet, sym_min=0)
+    del os.environ['EDC_NLCE_2STAGE']
+    d2 = max(float(np.abs(g[..., k] - f[..., k]).max()/max(1.0, np.abs(f[..., k]).max())) for k in range(3))
+    assert d5 < 1e-11 and d6 < 1e-11 and d2 < 1e-11, (alpha, d5, d6, d2)
+    print(f'automorphism blocks, alpha {alpha}: order 5 against whole graphs {d5:.1e}, order 6 against no group {d6:.1e}, '
+          f'two-stage eigensolver {d2:.1e}')
 res, _ = N.run(5, 0.6, np.array([1e4, 1e5]), np.array([0.0]), log=quiet, cache=False, kind='triangle')
 assert np.allclose(res['S'][-1][:, 0], math.log(2), atol=1e-8) and np.allclose(res['C'][-1][:, 0]*np.array([1e4, 1e5])**2, 3*(1 + 2*0.36)/16, rtol=1e-3)
 print('test_nlce: ok')
