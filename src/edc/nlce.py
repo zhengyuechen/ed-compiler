@@ -1526,7 +1526,7 @@ def disorder_weights(X, u, alpha, sigmas, T, h, U, Jz=1.0, max_entries=6000):
 
 
 def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antithetic=True, gl=12, Jz=1.0, log=print, cache=True,
-                 store=None, deadline=None, chunk=16):
+                 store=None, deadline=None, chunk=16, part=None):
     """Disorder-averaged up-triangle expansion of the XXZ model with random bonds J_z (1 + delta_b), delta_b uniform in
     [-sqrt(3) sigma, sqrt(3) sigma] (mean 0, standard deviation sigma), for every sigma in sigmas with the same base draws.
     Order 0: one site; order 1 (one triangle): Gauss-Legendre with gl points per bond (exact averages); order n >= 2:
@@ -1537,7 +1537,9 @@ def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antitheti
     (se: standard error of the draw averages, graphs independent), 'draws' per order, and per-graph means.
     store: a directory that keeps, per graph, the running sums over the draws done so far (chunk draws at a time), so an
     interrupted run continues where it stopped; deadline: time.time() after which no new chunk starts (the call then
-    returns None and the stored sums stay for the next call)."""
+    returns None and the stored sums stay for the next call); part = (i, n) with store: work only on the graphs of orders
+    >= 2 whose rank in decreasing cost (order, sites) is i modulo n, then return None (several jobs at once; a last call
+    without part sums everything from the store)."""
     T = np.ascontiguousarray(np.asarray(T, np.float64)); h = np.ascontiguousarray(np.asarray(h, np.float64))
     draws = {**DISORDER_DRAWS, **(draws or {})}
     X = expansion(nmax, cache=cache, log=log, kind='triangle')
@@ -1547,8 +1549,15 @@ def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antitheti
     gmean[0] = _quantities(_site_props(T, h), T)[None]
     mean[:, 0] = gmean[0]
     xg, wg = np.polynomial.legendre.leggauss(gl); wg = wg/2.0
+    mine = None
+    if part is not None:
+        assert store, 'part needs store'
+        rank = sorted((u for u in range(1, K) if X['order'][u] >= 2), key=lambda u: (-int(X['order'][u]), -int(X['nsites'][u]), u))
+        mine = {u for k, u in enumerate(rank) if k % part[1] == part[0]}
     for u in range(1, K):
         n = int(X['order'][u]); t0 = time.perf_counter(); nb = 3*n
+        if mine is not None and u not in mine:
+            continue
         if n == 1:
             U = np.array(list(itertools.product(xg, repeat=3))); pw = np.prod(np.array(list(itertools.product(wg, repeat=3))), axis=1)
             Wd = disorder_weights(X, u, alpha, sigmas, T, h, U, Jz)
@@ -1580,10 +1589,14 @@ def run_disorder(nmax, alpha, sigmas, T, h, draws=None, seed=20261208, antitheti
                     os.makedirs(store, exist_ok=True); tmp = f'{f}.{os.getpid()}.npz'
                     np.savez(tmp, S1=S1, S2=S2, K0=K0, done=done); os.replace(tmp, f)
             m_ = K0 + S1/nd; v_ = np.maximum(S2 - S1*S1/nd, 0.0)/(nd*(nd - 1)) if nd > 1 else np.zeros_like(S1)
+        if mine is not None:
+            log(f'disorder NLCE order {n} graph {u}: {nd} draws done ({time.perf_counter()-t0:.1f} s)'); continue
         gmean[u] = m_; L = float(X['L'][u])
         mean[:, n] += L*m_; var[:, n] += L*L*v_
         log(f'disorder NLCE order {n} graph {u}: {nd} draws{" x 2 (antithetic)" if antithetic and n > 1 else ""}, '
             f'{time.perf_counter()-t0:.1f} s')
+    if mine is not None:
+        return None
     return dict(T=T, h=h, sigmas=list(sigmas), mean=np.cumsum(mean, axis=1), se=np.sqrt(np.cumsum(var, axis=1)),
                 order_mean=mean, order_se=np.sqrt(var), draws={1: f'Gauss-Legendre {gl}^3', **{n: draws[n] for n in range(2, nmax + 1)}},
                 graph_mean=gmean, antithetic=antithetic, seed=seed)
@@ -1621,6 +1634,7 @@ def main():
     ap.add_argument('--draw-seed', type=int, default=20261208); ap.add_argument('--no-antithetic', action='store_true')
     ap.add_argument('--store', default='', help='--disorder: directory for the running sums per graph (restartable)')
     ap.add_argument('--max-seconds', type=float, default=0.0, help='--disorder: start no new chunk of draws after this many seconds (exit 3)')
+    ap.add_argument('--part', default='', metavar='i/n', help='--disorder with --store: only the graphs of part i of n (exit 4 when they are done)')
     a = ap.parse_args()
     T = np.unique(np.concatenate([np.geomspace(float(lo), float(hi), int(n)) for lo, hi, n in (g.split(':') for g in a.T.split(','))]))
     lo, hi, n = a.h.split(':'); h = np.linspace(float(lo), float(hi), int(n))
@@ -1630,9 +1644,13 @@ def main():
         assert a.kind == 'triangle', '--disorder needs --kind triangle'
         sig = [float(v) for v in a.disorder.split(',')]
         dr = {int(k): int(v) for k, v in (p_.split(':') for p_ in a.draws.split(','))} if a.draws else None
+        pt = tuple(int(v) for v in a.part.split('/')) if a.part else None
+        dl = (time.time() + a.max_seconds) if a.max_seconds else None
         R = run_disorder(a.nmax, a.alpha, sig, T, h, draws=dr, seed=a.draw_seed, antithetic=not a.no_antithetic, log=log,
-                         cache=not a.no_cache, store=a.store or None, deadline=(time.time() + a.max_seconds) if a.max_seconds else None)
+                         cache=not a.no_cache, store=a.store or None, deadline=dl, part=pt)
         if R is None:
+            if pt and (dl is None or time.time() < dl):
+                log(f'part {a.part}: all its graphs done'); sys.exit(4)
             log('incomplete: run again with the same arguments to continue'); sys.exit(3)
         Q = ('C', 'S', 'm', 'chi')
         out = dict(kind='triangle-disorder', nmax=a.nmax, alpha=a.alpha, sigmas=sig, T=T.tolist(), h=h.tolist(),

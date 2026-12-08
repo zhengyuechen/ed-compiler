@@ -80,5 +80,10 @@ with tempfile.TemporaryDirectory() as td:
     assert N.run_disorder(3, alpha, sig, T, h, store=td, deadline=time.time() - 1, **kw) is None
     R1 = N.run_disorder(3, alpha, sig, T, h, store=td, **kw); R0 = N.run_disorder(3, alpha, sig, T, h, **kw)
     assert np.abs(R1['mean'] - R0['mean']).max() < 1e-12 and np.abs(R1['se'] - R0['se']).max() < 1e-12
-print('disorder NLCE: interrupted and continued from the store = one run')
+with tempfile.TemporaryDirectory() as td:                       # two parts at once, then the sum from the store
+    for i in range(2):
+        assert N.run_disorder(3, alpha, sig, T, h, store=td, part=(i, 2), **kw) is None
+    R2 = N.run_disorder(3, alpha, sig, T, h, store=td, deadline=time.time() - 1, **kw)
+    assert R2 is not None and np.abs(R2['mean'] - R0['mean']).max() < 1e-12
+print('disorder NLCE: interrupted and continued from the store = one run; two parts then the sum = one run')
 print('test_nlce_disorder: ok')
