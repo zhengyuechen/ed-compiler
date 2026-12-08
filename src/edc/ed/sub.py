@@ -178,8 +178,11 @@ def cpl_array(model):
 
 
 def structure_key(model):
-    """What the generated code depends on: the bond pairs per family and whether a field is present."""
-    return ([sorted((a, v[0]) for a, v in f.items() if a != '_meta') for f in edc.families(model)], bool(np.any(model.h != 0)))
+    """What the generated code depends on: the bond pairs per family, which of them can flip (exchange, or every bond of
+    a keep_zero model), and whether a field is present."""
+    keep = getattr(model, 'keep_zero', False)
+    return ([sorted((a, v[0], bool(v[1] != 0 or keep)) for a, v in f.items() if a != '_meta') for f in edc.families(model)],
+            bool(np.any(model.h != 0)))
 
 
 def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=False, batch=0, incremental=False, stored=0,
@@ -315,6 +318,9 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
             flipm[a] = (1 << a) | (1 << b); cxy[a] = jxy/2; wz[a] = jz/4; dconst += jz/4
         o.append(f'GLOB const st_t FLIP{fi}[NS] = {{{", ".join(_hex(v) for v in flipm)}}};')
         mall = sum(1 << a for a in ff)
+        # bonds that can flip: exchange, or every bond of a keep_zero model (scans through zero); zz-only bonds (long-range
+        # terms) get no off-diagonal code, no zero-coefficient connections in the stored table
+        mxy = sum(1 << a for a, (b, jxy, jz) in ff.items() if jxy != 0 or getattr(model, 'keep_zero', False))
         if incremental:
             for ci, c in enumerate(cosets):
                 img = [sum(1 << c[b] for b in range(L) if (m >> b) & 1) for m in flipm]
@@ -327,9 +333,9 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
             rows.append(z_unif); rows_fill.append(z_unif); rows_diag.append(z_unif)
         else:
             add(f'{{ st_t z = u & {_hex(mall)}; while (z) {{ int a = FFS64(z) - 1; z &= z - 1; d -= 2.0 * CPL[{nf + fi} * NS + a]; }} }}')
-        if True:
+        if mxy:
             cexpr = f'CPL[{fi} * NS + a]'
-            open_ = (f'{{ st_t fl = u & {_hex(mall)}; while (fl) {{ int a = FFS64(fl) - 1; fl &= fl - 1; '
+            open_ = (f'{{ st_t fl = u & {_hex(mxy)}; while (fl) {{ int a = FFS64(fl) - 1; fl &= fl - 1; '
                      + ((f'int sj; vt ph; st_t r = rep_inc(' + ', '.join(f'U{ci} ^ CF{fi}_{ci}[a]' for ci in range(nc)) + ', &sj, &ph); ')
                         if incremental else f'int sj; vt ph; st_t r = rep_of(s ^ FLIP{fi}[a], &sj, &ph); ') +
                      f'u64 f = (u64)index_of(r); u64 wd = BITS[f >> 6]; if (!((wd >> (f & 63)) & 1ull)) continue; '

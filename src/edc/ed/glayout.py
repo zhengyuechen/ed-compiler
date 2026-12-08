@@ -79,8 +79,22 @@ static __device__ __forceinline__ double redot(TA a, TA b) { return a.real() * b
 #ifndef NBC
 #define NBC 0
 #endif
+// HAS_DIAG: zz couplings without exchange (long-range terms) as six tables per pair of parts (see _diag_tables): their
+// energy for the two part words of a row.  Without such couplings the kernels are the same code as before.
+#if HAS_DIAG
+static __device__ __forceinline__ double diag_lut(unsigned int wd, int w, int hl, const double* __restrict__ DT) {
+    unsigned int a = wd & ((1u << w) - 1u), b = wd >> w, hm = (1u << hl) - 1u; int hh = w - hl;
+    unsigned int al = a & hm, ah = a >> hl, bl = b & hm, bh = b >> hl;
+    long long N = 1ll << w, o00 = 2 * N, o01 = o00 + (1ll << (2 * hl)), o10 = o01 + N, o11 = o10 + N;
+    return DT[a] + DT[N + b] + DT[o00 + ((long long)al << hl) + bl] + DT[o01 + ((long long)al << hh) + bh]
+         + DT[o10 + ((long long)ah << hl) + bl] + DT[o11 + ((long long)ah << hh) + bh];
+}
+#define DIAG_PARAMS , const double* __restrict__ DT, int hl
+#else
+#define DIAG_PARAMS
+#endif
 extern "C" __global__ void pair(const T* X, T* Y, const unsigned int* W, const int* OFF, const int* IDX,
-        const unsigned int* MASK, const double* JXY, const double* JZ, int nb, int M, long long n, int w, double dsum) {
+        const unsigned int* MASK, const double* JXY, const double* JZ, int nb, int M, long long n, int w, double dsum DIAG_PARAMS) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     long long r = i / M; int col = (int)(i - r * M);
     unsigned int wd = W[r], lom = (1u << w) - 1u; TA acc = 0.0; double d = dsum;
@@ -93,6 +107,9 @@ extern "C" __global__ void pair(const T* X, T* Y, const unsigned int* W, const i
         unsigned int m = MASK[b], t = wd & m;
         if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom]; acc += JXY[b] * up(X[rr * M + col]); }
     }
+#if HAS_DIAG
+    d += diag_lut(wd, w, hl, DT);
+#endif
     Y[i] = dn(d * up(X[i]) + 0.5 * acc);
 }
 // two adjacent columns per thread (M even): one bond loop for both, and on real blocks one 2-wide load per neighbour row.
@@ -102,7 +119,7 @@ typedef VEC2_T T2;
 #endif
 extern "C" __global__ void pair2(const T* __restrict__ X, T* __restrict__ Y, const unsigned int* __restrict__ W, const int* __restrict__ OFF,
         const int* __restrict__ IDX, const unsigned int* __restrict__ MASK, const double* __restrict__ JXY, const double* __restrict__ JZ,
-        int nb, int M, long long n, int w, double dsum) {
+        int nb, int M, long long n, int w, double dsum DIAG_PARAMS) {
     long long i = 2 * ((long long)blockIdx.x * blockDim.x + threadIdx.x); if (i >= n) return;
     long long r = i / M; int col = (int)(i - r * M);
     unsigned int wd = W[r], lom = (1u << w) - 1u; TA a0 = 0.0, a1 = 0.0; double d = dsum;
@@ -121,6 +138,9 @@ extern "C" __global__ void pair2(const T* __restrict__ X, T* __restrict__ Y, con
 #endif
         }
     }
+#if HAS_DIAG
+    d += diag_lut(wd, w, hl, DT);
+#endif
     Y[i] = dn(d * up(X[i]) + 0.5 * a0); Y[i + 1] = dn(d * up(X[i + 1]) + 0.5 * a1);
 }
 // the same sum, not stored: S[i] = weight of the column * Re(conj(X[i]) (H_q X)[i]) in double precision, the entries X
@@ -136,7 +156,7 @@ static __device__ __forceinline__ TA entry(const T* x, const RW* P, const CODE_T
 }
 extern "C" __global__ void pairdot(const T* x, const RW* P, const CODE_T* PC, const TA* TE, const unsigned char* CJ, long long dim, double* S, const unsigned int* W,
         const int* OFF, const int* IDX, const unsigned int* MASK, const double* JXY, const double* JZ, const double* CW, int nb, int M, long long n, int w,
-        double dsum) {
+        double dsum DIAG_PARAMS) {
     long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;
     long long r = i / M; int col = (int)(i - r * M);
     unsigned int wd = W[r], lom = (1u << w) - 1u; TA acc = 0.0; double d = dsum;
@@ -145,6 +165,9 @@ extern "C" __global__ void pairdot(const T* x, const RW* P, const CODE_T* PC, co
         if (t && t != m) { d -= 0.5 * JZ[b]; unsigned int v = wd ^ m; long long rr = (long long)OFF[v >> w] + IDX[v & lom];
                            acc += JXY[b] * entry(x, P, PC, TE, CJ, rr * M + col, dim); }
     }
+#if HAS_DIAG
+    d += diag_lut(wd, w, hl, DT);
+#endif
     TA xi = entry(x, P, PC, TE, CJ, i, dim);
     S[i] = CW[col] * redot(xi, d * xi + 0.5 * acc);
 }
@@ -744,6 +767,7 @@ class LayoutEngine:
             fl = 'float' if self.fp32 else 'double'
             src = CUDA.replace('TYPE', fl if self.real else f'complex<{fl}>').replace('ACC_T', 'double' if self.real else 'complex<double>')
             src = src.replace('REALBLOCK', '1' if self.real else '0').replace('STORE_R', fl).replace('ANTIU', '1' if self.antiunitary else '0')
+            src = src.replace('HAS_DIAG', '1' if self._has_diag else '0')
             src = src.replace('ROW_T', 'unsigned long long' if self._rtype is np.uint64 else 'unsigned int')
             src = src.replace('CODE_T', 'unsigned char' if self._ctype is np.uint8 else 'unsigned short')
             src = src.replace('CONJ(', '(' if self.real else 'conj(').replace('VEC2_T', 'float2' if self.fp32 else 'double2')
@@ -843,8 +867,13 @@ class LayoutEngine:
 
     def _bondsets(self, model):
         """Bonds of the model by pair of parts (a bond inside one part is shared equally among the pairs that contain
-        the part); only the orbit representatives are kept, and their images must add up to the whole model."""
-        p, w, part_of, bit_of = self.p, self.w, self._part_of, self._bit_of; acc = {}; tot = np.zeros(2)
+        the part); only the orbit representatives are kept, and their images must add up to the whole model.
+        GPU: zz bonds without exchange (J_xy = 0, e.g. long-range dipolar terms) are not put in the bond loop of the
+        pair kernel; their energy is read from six small tables per pair of parts (_diag_tables, kernels built with
+        HAS_DIAG).  Whether the kernels have the tables is decided by the first model (EDC_DIAG_LUT=0: never)."""
+        p, w, part_of, bit_of = self.p, self.w, self._part_of, self._bit_of; acc = {}; accd = {}; tot = np.zeros(2)
+        first = not hasattr(self, '_has_diag')
+        lut = (self.device == 'gpu' and os.environ.get('EDC_DIAG_LUT', '1') != '0') if first else self._has_diag
         for (i, j), (jxy, jz) in model.bonds.items():
             if not (jxy or jz):
                 continue
@@ -852,15 +881,49 @@ class LayoutEngine:
             targets = [((min(s, t), max(s, t)), 1.0)] if s != t else [((min(s, u), max(s, u)), 1.0/(p-1)) for u in range(p) if u != s]
             for q, wt in targets:
                 bit = lambda site: int(bit_of[site]) + (0 if part_of[site] == q[0] else w)
-                e = acc.setdefault(q, {}).setdefault((1 << bit(i)) | (1 << bit(j)), [0.0, 0.0]); e[0] += wt*jxy; e[1] += wt*jz
+                if lut and jxy == 0:
+                    key = (min(bit(i), bit(j)), max(bit(i), bit(j))); dq = accd.setdefault(q, {}); dq[key] = dq.get(key, 0.0) + wt*jz
+                else:
+                    e = acc.setdefault(q, {}).setdefault((1 << bit(i)) | (1 << bit(j)), [0.0, 0.0]); e[0] += wt*jxy; e[1] += wt*jz
+        if first:
+            self._has_diag = bool(lut and accd)
         sets = {}; cov = np.zeros(2)
-        for q, d in acc.items():
+        for q in sorted(set(acc) | set(accd)):
             if self._pair_rep[q] == q:
-                ms = sorted(d); jx = np.array([d[m][0] for m in ms]); jz = np.array([d[m][1] for m in ms])
+                d = acc.get(q, {})
+                ms = sorted(d); jx = np.array([d[m][0] for m in ms], np.float64); jz = np.array([d[m][1] for m in ms], np.float64)
                 sets[q] = dict(MASK=self._dev(np.array(ms, np.uint32)), JXY=self._dev(jx), JZ=self._dev(jz), nb=len(ms), dsum=float(0.25*jz.sum()))
                 cov += len(self._orbit[q])*np.array([jx.sum(), jz.sum()])
+                if self._has_diag:
+                    dq = accd.get(q, {})
+                    sets[q]['DT'] = self._dev(self._diag_tables(dq)); sets[q]['hl'] = (w+1)//2
+                    cov[1] += len(self._orbit[q])*sum(dq.values())
         assert np.allclose(cov, tot, atol=1e-9*max(1.0, np.abs(tot).max())), 'the model is not invariant under the group of this block'
         return sets
+
+    def _diag_tables(self, dq):
+        """The zz energy sum V_ab S^z_a S^z_b (S^z = +-1/2) of the couplings dq {(bit a, bit b): V} of one pair of parts,
+        bits 0..w-1 of the first part (word a0) and w..2w-1 of the second (a1), as six tables read with the two words split
+        into a low half of hl = ceil(w/2) bits and a high half:
+        E = ES[a0] + ET[a1] + T00[a0 lo, a1 lo] + T01[a0 lo, a1 hi] + T10[a0 hi, a1 lo] + T11[a0 hi, a1 hi]
+        (exact: every coupling joins two bits, so it belongs to one table).  Laid out one after the other, in that order;
+        (2 + 2) 2^w + 2^(2 hl) + 2^(2 (w - hl)) doubles (w = 12: 192 KiB, w = 13: 416 KiB)."""
+        w = self.w; hl = (w+1)//2; hh = w - hl; N = 1 << w
+        z = lambda vals, k: np.where((vals >> k) & 1, 0.5, -0.5)
+        full, lo, hi = np.arange(N, dtype=np.int64), np.arange(1 << hl, dtype=np.int64), np.arange(1 << hh, dtype=np.int64)
+        ES, ET = np.zeros(N), np.zeros(N)
+        T = {('l', 'l'): np.zeros((1 << hl, 1 << hl)), ('l', 'h'): np.zeros((1 << hl, 1 << hh)),
+             ('h', 'l'): np.zeros((1 << hh, 1 << hl)), ('h', 'h'): np.zeros((1 << hh, 1 << hh))}
+        half = lambda k: ('l', k, lo) if k < hl else ('h', k - hl, hi)
+        for (a, b), v in sorted(dq.items()):
+            if b < w:                                            # both in the first part
+                ES += v*z(full, a)*z(full, b)
+            elif a >= w:                                         # both in the second part
+                ET += v*z(full, a - w)*z(full, b - w)
+            else:                                                # one in each: a in the first part, b in the second
+                ha, ka, va = half(a); hb, kb, vb = half(b - w)
+                T[(ha, hb)] += v*np.outer(z(va, ka), z(vb, kb))
+        return np.concatenate([ES, ET, T[('l', 'l')].ravel(), T[('l', 'h')].ravel(), T[('h', 'l')].ravel(), T[('h', 'h')].ravel()])
 
     def _tables(self, q):
         """Layout of the pair q: spectator representatives under K_q, their columns, the bases of the classes."""
@@ -1247,6 +1310,8 @@ class LayoutEngine:
         """H_q on the cnt = rows x M entries of class n2 (columns adjacent in memory): two columns per thread where M is even."""
         args = (X, Y, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'], b['JZ'], np.int32(b['nb']), np.int32(M),
                 np.int64(cnt), np.int32(self.w), np.float64(b['dsum']))
+        if self._has_diag:
+            args += (b['DT'], np.int32(b['hl']))
         if self.pair_unroll and M % 2 == 0 and 1 <= int(b['nb']) <= 64:
             h = cnt // 2; self._pair_kernel(b['nb'], two=True)(((h+255)//256,), (256,), args)
         else:
@@ -1301,8 +1366,9 @@ class LayoutEngine:
                                  np.int64(self._nx), lay.PARC, g['AN']))
                     else:
                         Pc, PCc = lay.P[b0:b0+cnt], lay.PC[b0:b0+cnt]
-                    self._kpd(((cnt+255)//256,), (256,), (x, Pc, PCc, self._TE, self._CJ, np.int64(dim), S, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'],
-                              b['JZ'], CW[n2][c0:c0+mc], np.int32(b['nb']), np.int32(mc), np.int64(cnt), w, np.float64(b['dsum'])))
+                    pd = (x, Pc, PCc, self._TE, self._CJ, np.int64(dim), S, self._kW[n2], self._kOFF[n2], self._kIDX, b['MASK'], b['JXY'],
+                          b['JZ'], CW[n2][c0:c0+mc], np.int32(b['nb']), np.int32(mc), np.int64(cnt), w, np.float64(b['dsum']))
+                    self._kpd(((cnt+255)//256,), (256,), pd + ((b['DT'], np.int32(b['hl'])) if self._has_diag else ()))
                     E += float(S[:cnt].sum()); del S
         return E, nrm
 
@@ -1313,7 +1379,7 @@ class LayoutEngine:
 
     def retune(self, model):
         """Change the couplings; the layouts and the conversion tables stay."""
-        assert not np.any(model.h); self._bs = self._bondsets(model)
+        assert not np.any(model.h); self._bs = self._bondsets(model)              # zz tables kept if the kernels have them
         for q in sorted(self._bs):
             self._layout(q)
         return self

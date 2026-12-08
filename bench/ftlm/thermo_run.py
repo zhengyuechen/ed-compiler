@@ -35,6 +35,9 @@ ap.add_argument('--engine', default='sub', choices=['sub', 'layout', 'auto'],
                 help='sub: edc_sub.SubEngine (stored where it fits); layout: edc_glayout.LayoutEngine for every Lanczos block; '
                      'auto: LayoutEngine for blocks above --layout-min states when the cluster admits a sublattice layout')
 ap.add_argument('--layout-min', type=float, default=2e6)
+ap.add_argument('--zz', default='', metavar='FILE',
+                help='extra S^z S^z couplings, one line "i j V" per pair (LatticeCluster site numbers), added to the model: '
+                     'long-range terms such as dipolar ones; a pair that already has a bond adds V to its J_z')
 ap.add_argument('--dry-modes', type=float, default=0.0, metavar='GIB',
                 help='print, for every block of this part that would use the layout engine, the device bytes of each mode and the '
                      'mode chosen with GIB free on the card, keeping 4 or 2 vectors; sizes only (no basis, no device), then stop')
@@ -55,6 +58,14 @@ if args.alpha != 1.0:
         if Jv:
             for b0, b1 in cl.bonds(sh):
                 model.zz(b0, b1, Jv); model.exchange(b0, b1, Jv*args.alpha)
+if args.zz:
+    nzz = 0
+    for line in open(args.zz):
+        f_ = line.split()
+        if len(f_) >= 3 and not line.lstrip().startswith('#'):
+            i_, j_, v_ = int(f_[0]), int(f_[1]), float(f_[2]); assert 0 <= i_ < N and 0 <= j_ < N and i_ != j_
+            model.zz(i_, j_, v_); nzz += 1
+    print(f'--zz {args.zz}: {nzz} couplings added', file=sys.stderr, flush=True)
 NH = (N+1)//2                                                         # lowest computed N_up; the sectors below are mirror images
 lo, hi = (int(v) for v in args.nup.split(':')) if args.nup else (NH, N)
 assert NH <= lo <= hi <= N

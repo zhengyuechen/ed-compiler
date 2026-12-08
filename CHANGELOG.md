@@ -4,6 +4,12 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **Long-range zz couplings** (2026-12-07): `bench/ftlm/thermo_run.py --zz FILE` adds S^z S^z couplings, one line `i j V`
+  per pair (dipolar terms, for example). On the GPU the layout engine reads the energy of the zz couplings without
+  exchange from six small tables per pair of parts instead of looping over them (`EDC_DIAG_LUT=0` puts them back in the
+  bond loop); `edc.ed.sub` generates no off-diagonal code for such couplings. Triangular 36- and 39-site blocks with a
+  coupling on every pair: +0.3 % per product on one H100, same device memory; models without them give the same bits
+  as before. Test: `tests/test_glayout_diag.py` (12 sites against a dense Hamiltonian in every engine and mode).
 - **Hubbard model, stored connections** (2026-12-07; [report](benchmarks/results/2026-12-07_hubbard-stored/README.md)):
   `edc.hubbard.sym` stores the connections of every row on the CPU by default where they fit (`stored='auto'`), with
   2-byte coefficient codes in real sectors whose characters are ±1; the product agrees with the on-the-fly one to rounding. Per

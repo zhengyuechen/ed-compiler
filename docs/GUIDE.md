@@ -40,6 +40,13 @@ Run the commands from the repository root after `python -m pip install -e .` (or
 | `edc/ed/dsf.py` | longitudinal and spin-flip dynamical structure factor between translation sectors |
 | `edc/ed/parton.py` | Gutzwiller-projected parton states in the translation-sector bases |
 
+Full-sector FTLM of a spin-1/2 model on a cluster: `bench/ftlm/thermo_run.py KIND A1x,A1y,A2x,A2y J1[,J2...] --out
+run.jsonl [--alpha a] [--engine auto --real-form]`, then `bench/ftlm/thermo_post.py`. `--zz FILE` adds S^z S^z couplings,
+one line `i j V` per pair (cluster site numbers): long-range terms such as dipolar ones; a pair that already has a bond
+adds V to its J_z. The couplings must have the symmetry of the cluster (the engines check every group element). On the
+GPU the layout engine reads the energy of zz couplings without exchange from six small tables per pair of parts instead
+of looping over them (`EDC_DIAG_LUT=0` puts them back in the bond loop).
+
 ### Finite-Cylinder & Torus DMRG (CPU & GPU)
 
 | Module (in `src/`, package `edc`) | What |
