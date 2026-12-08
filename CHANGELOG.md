@@ -4,6 +4,21 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **Bond disorder** (2026-12-08): `bench/ftlm/thermo_run.py --disorder SIGMA --draw r` runs FTLM with every
+  nearest-neighbour bond scaled as a whole by 1 + sqrt(3) SIGMA u_b (u_b uniform in [-1, 1] from
+  `edc.lattice.clusters.bond_disorder`, the same for every SIGMA; start vectors per draw) in the plain S^z basis
+  (`--nosym`, `edc.lattice.clusters.NoSymmetry`: SubEngine with the identity group, spin-flip parity at S^z = 0); the
+  records carry sigma, draw, the bonds and u_b. On the CPU the Lanczos column dots, axpy and scaling run in C/OpenMP
+  (27 sites, 20M states, 8 columns: 20 steps 39.8 s -> 10.0 s; with `numactl --interleave=all` another 1.7x). Checks:
+  12-site torus with random bonds equal to a dense Hamiltonian from the bond list (8e-14) and the sum rules; sigma = 0
+  on the 27- and 24-site tori equal to the translation-symmetric runs (lowest level of every S^z sector to 1e-13,
+  thermodynamics within the FTLM errors). 27 sites: one realization 6.2 min on 64 cores without interleaving.
+  `bench/ftlm/disorder_post.py`: mean, spread, standard error and paired differences over realizations.
+  `edc.nlce.run_disorder`: disorder-averaged up-triangle expansion; per draw the graph and all its connected
+  sub-clusters with the same bond values and inclusion-exclusion draw by draw, then the average (order 1 by
+  Gauss-Legendre, antithetic pairs). Equal to the clean expansion at sigma = 0 (order 5) and to an independent dense
+  inclusion-exclusion per draw (2.5e-12, orders 1-3); C T^2 -> 3 (1 + 2 alpha^2)(1 + sigma^2)/16.
+
 - **NLCE, automorphism blocks** (2026-12-08): every twin-pair sub-problem whose largest S^z sector has at least 500
   states is split further by a group Z2^r of commuting involutions among its automorphisms (site permutations that keep
   the local spins and the bonds; chosen greedily, largest support first) times the spin flip at S^z = 0. All
