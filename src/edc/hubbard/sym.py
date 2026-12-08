@@ -236,6 +236,25 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
         decl = 'int rq, st; long long rb; vt ph;' if tab else 'st_t ru, rd; int st; vt ph;'
         o.append(f'  int st_; if (STAB) st_ = (int)STAB[i]; else {{ {decl} {own_expr} st_ = st; }}')
         o.append(f'  return ({float(U)!r} * (double)POPC(u & d)) * x[i] + acc * ISQVAL(st_); }}')
+        # stored connections: the same terms in the same order, counted, then written as (column, coefficient)
+        term = 'acc += (h * SQVAL(st)) * ph * x[j];'
+        assert all(b.count(term) == 1 for b in body)
+        head = 'st_t u = STU[i], d = STD[i];' + (' long long iuu = ranku(u), idd = rankd(d);' if tab else '')
+        o.append('DEV i64 row_cnt(i64 i) { ' + head + ' i64 cnt = 0;')
+        o += ['  ' + b.replace(term, 'cnt++;') for b in body]
+        o.append('  return cnt; }')
+        o.append('DEV void row_fill(i64 i, unsigned* JJ, vt* VV, i64 k) { ' + head)
+        o += ['  ' + b.replace(term, 'JJ[k] = (unsigned)j; VV[k] = (h * SQVAL(st)) * ph; k++;') for b in body]
+        o.append('  }')
+        o.append('void scnt(i64* c, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n for (i64 i = 0; i < n; i++) c[i] = row_cnt(i); }')
+        o.append('void sfill(const u64* RP, unsigned* JJ, vt* VV, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
+                 ' for (i64 i = 0; i < n; i++) row_fill(i, JJ, VV, (i64)RP[i]); }')
+        o.append('void smv(const vt* x, vt* y, i64 n, int accumulate, const u64* RP, const unsigned* JJ, const vt* VV) {\n'
+                 '#pragma omp parallel for schedule(dynamic, 1024)\n for (i64 i = 0; i < n; i++) { vt acc = 0.0;'
+                 ' for (u64 e = RP[i]; e < RP[i + 1]; e++) acc += VV[e] * x[JJ[e]];'
+                 ' int st_; if (STAB) st_ = (int)STAB[i]; else { ' + (('int rq, st; long long rb; vt ph; rep_t(ranku(STU[i]), rankd(STD[i]), &rq, &rb, &st, &ph);')
+                 if tab else 'st_t ru, rd; int st; vt ph; rep_of(STU[i], STD[i], &ru, &rd, &st, &ph);') + ' st_ = st; }'
+                 f' vt r = ({float(U)!r} * (double)POPC(STU[i] & STD[i])) * x[i] + acc * ISQVAL(st_); y[i] = accumulate ? y[i] + r : r; }} }}')
     else:
         if tab:
             o.append('  int rq, st; long long rb; vt ph; rep_t(iuu, idd, &rq, &rb, &st, &ph);')
@@ -292,7 +311,7 @@ class HubbardSym:
     device: 'cpu' (generated C + OpenMP) or 'gpu' (generated CUDA via CuPy)."""
 
     def __init__(self, cl, bonds, U, nup, ndn, k=(0.0, 0.0), irrep='A1', flip=0, device='cpu', point_ops=None, tab=None,
-                 block=256):
+                 block=256, stored=False):
         t0 = time.perf_counter()
         L = cl.N
         assert L <= 32
@@ -400,6 +419,10 @@ class HubbardSym:
             self._setup_gpu(nbits, nw, block)
         else:
             self._setup_cpu(nbits, nw)
+        self._st = None; self.stored_bytes = None; self.nnz = None
+        if stored and device == 'cpu':                         # stored connections: True must fit, 'auto' falls back
+            ok = self.build_stored()
+            assert ok or stored == 'auto', 'stored connections do not fit in the memory budget'
         self.setup_seconds = time.perf_counter()-t0
 
     # -------------------------------------------------- GPU
@@ -478,6 +501,32 @@ class HubbardSym:
             self.lib.bind_stab(st.ctypes.data_as(ctypes.c_void_p) if st is not None else 0)
         _BOUND[('cpu', self.lib._name)] = id(self)
 
+    # -------------------------------------------------- stored connections (CPU)
+    def build_stored(self, budget=None):
+        """Store every connection (column, coefficient) of every row once; the product then reads the table instead of
+        searching representatives.  Same terms in the same order as the on-the-fly product, so the results are the
+        same bits.  Returns False (nothing stored) when the table would exceed `budget` bytes, by default half of the
+        job's memory (edc.host_memory()) less three vectors."""
+        assert self.device == 'cpu'
+        self._ensure_bound()
+        n = self.dim; vs = 8 if self.real else 16
+        assert n < (1 << 32)
+        cnt = np.empty(max(n, 1), np.int64)
+        self.lib.scnt(cnt.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(n))
+        RP = np.zeros(n+1, np.uint64); RP[1:] = np.cumsum(cnt[:n]); del cnt
+        nnz = int(RP[-1]); need = nnz*(4+vs) + (n+1)*8
+        if budget is None:
+            budget = 0.5*edc.host_memory() - 3*n*vs
+        if need > budget:
+            return False
+        JJ = np.empty(max(nnz, 1), np.uint32); VV = np.empty(max(nnz, 1), np.float64 if self.real else np.complex128)
+        self.lib.sfill(RP.ctypes.data_as(ctypes.c_void_p), JJ.ctypes.data_as(ctypes.c_void_p), VV.ctypes.data_as(ctypes.c_void_p),
+                       ctypes.c_int64(n))
+        for a in (JJ, VV):
+            edc.advise_hugepage(a)
+        self._st = (RP, JJ, VV); self.stored_bytes = need; self.nnz = nnz
+        return True
+
     # -------------------------------------------------- products and Lanczos
     def _ensure_bound(self):
         key = self._bind_key()
@@ -491,6 +540,11 @@ class HubbardSym:
         self._ensure_bound()
         if self.device == 'gpu':
             self.kern((self.grid,), (self.block,), (x, y, np.int64(self.dim), np.int32(1 if accumulate else 0)))
+        elif self._st is not None:
+            RP, JJ, VV = self._st
+            self.lib.smv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
+                         ctypes.c_int(1 if accumulate else 0), RP.ctypes.data_as(ctypes.c_void_p), JJ.ctypes.data_as(ctypes.c_void_p),
+                         VV.ctypes.data_as(ctypes.c_void_p))
         else:
             self.lib.mv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim),
                         ctypes.c_int(1 if accumulate else 0))
