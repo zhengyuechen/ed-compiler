@@ -4,6 +4,11 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **thermo_run.py end message** (2026-12-08): prints `part finished` only when every block of the part is in the output;
+  a run stopped by `--max-seconds` or with blocks left by `--deadline-seconds` prints `part incomplete: N blocks left`
+  (before, `part finished` came after the time-limit stop as well, and a job script that took it as completion marked
+  three cut 27-site disorder runs as done).
+
 - **Bond disorder** (2026-12-08): `bench/ftlm/thermo_run.py --disorder SIGMA --draw r` runs FTLM with every
   nearest-neighbour bond scaled as a whole by 1 + sqrt(3) SIGMA u_b (u_b uniform in [-1, 1] from
   `edc.lattice.clusters.bond_disorder`, the same for every SIGMA; start vectors per draw) in the plain S^z basis

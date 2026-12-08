@@ -322,14 +322,17 @@ if args.list:
         print(nup, bi, b[1], b[2], b[4], f'{cost:.3g}', 'done' if (nup, bi) in done else '')
     sys.exit(0)
 
-for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
+LEFT = 0                                                              # blocks of this part not done by this run
+for i_task, (cost, nup, bi, (k, ir, fl, pops, mult)) in enumerate(mine):
     if (nup, bi) in done:
         continue
     if time.perf_counter()-T_START > args.max_seconds:
+        LEFT += sum(1 for c_, n_, b_, _ in mine[i_task:] if (n_, b_) not in done)
         print('time limit reached before', nup, bi, file=sys.stderr, flush=True)
         break
     el = time.perf_counter()-T_START
     if args.deadline_seconds and STARTED and RATE and el+1.25*RATE*cost > args.deadline_seconds:
+        LEFT += 1
         print(f'nup {nup} block {bi}: about {RATE*cost:.0f} s, would end after the deadline ({el:.0f} of {args.deadline_seconds:.0f} s): left for the next run',
               file=sys.stderr, flush=True)
         continue
@@ -386,4 +389,6 @@ for cost, nup, bi, (k, ir, fl, pops, mult) in mine:
     del e
     if xp is not np:
         cp.get_default_memory_pool().free_all_blocks()
-print('part finished', file=sys.stderr, flush=True)
+# 'part finished' only when every block of the part is in --out; after --max-seconds or --deadline-seconds left blocks
+# for the next run, 'part incomplete' (exit status 0 either way)
+print('part finished' if not LEFT else f'part incomplete: {LEFT} blocks left for the next run', file=sys.stderr, flush=True)
