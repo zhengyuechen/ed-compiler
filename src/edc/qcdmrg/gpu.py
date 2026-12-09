@@ -942,7 +942,9 @@ class GOperator:
 
 
 def davidson_dev(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_below=64):
-    """edc.qcdmrg.engine.davidson with the vectors on the device (cupy); the small projected problem on the host."""
+    """edc.qcdmrg.engine.davidson with the vectors on the device (cupy); the small projected problem on the host.  The
+    projected matrix V AV^T is kept on the host and extended by one row and one column per new vector (recomputed only
+    after a restart), so it agrees with the full product to rounding, not bitwise."""
     n = x0.size
     if n <= dense_below:
         H = cp.empty((n, n))
@@ -951,15 +953,22 @@ def davidson_dev(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense
         Hh = cp.asnumpy(H)
         w, v = np.linalg.eigh(0.5*(Hh+Hh.T))
         return float(w[0]), cp.asarray(v[:, 0].copy()), 0, 0.0
-    V = cp.zeros((maxsub, n)); AV = cp.zeros((maxsub, n))
+    V = cp.empty((maxsub, n)); AV = cp.empty((maxsub, n))
+    Hp = np.zeros((maxsub, maxsub))                                  # Hp[i, j] = V[i] . AV[j]
     nx = float(cp.linalg.norm(x0))
     x = x0/nx if nx > 0 else cp.asarray(np.random.default_rng(0).standard_normal(n))
     x = x/cp.linalg.norm(x)
     V[0] = x; AV[0] = apply(x); k = 1
+
+    def extend(j):
+        c = cp.stack([V[:j+1] @ AV[j], AV[:j+1] @ V[j]]).get()
+        Hp[:j+1, j] = c[0]; Hp[j, :j+1] = c[1]
+
+    extend(0)
     theta, u = 0.0, x
     rn = np.inf
     for it in range(1, maxit+1):
-        Hs = cp.asnumpy(V[:k] @ AV[:k].T); Hs = 0.5*(Hs+Hs.T)
+        Hs = Hp[:k, :k]; Hs = 0.5*(Hs+Hs.T)
         w, y = np.linalg.eigh(Hs)
         theta = float(w[0]); y0 = cp.asarray(y[:, 0])
         u = y0 @ V[:k]; Au = y0 @ AV[:k]
@@ -969,19 +978,21 @@ def davidson_dev(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense
         if k == maxsub:
             m = min(keep, k); ym = cp.asarray(y[:, :m].T.copy())
             V[:m] = ym @ V[:k]; AV[:m] = ym @ AV[:k]; k = m
+            Hp[:m, :m] = (V[:m] @ AV[:m].T).get()
         d = diag - theta
         small = cp.abs(d) < 1e-12
         d = cp.where(small, cp.where(d >= 0, 1e-12, -1e-12), d)
         t = r/d
+        nrd = cp.linalg.norm(t)
         for _ in range(2):
             t -= V[:k].T @ (V[:k] @ t)
-        nt = float(cp.linalg.norm(t))
-        if nt < 1e-12*max(1.0, float(cp.linalg.norm(r/d))):
+        nt, nrd = (float(z) for z in cp.stack([cp.linalg.norm(t), nrd]).get())
+        if nt < 1e-12*max(1.0, nrd):
             t = r.copy()
             for _ in range(2):
                 t -= V[:k].T @ (V[:k] @ t)
             nt = float(cp.linalg.norm(t))
             if nt < 1e-14:
                 return theta, u/cp.linalg.norm(u), it, rn
-        V[k] = t/nt; AV[k] = apply(V[k]); k += 1
+        V[k] = t/nt; AV[k] = apply(V[k]); extend(k); k += 1
     return theta, u/cp.linalg.norm(u), maxit, rn
