@@ -6,13 +6,12 @@ mean in-degree, the number of (n_up, n_down, k) labels N_sec and the Schmidt cap
 and the environment memory sum_c D_W(c) M_c^2 / N_eff,2(c) x 8 B (one environment per cut, M_c = min(M, capacity),
 N_eff,2(c) = min(N_eff,2, N_sec(c))) for M = 1000-8000 and N_eff,2 = 200 and 75, unfolded and folded.
 
-    python bench/dmrg/qcdmrg/mpo_probe.py --npz A.npz [B.npz ...] [--orders default,k_grouped,eps_asc,eps_centered]
+    python bench/dmrg/qcdmrg/mpo_probe.py --npz A.npz [B.npz ...] [--orders default,kx_shift,eps_k_asc,eps_asc,eps_centered]
         [--penalties 0,0.3] [--json out.json]
 
-The first file gives the model (all files must share it); every file gives a sector for N_sec.  Orders:
-  default       the export order;
-  k_grouped     orbitals of the same momentum next to each other, groups by their lowest eps, eps ascending inside;
-  eps_asc       eps ascending;
+The first file gives the model (all files must share it); every file gives a sector for N_sec.  Orders: the names of
+edc.qcdmrg.model.orbital_order (default, kx_shift[:s], eps_k_asc, eps_asc), and
+  k_grouped     the same as eps_k_asc;
   eps_centered  the orbitals closest to the Fermi level (between the N/2-th and N/2+1-th lowest eps, N the electrons
                 of the first file; ties by larger f) in the middle of the chain, alternating outwards.
 """
@@ -23,17 +22,15 @@ import time
 
 import numpy as np
 
-from edc.qcdmrg.model import load_npz, build_mpo, adjoint
+from edc.qcdmrg.model import load_npz, build_mpo, adjoint, orbital_order, ORDERS
 from edc.qcdmrg.bond import Space
 from edc.qcdmrg.engine import Heff2
 
 
 def orders(model, nel):
     K, eps, f, kp = model.K, model.eps, model.f, model.kp
-    out = {'default': np.arange(K)}
-    groups = sorted(set(kp.tolist()), key=lambda k: (eps[kp == k].min(), k))
-    out['k_grouped'] = np.concatenate([np.nonzero(kp == k)[0][np.argsort(eps[kp == k], kind='stable')] for k in groups])
-    out['eps_asc'] = np.argsort(eps, kind='stable')
+    out = {name: orbital_order(model, name) for name in ORDERS}
+    out['k_grouped'] = out['eps_k_asc']
     s = np.sort(eps); h = nel // 2
     ef = 0.5*(s[h-1] + s[h]) if 0 < h < K else s[min(h, K-1)]
     rank = np.lexsort((-f, np.abs(eps - ef)))                        # closest to the Fermi level first
@@ -58,7 +55,7 @@ def fold_counts(keys, mom):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--npz', nargs='+', required=True)
-    ap.add_argument('--orders', default='default,k_grouped,eps_asc,eps_centered')
+    ap.add_argument('--orders', default='default,kx_shift,eps_k_asc,eps_asc,eps_centered')
     ap.add_argument('--penalties', default='0,0.3')
     ap.add_argument('--Ms', default='1000,2000,4000,8000')
     ap.add_argument('--neff', default='200,75')
@@ -75,7 +72,7 @@ def main():
     print(f'model: K = {model.K}, N_c = {model.mom.n}, shape {model.mom.shape}, g = U/N_c = {model.g}', flush=True)
     out = dict(K=model.K, Nc=model.mom.n, shape=list(model.mom.shape), runs=[])
     for oname in a.orders.split(','):
-        order = ords[oname]
+        order = ords[oname] if oname in ords else orbital_order(model, oname)
         kps = model.kp[order]
         nsec = {}
         for sname, sec in sectors:

@@ -77,6 +77,39 @@ def load_npz(path):
     return model, sector, z
 
 
+ORDERS = ('default', 'kx_shift', 'eps_k_asc', 'eps_asc')
+
+
+def orbital_order(model, name):
+    """The chain order (site p holds orbital order[p]) named `name`:
+      default    the export order;
+      kx_shift   the export order with k_x -> (k_x + s) mod L_x before sorting by momentum (stable, so orbitals of the
+                 same momentum stay together in export order); s = 3 or `kx_shift:s`.  The momenta stay in contiguous
+                 blocks of Z_Lx as in the default order, with the cut of the k_x ring moved;
+      eps_k_asc  orbitals of the same momentum next to each other, the groups by their lowest eps ascending, eps ascending
+                 inside a group;
+      eps_asc    eps ascending."""
+    K, eps, kp = model.K, model.eps, model.kp
+    base, _, arg = name.partition(':')
+    if base == 'default':
+        order = np.arange(K)
+    elif base == 'kx_shift':
+        s = int(arg) if arg else 3
+        c = np.array(np.unravel_index(kp, model.mom.shape))
+        c[0] = (c[0] + s) % model.mom.shape[0]
+        order = np.argsort(np.ravel_multi_index(tuple(c), model.mom.shape), kind='stable')
+    elif base == 'eps_k_asc':
+        groups = sorted(set(kp.tolist()), key=lambda k: (eps[kp == k].min(), k))
+        order = np.concatenate([np.nonzero(kp == k)[0][np.argsort(eps[kp == k], kind='stable')] for k in groups])
+    elif base == 'eps_asc':
+        order = np.argsort(eps, kind='stable')
+    else:
+        raise ValueError(f'unknown orbital order {name!r} (one of {ORDERS})')
+    order = np.asarray(order, dtype=np.int64)
+    assert sorted(order.tolist()) == list(range(K))
+    return order
+
+
 # ------------------------------------------------------------------ local operators of one spatial orbital
 def local_ops():
     cdu = np.zeros((4, 4)); cdu[1, 0] = 1.0; cdu[3, 2] = 1.0          # c+_u |d> = |ud>
@@ -174,12 +207,15 @@ class MPO:
 
 
 def build_mpo(model, order=None, h=1.0, s2=0.0, s2_const=0.0, rdm=False, norm=False):
-    """The MPO of h H + s2 (T- T+) + s2_const on the chain `order` (site p holds orbital order[p]).
+    """The MPO of h H + s2 (T- T+) + s2_const on the chain `order` (site p holds orbital order[p]; or a name of
+    `orbital_order`).
 
     rdm=True: instead, outputs G(i, j, s) = c+_{i s} c_{j s} for the sites i <= j whose orbitals have the same momentum
     (the Delta k = 0 blocks of the one-body density matrix).  norm=True: the identity (output I).
     """
     K, mom = model.K, model.mom
+    if isinstance(order, str):
+        order = orbital_order(model, order)
     order = np.arange(K) if order is None else np.asarray(order, dtype=np.int64)
     assert sorted(order.tolist()) == list(range(K))
     kp_site = model.kp[order]

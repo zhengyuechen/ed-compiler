@@ -9,11 +9,20 @@ rebuild of the right environments, White's correction on the device, the host pa
 references (ref_sector_E, ref_nf_k) are compared at every stage end.  Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than 1e-5, a stage end
 with |E_Davidson - <H>| > 1e-7, a sweep slower than --max-sweep-s for its M, or peak device memory above --max-vram-gib.
 
-    python bench/dmrg/qcdmrg/probe64.py --npz FILE [--engine gpu|cpu] [--start A|B] [--penalty 0] [--ladder default|smoke]
-        [--mmin M] [--mmax M] [--resume mps_M500.npz] [--out DIR]
+    python bench/dmrg/qcdmrg/probe64.py --npz FILE [--engine gpu|cpu] [--start A|B|SCI] [--penalty 0] [--anneal 0.03,0.01,0]
+        [--order default|kx_shift|eps_k_asc|eps_asc] [--ladder default|smoke] [--mmin M] [--mmax M] [--resume mps_M500.npz]
+        [--out DIR]
 
 Starts: A = the --ndet determinants of lowest sum of eps in the sector (equal weights); B = a random MPS (one state per
-label).  Ladder 'default' (M, alpha list, Davidson tol, maxit): (250, [1e-3, 1e-3, 1e-4], 1e-6, 24), (500, [1e-4, 1e-4],
+label); SCI = the selected-CI vector of --sci FILE (an npz with alpha_occ, beta_occ or occ_up, occ_dn (ndet, K, bool,
+orbital index), coeff or coeffs, optionally E_var), with the sign convention --sci-convention (up_then_down: all up
+creators in orbital order left of all down creators, i.e. the Jordan-Wigner order up_0..up_{K-1}, down_0..down_{K-1};
+interleaved: QCDMRG.init_determinants), compressed to --m0 (QCDMRG.init_sci, batches of --sci-batch); its <H> and <S^2>
+are printed, and the run stops if at the largest M0 |<H> - E_var| > --sci-tol (1e-3) or <S^2> > 1e-3.
+--m0-scan 2000,1000,500,250: the vector compressed to the largest, then down the list, <H>, <S^2> and a checkpoint
+mps_sci_M{m}.npz at each, before the ladder starts from --m0 (one of the list).  --order: the chain order (edc.qcdmrg.model.orbital_order); a resumed
+checkpoint must have been written with the same order.  --anneal: the penalty lambda of each stage of the ladder (the
+last value for the stages beyond the list), instead of --penalty.  Ladder 'default' (M, alpha list, Davidson tol, maxit): (250, [1e-3, 1e-3, 1e-4], 1e-6, 24), (500, [1e-4, 1e-4],
 1e-7, 30), (1000, [1e-4, 1e-5], 1e-8, 36), (2000, [1e-5], 1e-8, 40); 'smoke' (a driver test on small exports with exact
 references, the schedule of bench/dmrg/qcdmrg/tier2.py): M = 100, 200, 400 with alpha 1e-3, 1e-3, 1e-5, 1e-5, Davidson tol
 1e-10, maxit 400.  --mmin / --mmax cut the ladder; --resume starts from a checkpoint (the stages from --mmin on).
@@ -50,7 +59,7 @@ def load(eng, path):
     eng.lays = [eng._layout(p) for p in range(eng.K)]
     eng.T = [np.array(z[f'T{p}']) for p in range(eng.K)]
     eng.center = 0
-    eng.R = None
+    eng.invalidate()
 
 
 def lowest_dets(model, nu, nd, q, n, window=14):
@@ -80,7 +89,15 @@ def main():
     ap.add_argument('--ladder', default='default', choices=['default', 'smoke'])
     ap.add_argument('--mmin', type=int, default=0)
     ap.add_argument('--resume', default=None)
-    ap.add_argument('--start', default='A', choices=['A', 'B'])
+    ap.add_argument('--start', default='A', choices=['A', 'B', 'SCI'])
+    ap.add_argument('--sci', default=None, help='selected-CI vector for --start SCI')
+    ap.add_argument('--m0', type=int, default=500, help='bond dimension of the compressed selected-CI start')
+    ap.add_argument('--sci-tol', type=float, default=1e-3)
+    ap.add_argument('--sci-convention', default='up_then_down', choices=['up_then_down', 'interleaved'])
+    ap.add_argument('--sci-batch', type=int, default=2048)
+    ap.add_argument('--m0-scan', default=None)
+    ap.add_argument('--order', default='default')
+    ap.add_argument('--anneal', default=None, help='penalty per ladder stage, e.g. 0.03,0.01,0')
     ap.add_argument('--ndet', type=int, default=32)
     ap.add_argument('--penalty', type=float, default=0.0)
     ap.add_argument('--mmax', type=int, default=2000)
@@ -108,12 +125,14 @@ def main():
     Eref = float(np.asarray(z['ref_sector_E'])[0]) if 'ref_sector_E' in z else None
     nfref = np.asarray(z['ref_nf_k']) if 'ref_nf_k' in z else None
     Cls = QCDMRGGPU if gpu else QCDMRG
-    eng = Cls(model, nu, nd, q, penalty=a.penalty, seed=11)
+    anneal = [float(x) for x in a.anneal.split(',')] if a.anneal else None
+    eng = Cls(model, nu, nd, q, order=a.order, penalty=anneal[0] if anneal else a.penalty, seed=11)
     nsec = max(len(x) for x in eng.space.allowed)
     limits = {int(k): float(v) for k, v in (x.split(':') for x in a.max_sweep_s.split(','))}
     log = open(os.path.join(a.out, 'sweeps.jsonl'), 'a')
     pool = cp.get_default_memory_pool() if gpu else None
     t0 = time.time()
+    stop = None
     if a.resume:
         load(eng, a.resume)
         start = dict(kind='resume', file=a.resume)
@@ -121,16 +140,51 @@ def main():
         dets = lowest_dets(model, nu, nd, q, a.ndet)
         eng.init_determinants(dets)
         start = dict(kind='A', dets=dets)
+    elif a.start == 'SCI':
+        zs = np.load(a.sci, allow_pickle=False)
+        ku, kd = ('alpha_occ', 'beta_occ') if 'alpha_occ' in zs else ('occ_up', 'occ_dn')
+        up, dn = zs[ku].astype(bool), zs[kd].astype(bool)
+        coef = np.asarray(zs['coeff'] if 'coeff' in zs else zs['coeffs'], dtype=np.float64)
+        conv = a.sci_convention
+        Evar = float(zs['E_var']) if 'E_var' in zs else None
+        m0s = sorted({int(x) for x in a.m0_scan.split(',')} | {a.m0}, reverse=True) if a.m0_scan else [a.m0]
+        t1 = time.time()
+        info = eng.init_sci(up, dn, coef, M=m0s[0], batch=a.sci_batch, convention=conv)
+        print(f"SCI start: {info['ndet']} determinants ({conv}, file convention "
+              f"{str(zs['convention']) if 'convention' in zs else '-'}), {info['batches']} batches, bond -> {info['bond']}, "
+              f"discarded {info['disc_sum']:.2e} ({time.time() - t1:.0f} s)", flush=True)
+        scan, disc_tot = [], info['disc_sum']
+        for m in m0s:
+            t2 = time.time()
+            if m != m0s[0]:
+                disc_tot += sum(eng._compress(m))
+            Eh0, s20 = eng.energy(), eng.s2()
+            path = os.path.join(a.out, f'mps_sci_M{m}.npz')
+            save(eng, path)
+            if m == a.m0:
+                keep_path = path
+            scan.append(dict(M0=m, H=Eh0, S2=s20, disc=disc_tot, bond=int(max(b.dims.sum() for b in eng.bonds)),
+                             H_minus_E_var=Eh0 - Evar if Evar is not None else None, seconds=time.time() - t2))
+            print(f"  M0 {m}: <H> {Eh0:.12f}, <S^2> {s20:.3e}, discarded {disc_tot:.2e}" +
+                  (f", <H> - E_var {Eh0 - Evar:+.3e}" if Evar is not None else '') + f" ({time.time() - t2:.0f} s)", flush=True)
+            log.write(json.dumps(dict(sci_scan=scan[-1])) + '\n'); log.flush()
+            if Evar is not None and abs(Eh0 - Evar) > a.sci_tol and m == m0s[0]:
+                stop = f'the compressed SCI start has <H> - E_var = {Eh0 - Evar:+.2e} at M0 = {m}: check the conventions'
+            if Evar is not None and m == m0s[0] and s20 > 1e-3:
+                stop = f'the compressed SCI start has <S^2> = {s20:.2e} at M0 = {m}: check the conventions'
+        if len(m0s) > 1:
+            load(eng, keep_path)
+        start = dict(kind='SCI', file=a.sci, convention=conv, m0=a.m0, E_var=Evar, scan=scan, seconds=time.time() - t1,
+                     **info)
     else:
         eng.init_random(M=1)
         start = dict(kind='B')
     head = dict(npz=a.npz, sector=[nu, nd, q], physical_Q=int(z['physical_Q']) if 'physical_Q' in z else None,
-                penalty=a.penalty, K=model.K, N_sec=nsec, DW_max=max(eng.mpo.DW), start=start,
+                penalty=a.penalty, anneal=anneal, order=a.order, K=model.K, N_sec=nsec, DW_max=max(eng.mpo.DW), start=start,
                 engine=a.engine, ladder=a.ladder, E_ref=Eref,
                 device=cp.cuda.runtime.getDeviceProperties(0)['name'].decode() if gpu else None)
     print(json.dumps(head), flush=True)
     log.write(json.dumps(dict(header=head)) + '\n'); log.flush()
-    stop = None
     peak = 0.0
     nsweep = 0
 
@@ -143,7 +197,7 @@ def main():
         r = eng.log[-1]
         if gpu:
             peak = max(peak, pool.total_bytes(), pool_peak0)
-        row = dict(i=nsweep, M=M, alpha=alpha, E=r['E'], disc=r['disc'], D=r['D'], maxdim=r['maxdim'],
+        row = dict(i=nsweep, M=M, alpha=alpha, penalty=eng.penalty, E=r['E'], disc=r['disc'], disc_sum=r['disc_sum'], D=r['D'], maxdim=r['maxdim'],
                    eta_max=r['eta_max'], eta_cut=r['eta_cut'], eta_top=r['eta_top'][:5], n_act_mid=r['n_act'][model.K//2],
                    n_act_max=max(r['n_act']), n_eff2_mid=r['n_eff2'][model.K//2], multiplet_extra=r['multiplet_extra'],
                    multiplet_extra_max=r['multiplet_extra_max'], splits_by_cut=r['splits_by_cut'], res=r['res'],
@@ -169,7 +223,12 @@ def main():
             print('    time: ' + ', '.join(f'{k} {v:.1f}' for k, v in row['t'].items() if k != 'solve'), flush=True)
         return row
 
-    for M, alphas, tol, maxit in [s for s in ladder if a.mmin <= s[0] <= a.mmax]:
+    for istage, (M, alphas, tol, maxit) in enumerate([s for s in ladder if a.mmin <= s[0] <= a.mmax]):
+        if stop:
+            break
+        if anneal and anneal[min(istage, len(anneal)-1)] != eng.penalty:
+            eng.set_penalty(anneal[min(istage, len(anneal)-1)])
+            print(f'stage M {M}: penalty lambda {eng.penalty}', flush=True)
         prev = None
         converged = False
         for al in alphas:
@@ -197,7 +256,7 @@ def main():
                 prev = row['E']
                 break
             prev = row['E']
-        stage = dict(stage_end=M)
+        stage = dict(stage_end=M, penalty=eng.penalty)
         if not stop and not a.no_pulse and len(eng.log) >= 2 and eng.log[-1]['alpha'] == 0.0 and eng.log[-2]['alpha'] == 0.0:
             t1 = time.time()
             pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=max(a.etol, a.etol_disc*eng.log[-1]['disc']), tol=tol,
@@ -207,12 +266,13 @@ def main():
                   f"{pr['dE_last']:.1e}, disc {pr['disc']:.1e}, drop/disc {pr['drop_over_disc']:.2f}: {pr['verdict']}", flush=True)
         t1 = time.time()
         Eh, s2 = eng.energy(), eng.s2()
-        stage.update(E_dav=eng.log[-1]['E'], H=Eh, S2=s2, H_minus_dav=Eh + a.penalty*s2 - eng.log[-1]['E'],
+        pen_s2 = eng.penalty*(s2 - eng.sz*(eng.sz + 1))                 # the penalty term of the Davidson energy
+        stage.update(E_dav=eng.log[-1]['E'], H=Eh, S2=s2, H_minus_dav=Eh + pen_s2 - eng.log[-1]['E'],
                      measure_seconds=time.time() - t1)
         if Eref is not None:
             stage['H_minus_ref'] = Eh - Eref
             if 'pulse' in stage:
-                stage['before_pulse_minus_ref'] = stage['pulse']['E_before'] - a.penalty*s2 - Eref
+                stage['before_pulse_minus_ref'] = stage['pulse']['E_before'] - pen_s2 - Eref
         if not a.no_nf:
             t1 = time.time()
             nf = eng.rdm1()[1]
@@ -221,7 +281,7 @@ def main():
                 stage['nf_err'] = float(np.max(np.abs(nf - nfref)))
         path = os.path.join(a.out, f'mps_M{M}.npz')
         save(eng, path)
-        chk = QCDMRG(model, nu, nd, q, penalty=a.penalty, seed=11)     # read the checkpoint back
+        chk = QCDMRG(model, nu, nd, q, order=a.order, seed=11)          # read the checkpoint back
         load(chk, path)
         stage['checkpoint_H_diff'] = chk.energy() - Eh
         if abs(stage['checkpoint_H_diff']) > 1e-11 and not stop:

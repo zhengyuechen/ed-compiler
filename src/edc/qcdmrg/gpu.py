@@ -450,6 +450,10 @@ class QCDMRGGPU(QCDMRG):
         self._bad = cp.zeros(1, dtype=cp.int32)
         self.timers, self.timing, self._rebuilding = collections.defaultdict(float), True, False
 
+    def set_penalty(self, penalty):
+        super().set_penalty(penalty)
+        self._dheff, self._dW = {}, {}                                 # device copies of the previous MPO
+
     def _check_dev(self):
         b = int(self._bad.get()[0])
         if b:
@@ -747,13 +751,15 @@ class QCDMRGGPU(QCDMRG):
     def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0, alpha=0.0):
         K = self.K
         assert self.center == 0
-        if not hasattr(self, 'R') or self.R is None or not isinstance(self.R[K], GEnv):
+        if self.R is None or not isinstance(self.R[K], GEnv):
             self._gbuild_right()
+        self._check_right()
         L = [None]*(K+1); L[0] = self._gleft0()
         Es, disc = [], 0.0
         self._res, self._its = 0.0, 0
         self._steps = []
         self._diag = []
+        self._discs = []
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
             disc = max(disc, self._split(p, th, v, M, cut, True, noise, alpha, L[p]))
@@ -767,6 +773,7 @@ class QCDMRGGPU(QCDMRG):
             Es.append(E)
         self.center = 0
         self.L = L
+        self.disc_sum = float(sum(self._discs[K-1:]))
         return Es[-1], disc, Es
 
 

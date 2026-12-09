@@ -26,7 +26,15 @@ of every cut with adj(a) also at that cut, L[adj(a)](l, l') = eta_a L[a](l', l)^
 odd channels (F, Fd, A, Ad), +1 else; on the 13 Gate 1a models (random MPS, penalty 0 and 0.3): max difference < 1e-14
 of max |L|.  Channels whose adjoint is not at the same cut are counted.
 
-    EDC_QCDMRG_DATA=<directory of tiny_*.npz> python tests/test_qcdmrg_tiny.py [--gate 1a|1b|1c|fold|all] [--json FILE]
+Gate 2b0, kept environments and selected-CI starts: (R) the same sweeps with the right environments kept between run()
+calls and with them rebuilt at every call (invalidate()), alpha > 0 and alpha = 0, a penalty change in between (it
+must drop them): every sweep energy, discarded weight and final site tensor within 1e-14; a change of the MPS by hand
+without invalidate() must be refused.  (S) the dense ground state of a tiny sector as a list of determinants
+(init_sci, batches smaller than the list): on the identity chain the MPS vector equals it within 1e-12; on a permuted
+chain with the up-then-down sign convention <H> and <S^2> equal the dense values within 1e-12; the batched build equals
+the one-batch build; a compression below the exact bond dimension stays variational.
+
+    EDC_QCDMRG_DATA=<directory of tiny_*.npz> python tests/test_qcdmrg_tiny.py [--gate 1a|1b|1c|fold|2b0|all] [--json FILE]
 
 Without EDC_QCDMRG_DATA only the synthetic models run (random eps, f, momenta on 2x2x1, 3x1x2 and 2x2x2 grids, one
 orbital with f = 0, permuted chains).
@@ -502,7 +510,7 @@ def gate_1c_case(name, model, nu, nd, q, penalty=0.0, order=None, idx=None, val=
           f'N_sec {nsec}, M small {msmall}, M full {mfull}, start {det}', flush=True)
     small = [(msmall, 3, 1e-3), (msmall, 3, 1e-5), (msmall, 4, 0.0)]
     # (A) small M, then the full M
-    eng = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=1)
+    eng = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=1, eta=True)   # eta_small is recorded
     eng.init_determinants([det])
     E_small = eng.run(small, etol=1e-13)
     disc_small = eng.log[-1]['disc']; eta_small = eng.log[-1]['eta_max']
@@ -596,6 +604,95 @@ def gate_fold(name, model, nu, nd, q, order, penalty):
     return unpaired
 
 
+def gate_2b0_keep(name, model, nu, nd, q, order=None):
+    """(R): kept right environments against rebuilt ones."""
+    t0 = time.time()
+    print(f'Gate 2b0 (R): {name} (n_up {nu}, n_down {nd}, q {q})', flush=True)
+    plan = [(0.0, (16, 1, 1e-3)), (0.0, (16, 1, 1e-3)), (0.0, (32, 1, 0.0)), (0.3, (32, 1, 1e-4)), (0.3, (32, 1, 0.0)),
+            (0.0, (32, 1, 0.0)), (0.0, (32, 1, 0.0))]
+    engs = []
+    for rebuild in (False, True):
+        eng = QCDMRG(model, nu, nd, q, order=order, seed=4)
+        eng.init_random(M=2)
+        for pen, stage in plan:
+            if pen != eng.penalty:
+                eng.set_penalty(pen)
+            if rebuild:
+                eng.invalidate()
+            eng.run([stage], etol=0.0)
+        engs.append(eng)
+    a, b = engs
+    dE = max(abs(x['E'] - y['E']) for x, y in zip(a.log, b.log))
+    dd = max(max(abs(x['disc'] - y['disc']), abs(x['disc_sum'] - y['disc_sum'])) for x, y in zip(a.log, b.log))
+    same = all(np.array_equal(x.codes, y.codes) and np.array_equal(x.dims, y.dims) for x, y in zip(a.bonds, b.bonds))
+    dT = max(float(np.max(np.abs(x - y))) if len(x) else 0.0 for x, y in zip(a.T, b.T)) if same else np.inf
+    check(f'{name}: kept vs rebuilt environments, every sweep energy', dE, 1e-14)
+    check(f'{name}: kept vs rebuilt environments, discarded weights', dd, 1e-14)
+    check(f'{name}: kept vs rebuilt environments, final site tensors', dT, 1e-14)
+    # a change of the MPS outside a sweep without invalidate() is refused
+    p = a.K // 2
+    keep = a.bonds[p]
+    a.bonds[p] = a.space.bond(keep.codes, keep.dims + 1)
+    try:
+        a.sweep(32)
+        refused = False
+    except RuntimeError:
+        refused = True
+    a.bonds[p] = keep
+    check(f'{name}: a bond changed by hand without invalidate() is refused', 0.0 if refused else 1.0, 0.5)
+    print(f'  ({time.time()-t0:.1f} s)', flush=True)
+
+
+def sign_up_then_down(up, dn):
+    """(-1)^(number of (up at a, down at b) with a > b), one determinant at a time (the reference for det_signs)."""
+    return -1.0 if sum(1 for a in up for b in dn if a > b) % 2 else 1.0
+
+
+def gate_2b0_sci(name, model, nu, nd, q, idx=None, val=None):
+    """(S): a dense eigenvector as a selected-CI list of determinants."""
+    t0 = time.time()
+    fock, H, S2 = dense_sector(model, nu, nd, q, idx, val)
+    w, V = np.linalg.eigh(H)
+    v0 = V[:, 0]
+    keep = np.nonzero(np.abs(v0) > 1e-14)[0]
+    K = model.K
+    bits = fock.bits[keep]
+    up = ((bits[:, None] >> (2*np.arange(K))[None, :]) & 1).astype(bool)
+    dn = ((bits[:, None] >> (2*np.arange(K)+1)[None, :]) & 1).astype(bool)
+    c = v0[keep]
+    print(f'Gate 2b0 (S): {name} (n_up {nu}, n_down {nd}, q {q}, D = {fock.n}, {len(keep)} determinants)', flush=True)
+    # identity chain, interleaved convention, batches of 7: the vector itself
+    # svd_floor = 0 where the result must be exact: the floor drops singular values below 1e-11 of their label's largest
+    eng = QCDMRG(model, nu, nd, q, svd_floor=0.0)
+    info = eng.init_sci(up, dn, c, M=10**6, batch=7)
+    amp = np.zeros(fock.n)
+    for i, (_, lab, v) in enumerate(mps_right_vectors(eng, fock, 0)):
+        if v is not None:
+            amp[i] = v[0]
+    sgn = 1.0 if amp @ v0 >= 0 else -1.0
+    check(f'{name}: init_sci on the identity chain, max |psi_MPS - psi_dense|', float(np.max(np.abs(sgn*amp - v0))), 1e-12)
+    check(f'{name}: init_sci, discarded weight with M above the exact bond dimension', info['disc_sum'], 1e-14)
+    # permuted chain, up-then-down convention (coefficients carry the sign of that convention)
+    order = np.random.default_rng(9).permutation(K)
+    cu = c*np.array([sign_up_then_down(np.nonzero(u)[0], np.nonzero(d)[0]) for u, d in zip(up, dn)])
+    one = QCDMRG(model, nu, nd, q, order=order, svd_floor=0.0)
+    one.init_sci(up, dn, cu, M=10**6, batch=len(c), convention='up_then_down')
+    eb = QCDMRG(model, nu, nd, q, order=order, svd_floor=0.0)
+    eb.init_sci(up, dn, cu, M=10**6, batch=5, convention='up_then_down')
+    for tag, e in (('one batch', one), ('batches of 5', eb)):
+        check(f'{name}: init_sci permuted chain, up-then-down, {tag}: |<H> - E_ED|', abs(e.energy() - float(w[0])), 1e-12)
+        check(f'{name}: init_sci permuted chain, up-then-down, {tag}: |<S^2> - dense|', abs(e.s2() - float(v0 @ S2 @ v0)), 1e-12)
+    # compressed below the exact bond dimension: variational, and the reported discarded weight
+    exact = max(int(b.dims.sum()) for b in one.bonds)
+    small = QCDMRG(model, nu, nd, q, order=order)
+    si = small.init_sci(up, dn, cu, M=max(2, exact // 3), batch=5, convention='up_then_down')
+    Es = small.energy()
+    print(f'  exact bond {exact}; M = {max(2, exact // 3)}: <H> - E_ED {Es - float(w[0]):+.3e}, discarded {si["disc_sum"]:.2e} '
+          f'(last compression {si["disc_final"]:.2e})', flush=True)
+    check(f'{name}: compressed init_sci not below E_ED', max(0.0, float(w[0]) - Es), 1e-12)
+    print(f'  ({time.time()-t0:.1f} s)', flush=True)
+
+
 def synthetic(seed, shape, K):
     rng = np.random.default_rng(seed)
     Nc = int(np.prod(shape))
@@ -616,7 +713,7 @@ def any_sector(model, nu, nd, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', 'all'])
+    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'all'])
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     data = os.environ.get('EDC_QCDMRG_DATA')
@@ -692,6 +789,16 @@ def main():
                     print(f'Gate fold: {stem}{oname}', flush=True)
                     unpaired += gate_fold(stem + oname, model, sector['n_up'], sector['n_down'], sector['q'], order, pen)
         print(f'Gate fold: channels without their adjoint at the same cut, all models: {unpaired}', flush=True)
+    if a.gate in ('2b0', 'all'):
+        for i, (name, model, order) in enumerate(syn[:2]):
+            gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)
+            gate_2b0_sci(name, model, 2, 2, any_sector(model, 2, 2, i))
+        for fn in files[:3]:
+            model, sector, z = load_npz(fn)
+            idx, val = z['g2e_coo_idx'].astype(np.int64), z['g2e_coo_val']
+            name = os.path.basename(fn)[:-4]
+            gate_2b0_keep(name, model, sector['n_up'], sector['n_down'], sector['q'])
+            gate_2b0_sci(name, model, sector['n_up'], sector['n_down'], sector['q'], idx=idx, val=val)
     print(f'\n{len(FAIL)} failures, {time.time()-t0:.1f} s')
     for n, v in FAIL:
         print('  FAIL', n, v)

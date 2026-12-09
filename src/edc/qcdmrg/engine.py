@@ -29,7 +29,7 @@ import edc
 from edc.dmrg.layer import one_thread_blas, _threads, _blas_controller
 
 from .bond import Space, SiteLayout, ThetaLayout, EnvLayout, SplitLayout, excl, group_offsets
-from .model import build_mpo
+from .model import orbital_order, build_mpo
 
 _LIB = None
 
@@ -146,11 +146,12 @@ class Heff2:
 
 
 class QCDMRG:
-    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True, multiplet=1e-8,
+    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=False, multiplet=1e-8,
                  white_floor=1e-11, svd_floor=1e-11):
         """floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
         it is counted in the sweep log).  eta: compute White's correction at alpha = 0 too, for the sticking
-        diagnostic.  multiplet > 0 (default 1e-8): never cut inside a group of weights equal within that relative
+        diagnostic (off by default: at alpha = 0 the correction is not used, and computing it costs as much as the
+        alpha > 0 split).  multiplet > 0 (default 1e-8): never cut inside a group of weights equal within that relative
         tolerance (the states whose weight is at least (1 - multiplet) times the smallest kept one are kept too, so a
         split may keep a few more than M; the sweep log counts them).  The reduced density matrix of an SU(2)-symmetric
         state is degenerate in multiplets spread over several (n_up, n_down) labels: a cut inside one breaks the spin
@@ -165,24 +166,33 @@ class QCDMRG:
         below M, when they and not M end the selection.  Every split
         logs the relative gap (w_last kept - w_first dropped) / w_last kept at the M boundary."""
         self.model = model
+        if isinstance(order, str):
+            order = orbital_order(model, order)
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
         self.K = K = model.K
         self.kp_site = model.kp[self.order]
         self.space = Space(model.mom, n_up, n_down, q, self.kp_site)
         self.sz = 0.5*(n_up-n_down)
-        self.penalty = float(penalty)
-        self.mpo = build_mpo(model, self.order, h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
         self.lib = library()
+        self.set_penalty(penalty)
         self.rng = np.random.default_rng(seed)
-        self._heff = {}
         self.T = None
         self.log = []
         self.floor, self.eta, self.multiplet, self.white_floor = bool(floor), bool(eta), float(multiplet), float(white_floor)
         self.svd_floor = float(svd_floor)
         self.floor_hits = 0
         self._diag = []
+        self._discs = []
         self._steps = []
+        self.R = None
+
+    def set_penalty(self, penalty):
+        """The MPO of H + penalty (S^2 - S_z(S_z + 1)); drops everything built from the previous MPO."""
+        self.penalty = float(penalty)
+        self.mpo = build_mpo(self.model, self.order, h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
+        self._heff = {}
         self._chw = {}
+        self.R = None
 
     # ---------------------------------------------------------------- MPS storage
     def _layout(self, p):
@@ -219,6 +229,70 @@ class QCDMRG:
         self.lays = [self._layout(p) for p in range(K)]
         self.T = T
         self.canonicalize()
+
+    def det_signs(self, occ_up, occ_dn, convention='interleaved'):
+        """Chain configurations (ndet, K; local states 0, u, d, ud = 0..3) and signs of determinants given as occupation
+        arrays occ_up, occ_dn (ndet, K, orbital index).  convention 'interleaved': |det> = prod over orbitals in index
+        order of (c+_up)^n (c+_down)^n |0> (as init_determinants); 'up_then_down': all c+_up in orbital order, then all
+        c+_down in orbital order.  The signs bring the determinant to the chain order of the MPS.  Matrix operations over
+        the determinants, no loop over them."""
+        K = self.K
+        up = np.asarray(occ_up, dtype=bool); dn = np.asarray(occ_dn, dtype=bool)
+        assert up.shape == dn.shape and up.shape[1] == K
+        assert np.all(up.sum(1) == self.space.Nu) and np.all(dn.sum(1) == self.space.Nd), 'a determinant has the wrong N'
+        inv = np.zeros(len(up), dtype=np.int64)
+        if convention == 'up_then_down':
+            # to the interleaved order: every (up at a, down at b) with a > b is one transposition
+            above = np.cumsum(up[:, ::-1], axis=1)[:, ::-1]           # ups at orbitals >= b
+            above = np.concatenate([above[:, 1:], np.zeros((len(up), 1), dtype=above.dtype)], axis=1)
+            inv += np.sum(dn*above, axis=1)
+        elif convention != 'interleaved':
+            raise ValueError(f'unknown determinant convention {convention!r}')
+        pos = np.empty(K, dtype=np.int64); pos[self.order] = np.arange(K)
+        O = np.empty((len(up), 2*K)); O[:, 0::2] = up; O[:, 1::2] = dn  # modes 2 orbital + spin
+        m = np.arange(2*K); cp = 2*pos[m // 2] + m % 2                   # chain position of every mode
+        mask = (m[:, None] < m[None, :]) & (cp[:, None] > cp[None, :])
+        inv += np.rint(np.sum((O @ mask)*O, axis=1)).astype(np.int64)   # orbital order -> chain order
+        S = (up[:, self.order].astype(np.int64) + 2*dn[:, self.order].astype(np.int64))
+        return S, np.where(inv % 2, -1.0, 1.0)
+
+    def init_sci(self, occ_up, occ_dn, coeffs, M, batch=256, M_work=None, convention='interleaved', cut=1e-14):
+        """The MPS of sum_i c_i |det_i> (a selected-CI vector) compressed to bond dimension M: the determinants are
+        added batch by batch (the exact prefix-tree MPS of each batch, a direct sum with the running MPS, then an SVD
+        compression to M_work = 2 M by default), and the result is compressed to M.  Ends right-canonical at center 0.
+        Returns dict(ndet, batches, disc_sum = the summed discarded weights of all compressions, disc_final = those of the
+        last one, max bond before the last compression)."""
+        S, sign = self.det_signs(occ_up, occ_dn, convention)
+        c = np.asarray(coeffs, dtype=np.float64)*sign
+        M_work = 2*M if M_work is None else int(M_work)
+        acc, scale, disc_sum, nb = None, 1.0, 0.0, 0
+        for i in range(0, len(S), batch):
+            bonds, T = self._trie(S[i:i+batch], c[i:i+batch])
+            if acc is not None:
+                bonds, T = self._sum(acc[0], acc[1], bonds, T, 1.0/scale)
+            self.bonds, self.T = bonds, T
+            self.lays = [self._layout(p) for p in range(self.K)]
+            scale *= self.canonicalize()
+            disc_sum += sum(self._compress(M_work, cut))
+            acc, nb = (self.bonds, self.T), nb + 1
+        wide = int(max(b.dims.sum() for b in self.bonds))
+        last = self._compress(M, cut)
+        disc_sum += sum(last)
+        return dict(ndet=len(S), batches=nb, disc_sum=disc_sum, disc_final=float(sum(last)), bond_before=wide,
+                    bond=int(max(b.dims.sum() for b in self.bonds)))
+
+    def _compress(self, M, cut=1e-14):
+        """SVD compression of a right-canonical MPS (center 0) to at most M states per cut, left to right (the plain
+        split of the sweeps without a solve), then right-canonical again.  Returns the discarded weight of every cut."""
+        assert self.center == 0
+        self._diag, self._discs = [], []
+        for p in range(self.K-1):
+            th, x = self._theta(p)
+            self._split(p, th, x, M, cut, True)
+        self.center = self.K-1
+        discs = list(self._discs)
+        self.canonicalize()
+        return discs
 
     def _trie(self, S, c):
         """Left-prefix MPS of the configurations S (ndet, K) with amplitudes c (last site carries the amplitudes)."""
@@ -345,6 +419,7 @@ class QCDMRG:
         nrm = np.linalg.norm(self.T[0])
         self.T[0] /= nrm
         self.center = 0
+        self.R = None                                                # the right environments are of the old tensors
         self._check()
         return nrm
 
@@ -599,6 +674,10 @@ class QCDMRG:
         newdims = np.zeros(mid.n, dtype=np.int64); newdims[sl.present] = kk
         if pert:
             self._record(p+1, to_right, mid, outs, tr, newdims[outs], float(np.min(S[kept]**2))/norm2)
+        else:
+            self._diag.append(dict(cut=p+1, right=bool(to_right), eta=0.0, top=[], gap=self._gap, by_cut=self._by_cut,
+                                   extra=self._extra))
+        self._discs.append(disc)
         nb = sp.bond(mid.codes, newdims)
         S = S / np.sqrt(np.sum(S[kept]**2))                         # renormalize the kept part
         lay1 = SiteLayout(bl, nb, sp.sq[p]); lay2 = SiteLayout(nb, br, sp.sq[p+1])
@@ -658,6 +737,7 @@ class QCDMRG:
         pos = np.clip(lam, 0.0, None)
         disc = float(pos[~kept].sum()/pos.sum())
         self._record(p+1, to_right, mid, outs, tr, kk, float(lam[kept].min()/pos.sum()))
+        self._discs.append(disc)
         newdims = np.zeros(mid.n, dtype=np.int64); newdims[outs] = kk
         nb = sp.bond(mid.codes, newdims)
         zof = np.full(mid.n, -1, dtype=np.int64); zof[outs] = np.arange(len(outs))
@@ -710,13 +790,15 @@ class QCDMRG:
         White's correction at every split."""
         K = self.K
         assert self.center == 0
-        if not hasattr(self, 'R') or self.R is None:
+        if self.R is None:
             self._build_right()
+        self._check_right()
         L = [None]*(K+1); L[0] = self._left0()
         Es, disc = [], 0.0
         self._res, self._its = 0.0, 0
         self._steps = []
         self._diag = []
+        self._discs = []
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
             disc = max(disc, self._split(p, th, v, M, cut, True, noise, alpha, L[p]))
@@ -730,7 +812,21 @@ class QCDMRG:
             Es.append(E)
         self.center = 0
         self.L = L
+        self.disc_sum = float(sum(self._discs[K-1:]))
         return Es[-1], disc, Es
+
+    def _check_right(self):
+        """The right environments kept from the last sweep belong to the current bonds and MPO (they are dropped
+        whenever the MPS or the MPO changes outside a sweep: canonicalize, init_*, set_penalty, invalidate)."""
+        for p in range(2, self.K+1):
+            b = self.R[p].lay.bond
+            if not (np.array_equal(b.codes, self.bonds[p].codes) and np.array_equal(b.dims, self.bonds[p].dims)):
+                raise RuntimeError(f'right environment {p} does not match bond {p}: call invalidate() after changing '
+                                   'the MPS outside a sweep')
+
+    def invalidate(self):
+        """Drop the right environments (after changing the site tensors or bonds by hand, e.g. reading a checkpoint)."""
+        self.R = None
 
     def _build_right(self):
         K = self.K
@@ -743,8 +839,9 @@ class QCDMRG:
         alpha = noise = 0 stops early once a sweep changes E by less than etol.  End with alpha = 0 sweeps: E is the
         Davidson energy of the last step.  Every sweep appends to self.log: the energy, the largest discarded weight, the states kept beyond M for multiplets,
         the sticking diagnostic (eta_max over the splits, the split it came from and its top missing labels), the
-        number of labels N_act and N_eff,2 = (sum m)^2 / sum m^2 of every cut, and how often the floor acted."""
-        self.R = None
+        number of labels N_act and N_eff,2 = (sum m)^2 / sum m^2 of every cut, and how often the floor acted.  disc and
+        disc_max are the largest discarded weight of the sweep's splits, disc_sum the sum over the cuts of its
+        right-to-left half.  The right environments of the last sweep are kept between calls."""
         E = None
         for stage in schedule:
             M, nsw = stage[0], stage[1]
@@ -755,7 +852,8 @@ class QCDMRG:
                 Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, maxit=maxit, noise=noise, alpha=alpha)
                 worst = max(self._diag, key=lambda d: d['eta']) if self._diag else dict(eta=0.0, cut=-1, right=True, top=[])
                 dims = [b.dims for b in self.bonds]
-                self.log.append(dict(M=M, alpha=alpha, noise=noise, E=Enew, disc=disc, maxdim=int(max(d.max() for d in dims)),
+                self.log.append(dict(M=M, alpha=alpha, noise=noise, E=Enew, disc=disc, disc_max=disc,
+                                     disc_sum=self.disc_sum, maxdim=int(max(d.max() for d in dims)),
                                      res=self._res, its=self._its, D=int(max(d.sum() for d in dims)),
                                      eta_max=worst['eta'], eta_cut=worst['cut'], eta_right=worst['right'], eta_top=worst['top'],
                                      n_act=[int(len(d)) for d in dims],
