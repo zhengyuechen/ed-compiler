@@ -29,8 +29,17 @@ White's correction: X_l = Estack_l Phi_l (GEMM; E = L, or for the right side R c
 iteration (FP64) keeps its vectors on the device.
 
 The grouped GEMMs are cublasDgemmGroupedBatched (cuBLAS >= 12.5, as edc.dmrg.gpu.Grouped) with raw device pointers.
+
+eng.timers (seconds, accumulated; the device is synchronized around each timed call while eng.timing is on): 'solve' (a
+whole two-site solve), inside it 'theta' (host theta), 'layout' (the operator's tables and diagonal), 'matvec', 'transfer'
+(theta to and from the device); 'split' (the truncation, inside it 'pert' = White's correction on the device; the rest is
+host SVD / dsyevd and bookkeeping); 'env' (environment growth during the sweep); 'rebuild' (the right environments built
+from scratch at the start of a run).
 """
+import collections
 import ctypes
+import functools
+import time
 
 import numpy as np
 
@@ -272,6 +281,23 @@ def _launch(name, total, args):
         _kernel(name)(((int(total) + BLOCK - 1)//BLOCK,), (BLOCK,), args)
 
 
+def _timed(name):
+    """Accumulate the wall time of a method (device synchronized before and after) in eng.timers[name]."""
+    def deco(f):
+        @functools.wraps(f)
+        def g(self, *a, **k):
+            eng = self if isinstance(self, QCDMRGGPU) else self.eng
+            if not eng.timing or (name == 'env' and eng._rebuilding):
+                return f(self, *a, **k)
+            cp.cuda.Device().synchronize(); t = time.perf_counter()
+            try:
+                return f(self, *a, **k)
+            finally:
+                cp.cuda.Device().synchronize(); eng.timers[name] += time.perf_counter() - t
+        return g
+    return deco
+
+
 def _d(a, dtype=None):
     """A host array on the device (at least one element, so that every pointer is valid)."""
     a = np.asarray(a) if dtype is None else np.asarray(a, dtype=dtype)
@@ -422,6 +448,7 @@ class QCDMRGGPU(QCDMRG):
         self._dheff = {}
         self._dW = {}
         self._bad = cp.zeros(1, dtype=cp.int32)
+        self.timers, self.timing, self._rebuilding = collections.defaultdict(float), True, False
 
     def _check_dev(self):
         b = int(self._bad.get()[0])
@@ -484,6 +511,7 @@ class QCDMRGGPU(QCDMRG):
         d = cp.zeros(max(st['size'], 1)); d[cp.asarray(st['goff'][st['blk']])] = 1.0
         return GEnv(lay, st, d, 'R')
 
+    @_timed('env')
     def ggrow_left(self, L, p):
         """L at cut p (device) -> L at cut p+1, through site p."""
         bl, br = self.bonds[p], self.bonds[p+1]
@@ -528,6 +556,7 @@ class QCDMRGGPU(QCDMRG):
                   br.dims[nb_rp[ok]], br.dims[nb_r[ok]])(tmp, out)
         return GEnv(N, st, out, 'L')
 
+    @_timed('env')
     def ggrow_right(self, R, p):
         """R at cut p+1 (device) -> R at cut p, through site p."""
         bl, br = self.bonds[p], self.bonds[p+1]
@@ -570,22 +599,40 @@ class QCDMRGGPU(QCDMRG):
         self._check_dev()
         return GEnv(N, st, out, 'R')
 
+    @_timed('rebuild')
     def _gbuild_right(self):
+        self._rebuilding = True
+        try:
+            self._gbuild_right_()
+        finally:
+            self._rebuilding = False
+
+    def _gbuild_right_(self):
         K = self.K
         self.R = [None]*(K+1); self.R[K] = self._grightK()
         for p in range(K-1, 0, -1):
             self.R[p] = self.ggrow_right(self.R[p+1], p)
 
     # ---------------------------------------------------------------- the two-site operator
+    @_timed('layout')
     def _goperator(self, p, th, L, R, buckets=None):
         """Device matvec and diagonal at sites p, p+1 in the row layout, with the conversions from and to the CPU layout
         of theta.  Returns an object with apply(v), diag, to_row(x), to_cpu(v)."""
         return GOperator(self, p, th, L, R, self.buckets if buckets is None else buckets)
 
+    @_timed('theta')
+    def _gtheta(self, p):
+        return self._theta(p)
+
+    @_timed('split')
+    def _split(self, *a, **k):
+        return super()._split(*a, **k)
+
+    @_timed('solve')
     def _solve(self, p, L, R, tol, maxit):
         if not isinstance(L, GEnv):
             return super()._solve(p, L, R, tol, maxit)
-        th, x = self._theta(p)
+        th, x = self._gtheta(p)
         op = self._goperator(p, th, L, R)
         E, v, it, rn = davidson_dev(op.apply, op.diag, op.to_row(x), tol=tol, maxit=maxit)
         self._check_dev()
@@ -593,6 +640,7 @@ class QCDMRGGPU(QCDMRG):
         return th, op.to_cpu(v), E, it
 
     # ---------------------------------------------------------------- White's correction on the device
+    @_timed('pert')
     def _delta_rho(self, p, th, sl, phioff, phik, phi, env, to_right):
         if not isinstance(env, GEnv):
             return super()._delta_rho(p, th, sl, phioff, phik, phi, env, to_right)
@@ -807,6 +855,7 @@ class GOperator:
         self.diag = self.diag[:self.n]
         self._bad = eng._bad
 
+    @_timed('matvec')
     def apply(self, v):
         th, bl, br = self.th, self.th.bl, self.th.br
         Ls, Rs = self.L.st, self.R.st
@@ -825,12 +874,14 @@ class GOperator:
         self.back(self.Y, y)
         return y[:self.n]
 
+    @_timed('transfer')
     def to_row(self, x):
         out = np.zeros(max(self.n, 1))
         copy_blocks(self.eng.lib, np.ascontiguousarray(x), out, self.cpu_off, self.cols, self.rowoff, self.Cl[self.t // 16],
                     self.rows, self.cols)
         return cp.asarray(out[:self.n])
 
+    @_timed('transfer')
     def to_cpu(self, v):
         h = np.ascontiguousarray(cp.asnumpy(v))
         out = np.zeros(self.th.size)
