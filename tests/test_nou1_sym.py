@@ -48,10 +48,12 @@ def krylov(th, w, aM, aM2, Tq, e0):
 def rel(a, b):
     return float(np.max(np.abs(a - b)/np.maximum(np.abs(b), 1e-300)))
 
-def rel3(a, ref, N):
+def rel3(a, ref, N, zfloor=0.0):
     """relative deviation of (Z, M, M^2) estimates; a component far below its natural size Z (N/2)^p is measured
-    against 1e-3 of that size"""
-    ref = np.asarray(ref); den = np.maximum(np.abs(ref), 1e-3*abs(ref[0])*np.array([1.0, N/2, (N/2)**2]))
+    against 1e-3 of that size.  zfloor (start vectors in one N_up sector): the denominator is at least
+    zfloor (N/2)^p, zfloor = Z_b(T) / D_b, what an unstratified unit vector of the block sees on average"""
+    ref = np.asarray(ref); p = np.array([1.0, N/2, (N/2)**2])
+    den = np.maximum(np.maximum(np.abs(ref), 1e-3*abs(ref[0])*p), zfloor*p)
     return float(np.max(np.abs(np.asarray(a) - ref)/den))
 
 def explicit_block(eng, Hp):
@@ -83,8 +85,9 @@ def engines(cl, ops, real_form, lz, hz, nosym=False):
         out.append((b, e))
     return out
 
-def block_vector_checks(name, eng, seed, nsel=-1):
-    """per vector: Krylov Z, M, M^2 against dense functions of the block (same vector)"""
+def block_vector_checks(name, eng, seed, nsel=-1, floor=True):
+    """per vector: Krylov Z, M, M^2 against dense functions of the block (same vector); a vector in one N_up sector
+    (nsel >= 0) is measured with the floor Z_b(T) / D_b of rel3, Z_b = Tr_b e^{-(H - e0)/T}, D_b the levels of the block"""
     x = eng.start_vector(seed, nsel); xh = x.copy(); xh /= math.sqrt(eng.dot(xh, xh).real)
     A, B, d1, d2 = eng.lanczos_obs(x, NL); rec = E.ftlm_record(A, B, d1, d2)
     Hm, m, basis = eng.dense(); Ev, U = np.linalg.eigh(Hm)
@@ -97,7 +100,7 @@ def block_vector_checks(name, eng, seed, nsel=-1):
         e0 = min(Ev.min(), min(rec['theta'])); f = np.exp(-(Ev - e0)/Tq)
         ex = np.array([np.sum(np.abs(c)**2*f), np.sum(np.conj(c)*f*cm1).real, np.sum(np.conj(c)*f*cm2).real])
         kr = krylov(rec['theta'], rec['w'], rec['aM'], rec['aM2'], Tq, e0)
-        worst = max(worst, rel3(kr, ex, eng.N))
+        worst = max(worst, rel3(kr, ex, eng.N, f.sum()/len(Ev) if (nsel >= 0 and floor) else 0.0))
     return worst
 
 def L0_group(cl, tag):
@@ -204,12 +207,14 @@ def L1c(cl, tag, ops, real_form, nosym=False):
 
 def stratified(cl, tag):
     """start vectors inside one N_up sector: per vector against dense of the block"""
-    worst = 0.0
+    worst = 0.0; plain = 0.0
     for b, eng in engines(cl, None, True, 0.2, 0.7324)[:3]:
         for n in range(cl.N + 1):
             if eng.levels_n[n] > 0:
                 worst = max(worst, block_vector_checks('', eng, 77 + n, n))
-    check(f'L1b {tag} start vectors in one N_up sector (--stratify-m): Krylov vs dense of the block', worst, 1e-11)
+                plain = max(plain, block_vector_checks('', eng, 77 + n, n, floor=False))
+    print(f'info  L1b {tag} --stratify-m, relative to the vector\'s own Z, M, M^2 only (no Z_b / D_b floor): {plain:.2e}')
+    check(f'L1b {tag} start vectors in one N_up sector (--stratify-m): Krylov vs dense of the block (floor Z_b / D_b)', worst, 1e-11)
 
 def driver(cl, tag, vec):
     """nou1_ftlm.py --sym all --dense / FTLM and nou1_post.py against the full-space dense run"""

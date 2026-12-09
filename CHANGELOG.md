@@ -40,7 +40,19 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   `bench/ftlm/nou1_compare.py` compares runs vector by vector or statistically.  Checks: `tests/test_nou1_sym.py`
   (9 and 12 sites: the group on the full space, block matrices against the group definition, levels and
   Tr(e^{-H/T} M^p) against the full space, per-vector Krylov estimates, the M-sliced runs, the driver end to end).
-  CPU correctness and GPU timings: queued.
+  Lanczos keeps its vectors and reorthogonalises twice on a small block (levels x steps <= 2^22, 64 MB; per N_up slice
+  in the M-sliced run): plain Lanczos that nearly exhausts a block, or starts in one N_up sector, left 1e-10 to 2e-8
+  in the per-vector weights; large blocks run the plain recursion.  The per-vector check of a start vector in one N_up
+  sector measures against at least Z_b(T) / D_b (N/2)^p (Z_b = Tr_b e^{-(H - e0)/T}, D_b the levels of the block:
+  what an unstratified unit vector sees on average), since such a vector can carry Z ~ 1e-13 of the block at T = 0.2,
+  where an independent fully reorthogonalised Lanczos on the dense block shows the same 3e-11 relative deviation;
+  `nou1_compare.py vectors` uses the same floor with Z_b estimated from the stratified vectors.  Results: the 185
+  checks of `tests/test_nou1_sym.py` pass on CPU; FTLM in symmetry blocks agrees with the full-space nou1_obs.py
+  (18 and 21 sites, R 16) and with the dense blocks (18 sites, largest deviation 1.27 sigma).  One H100: 27-site torus,
+  largest block (4,971,008 levels, real form) 0.237 ns per level and product; 30-site torus, largest block
+  (35,792,554 states, complex) 0.325 ns per state, setup 2.9 s, GPU memory peak 9979 MiB.  CPU and GPU on the same
+  input (21 sites, every block): at l_zpm = 0.2 the higher Ritz values of the unreorthogonalised runs differ (rounding
+  order), the Krylov estimates of Z, M, M^2 agree to 5e-13; at l_zpm = 0 the Ritz values agree to 1e-14.
 
 - **thermo_post.py `--fix` leaves out nosym blocks** (2026-12-09): in a nosym run (`thermo_run.py --nosym`,
   `--disorder`; records with `nosym`) a level that the lattice symmetry makes d-fold degenerate lies inside one block, a

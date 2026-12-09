@@ -2,7 +2,9 @@
 """Compare nou1_ftlm.py / nou1_obs.py outputs.
   nou1_compare.py vectors A.json B.json [--n K]  the same vectors (the first K of each with --n) in two runs (e.g. CPU and GPU, or the full space and --sym
                                             none): per vector max |d theta|, max |d w|, and the relative deviation of the
-                                            Krylov estimates of Z, M, M^2 at T = 0.2, 0.5, 1, 3
+                                            Krylov estimates of Z, M, M^2 at T = 0.2, 0.5, 1, 3 (a vector in one N_up
+                                            sector, --stratify-m, against at least Z_b(T) / D_b (N/2)^p, Z_b the
+                                            stratified estimate of the block trace from B's vectors, D_b its levels)
   nou1_compare.py stat A.json B.json [--exact C.json] [--T 0.2,...]
                                             independent estimates (e.g. symmetry blocks against the full space): per T
                                             C, S, M/N, chi per site of each with jackknife sigma, |A - B| / sigma_AB and
@@ -14,9 +16,18 @@ import nou1_post as Q
 def vectors(a, b, n=None):
     A, B = json.load(open(a)), json.load(open(b)); va, vb = A['vectors_data'][:n], B['vectors_data'][:n]
     assert len(va) == len(vb), f'{len(va)} vs {len(vb)} vectors'
-    dth = dw = dk = 0.0
+    dth = dw = dk = 0.0; N = A['N']; strat = {}
+    for v in vb:
+        if 'nsel' in v:
+            strat.setdefault(v['block'], []).append(v)
+    def zfloor(v, e0, T):
+        if 'nsel' not in v:
+            return 0.0
+        recs = strat[v['block']]; Db = sum({u['nsel']: u['Dg'] for u in recs}.values())
+        Zb = sum(u['Dg']/u['Rg']*float(np.exp(-(np.array(u['theta']) - e0)/T) @ np.array(u['w'])) for u in recs)
+        return Zb/Db
     for x, y in zip(va, vb):
-        assert ('block' not in x or 'block' not in y or (x['block'], x['r']) == (y['block'], y['r'])), 'different vectors'
+        assert ('block' not in x or 'block' not in y or (x['block'], x['r'], x.get('nsel')) == (y['block'], y['r'], y.get('nsel'))), 'different vectors'
         tx, ty = np.array(x['theta']), np.array(y['theta'])
         if tx.shape == ty.shape:
             dth = max(dth, float(np.max(np.abs(tx - ty)))); dw = max(dw, float(np.max(np.abs(np.array(x['w']) - np.array(y['w'])))))
@@ -25,7 +36,7 @@ def vectors(a, b, n=None):
         e0 = min(tx.min(), ty.min())
         for T in (0.2, 0.5, 1.0, 3.0):
             k = [np.array([np.exp(-(np.array(v['theta']) - e0)/T) @ np.array(v[f]) for f in ('w', 'aM', 'aM2')]) for v in (x, y)]
-            N = A['N']; den = np.maximum(np.abs(k[1]), 1e-3*abs(k[1][0])*np.array([1.0, N/2, (N/2)**2]))
+            p = np.array([1.0, N/2, (N/2)**2]); den = np.maximum(np.maximum(np.abs(k[1]), 1e-3*abs(k[1][0])*p), zfloor(y, e0, T)*p)
             dk = max(dk, float(np.max(np.abs(k[0] - k[1])/den)))
     print(f'{len(va)} vectors: max |d theta| {dth:.2e}, max |d w| {dw:.2e}, Krylov Z, M, M^2 at T 0.2-3: max relative deviation {dk:.2e}')
     return dth, dw, dk
