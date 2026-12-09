@@ -146,12 +146,14 @@ class Heff2:
 
 
 class QCDMRG:
-    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True, multiplet=0.0):
+    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True, multiplet=1e-8):
         """floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
         it is counted in the sweep log).  eta: compute White's correction at alpha = 0 too, for the sticking
-        diagnostic.  multiplet > 0: never cut inside a group of weights equal within that relative tolerance (the
-        states whose weight is at least (1 - multiplet) times the smallest kept one are kept too, so a split may keep a
-        few more than M); otherwise which of exactly or nearly equal weights is kept depends on rounding.  Every split
+        diagnostic.  multiplet > 0 (default 1e-8): never cut inside a group of weights equal within that relative
+        tolerance (the states whose weight is at least (1 - multiplet) times the smallest kept one are kept too, so a
+        split may keep a few more than M; the sweep log counts them).  The reduced density matrix of an SU(2)-symmetric
+        state is degenerate in multiplets spread over several (n_up, n_down) labels: a cut inside one breaks the spin
+        symmetry, and which of the equal weights is kept depends on rounding (CPU and GPU then differ).  0: plain top M.  Every split
         logs the relative gap (w_last kept - w_first dropped) / w_last kept at the M boundary."""
         self.model = model
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
@@ -510,12 +512,15 @@ class QCDMRG:
     def _boundary(self, w, kept):
         """Keep the near-equal partners of the smallest kept weight (self.multiplet) and return the relative gap at the
         M boundary (1 if nothing was dropped)."""
+        self._extra = 0
         if not kept.any() or kept.all():
             self._gap = 1.0
             return kept
         last = float(w[kept].min())
         if self.multiplet > 0.0:
+            n0 = int(kept.sum())
             kept = kept | (w >= last*(1.0 - self.multiplet))
+            self._extra = int(kept.sum()) - n0
             last = float(w[kept].min())
         drop = w[~kept]
         self._gap = (last - float(drop.max()))/last if len(drop) else 1.0
@@ -533,7 +538,8 @@ class QCDMRG:
             nu, nd, k = self.space.decode(mid.codes[outs[o]])
             top = [(int(a), int(b), int(q), float(tr[i]/T), float(tr[i]/T/lam_min) if lam_min > 0 else float('inf'))
                    for a, b, q, i in zip(nu, nd, k, o)]
-        self._diag.append(dict(cut=c, right=bool(to_right), eta=eta, top=top, gap=getattr(self, '_gap', 1.0)))
+        self._diag.append(dict(cut=c, right=bool(to_right), eta=eta, top=top, gap=getattr(self, '_gap', 1.0),
+                               extra=getattr(self, '_extra', 0)))
 
     def _split(self, p, th, x, M, cut, to_right, noise=0.0, alpha=0.0, env=None):
         """Truncation at the cut between sites p and p+1: keep at most M states with weight above cut (relative to the
@@ -714,7 +720,7 @@ class QCDMRG:
     def run(self, schedule, etol=1e-12, cut=1e-14, tol=1e-10, verbose=False, maxit=400):
         """schedule: [(M, max sweeps[, alpha[, noise]]), ...] with alpha the weight of White's correction; a stage with
         alpha = noise = 0 stops early once a sweep changes E by less than etol.  End with alpha = 0 sweeps: E is the
-        Davidson energy of the last step.  Every sweep appends to self.log: the energy, the largest discarded weight,
+        Davidson energy of the last step.  Every sweep appends to self.log: the energy, the largest discarded weight, the states kept beyond M for multiplets,
         the sticking diagnostic (eta_max over the splits, the split it came from and its top missing labels), the
         number of labels N_act and N_eff,2 = (sum m)^2 / sum m^2 of every cut, and how often the floor acted."""
         self.R = None
@@ -735,10 +741,13 @@ class QCDMRG:
                                      n_eff2=[float(d.sum()**2/np.sum(d.astype(np.float64)**2)) for d in dims],
                                      floor_hits=self.floor_hits - hits,
                                      cut_gap_min=min([d['gap'] for d in self._diag] + [1.0]),
-                                     cut_gap_small=sum(1 for d in self._diag if d['gap'] < 1e-8)))
+                                     cut_gap_small=sum(1 for d in self._diag if d['gap'] < 1e-8),
+                                     multiplet_extra=sum(d['extra'] for d in self._diag),
+                                     multiplet_extra_max=max([d['extra'] for d in self._diag] + [0])))
                 if verbose:
                     print(f'  M={M} alpha={alpha:.0e} sweep {i}: E={Enew:.14f} disc={disc:.2e} bond {self.log[-1]["D"]} '
-                          f'eta_max {worst["eta"]:.2e} (cut {worst["cut"]})', flush=True)
+                          f'eta_max {worst["eta"]:.2e} (cut {worst["cut"]}), states kept beyond M for multiplets '
+                          f'{self.log[-1]["multiplet_extra"]} (max {self.log[-1]["multiplet_extra_max"]} at one split)', flush=True)
                 done = alpha == 0.0 and noise == 0.0 and E is not None and abs(Enew-E) < etol
                 E = Enew
                 if done:

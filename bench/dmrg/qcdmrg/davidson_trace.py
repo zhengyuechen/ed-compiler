@@ -90,7 +90,7 @@ def main():
     ap.add_argument('--slow', type=int, default=100)
     ap.add_argument('--deep', type=int, default=12)
     ap.add_argument('--penalty', type=float, default=0.0)
-    ap.add_argument('--multiplet', type=float, default=0.0)
+    ap.add_argument('--multiplet', type=float, default=1e-8)
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     seed, K, s = (22, 24, (4, 2)) if a.model == 'k24' else (21, 20, (5, 3))
