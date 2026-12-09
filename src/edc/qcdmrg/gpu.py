@@ -442,9 +442,12 @@ def ket_stack(lay):
     """Device offsets of the ket stack of an EnvLayout: base[l] and rows srows[l] of Lstack_l, row[ch n + l] (row of
     block (ch, ket l) inside Lstack_l, -1 if absent) and goff (its offset)."""
     n, d = lay.bond.n, lay.bond.dims
-    idx = np.nonzero(lay.off >= 0)[0]
-    a, l, lp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
-    o = lexsort((a, lp, l), (lay.nch, n, n)); idx, a, l, lp = idx[o], a[o], l[o], lp[o]
+    if 'ket_stack' not in lay.memo:
+        idx = np.nonzero(lay.off >= 0)[0]
+        a, l, lp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
+        o = lexsort((a, lp, l), (lay.nch, n, n))
+        lay.memo['ket_stack'] = idx[o], a[o], l[o], lp[o]
+    idx, a, l, lp = lay.memo['ket_stack']
     rowin, srows = group_offsets(l, d[lp], n)
     base, size = excl(srows*d)
     row = np.full(lay.nch*n, -1, dtype=np.int64); row[idx] = rowin
@@ -457,9 +460,12 @@ def bra_stack(lay):
     r] (row of the transposed block (ch, ket r) inside Rstack of its bra, -1 if absent), goff, and the blocks of every
     stack in order (cptr[r'], b, r, row)."""
     n, d = lay.bond.n, lay.bond.dims
-    idx = np.nonzero(lay.off >= 0)[0]
-    b, r, rp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
-    o = lexsort((b, r, rp), (lay.nch, n, n)); idx, b, r, rp = idx[o], b[o], r[o], rp[o]
+    if 'bra_stack' not in lay.memo:
+        idx = np.nonzero(lay.off >= 0)[0]
+        b, r, rp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
+        o = lexsort((b, r, rp), (lay.nch, n, n))
+        lay.memo['bra_stack'] = idx[o], b[o], r[o], rp[o]
+    idx, b, r, rp = lay.memo['bra_stack']
     rowin, srows = group_offsets(rp, d[r], n)
     base, size = excl(srows*d)
     row = np.full(lay.nch*n, -1, dtype=np.int64); row[idx] = rowin
@@ -541,13 +547,16 @@ class QCDMRGGPU(QCDMRG):
         blocks, so it is one transposed copy either way."""
         comp, adj, eta = self._fold_table(c)
         n, d = N.bond.n, N.bond.dims
-        blk = st['blk']; a = blk // n; x = blk % n
-        sel = ~comp[a] & (adj[a] >= 0)
-        blk, a, x = blk[sel], a[sel], x[sel]
-        y = N.bra[blk].astype(np.int64)
-        part = adj[a]*n + y
-        ok = (N.off[part] >= 0) & (N.bra[part] == x)
-        blk, a, x, y, part = blk[ok], a[ok], x[ok], y[ok], part[ok]
+        key = ('fill', side, comp.tobytes(), adj.tobytes())             # the pairs depend on the labels only
+        if key not in N.memo:
+            blk = st['blk']; a = blk // n; x = blk % n
+            sel = ~comp[a] & (adj[a] >= 0)
+            blk, a, x = blk[sel], a[sel], x[sel]
+            y = N.bra[blk].astype(np.int64)
+            part = adj[a]*n + y
+            ok = (N.off[part] >= 0) & (N.bra[part] == x)
+            N.memo[key] = blk[ok], a[ok], x[ok], y[ok], part[ok]
+        blk, a, x, y, part = N.memo[key]
         if side == 'L':      # source stored d[x] x d[y] (bra x, ket y) -> destination d[y] x d[x]
             BlockCopy(st['goff'][part], d[y], st['goff'][blk], d[x], d[x], d[y], trans=True, scale=eta[a])(out, out)
         else:                # source stored d[y] x d[x] (ket y, bra x) -> destination d[x] x d[y]
@@ -629,12 +638,17 @@ class QCDMRGGPU(QCDMRG):
         T = cp.zeros(max(tsize, 1))
         gemm(0, 0, Ls['srows'], acols, bl.dims, L.data, Ls['base'], bl.dims, Arow, abase, acols, T, toff, acols)
         # U_r': rows = the blocks (l', so) -> r' (as Acol_r'), columns = the new blocks (b, ket r) with bra r'
-        nblk = st['blk']
-        if self.fold:
-            nblk = nblk[self._fold_table(p+1)[0][nblk // br.n]]
-        nb_b, nb_r = nblk // br.n, nblk % br.n
-        nb_rp = N.bra[nblk].astype(np.int64)
-        o = lexsort((nb_b, nb_r, nb_rp), (N.nch, br.n, br.n)); nblk, nb_b, nb_r, nb_rp = nblk[o], nb_b[o], nb_r[o], nb_rp[o]
+        comp = self._fold_table(p+1)[0] if self.fold else None
+        key = ('growL', None if comp is None else comp.tobytes())       # label-only
+        if key not in N.memo:
+            nblk = st['blk']
+            if comp is not None:
+                nblk = nblk[comp[nblk // br.n]]
+            nb_b, nb_r = nblk // br.n, nblk % br.n
+            nb_rp = N.bra[nblk].astype(np.int64)
+            o = lexsort((nb_b, nb_r, nb_rp), (N.nch, br.n, br.n))
+            N.memo[key] = nblk[o], nb_b[o], nb_r[o], nb_rp[o]
+        nblk, nb_b, nb_r, nb_rp = N.memo[key]
         ucol, ncolU = group_offsets(nb_rp, br.dims[nb_r], br.n)
         act = np.nonzero((crows > 0) & (ncolU > 0))[0]
         uoff, usize = excl(crows[act]*ncolU[act])
@@ -679,12 +693,16 @@ class QCDMRGGPU(QCDMRG):
         Tp = cp.zeros(max(tpsize, 1))
         gemm(0, 1, Rs['srows'], crows, br.dims, R.data, Rs['base'], br.dims, Bcol, cbase, br.dims, Tp, tpoff, crows)
         # Z_l: rows = the new blocks (a, ket l) sorted by a, columns = Brow_l
-        nblk = np.nonzero(N.off >= 0)[0]
-        if self.fold:
-            nblk = nblk[self._fold_table(p)[0][nblk // bl.n]]
-        na_, nl_ = nblk // bl.n, nblk % bl.n
-        o = lexsort((nl_,), (bl.n,)); nblk, na_, nl_ = nblk[o], na_[o], nl_[o]     # nblk is ascending (a-major) already
-        nlp = N.bra[nblk].astype(np.int64)
+        comp = self._fold_table(p)[0] if self.fold else None
+        key = ('growR', None if comp is None else comp.tobytes())       # label-only
+        if key not in N.memo:
+            nblk = np.nonzero(N.off >= 0)[0]
+            if comp is not None:
+                nblk = nblk[comp[nblk // bl.n]]
+            na_, nl_ = nblk // bl.n, nblk % bl.n
+            o = lexsort((nl_,), (bl.n,)); nblk, na_, nl_ = nblk[o], na_[o], nl_[o]     # nblk is ascending (a-major) already
+            N.memo[key] = nblk, na_, nl_, N.bra[nblk].astype(np.int64)
+        nblk, na_, nl_, nlp = N.memo[key]
         zrow, zrows = group_offsets(nl_, bl.dims[nlp], bl.n)
         act = np.nonzero((zrows > 0) & (bcols > 0))[0]
         zoff, zsize = excl(zrows[act]*bcols[act])
@@ -925,6 +943,7 @@ class GOperator:
         Lrowin = Ls['row'][Ls['blk']]
         self.stages = []
         Rsrows = Rs['srows']
+        dCl, dright, dcoloff = _slab((Cl, np.int64), (th.right, np.int32), (th_coloff, np.int64))     # shared by the stages
         for g in range(G):
             lo, hi = int(bounds[g]), int(bounds[g+1])
             if hi <= lo:
@@ -952,12 +971,12 @@ class GOperator:
             rptr = np.searchsorted(rg, np.arange(br.n+1))
             stage = dict(lo=lo, hi=hi, r0=r0, xr=xr, xoff=xoff, xsize=xsize, act=act, xuoff=xuoff, xusize=xusize,
                          rcount=rcount, rstart=rstart)
-            stage['w2'] = (np.int64(xusize), np.int32(len(act)), _d(xuoff, np.int64), _d(Rsrows[act], np.int64),
-                           _d(act, np.int32), _d(rptr[act], np.int64), _d(rptr[act+1], np.int64), _d(tg, np.int32),
-                           _d(crow[tb] - rstart[rg], np.int64), R.dev('cptr', np.int64), R.dev('b', np.int32),
+            t_ = _slab((xuoff, np.int64), (Rsrows[act], np.int64), (act, np.int32), (rptr[act], np.int64),
+                       (rptr[act+1], np.int64), (tg, np.int32), (crow[tb] - rstart[rg], np.int64), (r0, np.int64),
+                       (xoff, np.int64))
+            stage['w2'] = (np.int64(xusize), np.int32(len(act)), *t_[:7], R.dev('cptr', np.int64), R.dev('b', np.int32),
                            R.dev('r', np.int32), R.dev('rowin', np.int64), *hf, np.int32(bl.n), L.dev('inv', np.int32),
-                           L.dev('row', np.int64), _d(r0, np.int64), _d(xoff, np.int64), _d(Cl, np.int64),
-                           _d(th.right, np.int32), _d(th_coloff, np.int64))
+                           L.dev('row', np.int64), *t_[7:], dCl, dright, dcoloff)
             self.stages.append(stage)
         self.wsize = max([s['xsize'] for s in self.stages] + [1]), max([s['xusize'] for s in self.stages] + [1])
         self.X = cp.zeros(self.wsize[0]); self.XU = cp.zeros(self.wsize[1])
@@ -976,9 +995,8 @@ class GOperator:
         # diagonal
         self.diag = cp.zeros(max(self.n, 1))
         if self.n:
-            args = (np.int64(self.n), np.int32(bl.n), np.int32(br.n), _d(rowbase, np.int64), _d(Cl, np.int64),
-                    _d(bl.dims, np.int64), _d(br.dims, np.int64), _d(th.right, np.int32), _d(th_coloff, np.int64),
-                    _d(th.cols, np.int64), *hf, L.dev('inv', np.int32), L.dev('row', np.int64), L.dev('base', np.int64),
+            t_ = _slab((rowbase, np.int64), (bl.dims, np.int64), (br.dims, np.int64), (th.cols, np.int64))
+            args = (np.int64(self.n), np.int32(bl.n), np.int32(br.n), t_[0], dCl, t_[1], t_[2], dright, dcoloff, t_[3], *hf, L.dev('inv', np.int32), L.dev('row', np.int64), L.dev('base', np.int64),
                     L.data, R.dev('inv', np.int32), R.dev('row', np.int64), R.dev('base', np.int64), R.data, self.diag)
             _launch('heff_diag', self.n, args)
         self.diag = self.diag[:self.n]

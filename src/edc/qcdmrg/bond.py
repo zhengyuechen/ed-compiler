@@ -140,15 +140,32 @@ class EnvLayout:
     ket of a bra (label - charge), -1 if absent."""
 
     def __init__(self, bond, q):
-        bra = bond.shift(q, +1)
+        self.memo = _shifts(bond, q)                                   # label-only tables, shared by equal labels
+        bra, self.inv = self.memo['bra'], self.memo['inv']
         ok = bra >= 0
         size = np.where(ok, bond.dims[np.maximum(bra, 0)]*bond.dims[None, :], 0)
         off, self.size = excl(size)
         off[~ok.ravel()] = -1
         self.off = off
-        self.bra = np.ascontiguousarray(np.where(ok, bra, -1).ravel(), dtype=np.int32)
-        self.inv = np.ascontiguousarray(bond.shift(q, -1).ravel(), dtype=np.int32)
+        self.bra = bra.ravel()
         self.nch, self.bond = len(q), bond
+
+
+def _shifts(bond, q):
+    """A dict with bra = bond.shift(q, +1) and inv = bond.shift(q, -1).ravel() (int32), kept per (labels, charges) in a
+    small cache on the Space (a sweep meets the same labels at a cut again and again); users add their own label-only
+    tables to it (never write into its arrays)."""
+    q = np.ascontiguousarray(q, dtype=np.int64)
+    cache = bond.space.__dict__.setdefault('_shift_cache', {})
+    key = (bond.codes.tobytes(), q.tobytes())
+    hit = cache.pop(key, None)
+    if hit is None:
+        hit = dict(bra=np.ascontiguousarray(bond.shift(q, +1), dtype=np.int32),
+                   inv=np.ascontiguousarray(bond.shift(q, -1).ravel(), dtype=np.int32))
+        while len(cache) >= 2*(bond.space.K+1):
+            cache.pop(next(iter(cache)))
+    cache[key] = hit
+    return hit
 
 
 def group_offsets(keys, sizes, nkeys):
