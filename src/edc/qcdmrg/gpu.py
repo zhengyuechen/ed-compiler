@@ -314,46 +314,69 @@ def _cublas():
     return _CUBLAS or None
 
 
-def gemm(ta, tb, m, n, k, A, aoff, lda, B, boff, ldb, C, coff, ldc, alpha=1.0, beta=0.0):
+class GemmPlan:
     """C_i = alpha op(A_i) op(B_i) + beta C_i for row-major blocks of the device arrays A, B, C (op(A_i) m_i x k_i,
     offsets and leading dimensions in elements), as one cublasDgemmGroupedBatched call.  Problems with m, n or k = 0
-    are left out (their C is not touched).  ta, tb: scalars or arrays of 0/1."""
-    m, n, k = (np.asarray(x, dtype=np.int64).ravel() for x in (m, n, k))
-    cnt = len(m)
-    vec = lambda x: np.broadcast_to(np.asarray(x, dtype=np.int64), (cnt,)).copy()
-    aoff, lda, boff, ldb, coff, ldc, ta, tb = (vec(x) for x in (aoff, lda, boff, ldb, coff, ldc, ta, tb))
-    keep = (m > 0) & (n > 0) & (k > 0)
-    if not keep.any():
-        return
-    m, n, k, aoff, lda, boff, ldb, coff, ldc, ta, tb = (x[keep] for x in (m, n, k, aoff, lda, boff, ldb, coff, ldc, ta, tb))
-    cnt = len(m)
-    lib = _cublas()
-    if lib is None:                                                    # no grouped call: one cupy matmul per problem
-        for i in range(cnt):
-            def view(base, off, rows, cols, ld):
-                mp = base.data + int(off)*8
-                return cp.ndarray((int(rows), int(cols)), dtype=cp.float64, memptr=mp, strides=(int(ld)*8, 8))
-            a = view(A, aoff[i], k[i] if ta[i] else m[i], m[i] if ta[i] else k[i], lda[i])
-            b = view(B, boff[i], n[i] if tb[i] else k[i], k[i] if tb[i] else n[i], ldb[i])
-            c = view(C, coff[i], m[i], n[i], ldc[i])
-            r = alpha*((a.T if ta[i] else a) @ (b.T if tb[i] else b))
-            c[...] = r if beta == 0.0 else r + beta*c
-        return
-    I = ctypes.c_int*cnt; Dd = ctypes.c_double*cnt
-    # row-major C = op(A) op(B) is column-major C^T = op(B)^T op(A)^T
-    tra, trb = I(*tb.tolist()), I(*ta.tolist())
-    mm, nn, kk = I(*n.tolist()), I(*m.tolist()), I(*k.tolist())
-    la, lb, lc = I(*ldb.tolist()), I(*lda.tolist()), I(*ldc.tolist())
-    al, be, gs = Dd(*([float(alpha)]*cnt)), Dd(*([float(beta)]*cnt)), I(*([1]*cnt))
-    Ap = cp.asarray((np.uint64(B.data.ptr) + 8*boff.astype(np.uint64)))
-    Bp = cp.asarray((np.uint64(A.data.ptr) + 8*aoff.astype(np.uint64)))
-    Cp = cp.asarray((np.uint64(C.data.ptr) + 8*coff.astype(np.uint64)))
-    r = ctypes.addressof
-    st = lib.cublasDgemmGroupedBatched(ctypes.c_void_p(cp.cuda.device.get_cublas_handle()), r(tra), r(trb), r(mm), r(nn),
-                                       r(kk), r(al), ctypes.c_void_p(Ap.data.ptr), r(la), ctypes.c_void_p(Bp.data.ptr),
-                                       r(lb), r(be), ctypes.c_void_p(Cp.data.ptr), r(lc), cnt, r(gs))
-    if st != 0:
-        raise RuntimeError(f'cublasDgemmGroupedBatched returned {st}')
+    are left out (their C is not touched).  ta, tb: scalars or arrays of 0/1.  The argument tables and the device
+    pointer arrays are built once; calling the plan repeats the product on the current contents of A, B, C (whose
+    buffers must stay the same)."""
+
+    def __init__(self, ta, tb, m, n, k, A, aoff, lda, B, boff, ldb, C, coff, ldc, alpha=1.0, beta=0.0):
+        m, n, k = (np.asarray(x, dtype=np.int64).ravel() for x in (m, n, k))
+        cnt = len(m)
+        vec = lambda x: np.broadcast_to(np.asarray(x, dtype=np.int64), (cnt,)).copy()
+        aoff, lda, boff, ldb, coff, ldc, ta, tb = (vec(x) for x in (aoff, lda, boff, ldb, coff, ldc, ta, tb))
+        keep = (m > 0) & (n > 0) & (k > 0)
+        self.cnt = cnt = int(keep.sum())
+        if not cnt:
+            return
+        m, n, k, aoff, lda, boff, ldb, coff, ldc, ta, tb = (x[keep] for x in (m, n, k, aoff, lda, boff, ldb, coff, ldc, ta, tb))
+        self.lib = _cublas()
+        self.bufs = (A, B, C)                                         # the buffers must outlive the pointers
+        if self.lib is None:                                          # no grouped call: one cupy matmul per problem
+            self.loop = (ta, tb, m, n, k, aoff, lda, boff, ldb, coff, ldc, float(alpha), float(beta))
+            return
+        I = ctypes.c_int*cnt; Dd = ctypes.c_double*cnt
+        # row-major C = op(A) op(B) is column-major C^T = op(B)^T op(A)^T
+        i32 = lambda x: np.ascontiguousarray(x, dtype=np.int32)
+        self.tra, self.trb = I.from_buffer_copy(i32(tb)), I.from_buffer_copy(i32(ta))
+        self.mm, self.nn, self.kk = I.from_buffer_copy(i32(n)), I.from_buffer_copy(i32(m)), I.from_buffer_copy(i32(k))
+        self.la, self.lb, self.lc = I.from_buffer_copy(i32(ldb)), I.from_buffer_copy(i32(lda)), I.from_buffer_copy(i32(ldc))
+        self.al, self.be = Dd(*([float(alpha)]*cnt)), Dd(*([float(beta)]*cnt))
+        self.gs = I.from_buffer_copy(np.ones(cnt, dtype=np.int32))
+        ptrs = np.concatenate([np.uint64(B.data.ptr) + 8*boff.astype(np.uint64), np.uint64(A.data.ptr) + 8*aoff.astype(np.uint64),
+                               np.uint64(C.data.ptr) + 8*coff.astype(np.uint64)])
+        self.ptrs = cp.asarray(ptrs)                                  # one upload: A', B', C' pointer arrays
+        self.loop = None
+
+    def __call__(self):
+        if not self.cnt:
+            return
+        if self.loop is not None:
+            A, B, C = self.bufs
+            ta, tb, m, n, k, aoff, lda, boff, ldb, coff, ldc, alpha, beta = self.loop
+            for i in range(self.cnt):
+                def view(base, off, rows, cols, ld):
+                    mp = base.data + int(off)*8
+                    return cp.ndarray((int(rows), int(cols)), dtype=cp.float64, memptr=mp, strides=(int(ld)*8, 8))
+                a = view(A, aoff[i], k[i] if ta[i] else m[i], m[i] if ta[i] else k[i], lda[i])
+                b = view(B, boff[i], n[i] if tb[i] else k[i], k[i] if tb[i] else n[i], ldb[i])
+                c = view(C, coff[i], m[i], n[i], ldc[i])
+                r = alpha*((a.T if ta[i] else a) @ (b.T if tb[i] else b))
+                c[...] = r if beta == 0.0 else r + beta*c
+            return
+        r, cnt, base = ctypes.addressof, self.cnt, self.ptrs.data.ptr
+        st = self.lib.cublasDgemmGroupedBatched(ctypes.c_void_p(cp.cuda.device.get_cublas_handle()), r(self.tra), r(self.trb),
+                                                r(self.mm), r(self.nn), r(self.kk), r(self.al), ctypes.c_void_p(base),
+                                                r(self.la), ctypes.c_void_p(base + 8*cnt), r(self.lb), r(self.be),
+                                                ctypes.c_void_p(base + 16*cnt), r(self.lc), cnt, r(self.gs))
+        if st != 0:
+            raise RuntimeError(f'cublasDgemmGroupedBatched returned {st}')
+
+
+def gemm(ta, tb, m, n, k, A, aoff, lda, B, boff, ldb, C, coff, ldc, alpha=1.0, beta=0.0):
+    """One GemmPlan, called once."""
+    GemmPlan(ta, tb, m, n, k, A, aoff, lda, B, boff, ldb, C, coff, ldc, alpha, beta)()
 
 
 class BlockCopy:
@@ -853,6 +876,17 @@ class GOperator:
         self.wsize = max([s['xsize'] for s in self.stages] + [1]), max([s['xusize'] for s in self.stages] + [1])
         self.X = cp.zeros(self.wsize[0]); self.XU = cp.zeros(self.wsize[1])
         self.colbase = colbase
+        # the products of every stage as fixed plans: L, R, X, XU, Y and the input buffer V never move
+        self.V = cp.zeros(max(self.n, 1))
+        for s in self.stages:
+            act = s['act']
+            ls = np.nonzero(s['xr'] > 0)[0]
+            s['g1'] = GemmPlan(0, 0, s['xr'][ls], self.Cl[ls], bl.dims[ls], self.L.data, Ls['base'][ls] + s['r0'][ls]*bl.dims[ls],
+                               bl.dims[ls], self.V, self.rowbase[ls], self.Cl[ls], self.X, s['xoff'][ls], self.Cl[ls])
+            s['w2args'] = tuple(s['w2']) + (self.X, self.XU, eng._bad)
+            s['g3'] = GemmPlan(0, 0, s['rcount'][act], br.dims[act], Rs['srows'][act], self.XU, s['xuoff'], Rs['srows'][act],
+                               self.R.data, Rs['base'][act], br.dims[act], self.Y, self.colbase[act] + s['rstart'][act]*br.dims[act],
+                               br.dims[act])
         # diagonal
         self.diag = cp.zeros(max(self.n, 1))
         if self.n:
@@ -866,19 +900,12 @@ class GOperator:
 
     @_timed('matvec')
     def apply(self, v):
-        th, bl, br = self.th, self.th.bl, self.th.br
-        Ls, Rs = self.L.st, self.R.st
-        v = cp.ascontiguousarray(v)
+        self.V[:self.n] = v
         self.Y.fill(0.0)
         for s in self.stages:
-            act = s['act']
-            ls = np.nonzero(s['xr'] > 0)[0]
-            gemm(0, 0, s['xr'][ls], self.Cl[ls], bl.dims[ls], self.L.data, Ls['base'][ls] + s['r0'][ls]*bl.dims[ls],
-                 bl.dims[ls], v, self.rowbase[ls], self.Cl[ls], self.X, s['xoff'][ls], self.Cl[ls])
-            args = list(s['w2']); args += [self.X, self.XU, self._bad]
-            _launch('w2_gather', s['xusize'], tuple(args))
-            gemm(0, 0, s['rcount'][act], br.dims[act], Rs['srows'][act], self.XU, s['xuoff'], Rs['srows'][act], self.R.data,
-                 Rs['base'][act], br.dims[act], self.Y, self.colbase[act] + s['rstart'][act]*br.dims[act], br.dims[act])
+            s['g1']()
+            _launch('w2_gather', s['xusize'], s['w2args'])
+            s['g3']()
         y = cp.zeros(max(self.n, 1))
         self.back(self.Y, y)
         return y[:self.n]
