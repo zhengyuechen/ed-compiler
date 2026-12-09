@@ -25,6 +25,23 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - Also fixed: `SectorState` binds its tables to the amp module before every call (two blocks of one torus share one
     compiled library); `random_pools` raises when its histogram cannot be filled instead of looping.
 
+- **S_z-free FTLM in symmetry blocks, CPU and GPU** (2026-12-09): `edc.ed.nou1.NoU1LayoutEngine`, the layout engine of
+  `edc.ed.glayout` without the classes of n_up (a layout row is the pair word; glayout's expand/fold kernels and phase
+  tables), for the triangular XXZ model with V_zpm and a field along z.  The pair kernel sums V_zpm site by site (one
+  coefficient per site from its six neighbours, `c_i = -(i/2) l (n_0 + n_1 w^* + n_2 w)`).  Blocks of the magnetic group:
+  translations, rotations with the phase `w^(a N_up)` read off the bond phases (`a = 1` for +120 degrees), the inversion,
+  and the mirrors as antiunitary elements (real form after a rotation of H about z; multiplicities of the blocks they
+  relate).  M and M^2 are diagonal in every block.  `bench/ftlm/nou1_ftlm.py` gains `--sym all|none`, `--device gpu`,
+  `--ops`, lists of fields and couplings run on the tables of one block before the next (`--hz 0,0.7324 --lzpm 0,0.2`,
+  `--out` with `{hz}`, `{lzpm}`), `--R-mult`, `--blocks`, `--blocks-out` (resume), `--u1-ref` (l_zpm = 0 at every field
+  from one M-sliced run at h = 0), `--stratify-m`, `--bench`, `--largest`, `--dense` per block; the full-space path keeps
+  its output and adds the observables aM, aM2 of the XXZ session's nou1_obs.py (and `--check-dense`).  `nou1_post.py`
+  weights block records (`mult Dg / Rg`), `magnet()` gives M, M^2, chi, `merge()` joins runs split with `--blocks`;
+  `bench/ftlm/nou1_compare.py` compares runs vector by vector or statistically.  Checks: `tests/test_nou1_sym.py`
+  (9 and 12 sites: the group on the full space, block matrices against the group definition, levels and
+  Tr(e^{-H/T} M^p) against the full space, per-vector Krylov estimates, the M-sliced runs, the driver end to end).
+  CPU correctness and GPU timings: queued.
+
 - **thermo_post.py `--fix` leaves out nosym blocks** (2026-12-09): in a nosym run (`thermo_run.py --nosym`,
   `--disorder`; records with `nosym`) a level that the lattice symmetry makes d-fold degenerate lies inside one block, a
   random start vector sees one vector of it, and `--fix` gave it weight 1 instead of d (27-site torus nosym: C(0.5 K)
