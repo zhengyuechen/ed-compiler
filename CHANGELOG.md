@@ -4,47 +4,55 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
-- **edc.qcdmrg: White's density-matrix correction, GPU engine, truncation floors** (2026-12-09):
-  - Sweeps with $\alpha>0$ truncate with White's correction in factored form ($\Delta\rho=\sum_b(O_b\Phi)(O_b\Phi)^T$ over
-    the channels of the cut other than I and H, trace-normalized so that $\alpha$ is the injected weight); labels that
-    theta does not reach get blocks too, so labels lost at neighbouring cuts come back within a sweep. The
-    one-state-per-label floor is now an option, off by default. Check: `tests/test_qcdmrg_tiny.py --gate 1c` (from a
-    single determinant, no floor, $M$ below the label count then full $M$: 22 sectors within $4\times10^{-15}$ of dense
-    ED; the same path with $\alpha=0$ stays up to $0.87$ above ED in 21 of them).
-  - Truncation floors, both branches (eigenvalues of $\rho'$ for $\alpha>0$, singular values for $\alpha=0$): a global
-    cut of $10^{-14}$ of the largest value of the cut (labels that are noise as a whole), and `white_floor` /
-    `svd_floor` $=10^{-11}$ of the largest value of the same label (rounding noise inside a block: LAPACK gives each
-    block to about $n\epsilon$ times its own norm). Before, with only the global cut at $10^{-14}$, the eigenvectors kept
-    near that cut were rounding noise while a bond was below $M$ (first sweep from a determinant), and CPU and GPU runs
-    differed by $7.6\times10^{-12}$ in the sweep energy; a floor relative to the whole cut instead dropped labels of
-    small total weight that $\alpha=0$ sweeps cannot restore (three tiny sectors stayed $2.7\times10^{-12}$ to
-    $8.6\times10^{-11}$ above ED). `multiplet=1e-8` (default) keeps whole groups of equal weights at the $M$ boundary
-    (SU(2) multiplets are spread over several labels). Sweep logs: $\eta$ (share of $\Delta\rho$ in empty labels; a
-    record, not a sticking test), the boundary gap, states kept beyond $M$, splits ended by the floors.
-    `QCDMRG.pulse()`: perturbation pulse test of a converged state.
+- **edc.qcdmrg: fermion QC-DMRG for momentum-conserving active spaces, CPU and GPU engines** (2026-12-09):
+  - Model: two-site DMRG for active-space Hamiltonians
+    $H=E_{\rm core}+\sum\varepsilon_p n_{p\sigma}+\frac{U}{N_c}\sum f_pf_qf_rf_s c^\dagger_{p\uparrow}c^\dagger_{q\downarrow}c_{s\downarrow}c_{r\uparrow}$
+    with momentum conservation, $U(1)_\uparrow\times U(1)_\downarrow\times$ momentum labels on the bonds. The MPO is built
+    analytically from $f$-weighted collective operators ($F_{k\sigma}$, $\rho$, $S^\pm$, pair and three-fermion operators),
+    $O(N_c)$ channels per cut and no $O(K^4)$ integral tensor; optional $\lambda\hat{\mathbf S}^2$ penalty; FP64 Davidson with
+    the diagonal preconditioner; OpenMP-parallel LAPACK SVDs; $\langle H\rangle$, $\langle\hat{\mathbf S}^2\rangle$ and the
+    $\Delta k=0$ one-body density matrix.
+  - Truncation: sweeps with $\alpha>0$ use White's density-matrix correction in factored form
+    ($\Delta\rho=\sum_b(O_b\Phi)(O_b\Phi)^T$ over the channels of the cut other than I and H, trace-normalized so that
+    $\alpha$ is the injected weight); labels that theta does not reach get blocks too, so labels lost at neighbouring cuts
+    come back within a sweep. The one-state-per-label floor is an option, off by default. Floors on both branches
+    (eigenvalues of $\rho'$ for $\alpha>0$, singular values for $\alpha=0$): a global cut of $10^{-14}$ of the largest value
+    of the cut, and `white_floor` / `svd_floor` $=10^{-11}$ of the largest value of the same label (LAPACK gives each block
+    to about $n\epsilon$ times its own norm). With only the global cut, eigenvectors kept near it were rounding noise while
+    a bond was below $M$, and CPU and GPU runs differed by $7.6\times10^{-12}$ in the sweep energy; a floor relative to the
+    whole cut instead dropped labels of small total weight that $\alpha=0$ sweeps cannot restore (three tiny sectors stayed
+    $2.7\times10^{-12}$ to $8.6\times10^{-11}$ above ED). `multiplet=1e-8` (default) keeps whole groups of equal weights at
+    the $M$ boundary (SU(2) multiplets are spread over several labels).
+  - Diagnostics: sweep logs record $\eta$ (share of $\Delta\rho$ in empty labels; a record, not a sticking test), the
+    boundary gap, states kept beyond $M$, splits ended by the floors, and per Davidson step the cut, energy, iterations,
+    residual and bond. `QCDMRG.pulse()`: perturbation pulse test of a converged state with the verdicts STUCK (drop
+    $>\max(10|dE_{\rm last}|,50\,{\rm disc})$), BASIS (drop $>10|dE_{\rm last}|$ only), OK and UNCONVERGED.
   - `edc.qcdmrg.gpu.QCDMRGGPU`: the sweep on one GPU (environments in ket / bra stacks, the matvec as grouped GEMM with
     the Heff2 terms in one gather kernel and optional buckets of left labels, environment growth, the diagonal and
-    White's correction on the device, FP64 Davidson with device vectors; SVD and dsyevd on the host).
-    `edc.dmrg.gpu.Grouped` takes transA/transB. Check: `tests/test_qcdmrg_gpu.py` (CPU references first, then G0-G4 on
-    the GPU, random and label-sparse MPS: grouped GEMM $4.9\times10^{-16}$, environments $1.5\times10^{-14}$, matvec
-    with 1/2/4/7 buckets $2.2\times10^{-14}$, $\Delta\rho$ and splits $1.6\times10^{-15}$, four sweeps from the same
-    start $8.0\times10^{-15}$ in every sweep energy).
+    White's correction on the device, FP64 Davidson with device vectors; SVD and dsyevd on the host; per-part timers).
+    `edc.dmrg.gpu.Grouped` takes transA/transB.
   - Benchmarks: `bench/dmrg/qcdmrg/mpo_probe.py` (MPO, Heff2 and environment memory per orbital order; on the 84-orbital
     64-cell export the export order has the smallest peak $D_W$, 594, 302 folded), `tier2.py` (against exact Lanczos
-    references of 16-cell exports, $K=20$-24, up to $7\times10^6$ states: 14 sectors and fixed-$S$ targets within
-    $2.3\times10^{-9}$ at $M=1600$), `davidson_trace.py`, `gpu_shadow.py` (every GPU operation along a CPU trajectory).
-
-- **edc.qcdmrg: fermion QC-DMRG, CPU reference engine** (2026-12-09): two-site DMRG for active-space Hamiltonians
-  $H=E_{\rm core}+\sum\varepsilon_p n_{p\sigma}+\frac{U}{N_c}\sum f_pf_qf_rf_s c^\dagger_{p\uparrow}c^\dagger_{q\downarrow}c_{s\downarrow}c_{r\uparrow}$
-  with momentum conservation, $U(1)_\uparrow\times U(1)_\downarrow\times$ momentum labels on the bonds. The MPO is built
-  analytically from $f$-weighted collective operators ($F_{k\sigma}$, $\rho$, $S^\pm$, pair and three-fermion operators),
-  $O(N_c)$ channels per cut and no $O(K^4)$ integral tensor; optional $\lambda\hat{\mathbf S}^2$ penalty; FP64 Davidson with
-  the diagonal preconditioner; OpenMP-parallel LAPACK SVDs; $\langle H\rangle$, $\langle\hat{\mathbf S}^2\rangle$ and the
-  $\Delta k=0$ one-body density matrix. Check: `tests/test_qcdmrg_tiny.py` (MPO against the integral Hamiltonian on the
-  whole Fock space, $K=6$-$8$: max difference $2.6\times10^{-14}$, $[H,\hat{\mathbf S}^2]$ $5.3\times10^{-15}$; DMRG
-  against dense ED on 15 exported tiny sectors and synthetic 3D-momentum models, 26 runs: $|E-E_{\rm ED}|\le4.9\times10^{-15}$,
-  $n_f(k)$ within $5.3\times10^{-12}$). Truncation keeps one state per $(n_\uparrow,n_\downarrow,k)$ label while the labels fit in
-  $M$; without it two-site DMRG lost pairs of labels at neighbouring cuts and stopped up to $3\times10^{-5}$ above ED.
+    references of 16-cell exports), `probe64.py` (a large sector on the GPU: $M$ ladder, pulse test per stage, closing
+    sweeps until $|dE|<\max(10^{-10},0.1\,{\rm disc})$, at most 8, per-sweep JSON log, checkpoints, `--resume`),
+    `davidson_trace.py`, `gpu_shadow.py` (every GPU operation along a CPU trajectory).
+  - Completed checks:
+    - `tests/test_qcdmrg_tiny.py` Gate 1a, 1b (job 4921643): MPO against the integral Hamiltonian on the whole Fock
+      space, $K=6$-$8$, max difference $2.6\times10^{-14}$, $[H,\hat{\mathbf S}^2]$ $5.3\times10^{-15}$; DMRG against dense
+      ED on 15 exported tiny sectors and synthetic 3D-momentum models, $|E-E_{\rm ED}|\le4.9\times10^{-15}$, $n_f(k)$
+      within $5.3\times10^{-12}$.
+    - Gate 1b, 1c with the final floors (job 4924000, `ec4bb3f`): 30 + 22 cases, 0 failures; Gate 1c starts from a
+      single determinant with no floor, $M$ below the label count then full $M$, and reaches dense ED within
+      $4\times10^{-15}$; the negative control ($\alpha=0$) stays up to $0.87$ above ED in 21 of the 22 sectors.
+    - `tests/test_qcdmrg_gpu.py` G0-G4 (job 4924114, `ec4bb3f`): 1040 checks, 0 failures, random and label-sparse MPS:
+      grouped GEMM $4.9\times10^{-16}$, environments $1.5\times10^{-14}$, matvec with 1/2/4/7 buckets
+      $2.2\times10^{-14}$, $\Delta\rho$ and splits $1.6\times10^{-15}$, four sweeps from the same start
+      $8.0\times10^{-15}$ in every sweep energy.
+    - `tier2.py` (jobs 4923237, 4924115): 14 sectors and fixed-$S$ targets of 16-cell exports, $K=20$-24, up to
+      $7\times10^6$ states, within $2.4\times10^{-9}$ of the exact references at $M=1600$; $n_f$ within $4.2\times10^{-8}$.
+    - Queued: the same Gate 1b, 1c, `test_qcdmrg_tiny.py` and G0-G4 at the rebased head, which adds the pulse
+      verdicts, the closing rule and the per-step log after `ec4bb3f`; criterion: every value within $10^{-12}$ of jobs
+      4924000 and 4924114.
 
 - `edc.ed.nou1`: the full reorthogonalisation of small blocks (`lanczos_obs`) and small N_up slices (`lanczos_sliced`)
   keeps the Lanczos vectors as the rows of one preallocated matrix and runs two passes of classical Gram-Schmidt, two
