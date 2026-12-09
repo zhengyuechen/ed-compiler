@@ -18,8 +18,13 @@ Without --fix both are the statistical error (27 sites, four independent runs: r
 With --fix both are too small: which levels get the exact weight depends on the chains themselves, and neither estimate
 sees that (27 sites, four independent runs, T 0.1-1, h 0-2: spread / jackknife 1.85 median, 1.3-2.4 interquartile).
 For --fix runs take the spread of independent runs (--seed of thermo_run.py), or about twice the jackknife.
+--fix leaves out blocks of nosym runs (records with 'nosym', from thermo_run.py --nosym or --disorder): there a level
+that the lattice symmetry makes d-fold degenerate lies inside one block, a random start vector sees one vector of it, and
+--fix would count it once instead of d times (27-site torus: C(T = 0.5 K) 1.840 with, 1.969 without, 1.965 with symmetry
+blocks).  It says on stderr how many blocks and which files it left out.  --fix-nosym fixes them as well: only when no
+level is degenerate inside a block, e.g. a disorder realization.
 
-Usage: thermo_post.py out.json file.jsonl [...] [--T lo:hi:n] [--h h1,h2,..] [--allow-missing] [--fix]
+Usage: thermo_post.py out.json file.jsonl [...] [--T lo:hi:n] [--h h1,h2,..] [--allow-missing] [--fix [--fix-nosym]]
 As a module: load(files) -> Data; Data.thermo(T, h, which='all')."""
 import sys, json, math, argparse
 import numpy as np
@@ -27,9 +32,9 @@ from scipy.linalg import eigh_tridiagonal
 
 
 class Data:
-    def __init__(self, files, allow_missing=False, fix=False):
-        self.fix = fix; self._pairs = {}; self.fixed_levels = 0; self._fixed = {}
-        recs = {}
+    def __init__(self, files, allow_missing=False, fix=False, fix_nosym=False):
+        self.fix = fix; self.fix_nosym = fix_nosym; self._pairs = {}; self.fixed_levels = 0; self._fixed = {}
+        recs = {}; src = {}
         for f in files:
             for line in open(f):
                 line = line.strip()
@@ -39,8 +44,13 @@ class Data:
                     r = json.loads(line)
                 except ValueError:
                     continue                                             # a line cut by a time limit
-                recs[(r['nup'], r['block'])] = r
+                recs[(r['nup'], r['block'])] = r; src[(r['nup'], r['block'])] = f
         self.recs = recs
+        # nosym blocks hold degenerate levels whole: --fix would count them once (see the module docstring)
+        self.unfixed = sorted(k for k, r in recs.items() if fix and not fix_nosym and r.get('nosym') and 'alphas' in r)
+        if self.unfixed:
+            print(f"note: --fix left out {len(self.unfixed)} nosym blocks (degenerate levels; --fix-nosym to fix them) in "
+                  f"{', '.join(sorted({src[k] for k in self.unfixed}))}", file=sys.stderr)
         self.N = N = next(iter(recs.values()))['N']; self.J = next(iter(recs.values()))['J']
         assert all(r['N'] == N and r['J'] == self.J for r in recs.values()), 'files of different models'
         self.missing = []
@@ -77,7 +87,8 @@ class Data:
         every chain of the block has found (agreement within 1e-7) is a converged level; its weight, summed over the
         copies a chain holds of it, is replaced by its expectation 1/dim (a normalised eigenvector has squared overlap
         1/dim with a random vector on average).  This removes the statistical error of the levels that dominate at low
-        temperature; it assumes that such a level is not degenerate inside its block."""
+        temperature; it assumes that such a level is not degenerate inside its block, so blocks of nosym runs are left
+        out unless self.fix_nosym."""
         key = (r['nup'], r['block'])
         if key in self._pairs:
             return self._pairs[key]
@@ -90,7 +101,7 @@ class Data:
             E, U = eigh_tridiagonal(A[:m], B[:m-1])
             pairs.append([E, U[0]**2])
         nfix = 0
-        if self.fix and len(pairs) > 1:
+        if self.fix and len(pairs) > 1 and (self.fix_nosym or not r.get('nosym')):
             E0s = pairs[0][0]; tol = 1e-7*max(1.0, abs(E0s[0]))
             cand = []
             for x in E0s[:40]:
@@ -210,8 +221,8 @@ class Data:
                     var_H_infinite_T_per_site=(m2-m1*m1)/self.N)           # Heisenberg bonds: 3/16 sum J_b^2 / N
 
 
-def load(files, allow_missing=False, fix=False):
-    return Data(files, allow_missing, fix)
+def load(files, allow_missing=False, fix=False, fix_nosym=False):
+    return Data(files, allow_missing, fix, fix_nosym)
 
 
 if __name__ == '__main__':
@@ -220,8 +231,12 @@ if __name__ == '__main__':
     ap.add_argument('--T', default='0.01:10:241'); ap.add_argument('--h', default='0')
     ap.add_argument('--allow-missing', action='store_true')
     ap.add_argument('--fix', action='store_true', help='exact weight for the levels every chain of a block has converged')
+    ap.add_argument('--fix-nosym', action='store_true',
+                    help='--fix also for blocks of nosym runs (left out by default: a level degenerate by the lattice '
+                         'symmetry lies in one block and would count once); only when no level is degenerate inside a '
+                         'block, e.g. a disorder realization')
     args = ap.parse_args()
-    d = load(args.files, args.allow_missing, args.fix)
+    d = load(args.files, args.allow_missing, args.fix, args.fix_nosym)
     if args.fix:
         print('note: with --fix the _jack and _sigma errors are about 2x too small (see the module docstring)', file=sys.stderr)
     lo, hi, n = args.T.split(':'); T = np.geomspace(float(lo), float(hi), int(n))

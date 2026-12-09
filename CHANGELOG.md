@@ -4,6 +4,15 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **thermo_post.py `--fix` leaves out nosym blocks** (2026-12-09): in a nosym run (`thermo_run.py --nosym`,
+  `--disorder`; records with `nosym`) a level that the lattice symmetry makes d-fold degenerate lies inside one block, a
+  random start vector sees one vector of it, and `--fix` gave it weight 1 instead of d (27-site torus nosym: C(0.5 K)
+  1.840 with `--fix`, 1.969 without, 1.965 with symmetry blocks; decoupled AA bilayer 0.475 vs 0.331 per site, exact
+  0.329). `--fix` now treats such blocks as without `--fix` and says on stderr how many and in which files;
+  `--fix-nosym` (`load(..., fix_nosym=True)`) fixes them anyway, only for blocks without degenerate levels (e.g. a
+  disorder realization). Symmetry-block runs are unchanged. Check: `tests/test_thermo_post_nosym.py` (synthetic
+  3-fold degenerate level).
+
 - **Cylinders, bilayers, outside couplings, S_z-free FTLM** (2026-12-09):
   - `edc.lattice.clusters.TriangularCylinder(W, L)`: open triangular cylinder in the YC convention, W sites around the
     periodic direction, untwisted, L columns open. Symmetry blocks under T_y and the inversion, with multiplicities. Run
