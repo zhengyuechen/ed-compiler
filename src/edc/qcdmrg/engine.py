@@ -398,10 +398,16 @@ class QCDMRG:
                       _p(hf.ga), _p(hf.gs), _p(hf.gc), _p(diag))
         return apply, diag
 
-    def _split(self, p, th, x, M, cut, to_right):
+    def _split(self, p, th, x, M, cut, to_right, noise=0.0):
         """SVD at the cut between sites p and p+1: keep at most M singular values above cut (relative to the largest).
-        to_right: site p = U, site p+1 = S V^T; else site p = U S, site p+1 = V^T.  Returns the discarded weight."""
+        to_right: site p = U, site p+1 = S V^T; else site p = U S, site p+1 = V^T.  noise > 0 adds a random vector of that
+        norm to every block of theta first, so that sectors with no weight yet stay on the bonds (two-site DMRG cannot
+        bring back a label once both neighbouring bonds have lost it).  Returns the discarded weight."""
         lib, sp = self.lib, self.space
+        if noise > 0.0:
+            r = self.rng.standard_normal(x.size)
+            x = x + noise*r/np.linalg.norm(r)
+            x /= np.linalg.norm(x)
         mid = sp.full(p+1)
         sl = SplitLayout(th, mid)
         bl, br = th.bl, th.br
@@ -448,7 +454,7 @@ class QCDMRG:
         self._check()
         return th, v, E, it
 
-    def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400):
+    def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0):
         """One left-to-right and one right-to-left two-site sweep (the center starts and ends at site 0)."""
         K = self.K
         assert self.center == 0
@@ -458,13 +464,13 @@ class QCDMRG:
         Es, disc = [], 0.0
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
-            disc = max(disc, self._split(p, th, v, M, cut, True))
+            disc = max(disc, self._split(p, th, v, M, cut, True, noise))
             L[p+1] = self.grow_left(L[p], p)
             Es.append(E)
         self.R = [None]*(K+1); self.R[K] = self._rightK(self.mpo)
         for p in range(K-2, -1, -1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
-            disc = max(disc, self._split(p, th, v, M, cut, False))
+            disc = max(disc, self._split(p, th, v, M, cut, False, noise))
             self.R[p+1] = self.grow_right(self.R[p+2], p+1)
             Es.append(E)
         self.center = 0
@@ -478,16 +484,20 @@ class QCDMRG:
             self.R[p] = self.grow_right(self.R[p+1], p)
 
     def run(self, schedule, etol=1e-12, cut=1e-14, tol=1e-10, verbose=False):
-        """schedule: [(M, max sweeps), ...]; each stage stops early once a sweep changes E by less than etol."""
+        """schedule: [(M, max sweeps[, noise]), ...]; a stage without noise stops early once a sweep changes E by less
+        than etol.  End with noiseless sweeps: E is the Davidson energy of the last step."""
         self.R = None
         E = None
-        for M, nsw in schedule:
+        for stage in schedule:
+            M, nsw = stage[0], stage[1]
+            noise = stage[2] if len(stage) > 2 else 0.0
             for i in range(nsw):
-                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol)
-                self.log.append(dict(M=M, E=Enew, disc=disc, maxdim=int(max(b.dims.max() for b in self.bonds))))
+                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, noise=noise)
+                self.log.append(dict(M=M, noise=noise, E=Enew, disc=disc, maxdim=int(max(b.dims.max() for b in self.bonds)),
+                                     D=int(max(b.dims.sum() for b in self.bonds))))
                 if verbose:
-                    print(f'  M={M} sweep {i}: E={Enew:.14f} disc={disc:.2e} maxdim={self.log[-1]["maxdim"]}', flush=True)
-                done = E is not None and abs(Enew-E) < etol
+                    print(f'  M={M} noise={noise:.0e} sweep {i}: E={Enew:.14f} disc={disc:.2e} bond {self.log[-1]["D"]}', flush=True)
+                done = noise == 0.0 and E is not None and abs(Enew-E) < etol
                 E = Enew
                 if done:
                     break

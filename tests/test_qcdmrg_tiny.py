@@ -34,6 +34,7 @@ from edc.qcdmrg.engine import QCDMRG
 
 POP = np.array([bin(i).count('1') for i in range(1 << 16)], dtype=np.int64)
 TOL_A = 1e-13
+SCHEDULE = [(16, 2, 1e-3), (64, 2, 1e-4), (256, 2, 1e-6), (256, 12, 0.0)]   # (M, sweeps, noise)
 FAIL = []
 
 
@@ -298,12 +299,14 @@ def dmrg_case(name, model, nu, nd, q, order=None, penalty=0.0, ref=None, seed=1,
         check(f'{name}: dense ED here vs exported ED (lowest {"S=0" if penalty else "level"})', abs(E_ed - ref), 1e-10)
     eng = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=seed)
     eng.init_random(M=4)
-    E = eng.run([(16, 4), (64, 6), (256, 12)], etol=1e-13)
+    E = eng.run(SCHEDULE, etol=1e-13)
     Eh = eng.energy(); s2 = eng.s2()
     gam, nf = eng.rdm1()
     print(f'  E_DMRG {E:.14f}  E_ED {E_ed:.14f}  <H> {Eh:.14f}  <S^2> {s2:.12f}  S_ED {S_ed:.6f}  gap {gap:.2e}  '
-          f'max bond {max(int(b.dims.max()) for b in eng.bonds)}  sweeps {len(eng.log)}', flush=True)
-    check(f'{name}: |E_DMRG - E_ED|', abs(E - E_ed), 1e-8)
+          f'max bond dim {max(int(b.dims.sum()) for b in eng.bonds)}  sweeps {len(eng.log)}', flush=True)
+    if not check(f'{name}: |E_DMRG - E_ED|', abs(E - E_ed), 1e-8):
+        for row in eng.log:
+            print(f"    M={row['M']} noise={row['noise']:.0e} E={row['E']:.14f} disc={row['disc']:.1e} D={row['D']}")
     check(f'{name}: |<H> + lambda <S^2> - E_DMRG|', abs(Eh + penalty*s2 - E), 1e-11)
     if penalty:
         check(f'{name}: |<H> - E_ED(S=0)|', abs(Eh - E_ed), 1e-8)
@@ -337,7 +340,7 @@ def determinant_case(name, model, nu, nd, q, order, seed=3, idx=None, val=None):
     check(f'{name}: |<psi|H|psi>_MPS - dense|', abs(eng.energy() - float(psi @ H @ psi)), 1e-12)
     check(f'{name}: |<psi|S^2|psi>_MPS - dense|', abs(eng.s2() - float(psi @ S2 @ psi)), 1e-12)
     eng.init_determinants(dets, c, mix=1e-3, M=2)
-    E = eng.run([(16, 4), (64, 6), (256, 12)], etol=1e-13)
+    E = eng.run(SCHEDULE, etol=1e-13)
     check(f'{name}: DMRG from determinants, |E - E_ED|', abs(E - float(np.linalg.eigvalsh(H)[0])), 1e-8)
 
 
