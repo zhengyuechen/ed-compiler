@@ -56,6 +56,7 @@ def main():
     ap.add_argument('--etol', type=float, default=1e-10)
     ap.add_argument('--tol', type=float, default=1e-10)
     ap.add_argument('--seed', type=int, default=3)
+    ap.add_argument('--pulse', action='store_true', help='perturbation pulse test (alpha 1e-4) after every M')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     model, sec, z = load_npz(a.npz)
@@ -86,6 +87,11 @@ def main():
         t1 = time.time()
         eng.run([(M, 2, 1e-3), (M, 2, 1e-5)], tol=a.tol)
         E = eng.run([(M, a.closing, 0.0)], etol=a.etol, tol=a.tol)
+        if a.pulse:
+            pr = eng.pulse(M, closing=a.closing, etol=a.etol, tol=a.tol)
+            E = pr['E_after']
+            print(f'  M {M} pulse: E {pr["E_before"]:.12f} -> {pr["E_after"]:.12f}, drop {pr["drop"]:+.2e}, last change '
+                  f'{pr["dE_last"]:.1e}: {"STUCK" if pr["stuck"] else "not stuck"}', flush=True)
         last = eng.log[-1]
         Eh, s2 = eng.energy(), eng.s2()
         nf = eng.rdm1()[1]
@@ -93,7 +99,7 @@ def main():
                    eta_max=last['eta_max'], eta_top=last['eta_top'], D=last['D'], n_act_max=max(last['n_act']),
                    n_eff2_mid=last['n_eff2'][model.K//2], extra=last['multiplet_extra'], res=last['res'], its=last['its'],
                    nf_err=float(np.max(np.abs(nf - nfref))), nf_tot_err=float(abs(nf.sum() - nfref.sum())),
-                   sweeps=len(eng.log), seconds=time.time() - t1)
+                   sweeps=len(eng.log), seconds=time.time() - t1, pulse=eng.pulses[-1] if a.pulse else None)
         rows.append(row)
         print(f'  M {M}: <H> {Eh:.12f}  <H> - E_ref {Eh - Eref:+.3e}  <S^2> {s2:.3e}  disc {last["disc"]:.2e}  eta_max '
               f'{last["eta_max"]:.1e}  bond {last["D"]}  labels {row["n_act_max"]}  multiplet extra {row["extra"]}  '

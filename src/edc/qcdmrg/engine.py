@@ -755,6 +755,22 @@ class QCDMRG:
         self.E = E
         return E
 
+    def pulse(self, M, alpha=1e-4, closing=8, etol=1e-12, cut=1e-14, tol=1e-10, maxit=400):
+        """Perturbation pulse test of a converged alpha = 0 state: one sweep with alpha, then alpha = 0 sweeps until E
+        changes by less than etol (at most `closing`).  Stuck if the energy drops by more than 10 times the change of the
+        last sweep before the pulse.  Returns (and appends to self.pulses) E before and after, the drop, that change and
+        the verdict."""
+        assert len(self.log) >= 2 and self.log[-1]['alpha'] == 0.0, 'the pulse test needs two alpha = 0 sweeps before it'
+        E0, dE0 = self.log[-1]['E'], abs(self.log[-1]['E'] - self.log[-2]['E'])
+        self.run([(M, 1, alpha)], cut=cut, tol=tol, maxit=maxit)
+        E1 = self.run([(M, closing, 0.0)], etol=etol, cut=cut, tol=tol, maxit=maxit)
+        r = dict(M=M, alpha=alpha, E_before=E0, E_after=E1, drop=E0 - E1, dE_last=dE0,
+                 stuck=bool(E0 - E1 > 10.0*max(dE0, 1e-15)))
+        if not hasattr(self, 'pulses'):
+            self.pulses = []
+        self.pulses.append(r)
+        return r
+
     # ---------------------------------------------------------------- measurements
     def expect(self, mpo):
         """<psi| O |psi> / <psi|psi> for every output channel of the MPO (a full left contraction; any gauge)."""
