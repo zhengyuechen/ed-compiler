@@ -37,6 +37,7 @@ from edc.ed import glayout as GL
 W3 = cmath.exp(2j*math.pi/3)
 GAMMA = (1.0+0j, W3, W3.conjugate())            # bonds along a1, a2, a2 - a1
 REORTH = 1 << 22                                # full reorthogonalisation when levels x Lanczos steps <= REORTH
+REORTH_TOTAL = 4 << 30                          # bytes of kept Lanczos vectors over the small slices of lanczos_sliced
 NONE32 = 0xFFFFFFFF
 
 BUILD = r'''
@@ -812,8 +813,10 @@ class NoU1LayoutEngine:
         """Re <x|y> per number of up spins (N + 1 values)"""
         nb = self.N + 1
         if self.device == 'gpu':
+            if getattr(self, '_nup64', None) is None:
+                self._nup64 = self.nup[:self.dim].astype(np.int64)
             z = self.xp.empty(self.dim, np.float64); self._vk['redot'](x, y, z)
-            return self.xp.bincount(self.nup[:self.dim].astype(np.int64), weights=z, minlength=nb)[:nb].get()
+            return self.xp.bincount(self._nup64, weights=z, minlength=nb)[:nb].get()
         out = np.zeros(nb); P_ = lambda a: ctypes.c_void_p(a.ctypes.data)
         self._nl.sdots(self.dim, P_(x), P_(y), P_(self.nup), nb, P_(out))
         return out
@@ -834,6 +837,16 @@ class NoU1LayoutEngine:
             P_ = lambda a: ctypes.c_void_p(a.ctypes.data); self._nl.sscal(self.dim, P_(c), P_(x), P_(self.nup))
 
     # ------------------------------------------------------------------ FTLM
+    def _reorth(self, Q, w):
+        """w -= Q^T (Q^* w), twice (classical Gram-Schmidt, two GEMV per pass, nothing copied to the host); Q holds the
+        kept vectors as rows; real form: the real part of the coefficients"""
+        for _ in range(2):
+            c = (Q @ w.conj()).conj()
+            if self.antiunitary:
+                c = c.real.astype(np.complex128)
+            w -= c @ Q
+        return w
+
     def lanczos_obs(self, x, NL):
         """Plain three-term Lanczos from x (normalised here, kept as r0) with <v_k|M r0>, <v_k|M^2 r0> per step, the
         recursion of nou1_ftlm.lanczos.  On a small block (D x steps <= REORTH, 64 MB of kept vectors) the Lanczos
@@ -842,7 +855,7 @@ class NoU1LayoutEngine:
         weights.  Large blocks run the plain recursion.  Returns A, B, d1, d2 (numpy)."""
         nrm = math.sqrt(self.dot(x, x).real); r0 = x; self.scal(1.0/nrm, r0)
         v = r0.copy(); w = self.zeros(); vp = self.zeros(); A, B, d1, d2 = [], [], [], []; beta = 0.0; D = self.levels
-        Q = [] if D*min(NL, D) <= REORTH else None
+        Q = self.xp.empty((min(NL, D), self.dim), np.complex128) if D*min(NL, D) <= REORTH else None
         for it in range(min(NL, D)):
             z1, z2 = self.mdots(v, r0); d1.append(z1); d2.append(z2)
             self.matvec(v, w)
@@ -850,10 +863,7 @@ class NoU1LayoutEngine:
                 self.sub(beta, vp, w)
             a = self.dot(v, w).real; A.append(a); self.sub(a, v, w)
             if Q is not None:
-                Q.append(v.copy())
-                for _ in range(2):
-                    for u in Q:
-                        c = self.dot(u, w); w -= (c.real if self.antiunitary else c)*u
+                Q[it] = v; self._reorth(Q[:it + 1], w)
             beta = math.sqrt(max(self.dot(w, w).real, 0.0))
             if it == min(NL, D) - 1 or beta < 1e-13:
                 break
@@ -864,7 +874,8 @@ class NoU1LayoutEngine:
     def lanczos_sliced(self, x, NL):
         """lambda = 0 (H conserves M): one Lanczos recursion per number of up spins n, all in one pass (one product per
         step).  The slice r_n of x starts recursion n; returns {n: (eta_n, A_n, B_n)} with eta_n = |r_n|^2 / |x|^2.  A small
-        slice (levels x steps <= REORTH) is fully reorthogonalised on its own rows, as in lanczos_obs."""
+        slice (levels x steps <= REORTH) is fully reorthogonalised on its own rows, as in lanczos_obs; if the kept vectors of
+        the small slices exceed REORTH_TOTAL bytes, the slices with the most levels run unreorthogonalised (warning)."""
         nb = self.N + 1; nrm2 = self.sdots(x, x); tot = nrm2.sum()
         act = [n for n in range(nb) if nrm2[n] > 0 and self.levels_n[n] > 0]
         steps = {n: min(NL, int(self.levels_n[n])) for n in act}
@@ -874,7 +885,17 @@ class NoU1LayoutEngine:
         v = x; self.sscal(c, v)
         w = self.zeros(); vp = self.zeros(); A = {n: [] for n in act}; B = {n: [] for n in act}; beta = np.zeros(nb); done = set()
         nuph = self._host(self.nup[:self.dim]).astype(np.int64)
-        small = {n: self.xp.asarray(np.nonzero(nuph == n)[0]) for n in act if self.levels_n[n]*steps[n] <= REORTH}; Q = {n: [] for n in small}
+        small = {n: np.nonzero(nuph == n)[0] for n in act if self.levels_n[n]*steps[n] <= REORTH}
+        nbytes = {n: 16*steps[n]*len(ix) for n, ix in small.items()}; tot_b = sum(nbytes.values())
+        for n in sorted(small, key=lambda n: -int(self.levels_n[n])):
+            if tot_b <= REORTH_TOTAL:
+                break
+            tot_b -= nbytes[n]; del small[n]
+            self.log(f'warning: lanczos_sliced: slice n_up {n} ({int(self.levels_n[n]):,d} levels) not reorthogonalised (kept vectors over {REORTH_TOTAL >> 30} GB)')
+        if small:
+            self.log(f'lanczos_sliced: {len(small)} reorthogonalised slices, {tot_b/2**20:.1f} MB of kept vectors')
+        Q = {n: self.xp.empty((steps[n], len(ix)), np.complex128) for n, ix in small.items()}
+        small = {n: self.xp.asarray(ix) for n, ix in small.items()}
         for it in range(NL):
             live = [n for n in act if n not in done]
             if not live:
@@ -888,11 +909,7 @@ class NoU1LayoutEngine:
             self.ssub(alc, v, w)
             for n, ix in small.items():
                 if n in live:
-                    Q[n].append(v[ix].copy()); ws = w[ix]
-                    for _ in range(2):
-                        for u in Q[n]:
-                            c = complex(self.xp.vdot(u, ws)); ws -= (c.real if self.antiunitary else c)*u
-                    w[ix] = ws
+                    Q[n][it] = v[ix]; w[ix] = self._reorth(Q[n][:it + 1], w[ix])
             b2 = self.sdots(w, w); sc = np.zeros(nb); beta = np.zeros(nb)
             for n in live:
                 bn = math.sqrt(max(b2[n], 0.0))

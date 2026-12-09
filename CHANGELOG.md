@@ -4,6 +4,14 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- `edc.ed.nou1`: the full reorthogonalisation of small blocks (`lanczos_obs`) and small N_up slices (`lanczos_sliced`)
+  keeps the Lanczos vectors as the rows of one preallocated matrix and runs two passes of classical Gram-Schmidt, two
+  GEMV each, with the coefficients left on the device; before, every kept vector cost one dot product copied to the host
+  (one GPU synchronisation each), which made the M-sliced run (`--u1-ref`) on a 24-site block about 200 times slower than
+  plain Lanczos on the GPU.  The kept vectors of the small slices are logged and capped at 4 GB (`REORTH_TOTAL`; slices
+  with the most levels run unreorthogonalised beyond it, with a warning).  `sdots` on the GPU converts n_up to int64
+  once.  Checks: `tests/test_nou1_sym.py` and `tests/test_cylinder_bilayer_nou1.py` on CPU, and the GPU timing of the
+  M-sliced run against the previous commit, queued (2026-12-09).
 - `tests/check_package.py`: `edc.ed.star` is checkout-only like `edc.ed.triplet_source` (it imports `gapcert/` at
   module level); its docstring says so. The import sweep no longer reports it as a failure (2026-12-09).
 - **NQS E-series: star, amplitudes, parity sums** (2026-12-09, branch `nqs-e-series`):
