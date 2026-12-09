@@ -2,13 +2,23 @@
 
     eng = QCDMRG(model, n_up, n_down, q, order=None, penalty=0.0)   # penalty: + penalty S^2
     eng.init_random(M=8) / eng.init_determinants(dets, coeffs)
-    E = eng.run([(64, 2), (256, 4)])                                 # (M, sweeps) stages, two-site sweeps
+    E = eng.run([(64, 2, 1e-4), (256, 2, 1e-5), (256, 8)])           # (M, sweeps[, alpha]) stages, two-site sweeps
     eng.energy(), eng.s2(), eng.rdm1()                               # <H>, <S^2>, Delta k = 0 one-body density matrix
 
 U(1)_up x U(1)_down x momentum: bond labels (n_up, n_down, k) of the left block, pruned to the sectors reachable from both
 ends.  FP64 Davidson with the diagonal of the effective Hamiltonian as preconditioner; the truncation SVDs are LAPACK
 dgesdd (dgesvd if it fails) on the OpenMP threads.  The loops over blocks run in kernels_cpu.c; Python keeps the offset
 tables and the Davidson vectors.
+
+Sweeps with alpha > 0 truncate with White's density-matrix correction (PRB 72, 180403 (2005)) in factored form: at the
+middle cut of a split, rho' = rho + alpha Delta rho / Tr(Delta rho) with Delta rho = sum_b w_b (O_b Phi)(O_b Phi)^T over
+the MPO channels b of that cut other than I and H (w = min(1, penalty) for T+ and T-, else 1), O_b the operator of the
+left (left-to-right) or right (right-to-left) block in channel b and Phi Phi^T = rho the reduced density matrix of that
+side (Phi = U S or V S from the SVD of theta).  The correction also has blocks for labels theta does not reach (labels
+that only H couples to), so a label lost at two neighbouring cuts comes back within one sweep; alpha is the total weight
+injected.  The eigenvectors of rho' become the new site tensor, the other site carries theta projected on them.
+alpha = 0: plain SVD truncation.  Each split also logs eta = the share of Tr(Delta rho) in labels left with no state (the
+sticking diagnostic; also at alpha = 0 while `eta` is on) and the five largest such labels.
 """
 import ctypes
 import os
@@ -44,12 +54,16 @@ def library():
                    grow_left=[I, I, I] + [V]*17, grow_right=[I, I, I] + [V]*16,
                    heff_x=[I, I] + [V]*7 + [I64, V, V], heff_y=[I, I, I] + [V]*17,
                    heff_diag=[I, I, I] + [V]*17, form_theta=[I] + [V]*12,
-                   copy_sub=[I64] + [V]*11, rmul_blocks=[I64] + [V]*9, batch_svd=[I] + [V]*10)
+                   copy_sub=[I64] + [V]*11, rmul_blocks=[I64] + [V]*9, batch_svd=[I] + [V]*10,
+                   pert_acc=[I, I, I] + [V]*8 + [I] + [V]*4 + [I] + [V]*10,
+                   gemm_blocks=[I64, I, I, V, V, V, ctypes.c_double, V, V, V, V, ctypes.c_double] + [V]*5,
+                   batch_eigh=[I] + [V]*5 + [I])
         for name, args in sig.items():
             getattr(lib, name).argtypes = args; getattr(lib, name).restype = None
         lib.bad_count.restype = ctypes.c_longlong
         lib.batch_svd.restype = ctypes.c_int
-        lib.set_lapack(_capsule(cb, 'dgemm'), _capsule(cl, 'dgesdd'), _capsule(cl, 'dgesvd'))
+        lib.batch_eigh.restype = ctypes.c_int
+        lib.set_lapack(_capsule(cb, 'dgemm'), _capsule(cl, 'dgesdd'), _capsule(cl, 'dgesvd'), _capsule(cl, 'dsyevd'))
         nt = _threads()
         if nt > 1 and not _blas_controller() and os.environ.get('OPENBLAS_NUM_THREADS') != '1':
             nt = 1                                                   # BLAS threads cannot be held at one
@@ -79,6 +93,16 @@ def copy_blocks(lib, src, dst, so, sld, do, dld, rows, cols, rs=None, cs=None, s
     scale = np.zeros(1) if scale is None else np.ascontiguousarray(scale, dtype=np.float64)
     a = [_i64(x) for x in (so, sld, do, dld, rows, cols)]
     lib.copy_sub(n, *[_p(x) for x in a], _p(rs), _p(cs), _p(scale), _p(src), _p(dst))
+
+
+def gemm_blocks(lib, ta, tb, m, n, k, A, aoff, lda, B, boff, ldb, C, coff, ldc, alpha=1.0, beta=0.0):
+    """C_i = alpha op(A_i) op(B_i) + beta C_i for row-major blocks (op(A_i) m_i x k_i)."""
+    if len(m) == 0:
+        return
+    a = [_i64(x) for x in (m, n, k, aoff, lda, boff, ldb, coff, ldc)]
+    with one_thread_blas():
+        lib.gemm_blocks(len(m), int(ta), int(tb), _p(a[0]), _p(a[1]), _p(a[2]), float(alpha), _p(a[3]), _p(a[4]), _p(a[5]),
+                        _p(a[6]), float(beta), _p(a[7]), _p(a[8]), _p(A), _p(B), _p(C))
 
 
 class Env:
@@ -122,7 +146,10 @@ class Heff2:
 
 
 class QCDMRG:
-    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0):
+    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True):
+        """floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
+        it is counted in the sweep log).  eta: compute White's correction at alpha = 0 too, for the sticking
+        diagnostic."""
         self.model = model
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
         self.K = K = model.K
@@ -136,6 +163,10 @@ class QCDMRG:
         self._heff = {}
         self.T = None
         self.log = []
+        self.floor, self.eta = bool(floor), bool(eta)
+        self.floor_hits = 0
+        self._diag = []
+        self._chw = {}
 
     # ---------------------------------------------------------------- MPS storage
     def _layout(self, p):
@@ -398,18 +429,8 @@ class QCDMRG:
                       _p(hf.ga), _p(hf.gs), _p(hf.gc), _p(diag))
         return apply, diag
 
-    def _split(self, p, th, x, M, cut, to_right, noise=0.0):
-        """SVD at the cut between sites p and p+1: keep at most M singular values above cut (relative to the largest).
-        to_right: site p = U, site p+1 = S V^T; else site p = U S, site p+1 = V^T.  noise > 0 adds a random vector of that
-        norm to every block of theta first, so that sectors with no weight yet stay on the bonds (two-site DMRG cannot
-        bring back a label once both neighbouring bonds have lost it).  Returns the discarded weight."""
-        lib, sp = self.lib, self.space
-        if noise > 0.0:
-            r = self.rng.standard_normal(x.size)
-            x = x + noise*r/np.linalg.norm(r)
-            x /= np.linalg.norm(x)
-        mid = sp.full(p+1)
-        sl = SplitLayout(th, mid)
+    def _pack(self, th, x, sl):
+        """theta as the matrices of the split (rows (l, s1), columns (s2, r)) of every present middle label."""
         bl, br = th.bl, th.br
         A = np.zeros(sl.asize)
         t = np.nonzero(th.off >= 0)[0]
@@ -418,18 +439,117 @@ class QCDMRG:
         assert np.all(m >= 0) and np.all(sl.mcol[r*4+s2] == m)
         slot = sl.slot[m]
         cols = sl.cols[sl.present][slot]
-        copy_blocks(lib, x, A, th.off[t], br.dims[r], sl.aoff[slot] + sl.rowoff[l*4+s1]*cols + sl.coloff[r*4+s2], cols,
+        copy_blocks(self.lib, x, A, th.off[t], br.dims[r], sl.aoff[slot] + sl.rowoff[l*4+s1]*cols + sl.coloff[r*4+s2], cols,
                     bl.dims[l], br.dims[r])
+        return A
+
+    def _channel_weights(self, c):
+        """Weights of the channels of cut c in White's correction: 0 for I and H, min(1, penalty) for T+ and T-."""
+        if c not in self._chw:
+            w = [0.0 if k[0] in ('I', 'H') else (min(1.0, self.penalty) if k[0] in ('T+', 'T-') else 1.0)
+                 for k in self.mpo.keys[c]]
+            self._chw[c] = np.ascontiguousarray(w, dtype=np.float64)
+        return self._chw[c]
+
+    def _phi(self, sl, U, S, VT, to_right):
+        """Source factors of White's correction for every present middle label: Phi = U S (rows x k, to_right) or
+        Phi^T = S V^T (k x columns), so that Phi Phi^T is the reduced density matrix of that side.  Returns the offset
+        (-1 if absent) and k of every middle label and the packed factors."""
+        lib = self.lib
+        r, c, k = sl.rows[sl.present], sl.cols[sl.present], sl.k
+        phioff = np.full(sl.mid.n, -1, dtype=np.int64); phik = np.zeros(sl.mid.n, dtype=np.int64)
+        phik[sl.present] = k
+        if to_right:
+            phi = np.zeros(max(sl.usize, 1))
+            copy_blocks(lib, U, phi, sl.uoff, k, sl.uoff, k, r, k, cs=sl.soff, scale=S)
+            phioff[sl.present] = sl.uoff
+        else:
+            phi = np.zeros(max(sl.vsize, 1))
+            copy_blocks(lib, VT, phi, sl.voff, c, sl.voff, c, k, c, rs=sl.soff, scale=S)
+            phioff[sl.present] = sl.voff
+        return phioff, phik, phi
+
+    def _delta_rho(self, p, th, sl, phioff, phik, phi, env, to_right):
+        """Delta rho = sum_b w_b (O_b Phi)(O_b Phi)^T at the middle cut p+1 for every middle label with rows (to_right) or
+        columns (else), with env = L[p] or R[p+2].  Returns the labels, the offsets of their n x n blocks, the blocks
+        and their traces."""
+        mid, c = sl.mid, p+1
+        if to_right:
+            W = self.mpo.W[p]; eptr = W.dst_ptr; ea, eso, esi, ew = W.dst
+            bond, bmid, boff, msz = th.bl, sl.mrow, sl.rowoff, sl.rows
+        else:
+            W = self.mpo.W[p+1]; eptr = W.src_ptr; ea, eso, esi, ew = W.src
+            bond, bmid, boff, msz = th.br, sl.mcol, sl.coloff, sl.cols
+        chw = self._channel_weights(c)
+        nch = len(chw)
+        shift = _i32(mid.shift(self.mpo.q[c], -1))                 # (channel, label) -> label - charge(channel)
+        outs = _i32(np.nonzero(msz > 0)[0])
+        doff, dsize = excl(msz[outs]**2)
+        bmid = _i32(bmid)
+        flat = np.nonzero(bmid >= 0)[0]
+        blist = _i32(flat[np.argsort(bmid[flat], kind='stable')])
+        bptr = _i64(np.searchsorted(bmid[blist], np.arange(mid.n+1)))
+        D = np.zeros(max(dsize, 1))
+        boff, msz_, dims, phioff, phik = _i64(boff), _i64(msz), _i64(bond.dims), _i64(phioff), _i64(phik)
+        with one_thread_blas():
+            self.lib.pert_acc(bond.n, mid.n, len(outs), _p(outs), _p(doff), _p(msz_), _p(bptr), _p(blist), _p(boff),
+                              _p(bmid), _p(dims), nch, _p(shift), _p(chw), _p(phioff), _p(phik), 0 if to_right else 1,
+                              _p(phi), _p(eptr), _p(ea), _p(eso), _p(esi), _p(ew), _p(env.lay.off), _p(env.lay.inv),
+                              _p(env.data), _p(D))
+        self._check()
+        n = msz[outs]
+        tr = np.zeros(len(outs))
+        if len(outs):
+            idx = np.repeat(doff, n) + (np.arange(int(n.sum())) - np.repeat(excl(n)[0], n))*(np.repeat(n, n)+1)
+            tr = np.add.reduceat(D[idx], excl(n)[0])
+        return outs, doff, D, tr
+
+    def _record(self, c, to_right, mid, outs, tr, kk, lam_min):
+        """Sticking diagnostic of one split: eta = the share of Tr(Delta rho) in labels left with no state, and the five
+        largest such labels ((n_up, n_down, k), share, share / smallest kept weight)."""
+        T = float(tr.sum())
+        miss = np.nonzero(kk == 0)[0]
+        eta = float(tr[miss].sum()/T) if T > 0.0 else 0.0
+        top = []
+        if T > 0.0 and len(miss):
+            o = miss[np.argsort(-tr[miss], kind='stable')][:5]
+            nu, nd, k = self.space.decode(mid.codes[outs[o]])
+            top = [(int(a), int(b), int(q), float(tr[i]/T), float(tr[i]/T/lam_min) if lam_min > 0 else float('inf'))
+                   for a, b, q, i in zip(nu, nd, k, o)]
+        self._diag.append(dict(cut=c, right=bool(to_right), eta=eta, top=top))
+
+    def _split(self, p, th, x, M, cut, to_right, noise=0.0, alpha=0.0, env=None):
+        """Truncation at the cut between sites p and p+1: keep at most M states with weight above cut (relative to the
+        largest).  alpha = 0: SVD of theta; to_right: site p = U, site p+1 = S V^T; else site p = U S, site p+1 = V^T.
+        alpha > 0 (env = L[p] to_right, else R[p+2]): eigenvectors of White's corrected density matrix (module
+        docstring).  noise > 0 adds a random vector of that norm to theta first.  Returns the discarded weight."""
+        lib, sp = self.lib, self.space
+        if noise > 0.0:
+            r = self.rng.standard_normal(x.size)
+            x = x + noise*r/np.linalg.norm(r)
+            x /= np.linalg.norm(x)
+        mid = sp.full(p+1)
+        sl = SplitLayout(th, mid)
+        bl, br = th.bl, th.br
+        A = self._pack(th, x, sl)
+        pert = env is not None and (alpha > 0.0 or self.eta)
+        Psi = A.copy() if alpha > 0.0 else None
         U, S, VT = np.zeros(sl.usize), np.zeros(sl.ssize), np.zeros(sl.vsize)
         rows_p, cols_p = sl.rows[sl.present], sl.cols[sl.present]
         self._svd(rows_p, cols_p, sl.aoff, A, sl.uoff, U, sl.soff, S, sl.voff, VT)
+        if pert:
+            phioff, phik, phi = self._phi(sl, U, S, VT, to_right)
+            outs, doff, D, tr = self._delta_rho(p, th, sl, phioff, phik, phi, env, to_right)
+        if alpha > 0.0:
+            return self._split_white(p, th, sl, Psi, phioff, phik, phi, outs, doff, D, tr, M, cut, to_right, alpha)
         smax = S.max()
         which = np.repeat(np.arange(len(sl.present)), sl.k)
         kept = np.zeros(len(S), dtype=bool)
-        if len(sl.present) <= M:
-            # one state per label even without weight: a label lost at two neighbouring cuts at once never comes back in
-            # two-site DMRG (each needs the other to reappear), and noise cannot add blocks the bonds do not have
+        if self.floor and len(sl.present) <= M:
+            # one state per label even without weight (a label lost at two neighbouring cuts at once never comes back
+            # in plain two-site DMRG); off by default, White's correction (alpha > 0) brings such labels back instead
             kept[sl.soff] = True
+            self.floor_hits += 1
         o = np.argsort(-S, kind='stable')
         o = o[(S[o] > cut*smax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
@@ -438,6 +558,8 @@ class QCDMRG:
         kk = np.bincount(which[kept], minlength=len(sl.present)).astype(np.int64)
         # kept values are the leading ones of each matrix (LAPACK sorts them)
         newdims = np.zeros(mid.n, dtype=np.int64); newdims[sl.present] = kk
+        if pert:
+            self._record(p+1, to_right, mid, outs, tr, newdims[outs], float(np.min(S[kept]**2))/norm2)
         nb = sp.bond(mid.codes, newdims)
         S = S / np.sqrt(np.sum(S[kept]**2))                         # renormalize the kept part
         lay1 = SiteLayout(bl, nb, sp.sq[p]); lay2 = SiteLayout(nb, br, sp.sq[p+1])
@@ -452,6 +574,84 @@ class QCDMRG:
         self.bonds[p+1] = nb; self.lays[p] = lay1; self.lays[p+1] = lay2; self.T[p] = d1; self.T[p+1] = d2
         return disc
 
+    def _split_white(self, p, th, sl, Psi, phioff, phik, phi, outs, doff, D, tr, M, cut, to_right, alpha):
+        """The alpha > 0 branch of _split: rho' = Phi Phi^T + alpha D / Tr(D) for every middle label with rows (to_right)
+        or columns, eigenvectors by dsyevd, the leading M overall kept."""
+        lib, sp, mid = self.lib, self.space, sl.mid
+        bl, br = th.bl, th.br
+        msz = sl.rows if to_right else sl.cols
+        n = msz[outs]
+        T = float(tr.sum())
+        rho = D*(alpha/T) if T > 0.0 else np.zeros_like(D)
+        pres = np.nonzero(phioff[outs] >= 0)[0]                      # outputs that theta reaches
+        q = outs[pres]; kq = phik[q]
+        if to_right:                                                 # Phi Phi^T, Phi rows x k
+            gemm_blocks(lib, 0, 1, n[pres], n[pres], kq, phi, phioff[q], kq, phi, phioff[q], kq, rho, doff[pres], n[pres],
+                        beta=1.0)
+        else:                                                        # (Phi^T)^T Phi^T, Phi^T k x columns
+            gemm_blocks(lib, 1, 0, n[pres], n[pres], kq, phi, phioff[q], n[pres], phi, phioff[q], n[pres], rho,
+                        doff[pres], n[pres], beta=1.0)
+        woff, wsize = excl(n)
+        lam = np.zeros(max(wsize, 1))
+        nn, oo, wo = _i64(n), _i64(doff), _i64(woff)
+        with one_thread_blas():
+            f = lib.batch_eigh(len(n), _p(nn), _p(oo), _p(rho), _p(wo), _p(lam), 0 if to_right else 1)
+        if f:
+            raise np.linalg.LinAlgError(f'{f} symmetric eigensolvers did not converge')
+        lam = lam[:wsize]
+        which = np.repeat(np.arange(len(outs)), n)
+        kept = np.zeros(wsize, dtype=bool)
+        if self.floor and len(outs) <= M:
+            kept[woff] = True
+            self.floor_hits += 1
+        lmax = lam.max()
+        o = np.argsort(-lam, kind='stable')
+        o = o[(lam[o] > cut*lmax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
+        kept[o] = True
+        kk = np.bincount(which[kept], minlength=len(outs)).astype(np.int64)
+        lead = np.arange(wsize) - np.repeat(woff, n) < np.repeat(kk, n)
+        assert np.array_equal(lead, kept), 'kept eigenvalues are not the leading ones of each block'
+        pos = np.clip(lam, 0.0, None)
+        disc = float(pos[~kept].sum()/pos.sum())
+        self._record(p+1, to_right, mid, outs, tr, kk, float(lam[kept].min()/pos.sum()))
+        newdims = np.zeros(mid.n, dtype=np.int64); newdims[outs] = kk
+        nb = sp.bond(mid.codes, newdims)
+        zof = np.full(mid.n, -1, dtype=np.int64); zof[outs] = np.arange(len(outs))
+        # theta projected on the kept eigenvectors, for the labels theta reaches
+        z = pres[kk[pres] > 0]; qz = outs[z]; slot = sl.slot[qz]; r, c, k = sl.rows[qz], sl.cols[qz], kk[z]
+        if to_right:                                                 # C = E^T Psi (k x columns)
+            coff, csize = excl(k*c)
+            C = np.zeros(max(csize, 1))
+            gemm_blocks(lib, 1, 0, k, c, r, rho, doff[z], r, Psi, sl.aoff[slot], c, C, coff, c)
+        else:                                                        # C = Psi E (rows x k)
+            coff, csize = excl(r*k)
+            C = np.zeros(max(csize, 1))
+            gemm_blocks(lib, 0, 1, r, k, c, Psi, sl.aoff[slot], c, rho, doff[z], c, C, coff, k)
+        nrm = np.linalg.norm(C[:csize])
+        assert nrm > 0.0, 'theta has no weight on the kept states'
+        C /= nrm
+        cof = np.full(mid.n, -1, dtype=np.int64); cof[qz] = coff
+        lay1 = SiteLayout(bl, nb, sp.sq[p]); lay2 = SiteLayout(nb, br, sp.sq[p+1])
+        d1, d2 = np.zeros(lay1.size), np.zeros(lay2.size)
+        b1 = np.nonzero(lay1.off >= 0)[0]; l1, q1 = b1 // 4, b1 % 4; n1 = lay1.right[b1]; m1 = mid.table[nb.codes[n1]]
+        b2 = np.nonzero(lay2.off >= 0)[0]; n2, q2 = b2 // 4, b2 % 4; r2 = lay2.right[b2]; m2 = mid.table[nb.codes[n2]]
+        if to_right:                                                 # site p = E[:, :k], site p+1 = C
+            e1 = doff[zof[m1]]; assert np.all(zof[m1] >= 0)
+            copy_blocks(lib, rho, d1, e1 + sl.rowoff[l1*4+q1]*sl.rows[m1], sl.rows[m1], lay1.off[b1], nb.dims[n1],
+                        bl.dims[l1], nb.dims[n1])
+            assert np.all(cof[m2] >= 0)
+            copy_blocks(lib, C, d2, cof[m2] + sl.coloff[r2*4+q2], sl.cols[m2], lay2.off[b2], br.dims[r2], nb.dims[n2],
+                        br.dims[r2])
+        else:                                                        # site p = C, site p+1 = E^T[:k]
+            assert np.all(cof[m1] >= 0)
+            copy_blocks(lib, C, d1, cof[m1] + sl.rowoff[l1*4+q1]*nb.dims[n1], nb.dims[n1], lay1.off[b1], nb.dims[n1],
+                        bl.dims[l1], nb.dims[n1])
+            e2 = doff[zof[m2]]; assert np.all(zof[m2] >= 0)
+            copy_blocks(lib, rho, d2, e2 + sl.coloff[r2*4+q2], sl.cols[m2], lay2.off[b2], br.dims[r2], nb.dims[n2],
+                        br.dims[r2])
+        self.bonds[p+1] = nb; self.lays[p] = lay1; self.lays[p+1] = lay2; self.T[p] = d1; self.T[p+1] = d2
+        return disc
+
     def _solve(self, p, L, R, tol, maxit):
         th, x = self._theta(p)
         apply, diag = self._operator(p, th, L, R)
@@ -460,8 +660,9 @@ class QCDMRG:
         self._res = max(self._res, rn); self._its = max(self._its, it)
         return th, v, E, it
 
-    def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0):
-        """One left-to-right and one right-to-left two-site sweep (the center starts and ends at site 0)."""
+    def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0, alpha=0.0):
+        """One left-to-right and one right-to-left two-site sweep (the center starts and ends at site 0); alpha > 0:
+        White's correction at every split."""
         K = self.K
         assert self.center == 0
         if not hasattr(self, 'R') or self.R is None:
@@ -469,15 +670,16 @@ class QCDMRG:
         L = [None]*(K+1); L[0] = self._left0()
         Es, disc = [], 0.0
         self._res, self._its = 0.0, 0
+        self._diag = []
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
-            disc = max(disc, self._split(p, th, v, M, cut, True, noise))
+            disc = max(disc, self._split(p, th, v, M, cut, True, noise, alpha, L[p]))
             L[p+1] = self.grow_left(L[p], p)
             Es.append(E)
         self.R = [None]*(K+1); self.R[K] = self._rightK(self.mpo)
         for p in range(K-2, -1, -1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
-            disc = max(disc, self._split(p, th, v, M, cut, False, noise))
+            disc = max(disc, self._split(p, th, v, M, cut, False, noise, alpha, self.R[p+2]))
             self.R[p+1] = self.grow_right(self.R[p+2], p+1)
             Es.append(E)
         self.center = 0
@@ -491,20 +693,32 @@ class QCDMRG:
             self.R[p] = self.grow_right(self.R[p+1], p)
 
     def run(self, schedule, etol=1e-12, cut=1e-14, tol=1e-10, verbose=False):
-        """schedule: [(M, max sweeps[, noise]), ...]; a stage without noise stops early once a sweep changes E by less
-        than etol.  End with noiseless sweeps: E is the Davidson energy of the last step."""
+        """schedule: [(M, max sweeps[, alpha[, noise]]), ...] with alpha the weight of White's correction; a stage with
+        alpha = noise = 0 stops early once a sweep changes E by less than etol.  End with alpha = 0 sweeps: E is the
+        Davidson energy of the last step.  Every sweep appends to self.log: the energy, the largest discarded weight,
+        the sticking diagnostic (eta_max over the splits, the split it came from and its top missing labels), the
+        number of labels N_act and N_eff,2 = (sum m)^2 / sum m^2 of every cut, and how often the floor acted."""
         self.R = None
         E = None
         for stage in schedule:
             M, nsw = stage[0], stage[1]
-            noise = stage[2] if len(stage) > 2 else 0.0
+            alpha = stage[2] if len(stage) > 2 else 0.0
+            noise = stage[3] if len(stage) > 3 else 0.0
             for i in range(nsw):
-                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, noise=noise)
-                self.log.append(dict(M=M, noise=noise, E=Enew, disc=disc, maxdim=int(max(b.dims.max() for b in self.bonds)), res=self._res, its=self._its,
-                                     D=int(max(b.dims.sum() for b in self.bonds))))
+                hits = self.floor_hits
+                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, noise=noise, alpha=alpha)
+                worst = max(self._diag, key=lambda d: d['eta']) if self._diag else dict(eta=0.0, cut=-1, right=True, top=[])
+                dims = [b.dims for b in self.bonds]
+                self.log.append(dict(M=M, alpha=alpha, noise=noise, E=Enew, disc=disc, maxdim=int(max(d.max() for d in dims)),
+                                     res=self._res, its=self._its, D=int(max(d.sum() for d in dims)),
+                                     eta_max=worst['eta'], eta_cut=worst['cut'], eta_right=worst['right'], eta_top=worst['top'],
+                                     n_act=[int(len(d)) for d in dims],
+                                     n_eff2=[float(d.sum()**2/np.sum(d.astype(np.float64)**2)) for d in dims],
+                                     floor_hits=self.floor_hits - hits))
                 if verbose:
-                    print(f'  M={M} noise={noise:.0e} sweep {i}: E={Enew:.14f} disc={disc:.2e} bond {self.log[-1]["D"]}', flush=True)
-                done = noise == 0.0 and E is not None and abs(Enew-E) < etol
+                    print(f'  M={M} alpha={alpha:.0e} sweep {i}: E={Enew:.14f} disc={disc:.2e} bond {self.log[-1]["D"]} '
+                          f'eta_max {worst["eta"]:.2e} (cut {worst["cut"]})', flush=True)
+                done = alpha == 0.0 and noise == 0.0 and E is not None and abs(Enew-E) < etol
                 E = Enew
                 if done:
                     break

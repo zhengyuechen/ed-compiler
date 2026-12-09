@@ -11,9 +11,21 @@ Gate 1b, the DMRG: two-site DMRG from a random MPS on every tiny exported sector
 penalty in the (n, n) sectors, against dense ED of the same sector: |E_DMRG - E_ED| < 1e-8, |<H> - E_DMRG| < 1e-11
 (<H> + lambda <S^2> with the penalty), |<S^2> - S(S+1)| < 1e-8, and the Delta k = 0 f occupation n_f(k) of the ground
 state within 1e-8 when the ground state is not degenerate.  Also: the MPS of a few determinants on a permuted chain
-against the dense <psi|H|psi>, and DMRG from that start.
+against the dense <psi|H|psi>, and DMRG from that start.  The first sweeps use White's correction (alpha > 0); no floor.
 
-    EDC_QCDMRG_DATA=<directory of tiny_*.npz> python tests/test_qcdmrg_tiny.py [--gate 1a|1b|all] [--json FILE]
+Gate 1c, getting unstuck: the floor (one state per label) off, DMRG from the single determinant of lowest diagonal
+energy, with White's correction alpha = 1e-3 -> 1e-5 -> 0.  (A) M below the number of labels N_sec first (M = N_sec/2,
+then the full M): the full-M energy within 1e-12 of dense ED, the small-M energy not below ED; (B) the full M (the
+Schmidt capacity, so no truncation) from the start, within 1e-12.  A random start at the small M is reported next to
+(A) (multi-start check).  White's Delta rho of the C kernel against a dense numpy contraction of the same environments
+and site tensors, at every split position and both sides: max difference < 1e-13 of max |Delta rho|.
+
+Gate fold, the Hermitian folding law of the environments (milestone 2b stores half the channels): for every channel a
+of every cut with adj(a) also at that cut, L[adj(a)](l, l') = eta_a L[a](l', l)^T and the same for R, eta = -1 for the
+odd channels (F, Fd, A, Ad), +1 else; on the 13 Gate 1a models (random MPS, penalty 0 and 0.3): max difference < 1e-14
+of max |L|.  Channels whose adjoint is not at the same cut are counted.
+
+    EDC_QCDMRG_DATA=<directory of tiny_*.npz> python tests/test_qcdmrg_tiny.py [--gate 1a|1b|1c|fold|all] [--json FILE]
 
 Without EDC_QCDMRG_DATA only the synthetic models run (random eps, f, momenta on 2x2x1, 3x1x2 and 2x2x2 grids, one
 orbital with f = 0, permuted chains).
@@ -29,12 +41,13 @@ import time
 import numpy as np
 import scipy.sparse as sps
 
-from edc.qcdmrg.model import Model, load_npz, build_mpo
+from edc.qcdmrg.model import Model, load_npz, build_mpo, adjoint, ODD
 from edc.qcdmrg.engine import QCDMRG
+from edc.qcdmrg.bond import SplitLayout, excl
 
 POP = np.array([bin(i).count('1') for i in range(1 << 16)], dtype=np.int64)
 TOL_A = 1e-13
-SCHEDULE = [(64, 2, 1e-4), (256, 2, 1e-6), (256, 12, 0.0)]   # (M, sweeps, noise)
+SCHEDULE = [(64, 2, 1e-4), (256, 2, 1e-6), (256, 12, 0.0)]   # (M, sweeps, alpha of White's correction)
 FAIL = []
 
 
@@ -305,9 +318,7 @@ def dmrg_case(name, model, nu, nd, q, order=None, penalty=0.0, ref=None, seed=1,
     print(f'  E_DMRG {E:.14f}  E_ED {E_ed:.14f}  <H> {Eh:.14f}  <S^2> {s2:.12f}  S_ED {S_ed:.6f}  gap {gap:.2e}  '
           f'max bond dim {max(int(b.dims.sum()) for b in eng.bonds)}  sweeps {len(eng.log)}', flush=True)
     if not check(f'{name}: |E_DMRG - E_ED|', abs(E - E_ed), 1e-8):
-        for row in eng.log:
-            print(f"    M={row['M']} noise={row['noise']:.0e} E={row['E']:.14f} disc={row['disc']:.1e} D={row['D']} "
-                  f"Davidson max residual {row['res']:.1e} max iterations {row['its']}")
+        print_log(eng)
         if order is None:
             heff_check(name, eng, fock, Ht, w, V)
     check(f'{name}: |<H> + lambda <S^2> - E_DMRG|', abs(Eh + penalty*s2 - E), 1e-11)
@@ -399,6 +410,182 @@ def determinant_case(name, model, nu, nd, q, order, seed=3, idx=None, val=None):
     check(f'{name}: DMRG from determinants, |E - E_ED|', abs(E - float(np.linalg.eigvalsh(H)[0])), 1e-8)
 
 
+def print_log(eng, indent='    '):
+    for row in eng.log:
+        top = row['eta_top'][0] if row['eta_top'] else None
+        print(f"{indent}M={row['M']} alpha={row['alpha']:.0e} E={row['E']:.14f} disc={row['disc']:.1e} D={row['D']} "
+              f"res {row['res']:.1e} its {row['its']} eta_max {row['eta_max']:.1e} (cut {row['eta_cut']}"
+              f"{', top ' + str(top) if top else ''}) N_act {max(row['n_act'])} floor {row['floor_hits']}", flush=True)
+
+
+def lowest_determinant(model, fock, H):
+    i = int(np.argmin(np.diag(H)))
+    b = int(fock.bits[i])
+    return ([o for o in range(model.K) if (b >> (2*o)) & 1], [o for o in range(model.K) if (b >> (2*o+1)) & 1])
+
+
+def pert_dense(eng, p, to_right, env):
+    """White's Delta rho at the split (p, p+1) from the C kernel and from a dense numpy contraction of the same
+    environment, site tensors and theta (rho = Psi Psi^T per middle label, O_b assembled block by block)."""
+    th, x = eng._theta(p)
+    x = x/np.linalg.norm(x)
+    mid = eng.space.full(p+1)
+    sl = SplitLayout(th, mid)
+    A = eng._pack(th, x, sl); Psi = A.copy()
+    U, S, VT = np.zeros(sl.usize), np.zeros(sl.ssize), np.zeros(sl.vsize)
+    eng._svd(sl.rows[sl.present], sl.cols[sl.present], sl.aoff, A, sl.uoff, U, sl.soff, S, sl.voff, VT)
+    phioff, phik, phi = eng._phi(sl, U, S, VT, to_right)
+    outs, doff, D, tr = eng._delta_rho(p, th, sl, phioff, phik, phi, env, to_right)
+    if to_right:
+        bond, bmid, W = th.bl, sl.mrow, eng.mpo.W[p]
+        ech, cch = W.a, W.b
+    else:
+        bond, bmid, W = th.br, sl.mcol, eng.mpo.W[p+1]
+        ech, cch = W.b, W.a
+    dims, nl = bond.dims, bond.n
+    goff, N = excl(np.repeat(dims, 4))
+    idx = {}
+    for f in range(4*nl):
+        if bmid[f] >= 0:
+            idx.setdefault(int(bmid[f]), []).append(goff[f] + np.arange(dims[f // 4]))
+    idx = {q: np.concatenate(v) for q, v in idx.items()}
+    rho = np.zeros((N, N))
+    for z, q in enumerate(sl.present):
+        r, c = sl.rows[q], sl.cols[q]
+        P = Psi[sl.aoff[z]:sl.aoff[z]+r*c].reshape(r, c)
+        rho[np.ix_(idx[q], idx[q])] = P @ P.T if to_right else P.T @ P
+    chw = eng._channel_weights(p+1)
+    O = {}
+    for e in range(len(W.val)):
+        a, b = int(ech[e]), int(cch[e])
+        if chw[b] == 0.0:
+            continue
+        so, si, v = int(W.so[e]), int(W.si[e]), float(W.val[e])
+        Ob = O.setdefault(b, np.zeros((N, N)))
+        for l in range(nl):
+            off = env.lay.off[a*nl + l]
+            if off < 0:
+                continue
+            lp = int(env.lay.bra[a*nl + l])
+            blk = env.data[off:off+dims[lp]*dims[l]].reshape(dims[lp], dims[l])
+            Ob[goff[lp*4+so]:goff[lp*4+so]+dims[lp], goff[l*4+si]:goff[l*4+si]+dims[l]] += v*blk
+    Dfull = np.zeros((N, N))
+    for b, Ob in O.items():
+        Dfull += chw[b]*(Ob @ rho @ Ob.T)
+    scale = max(float(np.max(np.abs(Dfull))), 1e-300)
+    err = 0.0
+    for z, q in enumerate(outs):
+        n = len(idx[int(q)])
+        err = max(err, float(np.max(np.abs(D[doff[z]:doff[z]+n*n].reshape(n, n) - Dfull[np.ix_(idx[int(q)], idx[int(q)])]))))
+    outside = np.ones(N, dtype=bool)
+    for v in idx.values():
+        outside[v] = False
+    leak = float(np.max(np.abs(Dfull[outside]))) if outside.any() else 0.0
+    present = np.zeros(mid.n, dtype=bool); present[sl.present] = True
+    opened = int(np.sum((~present[outs]) & (tr > 1e-14*max(float(tr.sum()), 1e-300))))
+    return err/scale, leak/scale, opened, len(outs)
+
+
+def gate_1c_case(name, model, nu, nd, q, penalty=0.0, order=None, idx=None, val=None, results=None, stuck=False):
+    t0 = time.time()
+    fock, H, S2 = dense_sector(model, nu, nd, q, idx, val)
+    Ht = H + penalty*S2
+    w = np.linalg.eigvalsh(Ht)
+    E_ed = float(w[0])
+    det = lowest_determinant(model, fock, Ht)
+    probe = QCDMRG(model, nu, nd, q, order=order, penalty=penalty)
+    nsec = max(len(a) for a in probe.space.allowed)
+    mfull = int(max(c.sum() for c in probe.space.cap))
+    msmall = max(2, nsec // 2)
+    print(f'Gate 1c: {name} (n_up {nu}, n_down {nd}, q {q}, D = {fock.n}, penalty {penalty}{", stuck in milestone 1" if stuck else ""}): '
+          f'N_sec {nsec}, M small {msmall}, M full {mfull}, start {det}', flush=True)
+    small = [(msmall, 3, 1e-3), (msmall, 3, 1e-5), (msmall, 4, 0.0)]
+    # (A) small M, then the full M
+    eng = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=1)
+    eng.init_determinants([det])
+    E_small = eng.run(small, etol=1e-13)
+    disc_small = eng.log[-1]['disc']; eta_small = eng.log[-1]['eta_max']
+    check(f'{name}: small M not below ED (E_small - E_ED > -1e-12)', max(0.0, E_ed - E_small), 1e-12)
+    E_a = eng.run([(mfull, 2, 1e-5), (mfull, 12, 0.0)], etol=1e-14)
+    print(f'  (A) E_small {E_small:.14f} (disc {disc_small:.1e}, eta_max {eta_small:.1e})  E {E_a:.14f}  E_ED {E_ed:.14f}', flush=True)
+    check(f'{name}: (A) M = N_sec/2 then full M, |E - E_ED|', abs(E_a - E_ed), 1e-12)
+    print_log(eng)
+    Eh, s2 = eng.energy(), eng.s2()
+    check(f'{name}: (A) |<H> + lambda <S^2> - E|', abs(Eh + penalty*s2 - E_a), 1e-11)
+    check(f'{name}: (A) floor never acted', float(sum(r['floor_hits'] for r in eng.log)), 0.5)
+    # White's Delta rho: C kernel against the dense contraction, every split position, both sides
+    L = [eng._left0()]
+    for p in range(eng.K-1):
+        L.append(eng.grow_left(L[-1], p))
+    errs, leaks, opened = [], [], 0
+    for p in range(eng.K-1):
+        for to_right in (True, False):
+            e, lk, op, _ = pert_dense(eng, p, to_right, L[p] if to_right else eng.R[p+2])
+            errs.append(e); leaks.append(lk); opened += op
+    check(f'{name}: Delta rho, C kernel vs dense (relative)', max(errs), 1e-13)
+    print(f'  Delta rho: {2*(eng.K-1)} splits, largest weight outside the allowed labels {max(leaks):.1e} (relative), '
+          f'labels with weight that theta does not reach: {opened}', flush=True)
+    # (B) the full M from the start
+    eng_b = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=2)
+    eng_b.init_determinants([det])
+    E_b = eng_b.run([(mfull, 2, 1e-3), (mfull, 2, 1e-5), (mfull, 12, 0.0)], etol=1e-14)
+    if not check(f'{name}: (B) full M from the determinant, |E - E_ED|', abs(E_b - E_ed), 1e-12):
+        print_log(eng_b)
+    check(f'{name}: (B) floor never acted', float(sum(r['floor_hits'] for r in eng_b.log)), 0.5)
+    # multi-start at the small M
+    eng_c = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=3)
+    eng_c.init_random(M=4)
+    E_c = eng_c.run(small, etol=1e-13)
+    print(f'  multi-start at M = {msmall}: determinant {E_small:.14f}, random {E_c:.14f}, |difference| '
+          f'{abs(E_small - E_c):.1e}, discarded weight {disc_small:.1e} / {eng_c.log[-1]["disc"]:.1e}', flush=True)
+    if results is not None:
+        results.append(dict(case=name, n_up=nu, n_down=nd, q=q, D=fock.n, penalty=penalty, stuck_m1=stuck, n_sec=nsec,
+                            m_small=msmall, m_full=mfull, E_ed=E_ed, E_small=E_small, disc_small=disc_small,
+                            eta_small=eta_small, E_a=E_a, E_b=E_b, E_random_small=E_c, dr_err=max(errs),
+                            dr_leak=max(leaks), opened=opened, sweeps_a=len(eng.log), sweeps_b=len(eng_b.log),
+                            log_a=eng.log, seconds=time.time()-t0))
+    print(f'  ({time.time()-t0:.1f} s)', flush=True)
+
+
+def gate_fold(name, model, nu, nd, q, order, penalty):
+    """L[adj(a)](l, l') = eta_a L[a](l', l)^T and the same for R, on a random MPS."""
+    eng = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=5)
+    eng.init_random(M=4)
+    K, mpo = eng.K, eng.mpo
+    L = [eng._left0()]
+    for p in range(K):
+        L.append(eng.grow_left(L[-1], p))
+    eng._build_right()
+    envs = [('L', c, L[c]) for c in range(K+1)] + [('R', c, eng.R[c]) for c in range(1, K+1)]
+    err, scale, unpaired, pairs = 0.0, 0.0, 0, 0
+    for side, c, env in envs:
+        keys = mpo.keys[c]; index = {k: i for i, k in enumerate(keys)}
+        dims, n = env.lay.bond.dims, env.lay.bond.n
+        scale = max(scale, float(np.max(np.abs(env.data))) if env.data.size else 0.0)
+        for a, key in enumerate(keys):
+            adj = adjoint(key, model.mom)
+            if adj not in index:
+                unpaired += 1
+                continue
+            b = index[adj]; eta = -1.0 if key[0] in ODD else 1.0
+            pairs += 1
+            for l in range(n):
+                off = env.lay.off[a*n + l]
+                if off < 0:
+                    continue
+                lp = int(env.lay.bra[a*n + l])
+                X = env.data[off:off+dims[lp]*dims[l]].reshape(dims[lp], dims[l])
+                off2 = env.lay.off[b*n + lp]
+                if off2 < 0 or int(env.lay.bra[b*n + lp]) != l:
+                    err = max(err, float(np.max(np.abs(X))))
+                    continue
+                Y = env.data[off2:off2+dims[l]*dims[lp]].reshape(dims[l], dims[lp])
+                err = max(err, float(np.max(np.abs(Y - eta*X.T))))
+    check(f'{name} (penalty {penalty}): fold law L/R[adj(a)] = eta L/R[a]^T (relative)', err/max(scale, 1e-300), 1e-14)
+    print(f'  {pairs} channel-cut pairs checked, {unpaired} channels without their adjoint at the same cut', flush=True)
+    return unpaired
+
+
 def synthetic(seed, shape, K):
     rng = np.random.default_rng(seed)
     Nc = int(np.prod(shape))
@@ -419,7 +606,7 @@ def any_sector(model, nu, nd, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gate', default='all', choices=['1a', '1b', 'all'])
+    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', 'all'])
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     data = os.environ.get('EDC_QCDMRG_DATA')
@@ -464,6 +651,37 @@ def main():
             _, sector, _ = load_npz(fn)
             determinant_case(stem, model, sector['n_up'], sector['n_down'], sector['q'],
                              np.random.default_rng(8).permutation(model.K), idx=idx, val=val)
+    if a.gate in ('1c', 'all'):
+        stuck = {'tiny_L3_w3_core0_q0_up3_dn3', 'tiny_L4_w3_core0_q0_up4_dn4', 'tiny_L4_w3_core0_q0_up4_dn4 S=0 penalty',
+                 'tiny_L4_w3_core0_q0_up5_dn3', 'tiny_L4_w3_core1_q0_up3_dn3', 'tiny_L4_w3_core1_q0_up3_dn3 S=0 penalty',
+                 'tiny_L4_w4_core0_q0_up4_dn4', 'tiny_L4_w4_core0_q0_up4_dn4 S=0 penalty', 'tiny_L4_w4_core0_q0_up5_dn3',
+                 'tiny_L4_w4_core0_q1_up4_dn4', 'tiny_L4_w4_core0_q1_up4_dn4 S=0 penalty', 'synthetic 2x2x1 K=6'}
+        for i, (name, model, order) in enumerate(syn[:2]):
+            gate_1c_case(name, model, 2, 2, any_sector(model, 2, 2, i), order=order, results=results, stuck=name in stuck)
+        for fn in files:
+            model, sector, z = load_npz(fn)
+            nu, nd, q = sector['n_up'], sector['n_down'], sector['q']
+            idx, val = z['g2e_coo_idx'].astype(np.int64), z['g2e_coo_val']
+            name = os.path.basename(fn)[:-4]
+            gate_1c_case(name, model, nu, nd, q, idx=idx, val=val, results=results, stuck=name in stuck)
+            if nu == nd:
+                gate_1c_case(name + ' S=0 penalty', model, nu, nd, q, penalty=0.5, idx=idx, val=val, results=results,
+                             stuck=name + ' S=0 penalty' in stuck)
+    if a.gate in ('fold', 'all'):
+        unpaired = 0
+        for i, (name, model, order) in enumerate(syn):
+            q = any_sector(model, 2, 2, i)
+            for pen in (0.0, 0.3):
+                print(f'Gate fold: {name}', flush=True)
+                unpaired += gate_fold(name, model, 2, 2, q, order, pen)
+        for stem, (model, idx, val) in models.items():
+            fn = [f for f in files if os.path.basename(f).startswith(stem)][0]
+            _, sector, _ = load_npz(fn)
+            for oname, order in (('', np.arange(model.K)), (' (permuted chain)', np.random.default_rng(7).permutation(model.K))):
+                for pen in (0.0, 0.3):
+                    print(f'Gate fold: {stem}{oname}', flush=True)
+                    unpaired += gate_fold(stem + oname, model, sector['n_up'], sector['n_down'], sector['q'], order, pen)
+        print(f'Gate fold: channels without their adjoint at the same cut, all models: {unpaired}', flush=True)
     print(f'\n{len(FAIL)} failures, {time.time()-t0:.1f} s')
     for n, v in FAIL:
         print('  FAIL', n, v)

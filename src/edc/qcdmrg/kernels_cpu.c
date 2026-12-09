@@ -1,5 +1,5 @@
 /* CPU reference kernels of the fermion QC-DMRG (edc.qcdmrg): block-sparse environments, the two-site effective
-   Hamiltonian, and batched LAPACK SVDs.  Every matrix block is row-major and contiguous; Python passes the offset and
+   Hamiltonian, White's density-matrix correction, and batched LAPACK SVDs and symmetric eigensolvers.  Every matrix block is row-major and contiguous; Python passes the offset and
    index tables.  The OpenMP threads each run single-threaded BLAS/LAPACK on their own blocks. */
 #include <stdint.h>
 #include <stdlib.h>
@@ -12,12 +12,17 @@ typedef void (*dgesdd_t)(const char*, const int*, const int*, double*, const int
                          const int*, double*, const int*, int*, int*);
 typedef void (*dgesvd_t)(const char*, const char*, const int*, const int*, double*, const int*, double*, double*,
                          const int*, double*, const int*, double*, const int*, int*);
+typedef void (*dsyevd_t)(const char*, const char*, const int*, double*, const int*, double*, double*, const int*, int*,
+                         const int*, int*);
 static dgemm_t dgemm_f;
 static dgesdd_t dgesdd_f;
 static dgesvd_t dgesvd_f;
+static dsyevd_t dsyevd_f;
 static long long BAD;                       /* structural mismatches seen by the kernels (should stay zero) */
 
-void set_lapack(void *g, void *sdd, void *svd) { dgemm_f = (dgemm_t)g; dgesdd_f = (dgesdd_t)sdd; dgesvd_f = (dgesvd_t)svd; }
+void set_lapack(void *g, void *sdd, void *svd, void *evd) {
+  dgemm_f = (dgemm_t)g; dgesdd_f = (dgesdd_t)sdd; dgesvd_f = (dgesvd_t)svd; dsyevd_f = (dsyevd_t)evd;
+}
 void set_threads(int n) { omp_set_num_threads(n); }
 long long bad_count(int reset) { long long b = BAD; if (reset) BAD = 0; return b; }
 
@@ -286,6 +291,105 @@ int batch_svd(int n, const int64_t *m, const int64_t *c, const int64_t *aoff, do
       if (info != 0) fails++;
     }
     free(iw); free(keep);
+  }
+  return fails;
+}
+
+/* White's correction of the reduced density matrix at the middle cut of a split (one side): for every output middle
+   label q (outs[z], dimension msz[q], output block n x n at doff[z])
+       D_q = sum_b chw[b] P_b P_b^T,   P_b[(l', so), j] = sum_{e: b, so} ew[e] E[ea[e]](l', l) Phi[(l, esi[e]), j],
+   with l the ket of the bra l' in channel ea[e] (Einv), E[a](l', l) the environment block (bra x ket) at Eoff, and
+   Phi the source factor of the middle label q - charge(b) (shift[b nmid + q], offset phioff, phik columns; -1 if
+   absent).  Blocks (l, s) of the side are flat keys 4 l + s: their middle label bmid, their row offset boff inside it,
+   and the keys of every middle label in bptr/blist.  Phi is (rows x k, ld k) when tphi = 0 and its transpose
+   (k x rows, ld rows) when tphi = 1.  Left side: E = L of the left cut, edges W[p] grouped by the right channel;
+   right side: E = R of the right cut, edges W[p+1] grouped by the left channel. */
+void pert_acc(int nl, int nmid, int nout, const int *outs, const int64_t *doff, const int64_t *msz,
+              const int64_t *bptr, const int *blist, const int64_t *boff, const int *bmid, const int64_t *dl,
+              int nch, const int *shift, const double *chw, const int64_t *phioff, const int64_t *phik, int tphi,
+              const double *phi, const int64_t *eptr, const int *ea, const int *eso, const int *esi, const double *ew,
+              const int64_t *Eoff, const int *Einv, const double *E, double *out) {
+  #pragma omp parallel for schedule(dynamic, 1)
+  for (int z = 0; z < nout; z++) {
+    int q = outs[z];
+    int64_t n = msz[q];
+    double *D = out + doff[z];
+    memset(D, 0, sizeof(double)*n*n);
+    for (int b = 0; b < nch; b++) {
+      if (chw[b] == 0.0) continue;
+      int src = shift[(int64_t)b*nmid + q];
+      if (src < 0 || phioff[src] < 0) continue;
+      int64_t k = phik[src];
+      if (k <= 0) continue;
+      double *P = ws(2, (size_t)(n*k));
+      memset(P, 0, sizeof(double)*n*k);
+      int any = 0;
+      for (int64_t i = bptr[q]; i < bptr[q+1]; i++) {
+        int fl = blist[i], lp = fl / 4, so = fl % 4;
+        int64_t ro = boff[fl];
+        for (int64_t e = eptr[b]; e < eptr[b+1]; e++) {
+          if (eso[e] != so) continue;
+          int a = ea[e], si = esi[e];
+          int l = Einv[(int64_t)a*nl + lp];
+          if (l < 0) continue;
+          int64_t eo = Eoff[(int64_t)a*nl + l];
+          if (eo < 0) continue;
+          int fi = l*4 + si;
+          if (bmid[fi] != src) {
+            #pragma omp atomic
+            BAD++;
+            continue;
+          }
+          if (tphi)
+            mm('N', 'T', dl[lp], k, dl[l], ew[e], E+eo, dl[l], phi + phioff[src] + boff[fi], msz[src], 1.0, P + ro*k, k);
+          else
+            mm('N', 'N', dl[lp], k, dl[l], ew[e], E+eo, dl[l], phi + phioff[src] + boff[fi]*k, k, 1.0, P + ro*k, k);
+          any = 1;
+        }
+      }
+      if (any) mm('N', 'T', n, n, k, chw[b], P, k, P, k, 1.0, D, n);
+    }
+  }
+}
+
+/* C_i = alpha op(A_i) op(B_i) + beta C_i for n row-major blocks (op(A_i) m x k, op(B_i) k x nn) */
+void gemm_blocks(int64_t n, int ta, int tb, const int64_t *m, const int64_t *nn, const int64_t *k, double alpha,
+                 const int64_t *aoff, const int64_t *lda, const int64_t *boff, const int64_t *ldb, double beta,
+                 const int64_t *coff, const int64_t *ldc, const double *A, const double *B, double *C) {
+  #pragma omp parallel for schedule(dynamic, 4)
+  for (int64_t i = 0; i < n; i++)
+    mm(ta ? 'T' : 'N', tb ? 'T' : 'N', m[i], nn[i], k[i], alpha, A+aoff[i], lda[i], B+boff[i], ldb[i], beta, C+coff[i], ldc[i]);
+}
+
+/* Eigenpairs of n symmetric row-major matrices (N_i = sz[i], at off[i], overwritten) by dsyevd, eigenvalues in
+   descending order at woff[i].  rows = 0: the matrix becomes U (U[r, j] = component r of eigenvector j); rows = 1: U^T
+   (row j = eigenvector j).  Returns the failures. */
+int batch_eigh(int n, const int64_t *sz, const int64_t *off, double *A, const int64_t *woff, double *W, int rows) {
+  int fails = 0;
+  #pragma omp parallel for schedule(dynamic, 1) reduction(+:fails)
+  for (int i = 0; i < n; i++) {
+    int N = (int)sz[i], info = 0, lw = -1, liw = -1, qi = 0;
+    if (N <= 0) continue;
+    double *a = A + off[i], *w = W + woff[i], q = 0.0;
+    double *ev = (double*)malloc(sizeof(double)*N);
+    dsyevd_f("V", "L", &N, a, &N, ev, &q, &lw, &qi, &liw, &info);
+    lw = (int)q + 1; liw = qi + 1;
+    double *work = (double*)malloc(sizeof(double)*lw);
+    int *iw = (int*)malloc(sizeof(int)*liw);
+    dsyevd_f("V", "L", &N, a, &N, ev, work, &lw, iw, &liw, &info);
+    free(work); free(iw);
+    if (info != 0) { fails++; free(ev); continue; }
+    /* column-major Z: component r of eigenvector c (ascending) at a[r + c N] */
+    size_t len = (size_t)N*N;
+    double *z = (double*)malloc(sizeof(double)*len);
+    memcpy(z, a, sizeof(double)*len);
+    for (int j = 0; j < N; j++) {
+      const double *col = z + (size_t)(N-1-j)*N;
+      w[j] = ev[N-1-j];
+      if (rows) memcpy(a + (size_t)j*N, col, sizeof(double)*N);
+      else for (int r = 0; r < N; r++) a[(size_t)r*N + j] = col[r];
+    }
+    free(z); free(ev);
   }
   return fails;
 }
