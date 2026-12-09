@@ -333,7 +333,7 @@ def run_blocks(a, cl, meta):
                 for nsel, Dg in groups:
                     for r in range(Rb):
                         t1 = time.perf_counter(); x = eng.start_vector(vector_seed(a.seed, r, bid, nsel), nsel)
-                        A, B, d1, d2 = eng.lanczos_obs(x, a.NL); rec = E.ftlm_record(A, B, d1, d2)
+                        A, B, d1, d2 = eng.lanczos_obs(x, a.NL); rec = E.ftlm_record(A, B, d1, d2, eng.antiunitary)
                         rec.update(block=bi, mult=b['mult'], Dg=Dg, Rg=Rb, r=r)
                         if nsel >= 0:
                             rec['nsel'] = nsel

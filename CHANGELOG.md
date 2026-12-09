@@ -12,6 +12,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   with the most levels run unreorthogonalised beyond it, with a warning).  `sdots` on the GPU converts n_up to int64
   once.  Checks: `tests/test_nou1_sym.py` and `tests/test_cylinder_bilayer_nou1.py` on CPU, and the GPU timing of the
   M-sliced run against the previous commit, queued (2026-12-09).
+- `edc.ed.nou1.ftlm_record(..., real_form)`: records of real-form blocks no longer carry `aM_im_max`, `aM2_im_max`
+  (there the inner product is the real part of the complex one, so the imaginary parts of <v_k|M^p|r> are a by-product of
+  the storage, up to 2.4e-3 on a 24-site block at l_zpm = 0, not an error); they carry `real_form: true` instead.  aM,
+  aM2 are unchanged.  Complex blocks and the full-space path keep both keys (2026-12-09).
 - `tests/check_package.py`: `edc.ed.star` is checkout-only like `edc.ed.triplet_source` (it imports `gapcert/` at
   module level); its docstring says so. The import sweep no longer reports it as a failure (2026-12-09).
 - **NQS E-series: star, amplitudes, parity sums** (2026-12-09, branch `nqs-e-series`):

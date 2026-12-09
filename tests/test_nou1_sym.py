@@ -89,7 +89,7 @@ def block_vector_checks(name, eng, seed, nsel=-1, floor=True):
     """per vector: Krylov Z, M, M^2 against dense functions of the block (same vector); a vector in one N_up sector
     (nsel >= 0) is measured with the floor Z_b(T) / D_b of rel3, Z_b = Tr_b e^{-(H - e0)/T}, D_b the levels of the block"""
     x = eng.start_vector(seed, nsel); xh = x.copy(); xh /= math.sqrt(eng.dot(xh, xh).real)
-    A, B, d1, d2 = eng.lanczos_obs(x, NL); rec = E.ftlm_record(A, B, d1, d2)
+    A, B, d1, d2 = eng.lanczos_obs(x, NL); rec = E.ftlm_record(A, B, d1, d2, eng.antiunitary)
     Hm, m, basis = eng.dense(); Ev, U = np.linalg.eigh(Hm)
     if eng.antiunitary:
         rvec = np.array([xh[a].real if p == 0 else xh[a].imag for a, p in basis])
@@ -177,7 +177,7 @@ def L1a(cl, tag):
         Hd = F.dense_H(N, P, S); Ed, Vd = np.linalg.eigh(Hd); md = np.array([bin(s).count('1') - 0.5*N for s in range(1 << N)])
         for r in range(3):
             A0, B0, e1, e2 = F.lanczos_obs(op, 1000003 + r, NL); ref, _, _, _ = F.obs_record(A0, B0, e1, e2)
-            x = eng.start_vector(F.vector_seed(1, r, -1)); A, B, d1, d2 = eng.lanczos_obs(x, NL); rec = E.ftlm_record(A, B, d1, d2)
+            x = eng.start_vector(F.vector_seed(1, r, -1)); A, B, d1, d2 = eng.lanczos_obs(x, NL); rec = E.ftlm_record(A, B, d1, d2, eng.antiunitary)
             rv = np.empty(1 << N, complex); F.lib().zrandn(1 << N, 1000003 + r, rv.ctypes.data); rv /= np.linalg.norm(rv)
             c = Vd.conj().T @ rv; cm1 = Vd.conj().T @ (md*rv); cm2 = Vd.conj().T @ (md*md*rv)
             for Tq in TS:
@@ -195,7 +195,7 @@ def L1c(cl, tag, ops, real_form, nosym=False):
     for b, eng in engines(cl, ops, real_form, 0.0, 0.0, nosym):
         seed = 1000003*3 + 5; x = eng.start_vector(seed); sl = eng.lanczos_sliced(x.copy(), NL); recs = E.sliced_records(sl, N, fields)
         for h, rs in zip(fields, recs):
-            eng.set_params(1.0, ALPHA, h, 0.0); A, B, d1, d2 = eng.lanczos_obs(eng.start_vector(seed), NL); rd = E.ftlm_record(A, B, d1, d2)
+            eng.set_params(1.0, ALPHA, h, 0.0); A, B, d1, d2 = eng.lanczos_obs(eng.start_vector(seed), NL); rd = E.ftlm_record(A, B, d1, d2, eng.antiunitary)
             for Tq in TS:
                 e0 = min(min(rs['theta']), min(rd['theta']))
                 a_ = krylov(rs['theta'], rs['w'], rs['aM'], rs['aM2'], Tq, e0); b_ = krylov(rd['theta'], rd['w'], rd['aM'], rd['aM2'], Tq, e0)

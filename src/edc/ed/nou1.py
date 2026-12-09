@@ -963,12 +963,18 @@ def _gpu_vector_kernels():
         sscal=cp.ElementwiseKernel('raw float64 c, uint8 nup', 'complex128 x', 'x = x * c[nup]', 'nou1_sscal'))
 
 
-def ftlm_record(A, B, d1, d2):
-    """Ritz values, weights |<r|psi_j>|^2 and the static FTLM amplitudes of M, M^2 (nou1_obs.py)"""
+def ftlm_record(A, B, d1, d2, real_form=False):
+    """Ritz values, weights |<r|psi_j>|^2 and the static FTLM amplitudes of M, M^2 (nou1_obs.py).  real_form: a block of
+    the real form, where the inner product is the real part of the complex one and the imaginary parts of d1, d2 are not
+    physical; the record then carries real_form instead of aM_im_max, aM2_im_max."""
     Tm = np.diag(A) + np.diag(B, 1) + np.diag(B, -1); th, U = np.linalg.eigh(Tm)
     aM = U[0]*(U.T @ d1); aM2 = U[0]*(U.T @ d2)
-    return dict(theta=th.tolist(), w=(np.abs(U[0])**2).tolist(), aM=aM.real.tolist(), aM2=aM2.real.tolist(),
-                aM_im_max=float(np.abs(aM.imag).max()), aM2_im_max=float(np.abs(aM2.imag).max()))
+    rec = dict(theta=th.tolist(), w=(np.abs(U[0])**2).tolist(), aM=aM.real.tolist(), aM2=aM2.real.tolist())
+    if real_form:
+        rec['real_form'] = True
+    else:
+        rec.update(aM_im_max=float(np.abs(aM.imag).max()), aM2_im_max=float(np.abs(aM2.imag).max()))
+    return rec
 
 
 def sliced_records(sl, N, fields):
