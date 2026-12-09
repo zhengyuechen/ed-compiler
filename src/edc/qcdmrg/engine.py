@@ -292,8 +292,8 @@ class QCDMRG:
             assert np.all(oo >= 0)
             n = len(qblk)
             if n:
-                lib.rmul_blocks(n, _p(_i64(oo)), _p(_i64(pl_.dims[lq])), _p(_i64(bl.dims[rold])), _p(_i64(usoff[slot[rold]])),
-                                _p(_i64(nb.dims[rq])), _p(_i64(nplay.off[qblk])), _p(self.T[p-1]), _p(US), _p(npd))
+                args = [_i64(x) for x in (oo, pl_.dims[lq], bl.dims[rold], usoff[slot[rold]], nb.dims[rq], nplay.off[qblk])]
+                lib.rmul_blocks(n, *[_p(x) for x in args], _p(self.T[p-1]), _p(US), _p(npd))   # args keeps them alive
             self.bonds[p] = nb; self.lays[p] = nlay; self.T[p] = nd; self.lays[p-1] = nplay; self.T[p-1] = npd
         nrm = np.linalg.norm(self.T[0])
         self.T[0] /= nrm
@@ -305,9 +305,9 @@ class QCDMRG:
         return group_offsets(keys, sizes, nkeys)
 
     def _svd(self, m, c, aoff, A, uoff, U, soff, S, voff, VT):
+        m, c, aoff, uoff, soff, voff = (_i64(x) for x in (m, c, aoff, uoff, soff, voff))   # alive during the call
         with one_thread_blas():
-            f = self.lib.batch_svd(len(m), _p(_i64(m)), _p(_i64(c)), _p(_i64(aoff)), _p(A), _p(_i64(uoff)), _p(U),
-                                   _p(_i64(soff)), _p(S), _p(_i64(voff)), _p(VT))
+            f = self.lib.batch_svd(len(m), _p(m), _p(c), _p(aoff), _p(A), _p(uoff), _p(U), _p(soff), _p(S), _p(voff), _p(VT))
         if f:
             raise np.linalg.LinAlgError(f'{f} SVDs did not converge')
 

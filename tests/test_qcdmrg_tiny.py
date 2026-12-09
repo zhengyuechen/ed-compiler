@@ -201,7 +201,7 @@ def channel_reference(model, order, c, fock, h=True):
 
 
 def gate_1a(name, model, order, idx=None, val=None, diagnose=False):
-    print(f'Gate 1a: {name} (K = {model.K}, N_c = {model.mom.n}, order {list(order)})', flush=True)
+    print(f'Gate 1a: {name} (K = {model.K}, N_c = {model.mom.n}, order {np.asarray(order).tolist()})', flush=True)
     t0 = time.time()
     K = model.K
     pos = np.empty(K, dtype=np.int64); pos[order] = np.arange(K)
@@ -293,7 +293,7 @@ def dmrg_case(name, model, nu, nd, q, order=None, penalty=0.0, ref=None, seed=1,
     S2_ed = float(v0 @ S2 @ v0)
     S_ed = 0.5*(-1+np.sqrt(1+4*max(S2_ed, 0.0)))
     print(f'Gate 1b: {name} (n_up {nu}, n_down {nd}, q {q}, D = {fock.n}, penalty {penalty}, order '
-          f'{"identity" if order is None else list(order)})', flush=True)
+          f'{"identity" if order is None else np.asarray(order).tolist()})', flush=True)
     if ref is not None:
         check(f'{name}: dense ED here vs exported ED (lowest {"S=0" if penalty else "level"})', abs(E_ed - ref), 1e-10)
     eng = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=seed)
@@ -333,7 +333,7 @@ def determinant_case(name, model, nu, nd, q, order, seed=3, idx=None, val=None):
     psi = np.zeros(fock.n); psi[pick] = c; psi /= np.linalg.norm(psi)
     eng = QCDMRG(model, nu, nd, q, order=order, seed=seed)
     eng.init_determinants(dets, c)
-    print(f'Gate 1b: {name} determinants {dets} on the chain {list(order)}', flush=True)
+    print(f'Gate 1b: {name} determinants {dets} on the chain {np.asarray(order).tolist()}', flush=True)
     check(f'{name}: |<psi|H|psi>_MPS - dense|', abs(eng.energy() - float(psi @ H @ psi)), 1e-12)
     check(f'{name}: |<psi|S^2|psi>_MPS - dense|', abs(eng.s2() - float(psi @ S2 @ psi)), 1e-12)
     eng.init_determinants(dets, c, mix=1e-3, M=2)
