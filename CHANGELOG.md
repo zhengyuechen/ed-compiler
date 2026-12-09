@@ -8,7 +8,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   keeps the Lanczos vectors as the rows of one preallocated matrix and runs two passes of classical Gram-Schmidt, two
   GEMV each, with the coefficients left on the device; before, every kept vector cost one dot product copied to the host
   (one GPU synchronisation each), which made the M-sliced run (`--u1-ref`) on a 24-site block about 200 times slower than
-  plain Lanczos on the GPU.  The kept vectors of the small slices are logged and capped at 4 GB (`REORTH_TOTAL`; slices
+  plain Lanczos on the GPU.  On the CPU the two products are the C/OpenMP kernels `qhw`, `wmqc` (per-thread partial
+  sums in thread order), not numpy: numpy's threaded BLAS beside the OpenMP threads of the product made the small GEMV
+  of `tests/test_nou1_sym.py` so slow that the file did not finish in 23 min on 16 cores (943 s before).  The kept vectors of the small slices are logged and capped at 4 GB (`REORTH_TOTAL`; slices
   with the most levels run unreorthogonalised beyond it, with a warning).  `sdots` on the GPU converts n_up to int64
   once.  Checks: `tests/test_nou1_sym.py` and `tests/test_cylinder_bilayer_nou1.py` on CPU, and the GPU timing of the
   M-sliced run against the previous commit, queued (2026-12-09).

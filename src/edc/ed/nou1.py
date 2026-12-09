@@ -218,6 +218,31 @@ void sdots(int64_t n, const cplx* x, const cplx* y, const uint8_t* nup, int nb, 
     for (int s = 0; s < nb; s++) { double a = 0; for (int t = 0; t < nt; t++) a += p[(size_t)t * nb + s]; out[s] = a; }
     free(p);
 }
+/* reorthogonalisation against k kept vectors (rows of Q, stride ld), in chunks of rows: c = Q^* w with per-thread
+   partial sums in thread order, and w -= Q^T c */
+#define RCH 256
+void qhw(int64_t n, int k, const cplx* Q, int64_t ld, const cplx* w, cplx* c) {
+    int nt = nthr(); cplx* p = (cplx*)calloc((size_t)nt * k, sizeof(cplx)); int64_t nc = (n + RCH - 1) / RCH;
+    #pragma omp parallel num_threads(nt)
+    { int t = omp_get_thread_num(); cplx* q = p + (size_t)t * k;
+      #pragma omp for schedule(static) nowait
+      for (int64_t b = 0; b < nc; b++) {
+          int64_t i0 = b * RCH, i1 = i0 + RCH < n ? i0 + RCH : n;
+          for (int j = 0; j < k; j++) { const cplx* r = Q + (int64_t)j * ld; cplx s = 0; for (int64_t i = i0; i < i1; i++) s += conj(r[i]) * w[i]; q[j] += s; }
+      } }
+    for (int j = 0; j < k; j++) { cplx s = 0; for (int t = 0; t < nt; t++) s += p[(size_t)t * k + j]; c[j] = s; }
+    free(p);
+}
+void wmqc(int64_t n, int k, const cplx* Q, int64_t ld, const cplx* c, cplx* w) {
+    int64_t nc = (n + RCH - 1) / RCH;
+    #pragma omp parallel for schedule(static)
+    for (int64_t b = 0; b < nc; b++) {
+        int64_t i0 = b * RCH, i1 = i0 + RCH < n ? i0 + RCH : n; cplx s[RCH];
+        for (int64_t i = i0; i < i1; i++) s[i - i0] = 0;
+        for (int j = 0; j < k; j++) { const cplx* r = Q + (int64_t)j * ld; cplx cj = c[j]; for (int64_t i = i0; i < i1; i++) s[i - i0] += cj * r[i]; }
+        for (int64_t i = i0; i < i1; i++) w[i] -= s[i - i0];
+    }
+}
 void ssub(int64_t n, const double* c, const cplx* x, cplx* y, const uint8_t* nup) {
     #pragma omp parallel for schedule(static)
     for (int64_t k = 0; k < n; k++) y[k] -= c[nup[k]] * x[k];
@@ -288,7 +313,8 @@ def _cpu_lib():
         lib.zsub.argtypes = [I64, D, V, V]; lib.zscal.argtypes = [I64, D, V]; lib.zdotc.argtypes = [I64, V, V, V]
         lib.mdots.argtypes = [I64, V, V, V, D, V]; lib.zrand.argtypes = [I64, U64, V, V, V, I32, V]
         lib.sdots.argtypes = [I64, V, V, V, I32, V]; lib.ssub.argtypes = [I64, V, V, V, V]; lib.sscal.argtypes = [I64, V, V, V]
-        for f in ('zsub', 'zscal', 'zdotc', 'mdots', 'zrand', 'sdots', 'ssub', 'sscal'):
+        lib.qhw.argtypes = [I64, I32, V, I64, V, V]; lib.wmqc.argtypes = [I64, I32, V, I64, V, V]
+        for f in ('zsub', 'zscal', 'zdotc', 'mdots', 'zrand', 'sdots', 'ssub', 'sscal', 'qhw', 'wmqc'):
             getattr(lib, f).restype = None
         _CLIB['nou1'] = lib
     return _CLIB['nou1']
@@ -839,7 +865,17 @@ class NoU1LayoutEngine:
     # ------------------------------------------------------------------ FTLM
     def _reorth(self, Q, w):
         """w -= Q^T (Q^* w), twice (classical Gram-Schmidt, two GEMV per pass, nothing copied to the host); Q holds the
-        kept vectors as rows; real form: the real part of the coefficients"""
+        kept vectors as rows; real form: the real part of the coefficients.  CPU: the C/OpenMP kernels qhw, wmqc (numpy's
+        threaded BLAS next to the OpenMP threads of the product made the small GEMV of the tests several times slower)"""
+        if self.device != 'gpu':
+            k, n = Q.shape; c = np.empty(k, np.complex128); P_ = lambda a: ctypes.c_void_p(a.ctypes.data); ld = Q.strides[0]//16
+            assert Q.strides[1] == 16 and w.flags.c_contiguous
+            for _ in range(2):
+                self._nl.qhw(n, k, P_(Q), ld, P_(w), P_(c))
+                if self.antiunitary:
+                    c.imag = 0.0
+                self._nl.wmqc(n, k, P_(Q), ld, P_(c), P_(w))
+            return w
         for _ in range(2):
             c = (Q @ w.conj()).conj()
             if self.antiunitary:
