@@ -36,6 +36,7 @@ from edc.ed import glayout as GL
 
 W3 = cmath.exp(2j*math.pi/3)
 GAMMA = (1.0+0j, W3, W3.conjugate())            # bonds along a1, a2, a2 - a1
+REORTH = 1 << 22                                # full reorthogonalisation when levels x Lanczos steps <= REORTH
 NONE32 = 0xFFFFFFFF
 
 BUILD = r'''
@@ -835,12 +836,13 @@ class NoU1LayoutEngine:
     # ------------------------------------------------------------------ FTLM
     def lanczos_obs(self, x, NL):
         """Plain three-term Lanczos from x (normalised here, kept as r0) with <v_k|M r0>, <v_k|M^2 r0> per step, the
-        recursion of nou1_ftlm.lanczos.  A block with D <= NL levels can be exhausted: there the Lanczos vectors are kept
-        and w is fully reorthogonalised (twice), since plain Lanczos run to the dimension of the space loses
-        orthogonality and leaves ~1e-9 errors in the weights.  Returns A, B, d1, d2 (numpy)."""
+        recursion of nou1_ftlm.lanczos.  On a small block (D x steps <= REORTH, 64 MB of kept vectors) the Lanczos
+        vectors are kept and w is fully reorthogonalised (twice): plain Lanczos that comes close to exhausting the
+        space, or starts near an eigenvector (one N_up sector), loses orthogonality and leaves ~1e-9 errors in the
+        weights.  Large blocks run the plain recursion.  Returns A, B, d1, d2 (numpy)."""
         nrm = math.sqrt(self.dot(x, x).real); r0 = x; self.scal(1.0/nrm, r0)
         v = r0.copy(); w = self.zeros(); vp = self.zeros(); A, B, d1, d2 = [], [], [], []; beta = 0.0; D = self.levels
-        Q = [] if D <= NL else None
+        Q = [] if D*min(NL, D) <= REORTH else None
         for it in range(min(NL, D)):
             z1, z2 = self.mdots(v, r0); d1.append(z1); d2.append(z2)
             self.matvec(v, w)
@@ -861,8 +863,8 @@ class NoU1LayoutEngine:
 
     def lanczos_sliced(self, x, NL):
         """lambda = 0 (H conserves M): one Lanczos recursion per number of up spins n, all in one pass (one product per
-        step).  The slice r_n of x starts recursion n; returns {n: (eta_n, A_n, B_n)} with eta_n = |r_n|^2 / |x|^2.  A slice
-        with at most NL levels is fully reorthogonalised on its own rows, as in lanczos_obs."""
+        step).  The slice r_n of x starts recursion n; returns {n: (eta_n, A_n, B_n)} with eta_n = |r_n|^2 / |x|^2.  A small
+        slice (levels x steps <= REORTH) is fully reorthogonalised on its own rows, as in lanczos_obs."""
         nb = self.N + 1; nrm2 = self.sdots(x, x); tot = nrm2.sum()
         act = [n for n in range(nb) if nrm2[n] > 0 and self.levels_n[n] > 0]
         steps = {n: min(NL, int(self.levels_n[n])) for n in act}
@@ -872,7 +874,7 @@ class NoU1LayoutEngine:
         v = x; self.sscal(c, v)
         w = self.zeros(); vp = self.zeros(); A = {n: [] for n in act}; B = {n: [] for n in act}; beta = np.zeros(nb); done = set()
         nuph = self._host(self.nup[:self.dim]).astype(np.int64)
-        small = {n: self.xp.asarray(np.nonzero(nuph == n)[0]) for n in act if self.levels_n[n] <= NL}; Q = {n: [] for n in small}
+        small = {n: self.xp.asarray(np.nonzero(nuph == n)[0]) for n in act if self.levels_n[n]*steps[n] <= REORTH}; Q = {n: [] for n in small}
         for it in range(NL):
             live = [n for n in act if n not in done]
             if not live:

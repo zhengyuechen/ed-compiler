@@ -260,9 +260,9 @@ def vector_seed(seed, r, block, nsel=-1):
     return 1000003*seed + r + (0 if block < 0 else 1000000007*(block + 1)) + (0 if nsel < 0 else 7919*(nsel + 1))
 
 def outname(pattern, hz, lzpm, many):
-    if not many:
+    if not ('{hz}' in pattern or '{lzpm}' in pattern):
+        assert not many, '--out: several fields or couplings need {hz} and {lzpm} in the name'
         return pattern
-    assert '{hz}' in pattern or '{lzpm}' in pattern, '--out: several fields or couplings need {hz} and {lzpm} in the name'
     return pattern.format(hz=f'{hz:g}', lzpm=f'{lzpm:g}')
 
 def run_blocks(a, cl, meta):
