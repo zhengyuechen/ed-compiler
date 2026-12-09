@@ -45,6 +45,7 @@ import numpy as np
 
 from .bond import EnvLayout, excl, group_offsets
 from .engine import QCDMRG, copy_blocks, lexsort
+from .model import adjoint, ODD
 
 try:
     import cupy as cp
@@ -70,6 +71,18 @@ __global__ void copy_blocks(i64 total, int nb, const i64 *eoff, const i64 *soff,
   int k = bs_le(eoff, nb, e);
   i64 w = e - eoff[k], c = cols[k], r = w / c, cc = w - r*c;
   double v = src[soff[k] + r*sld[k] + cc];
+  if (trans) dst[doff[k] + cc*dld[k] + r] = v; else dst[doff[k] + r*dld[k] + cc] = v;
+}
+
+/* the same with a factor per block */
+__global__ void copy_blocks_scaled(i64 total, int nb, const i64 *eoff, const i64 *soff, const i64 *sld, const i64 *doff,
+                                   const i64 *dld, const i64 *cols, int trans, const double *scale, const double *src,
+                                   double *dst) {
+  i64 e = blockIdx.x*(i64)blockDim.x + threadIdx.x;
+  if (e >= total) return;
+  int k = bs_le(eoff, nb, e);
+  i64 w = e - eoff[k], c = cols[k], r = w / c, cc = w - r*c;
+  double v = scale[k] * src[soff[k] + r*sld[k] + cc];
   if (trans) dst[doff[k] + cc*dld[k] + r] = v; else dst[doff[k] + r*dld[k] + cc] = v;
 }
 
@@ -399,7 +412,7 @@ class BlockCopy:
     """Copies of blocks between device arrays (rows x cols at src soff with ld sld to dst doff with ld dld, transposed
     when trans), one kernel launch; the tables are uploaded once."""
 
-    def __init__(self, soff, sld, doff, dld, rows, cols, trans=False):
+    def __init__(self, soff, sld, doff, dld, rows, cols, trans=False, scale=None):
         rows, cols = np.asarray(rows, dtype=np.int64).ravel(), np.asarray(cols, dtype=np.int64).ravel()
         keep = (rows > 0) & (cols > 0)
         vec = lambda x: np.broadcast_to(np.asarray(x, dtype=np.int64), keep.shape)[keep]
@@ -408,11 +421,21 @@ class BlockCopy:
         eoff, self.total = excl(rows*cols)
         self.nb = len(rows)
         self.trans = int(bool(trans))
-        self.t = [_d(x, np.int64) for x in (eoff, soff, sld, doff, dld, cols)]
+        if scale is None:
+            self.t = _slab(*[(x, np.int64) for x in (eoff, soff, sld, doff, dld, cols)])
+            self.scale = None
+        else:
+            sc = np.broadcast_to(np.asarray(scale, dtype=np.float64), keep.shape)[keep]
+            *self.t, self.scale = _slab(*[(x, np.int64) for x in (eoff, soff, sld, doff, dld, cols)], (sc, np.float64))
 
     def __call__(self, src, dst):
-        if self.total:
+        if not self.total:
+            return
+        if self.scale is None:
             _launch('copy_blocks', self.total, (np.int64(self.total), np.int32(self.nb), *self.t, np.int32(self.trans), src, dst))
+        else:
+            _launch('copy_blocks_scaled', self.total, (np.int64(self.total), np.int32(self.nb), *self.t, np.int32(self.trans),
+                                                      self.scale, src, dst))
 
 
 def ket_stack(lay):
@@ -481,7 +504,10 @@ class QCDMRGGPU(QCDMRG):
     """QCDMRG with the sweep on the device.  buckets: the number G of left-label buckets of the matvec (None: from the
     work space bound ws_gib); pert_gib: the bound of the P buffer of White's correction (channels in chunks)."""
 
-    def __init__(self, *args, buckets=None, ws_gib=8.0, pert_gib=1.0, **kw):
+    def __init__(self, *args, buckets=None, ws_gib=8.0, pert_gib=1.0, fold=True, **kw):
+        """fold: grow only one channel of every adjoint pair (and the self-adjoint ones) and fill its partner by the
+        Hermitian folding law L[adj(a)] = eta_a L[a]^T (eta = -1 for the odd channels), the same for R."""
+        self.fold = bool(fold)
         super().__init__(*args, **kw)
         self.buckets, self.ws_gib, self.pert_gib = buckets, float(ws_gib), float(pert_gib)
         self._dheff = {}
@@ -491,7 +517,41 @@ class QCDMRGGPU(QCDMRG):
 
     def set_penalty(self, penalty):
         super().set_penalty(penalty)
-        self._dheff, self._dW = {}, {}                                 # device copies of the previous MPO
+        self._dheff, self._dW, self._folds = {}, {}, {}                # device copies and fold tables of the previous MPO
+
+    def _fold_table(self, c):
+        """Channels of cut c: computed (one of every adjoint pair, the self-adjoint and the unpaired ones), the index of
+        the adjoint (-1 if not at this cut) and eta."""
+        if c not in self._folds:
+            keys = self.mpo.keys[c]; index = {k: i for i, k in enumerate(keys)}
+            adj = np.full(len(keys), -1, dtype=np.int64)
+            for i, k in enumerate(keys):
+                try:
+                    adj[i] = index.get(adjoint(k, self.model.mom), -1)
+                except KeyError:
+                    pass
+            comp = (adj < 0) | (adj >= np.arange(len(keys)))
+            eta = np.array([-1.0 if k[0] in ODD else 1.0 for k in keys])
+            self._folds[c] = (comp, adj, eta)
+        return self._folds[c]
+
+    def _fill_adjoint(self, N, st, out, c, side):
+        """The blocks of the channels not computed at cut c from their partners: logical block (adj(a), ket y) =
+        eta_a (logical block (a, ket x))^T, y the bra of (a, x); both stacks store the transposes of each other's
+        blocks, so it is one transposed copy either way."""
+        comp, adj, eta = self._fold_table(c)
+        n, d = N.bond.n, N.bond.dims
+        blk = st['blk']; a = blk // n; x = blk % n
+        sel = ~comp[a] & (adj[a] >= 0)
+        blk, a, x = blk[sel], a[sel], x[sel]
+        y = N.bra[blk].astype(np.int64)
+        part = adj[a]*n + y
+        ok = (N.off[part] >= 0) & (N.bra[part] == x)
+        blk, a, x, y, part = blk[ok], a[ok], x[ok], y[ok], part[ok]
+        if side == 'L':      # source stored d[x] x d[y] (bra x, ket y) -> destination d[y] x d[x]
+            BlockCopy(st['goff'][part], d[y], st['goff'][blk], d[x], d[x], d[y], trans=True, scale=eta[a])(out, out)
+        else:                # source stored d[y] x d[x] (ket y, bra x) -> destination d[x] x d[y]
+            BlockCopy(st['goff'][part], d[x], st['goff'][blk], d[y], d[y], d[x], trans=True, scale=eta[a])(out, out)
 
     def _check_dev(self):
         b = int(self._bad.get()[0])
@@ -569,7 +629,10 @@ class QCDMRGGPU(QCDMRG):
         T = cp.zeros(max(tsize, 1))
         gemm(0, 0, Ls['srows'], acols, bl.dims, L.data, Ls['base'], bl.dims, Arow, abase, acols, T, toff, acols)
         # U_r': rows = the blocks (l', so) -> r' (as Acol_r'), columns = the new blocks (b, ket r) with bra r'
-        nblk = st['blk']; nb_b, nb_r = nblk // br.n, nblk % br.n
+        nblk = st['blk']
+        if self.fold:
+            nblk = nblk[self._fold_table(p+1)[0][nblk // br.n]]
+        nb_b, nb_r = nblk // br.n, nblk % br.n
         nb_rp = N.bra[nblk].astype(np.int64)
         o = lexsort((nb_b, nb_r, nb_rp), (N.nch, br.n, br.n)); nblk, nb_b, nb_r, nb_rp = nblk[o], nb_b[o], nb_r[o], nb_rp[o]
         ucol, ncolU = group_offsets(nb_rp, br.dims[nb_r], br.n)
@@ -597,6 +660,8 @@ class QCDMRGGPU(QCDMRG):
         ok = pos[nb_rp] >= 0
         BlockCopy(tmoff[pos[nb_rp[ok]]] + ucol[ok], ncolU[nb_rp[ok]], st['goff'][nblk[ok]], br.dims[nb_r[ok]],
                   br.dims[nb_rp[ok]], br.dims[nb_r[ok]])(tmp, out)
+        if self.fold:
+            self._fill_adjoint(N, st, out, p+1, 'L')
         return GEnv(N, st, out, 'L')
 
     @_timed('env')
@@ -614,7 +679,10 @@ class QCDMRGGPU(QCDMRG):
         Tp = cp.zeros(max(tpsize, 1))
         gemm(0, 1, Rs['srows'], crows, br.dims, R.data, Rs['base'], br.dims, Bcol, cbase, br.dims, Tp, tpoff, crows)
         # Z_l: rows = the new blocks (a, ket l) sorted by a, columns = Brow_l
-        nblk = np.nonzero(N.off >= 0)[0]; na_, nl_ = nblk // bl.n, nblk % bl.n
+        nblk = np.nonzero(N.off >= 0)[0]
+        if self.fold:
+            nblk = nblk[self._fold_table(p)[0][nblk // bl.n]]
+        na_, nl_ = nblk // bl.n, nblk % bl.n
         o = lexsort((nl_,), (bl.n,)); nblk, na_, nl_ = nblk[o], na_[o], nl_[o]     # nblk is ascending (a-major) already
         nlp = N.bra[nblk].astype(np.int64)
         zrow, zrows = group_offsets(nl_, bl.dims[nlp], bl.n)
@@ -639,6 +707,8 @@ class QCDMRGGPU(QCDMRG):
         ok = pos[nl_] >= 0
         BlockCopy(ooff[pos[nl_[ok]]] + zrow[ok]*bl.dims[nl_[ok]], bl.dims[nl_[ok]], st['goff'][nblk[ok]], bl.dims[nlp[ok]],
                   bl.dims[nlp[ok]], bl.dims[nl_[ok]], trans=True)(Out, out)
+        if self.fold:
+            self._fill_adjoint(N, st, out, p, 'R')
         return GEnv(N, st, out, 'R')                                  # self._bad is checked once per sweep
 
     @_timed('rebuild')
