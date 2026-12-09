@@ -4,6 +4,27 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **NQS E-series: star, amplitudes, parity sums** (2026-12-09, branch `nqs-e-series`):
+  - `edc.ed.parity`: the brute-force kernel `mask_sums` dropped the factor (-1)^|M| of chi_M = prod sigma^z (odd-degree
+    masks came out with the wrong sign); the factor is now applied to its output. New default: partial Walsh-Hadamard
+    transform (star = 12 sites, environment = the rest; 12-bit WHT per environment configuration, then the environment
+    parities), tiles of `TE` environment configurations, Neumaier sums between tiles, no atomics, the same order in CUDA
+    and in C/OpenMP (`device=cpu`). `method=brute` keeps the old path (GPU, or C). `state=DIR` reads the exported state;
+    `part` defaults to 0/1. The star marginals use the same compensated sums.
+  - `edc.ed.amplitude`: Lanczos with the stored connectivity (`stored=True`, released after the run), residual stop
+    1e-12; `export()` and `SectorState.from_export(DIR)` / `state=DIR` (checks rows, stabilisers, read-back, norm and
+    <x|H|x> against the file); `rdm ... state=DIR`; codes with bits >= N are zero; fast popcount; empty inputs.
+  - `edc.ed.star`: `environment_bulk` (12 external neighbours) beside `passed`; `multiplets` flags negative
+    multiplicities (`inconsistent`, `negative_multiplicities`); `isolated_star.npz` keys `codes_p`, `E_p`, `V_p`;
+    `bond_energies` reads rho[a, flip(a)]; `top_cuts` keeps none for K <= 0.
+  - Checks: `tests/test_star.py`, `tests/test_amplitude.py`, `tests/test_parity.py` (sums against the explicit product
+    of the sealed E7 definition on 12, 18 and 24 sites, both methods, flip -1 odd-degree masks; R^2 against a full-space
+    fit; bit-identical CPU/GPU with `--gpu`); timing `bench/ed/parity_throughput.py`. All pass on CPU and on an H100
+    (test_star 18/18, test_amplitude 11/11, test_parity 5/5). 36d Gamma on an H100: stored Lanczos 18 s, amplitudes of all
+    9.1e9 configurations 1.5 s, partial WHT for 1e5 masks 8 s (brute force 1.0e12 pairs/s).
+  - Also fixed: `SectorState` binds its tables to the amp module before every call (two blocks of one torus share one
+    compiled library); `random_pools` raises when its histogram cannot be filled instead of looping.
+
 - **thermo_post.py `--fix` leaves out nosym blocks** (2026-12-09): in a nosym run (`thermo_run.py --nosym`,
   `--disorder`; records with `nosym`) a level that the lattice symmetry makes d-fold degenerate lies inside one block, a
   random start vector sees one vector of it, and `--fix` gave it weight 1 instead of d (27-site torus nosym: C(0.5 K)
