@@ -4,6 +4,32 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: sweep overheads, orbital orders, selected-CI starts** (2026-12-09):
+  - `QCDMRG(eta=False)` by default: White's correction is computed only for $\alpha>0$ (at $\alpha=0$ it was computed at
+    every split and thrown away; the sweep log keeps the boundary gap, multiplet extras and floor counts without it).
+  - The right environments are kept between `run()` calls (the right-to-left half of a sweep leaves them consistent);
+    they are dropped by `canonicalize`, `init_*`, `set_penalty` (new: change $\lambda$ of the $\hat{\mathbf S}^2$
+    penalty, e.g. to anneal it) and `invalidate()` (after setting tensors by hand); a sweep refuses environments whose
+    bonds differ from the MPS.  Drivers that ran one sweep per `run()` call rebuilt them every sweep.
+  - Sweep log: `disc_max` (= `disc`) and `disc_sum` (sum over the cuts of the right-to-left half).
+  - `edc.qcdmrg.model.orbital_order(model, name)` (`default`, `kx_shift[:s]`, `eps_k_asc`, `eps_asc`); `build_mpo` and
+    `QCDMRG` take the name as `order`.
+  - `QCDMRG.init_sci(occ_up, occ_dn, coeffs, M)`: a selected-CI vector as an MPS (exact prefix-tree MPS per batch of
+    determinants, direct sum, SVD compression), with the interleaved or up-then-down sign convention; `det_signs`
+    computes the signs with matrix operations.
+  - `bench/dmrg/qcdmrg/probe64.py`: `--order`, `--anneal` (penalty per stage), `--start SCI --sci FILE --m0`.
+  - Checks: `tests/test_qcdmrg_tiny.py --gate 2b0`, 55 checks (kept against rebuilt environments, a penalty change in
+    between: every value equal; selected-CI MPS against the dense vector within $10^{-14}$, permuted chains within
+    $3.1\times10^{-15}$); Gates 1a-1c and fold bit for bit equal to job 4925721 (job 4926264); G0-G4, 1040 checks, bit
+    for bit equal to job 4924114 (job 4926265).
+  - On the 64-cell export (one H100, $M=2000$, `OPENBLAS_NUM_THREADS=1` in the job): a sweep with $\alpha=0$ takes
+    11.7 s instead of 16.5 s, one with $\alpha=10^{-5}$ 20.2 s instead of 34.2 s (the host BLAS threads competed with
+    the OpenMP threads).  `eps_asc` gives the lowest energy of the three orders at $M=1000$ in the $(6,2)$ sector
+    (job 4926266).  From the 15997-determinant selected-CI vector of the $(4,4)$ sector ($M_0=1000$ reproduces its
+    energy within $10^{-13}$), $\lambda$ 0.03 then 0, $M=2000$: $\langle H\rangle=-114.337353955$, $5.4\times10^{-3}$
+    below the selected-CI energy, $\langle\hat{\mathbf S}^2\rangle=2.8\times10^{-6}$; not converged in the sweeps
+    (jobs 4927667, 4927668).
+
 - `edc.ed.nou1`: on the GPU, `mdots` (<v|M r>, <v|M^2 r> in every step of `lanczos_obs`) is one RawKernel with a
   fixed grid (`MDOT_GRID` = 1024 blocks of 256 threads, a fixed tree per block, the partial sums added on the host)
   instead of two cupy ReductionKernel full reductions; the recursion (theta, w) does not use them and is unchanged.
