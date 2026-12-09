@@ -5,7 +5,9 @@ and compares (--check).
 
 G0  grouped GEMM: edc.qcdmrg.gpu.gemm (raw pointers, leading dimensions) and edc.dmrg.gpu.Grouped (cupy views) with
     transA / transB in all four combinations and beta = 0, 1, random sizes: max |C - numpy| < 1e-14 max |C|.
-G1  environments: from the same random MPS, every L and R of the GPU (copied back to the CPU layout) against the CPU
+G1-G3 run on two MPS per model and penalty: a random one and a label-sparse one (a determinant and half a sweep with
+    White's correction: labels without blocks, C = 0 labels, single-label cuts, buckets without rows).
+G1  environments: from the same MPS, every L and R of the GPU (copied back to the CPU layout) against the CPU
     ones, and the diagonal of the two-site effective Hamiltonian at every bond: < 1e-13 of the largest entry.
 G2  matvec: at every bond, theta and 3 random vectors, G = 1, 2, 4, 7 buckets of left labels:
     max |y_GPU - y_CPU| < 1e-13 ||y||_2.
@@ -82,10 +84,10 @@ def cases():
             ('medium 4x2x2 K=20', 21, (4, 2, 2), 20, (4, 4), (5, 3), None),
             ('medium 4x2x2 K=24', 22, (4, 2, 2), 24, (3, 3), (4, 2), None)]:
         model = synthetic(seed, shape, K)
-        _, q = lowest_det(model, *s13)
+        det13, q = lowest_det(model, *s13)
         det4, q4 = lowest_det(model, *s4)
         medium = 'medium' in name
-        out.append((name, model, (s13[0], s13[1], q), order, (s4[0], s4[1], q4, det4), 64 if medium else 4096,
+        out.append((name, model, (s13[0], s13[1], q, det13), order, (s4[0], s4[1], q4, det4), 64 if medium else 4096,
                     1 if medium else 2))
     data = os.environ.get('EDC_QCDMRG_DATA')
     for fn in sorted(glob.glob(os.path.join(data, 'tiny_*.npz')))[:4] if data else []:
@@ -100,7 +102,7 @@ def cases():
                     cands.append((float(sum(model.eps[list(up)]) + sum(model.eps[list(dn)])), list(up), list(dn)))
         det = tuple(min(cands)[1:])
         s = (sec['n_up'], sec['n_down'], sec['q'])
-        out.append((os.path.basename(fn)[:-4], model, s, None, s + (det,), 4096, 2))
+        out.append((os.path.basename(fn)[:-4], model, s + (det,), None, s + (det,), 4096, 2))
     return out
 
 
@@ -115,6 +117,20 @@ def load(eng, st):
     eng.T = [t.copy() for t in st['T']]
     eng.center = 0
     eng.R = None
+
+
+def sparse_state(eng, det):
+    """A label-sparse MPS: one determinant, then the first half of a left-to-right sweep with White's correction at
+    M = 8 (labels without blocks, labels with C = 0 at the center, cuts with a single label, buckets without rows)."""
+    eng.init_determinants([det])
+    K = eng.K
+    eng._build_right()
+    eng._res, eng._its = 0.0, 0
+    L = [eng._left0()]
+    for p in range(K//2):
+        th, v, E, _ = eng._solve(p, L[p], eng.R[p+2], 1e-10, 400)
+        eng._split(p, th, v, 8, 1e-14, True, 0.0, 1e-3, L[p])
+        L.append(eng.grow_left(L[p], p))
 
 
 def split_inputs(eng, p, to_right):
@@ -141,12 +157,15 @@ def rel(a, b):
 # ------------------------------------------------------------------ CPU references
 def make_ref(case):
     name, model, s13, order, s4, M4, M13 = case
-    nu, nd, q = s13
+    nu, nd, q, det13 = s13
     ref = dict(name=name, g13={}, g4={})
-    for pen in (0.0, 0.3):
+    for pen, kind in itertools.product((0.0, 0.3), ('random', 'sparse')):
         t0 = time.time()
         cpu = QCDMRG(model, nu, nd, q, order=order, penalty=pen, seed=1)
-        cpu.init_random(M=M13)
+        if kind == 'random':
+            cpu.init_random(M=M13)
+        else:
+            sparse_state(cpu, det13)
         st = state(cpu)
         K = cpu.K
         L = [cpu._left0()]
@@ -179,8 +198,9 @@ def make_ref(case):
                 x = x/np.linalg.norm(x)
                 disc = c._split(p, th, x, 10**6, 1e-14, to_right, 0.0, 1e-3, Lc[p] if to_right else c.R[p+2])
                 r['split'][p, to_right] = (c.bonds[p+1].codes.copy(), c.bonds[p+1].dims.copy(), disc, c._diag[-1]['eta'])
-        ref['g13'][pen] = r
-        print(f'  {name} penalty {pen}: G1-G3 references ({time.time()-t0:.1f} s)', flush=True)
+        ref['g13'][pen, kind] = r
+        print(f'  {name} penalty {pen} {kind} MPS: bond dims {[int(b.dims.sum()) for b in cpu.bonds]}, G1-G3 references '
+              f'({time.time()-t0:.1f} s)', flush=True)
     nu, nd, q, det = s4
     for pen in (0.0, 0.3):
         for start in ('determinant', 'random'):
@@ -196,7 +216,7 @@ def make_ref(case):
             gam, nf = c.rdm1()
             ref['g4'][pen, start] = dict(state=st, sched=sched, E=[row['E'] for row in c.log],
                                          log=[{k: row[k] for k in ('M', 'alpha', 'E', 'disc', 'res', 'its', 'D', 'cut_gap_min',
-                                                                   'cut_gap_small', 'multiplet_extra')} for row in c.log],
+                                                                   'cut_gap_small', 'multiplet_extra', 'splits_by_cut')} for row in c.log],
                                          codes=[b.codes.copy() for b in c.bonds], dims=[b.dims.copy() for b in c.bonds],
                                          s2=c.s2(), nf=nf, H=c.energy())
             for i, row in enumerate(c.log):
@@ -253,12 +273,11 @@ def gate_g0():
 def check_case(case, ref, gates):
     from edc.qcdmrg.gpu import QCDMRGGPU
     name, model, s13, order, s4, M4, M13 = case
-    nu, nd, q = s13
+    nu, nd, q, _ = s13
     print(f'{name}: K = {model.K}, N_c = {model.mom.n}, sector ({nu}, {nd}) q {q}', flush=True)
-    for pen in ((0.0, 0.3) if gates & {'G1', 'G2', 'G3'} else ()):
+    for (pen, kind), r in (ref['g13'].items() if gates & {'G1', 'G2', 'G3'} else ()):
         t0 = time.time()
-        r = ref['g13'][pen]
-        tag = f'{name} penalty {pen}'
+        tag = f'{name} penalty {pen} {kind} MPS'
         g = QCDMRGGPU(model, nu, nd, q, order=order, penalty=pen, seed=1)
         load(g, r['state'])
         K = g.K
@@ -335,7 +354,8 @@ def check_case(case, ref, gates):
                       f"{cr.get('res', float('nan')):.1e}, max iterations GPU {row['its']} CPU {cr.get('its', -1)} | smallest relative gap at "
                       f"the M boundary GPU {row['cut_gap_min']:.1e} CPU {cr.get('cut_gap_min', float('nan')):.1e}, splits with gap "
                       f"< 1e-8 GPU {row['cut_gap_small']} CPU {cr.get('cut_gap_small', -1)} | states kept beyond M for multiplets GPU "
-                      f"{row['multiplet_extra']} CPU {cr.get('multiplet_extra', -1)}", flush=True)
+                      f"{row['multiplet_extra']} CPU {cr.get('multiplet_extra', -1)} | splits ended by the cut GPU {row['splits_by_cut']} CPU "
+                      f"{cr.get('splits_by_cut', -1)}", flush=True)
             check(f'{tag}: the same number of sweeps', 0.0 if len(g.log) == len(r['E']) else 1.0, 0.5)
             check(f'{tag}: every sweep energy', max(abs(a['E'] - b) for a, b in zip(g.log, r['E'])), 1e-12)
             same = all(np.array_equal(b.codes, c) and np.array_equal(b.dims, d) for b, c, d in zip(g.bonds, r['codes'], r['dims']))
