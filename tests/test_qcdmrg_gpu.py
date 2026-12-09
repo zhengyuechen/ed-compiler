@@ -41,6 +41,7 @@ from edc.qcdmrg.bond import SplitLayout
 FAIL, ROWS = [], []
 MAXIT = 400
 MULT = 1e-8
+TOL = 1e-12
 
 
 def check(name, value, tol):
@@ -191,13 +192,17 @@ def make_ref(case):
                 c.init_random(M=2)
             st = state(c)
             sched = [(M4, 2, 1e-3), (M4, 2, 0.0)]
-            c.run(sched, etol=0.0, tol=1e-12, maxit=MAXIT)
+            c.run(sched, etol=0.0, tol=TOL, maxit=MAXIT)
             gam, nf = c.rdm1()
             ref['g4'][pen, start] = dict(state=st, sched=sched, E=[row['E'] for row in c.log],
                                          log=[{k: row[k] for k in ('M', 'alpha', 'E', 'disc', 'res', 'its', 'D', 'cut_gap_min',
                                                                    'cut_gap_small', 'multiplet_extra')} for row in c.log],
                                          codes=[b.codes.copy() for b in c.bonds], dims=[b.dims.copy() for b in c.bonds],
                                          s2=c.s2(), nf=nf, H=c.energy())
+            for i, row in enumerate(c.log):
+                print(f"    sweep {i}: M {row['M']} alpha {row['alpha']:.0e} E {row['E']:.15f} res {row['res']:.1e} its "
+                      f"{row['its']} D {row['D']} gap {row['cut_gap_min']:.1e} extra {row['multiplet_extra']} (max "
+                      f"{row['multiplet_extra_max']})", flush=True)
             print(f'  {name} G4 penalty {pen} from {start}: E {c.log[-1]["E"]:.14f}, max bond '
                   f'{max(int(b.dims.sum()) for b in c.bonds)} ({time.time()-t0:.1f} s)', flush=True)
     return ref
@@ -321,7 +326,7 @@ def check_case(case, ref, gates):
             t0 = time.time()
             g = QCDMRGGPU(model, nu, nd, q, order=order, penalty=pen, seed=7, multiplet=MULT)
             load(g, r['state'])
-            g.run(r['sched'], etol=0.0, tol=1e-12, maxit=MAXIT)
+            g.run(r['sched'], etol=0.0, tol=TOL, maxit=MAXIT)
             tag = f'G4 {name} penalty {pen} from {start}'
             for i, row in enumerate(g.log):
                 cr = r.get('log', [{}]*len(g.log))[i] if i < len(r['E']) else {}
@@ -349,10 +354,11 @@ def main():
     ap.add_argument('--json', default=None)
     ap.add_argument('--only', default=None, help='run only the cases whose name contains this')
     ap.add_argument('--maxit', type=int, default=400, help='Davidson iterations per step in G4')
+    ap.add_argument('--tol', type=float, default=1e-12, help='Davidson residual tolerance in G4')
     ap.add_argument('--multiplet', type=float, default=1e-8, help='QCDMRG(multiplet=...) in G4 (the default; 0 = plain top M)')
     a = ap.parse_args()
-    global MAXIT, MULT
-    MAXIT, MULT = a.maxit, a.multiplet
+    global MAXIT, MULT, TOL
+    MAXIT, MULT, TOL = a.maxit, a.multiplet, a.tol
     t0 = time.time()
     cs = cases()
     if a.only:
