@@ -40,6 +40,7 @@ from edc.qcdmrg.bond import SplitLayout
 
 FAIL, ROWS = [], []
 MAXIT = 400
+MULT = 0.0
 
 
 def check(name, value, tol):
@@ -183,7 +184,7 @@ def make_ref(case):
     for pen in (0.0, 0.3):
         for start in ('determinant', 'random'):
             t0 = time.time()
-            c = QCDMRG(model, nu, nd, q, order=order, penalty=pen, seed=7)
+            c = QCDMRG(model, nu, nd, q, order=order, penalty=pen, seed=7, multiplet=MULT)
             if start == 'determinant':
                 c.init_determinants([det])
             else:
@@ -193,7 +194,8 @@ def make_ref(case):
             c.run(sched, etol=0.0, tol=1e-12, maxit=MAXIT)
             gam, nf = c.rdm1()
             ref['g4'][pen, start] = dict(state=st, sched=sched, E=[row['E'] for row in c.log],
-                                         log=[{k: row[k] for k in ('M', 'alpha', 'E', 'disc', 'res', 'its', 'D')} for row in c.log],
+                                         log=[{k: row[k] for k in ('M', 'alpha', 'E', 'disc', 'res', 'its', 'D', 'cut_gap_min',
+                                                                   'cut_gap_small')} for row in c.log],
                                          codes=[b.codes.copy() for b in c.bonds], dims=[b.dims.copy() for b in c.bonds],
                                          s2=c.s2(), nf=nf, H=c.energy())
             print(f'  {name} G4 penalty {pen} from {start}: E {c.log[-1]["E"]:.14f}, max bond '
@@ -317,7 +319,7 @@ def check_case(case, ref, gates):
         nu, nd, q, det = s4
         for (pen, start), r in ref['g4'].items():
             t0 = time.time()
-            g = QCDMRGGPU(model, nu, nd, q, order=order, penalty=pen, seed=7)
+            g = QCDMRGGPU(model, nu, nd, q, order=order, penalty=pen, seed=7, multiplet=MULT)
             load(g, r['state'])
             g.run(r['sched'], etol=0.0, tol=1e-12, maxit=MAXIT)
             tag = f'G4 {name} penalty {pen} from {start}'
@@ -325,7 +327,9 @@ def check_case(case, ref, gates):
                 cr = r.get('log', [{}]*len(g.log))[i] if i < len(r['E']) else {}
                 print(f"    sweep {i}: M {row['M']} alpha {row['alpha']:.0e} E_GPU {row['E']:.15f} E_CPU {r['E'][i]:.15f} "
                       f"diff {row['E'] - r['E'][i]:+.2e} | Davidson max residual GPU {row['res']:.1e} CPU "
-                      f"{cr.get('res', float('nan')):.1e}, max iterations GPU {row['its']} CPU {cr.get('its', -1)}", flush=True)
+                      f"{cr.get('res', float('nan')):.1e}, max iterations GPU {row['its']} CPU {cr.get('its', -1)} | smallest relative gap at "
+                      f"the M boundary GPU {row['cut_gap_min']:.1e} CPU {cr.get('cut_gap_min', float('nan')):.1e}, splits with gap "
+                      f"< 1e-8 GPU {row['cut_gap_small']} CPU {cr.get('cut_gap_small', -1)}", flush=True)
             check(f'{tag}: the same number of sweeps', 0.0 if len(g.log) == len(r['E']) else 1.0, 0.5)
             check(f'{tag}: every sweep energy', max(abs(a['E'] - b) for a, b in zip(g.log, r['E'])), 1e-12)
             same = all(np.array_equal(b.codes, c) and np.array_equal(b.dims, d) for b, c, d in zip(g.bonds, r['codes'], r['dims']))
@@ -344,9 +348,10 @@ def main():
     ap.add_argument('--json', default=None)
     ap.add_argument('--only', default=None, help='run only the cases whose name contains this')
     ap.add_argument('--maxit', type=int, default=400, help='Davidson iterations per step in G4')
+    ap.add_argument('--multiplet', type=float, default=0.0, help='QCDMRG(multiplet=...) in G4')
     a = ap.parse_args()
-    global MAXIT
-    MAXIT = a.maxit
+    global MAXIT, MULT
+    MAXIT, MULT = a.maxit, a.multiplet
     t0 = time.time()
     cs = cases()
     if a.only:

@@ -146,10 +146,13 @@ class Heff2:
 
 
 class QCDMRG:
-    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True):
+    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True, multiplet=0.0):
         """floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
         it is counted in the sweep log).  eta: compute White's correction at alpha = 0 too, for the sticking
-        diagnostic."""
+        diagnostic.  multiplet > 0: never cut inside a group of weights equal within that relative tolerance (the
+        states whose weight is at least (1 - multiplet) times the smallest kept one are kept too, so a split may keep a
+        few more than M); otherwise which of exactly or nearly equal weights is kept depends on rounding.  Every split
+        logs the relative gap (w_last kept - w_first dropped) / w_last kept at the M boundary."""
         self.model = model
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
         self.K = K = model.K
@@ -163,7 +166,7 @@ class QCDMRG:
         self._heff = {}
         self.T = None
         self.log = []
-        self.floor, self.eta = bool(floor), bool(eta)
+        self.floor, self.eta, self.multiplet = bool(floor), bool(eta), float(multiplet)
         self.floor_hits = 0
         self._diag = []
         self._chw = {}
@@ -504,6 +507,20 @@ class QCDMRG:
             tr = np.add.reduceat(D[idx], excl(n)[0])
         return outs, doff, D, tr
 
+    def _boundary(self, w, kept):
+        """Keep the near-equal partners of the smallest kept weight (self.multiplet) and return the relative gap at the
+        M boundary (1 if nothing was dropped)."""
+        if not kept.any() or kept.all():
+            self._gap = 1.0
+            return kept
+        last = float(w[kept].min())
+        if self.multiplet > 0.0:
+            kept = kept | (w >= last*(1.0 - self.multiplet))
+            last = float(w[kept].min())
+        drop = w[~kept]
+        self._gap = (last - float(drop.max()))/last if len(drop) else 1.0
+        return kept
+
     def _record(self, c, to_right, mid, outs, tr, kk, lam_min):
         """Sticking diagnostic of one split: eta = the share of Tr(Delta rho) in labels left with no state, and the five
         largest such labels ((n_up, n_down, k), share, share / smallest kept weight)."""
@@ -516,7 +533,7 @@ class QCDMRG:
             nu, nd, k = self.space.decode(mid.codes[outs[o]])
             top = [(int(a), int(b), int(q), float(tr[i]/T), float(tr[i]/T/lam_min) if lam_min > 0 else float('inf'))
                    for a, b, q, i in zip(nu, nd, k, o)]
-        self._diag.append(dict(cut=c, right=bool(to_right), eta=eta, top=top))
+        self._diag.append(dict(cut=c, right=bool(to_right), eta=eta, top=top, gap=getattr(self, '_gap', 1.0)))
 
     def _split(self, p, th, x, M, cut, to_right, noise=0.0, alpha=0.0, env=None):
         """Truncation at the cut between sites p and p+1: keep at most M states with weight above cut (relative to the
@@ -553,6 +570,7 @@ class QCDMRG:
         o = np.argsort(-S, kind='stable')
         o = o[(S[o] > cut*smax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
+        kept = self._boundary(np.where(S > cut*smax, S*S, 0.0), kept)
         norm2 = float(np.sum(S*S))
         disc = float(np.sum(S[~kept]**2))/norm2
         kk = np.bincount(which[kept], minlength=len(sl.present)).astype(np.int64)
@@ -608,6 +626,7 @@ class QCDMRG:
         o = np.argsort(-lam, kind='stable')
         o = o[(lam[o] > cut*lmax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
+        kept = self._boundary(np.where(lam > cut*lmax, lam, 0.0), kept)
         kk = np.bincount(which[kept], minlength=len(outs)).astype(np.int64)
         lead = np.arange(wsize) - np.repeat(woff, n) < np.repeat(kk, n)
         assert np.array_equal(lead, kept), 'kept eigenvalues are not the leading ones of each block'
@@ -714,7 +733,9 @@ class QCDMRG:
                                      eta_max=worst['eta'], eta_cut=worst['cut'], eta_right=worst['right'], eta_top=worst['top'],
                                      n_act=[int(len(d)) for d in dims],
                                      n_eff2=[float(d.sum()**2/np.sum(d.astype(np.float64)**2)) for d in dims],
-                                     floor_hits=self.floor_hits - hits))
+                                     floor_hits=self.floor_hits - hits,
+                                     cut_gap_min=min([d['gap'] for d in self._diag] + [1.0]),
+                                     cut_gap_small=sum(1 for d in self._diag if d['gap'] < 1e-8)))
                 if verbose:
                     print(f'  M={M} alpha={alpha:.0e} sweep {i}: E={Enew:.14f} disc={disc:.2e} bond {self.log[-1]["D"]} '
                           f'eta_max {worst["eta"]:.2e} (cut {worst["cut"]})', flush=True)

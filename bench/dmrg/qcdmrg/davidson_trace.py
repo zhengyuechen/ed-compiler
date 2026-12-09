@@ -90,12 +90,13 @@ def main():
     ap.add_argument('--slow', type=int, default=100)
     ap.add_argument('--deep', type=int, default=12)
     ap.add_argument('--penalty', type=float, default=0.0)
+    ap.add_argument('--multiplet', type=float, default=0.0)
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     seed, K, s = (22, 24, (4, 2)) if a.model == 'k24' else (21, 20, (5, 3))
     model = synthetic(seed, (4, 2, 2), K)
     det, q = lowest_det(model, *s)
-    eng = Traced(model, s[0], s[1], q, penalty=a.penalty, seed=7, slow=a.slow, deep=a.deep)
+    eng = Traced(model, s[0], s[1], q, penalty=a.penalty, seed=7, slow=a.slow, deep=a.deep, multiplet=a.multiplet)
     eng.init_determinants([det])
     t0 = time.time()
     eng.run([(64, 2, 1e-3), (64, 2, 0.0)], etol=0.0, tol=1e-12, maxit=a.maxit)
@@ -103,7 +104,8 @@ def main():
           f'({time.time()-t0:.1f} s)')
     for i, row in enumerate(eng.log):
         print(f'sweep {i}: M {row["M"]} alpha {row["alpha"]:.0e} E {row["E"]:.15f} max residual {row["res"]:.1e} '
-              f'max iterations {row["its"]}')
+              f'max iterations {row["its"]}; smallest relative gap at the M boundary {row["cut_gap_min"]:.1e}, splits '
+              f'with gap < 1e-8: {row["cut_gap_small"]}')
     print('steps with the most iterations:')
     for r in sorted(eng.rec, key=lambda r: -r['its'])[:15]:
         line = (f'  sweep {r["sweep"]} step {r["step"]} p {r["p"]}: n {r["n"]}, bond dims {r["dims"]}, labels '
@@ -120,7 +122,7 @@ def main():
           f'{its.max()}, at the cap {int(np.sum(its >= a.maxit))}')
     if a.json:
         json.dump(dict(model=a.model, sector=s, q=q, penalty=a.penalty, maxit=a.maxit, log=[{k: v for k, v in row.items()
-                       if k in ('M', 'alpha', 'E', 'res', 'its', 'D', 'disc')} for row in eng.log], steps=eng.rec),
+                       if k in ('M', 'alpha', 'E', 'res', 'its', 'D', 'disc', 'cut_gap_min', 'cut_gap_small')} for row in eng.log], steps=eng.rec),
                   open(a.json, 'w'), indent=1)
 
 
