@@ -326,3 +326,94 @@ def bond_disorder(cl, sigma, draw, seed=20261208, shell=1):
     bl = [tuple(int(v) for v in b) for b in cl.bonds(shell)]
     u = np.random.default_rng([seed, draw]).uniform(-1.0, 1.0, len(bl))
     return bl, u, 1.0 + math.sqrt(3.0)*sigma*u
+
+
+class TriangularCylinder:
+    """Open triangular-lattice cylinder W x L (the YC convention of the XTRG literature): site (x, y) = x W + y with
+    x = 0..L-1 along a1 (open) and y = 0..W-1 along a2 (periodic, untwisted); bonds a1, a2 and a2 - a1.  The ends are
+    the two slanted columns of W sites.  Symmetry: translations T_y (Z_W) and the inversion (x, y) -> (L-1-x, -y)
+    (D_W in all, order 2W).  Blocks: k_y = 2 pi m / W; at k_y = 0 and pi the inversion parity 'A' (+1) or 'B' (-1),
+    elsewhere translations only ('T'), the pair (k, -k) counted once with multiplicity 2."""
+    kind = 'triangular-cylinder'
+    nb = 1
+
+    def __init__(self, W, L):
+        assert W >= 3 and L >= 1
+        self.W, self.L = int(W), int(L); self.N = self.W*self.L; self.Nc = self.W
+        self.coord = [(t//self.W, t % self.W) for t in range(self.N)]
+
+    def site(self, x, y):
+        return x*self.W + y % self.W
+
+    def where(self, t):
+        return (0,)+self.coord[t]
+
+    def bonds(self, shell=1):
+        assert shell == 1, 'nearest neighbours only'
+        W, L = self.W, self.L; out = set()
+        for x in range(L):
+            for y in range(W):
+                a = self.site(x, y)
+                for x2, y2 in ((x+1, y), (x, y+1), (x-1, y+1)):
+                    if 0 <= x2 < L:
+                        b = self.site(x2, y2); out.add((min(a, b), max(a, b)))
+        return sorted(out)
+
+    def heisenberg(self, *J):
+        m = edc.SpinHalfModel(self.N)
+        if J and J[0]:
+            for a, b in self.bonds(1):
+                m.heisenberg(a, b, J[0])
+        assert all(v == 0 for v in J[1:]), 'nearest neighbours only'
+        return m
+
+    def translation(self, j):
+        return [self.site(x, y+j) for x, y in self.coord]
+
+    def inversion(self):
+        return [self.site(self.L-1-x, -y) for x, y in self.coord]
+
+    def group(self, k, irrep='T', ops=None, allowed=None):
+        ky = float(k[1]); W = self.W
+        T = [self.translation(j) for j in range(W)]
+        chars = [cmath.exp(-1j*ky*j) for j in range(W)]
+        if irrep == 'T':
+            return T, chars, ['E']
+        assert irrep in ('A', 'B') and abs(math.sin(ky)) < 1e-12, 'inversion parity only at k_y = 0, pi'
+        I = self.inversion(); p = 1.0 if irrep == 'A' else -1.0
+        return T + [[t[I[s]] for s in range(self.N)] for t in T], chars + [c*p for c in chars], ['E', 'I']
+
+    def blocks(self, nup):
+        """(k, irrep, flip, point_ops, multiplicity) covering the sector with nup up spins."""
+        out = []; fl = (1, -1) if 2*nup == self.N else (0,)
+        for m in range(self.W//2 + 1):
+            ky = 2*math.pi*m/self.W
+            if m == 0 or 2*m == self.W:
+                out += [((0.0, ky), ir, f, None, 1) for ir in ('A', 'B') for f in fl]
+            else:
+                out += [((0.0, ky), 'T', f, None, 2) for f in fl]
+        return out
+
+
+class TriangularCylinderNoSymmetry(TriangularCylinder):
+    def group(self, k=(0.0, 0.0), irrep='A', ops=None, allowed=None):
+        return [list(range(self.N))], [1.0+0j], ['E']
+
+
+class TriangularBilayerNoSymmetry(NoSymmetry):
+    """Two copies of a triangular torus (A1, A2) stacked AA: site i of layer l is l Nc + i.  bonds(1) are the in-plane
+    nearest-neighbour bonds of both layers; interlayer couplings come from outside (thermo_run --couplings).  Identity
+    group only (plain S^z basis), so runs with different interlayer couplings share the basis and the start vectors."""
+
+    def __init__(self, kind, A1, A2):
+        assert kind == 'triangular'
+        self.layer = LatticeCluster(kind, A1, A2)
+        super().__init__(kind, A1, A2)
+        self.Nc = self.layer.N; self.N = 2*self.layer.N
+
+    def bonds(self, shell=1):
+        b = self.layer.bonds(shell); n = self.layer.N
+        return [tuple(x) for x in b] + [(i + n, j + n) for i, j in b]
+
+    def where(self, t):
+        return self.layer.where(t % self.layer.N)

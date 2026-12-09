@@ -4,6 +4,21 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **Cylinders, bilayers, outside couplings, S_z-free FTLM** (2026-12-09):
+  - `edc.lattice.clusters.TriangularCylinder(W, L)`: open triangular cylinder in the YC convention, W sites around the
+    periodic direction, untwisted, L columns open. Symmetry blocks under T_y and the inversion, with multiplicities. Run
+    with `thermo_run.py triangular-cylinder W,L`.
+  - `TriangularBilayerNoSymmetry`: two AA-stacked triangular tori in the plain S^z basis, `thermo_run.py triangular-bilayer`.
+  - `--couplings FILE`: extra (i, j, Jz, Jxy) pairs on top of the lattice bonds.
+  - `--bond-scale FILE`: (i, j, s) scales a whole nearest-neighbour bond.
+  - `bench/ftlm/nou1_ftlm.py`: FTLM in the full 2^N complex space for Hamiltonians that do not conserve S^z (any 4x4
+    pair and 2x2 site terms, C/OpenMP kernels), with the bond-dependent anisotropic exchange of the triangular lattice
+    (S+S+ and S^zS+ with phases 1, e^{2 pi i/3}, e^{-2 pi i/3}) and transverse fields.
+  - `bench/ftlm/nou1_post.py`: thermodynamics and correlated differences with jackknife errors.
+  - Checks (`tests/test_cylinder_bilayer_nou1.py`): every spectrum against brute force per S^z sector (cylinders 3x4 and
+    4x3, a 2 x 6-site bilayer with couplings, bond scaling; 3e-14 to 6e-14); the S_z-free matvec against the dense
+    matrix (1.4e-14).
+
 - **thermo_run.py end message** (2026-12-08): prints `part finished` only when every block of the part is in the output;
   a run stopped by `--max-seconds` or with blocks left by `--deadline-seconds` prints `part incomplete: N blocks left`
   (before, `part finished` came after the time-limit stop as well, and a job script that took it as completion marked

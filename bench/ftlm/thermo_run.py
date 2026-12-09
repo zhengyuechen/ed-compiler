@@ -16,7 +16,13 @@ Recurrence per chain: u <- u + H v; alpha = <v|u>; u <- u - alpha v; beta = |u|;
 delta_b = sqrt(3) SIGMA u_b with base draws u_b uniform in [-1, 1] from realization --draw of --draw-seed (the same u_b for
 every SIGMA; bonds in the order of LatticeCluster.bonds(1)); no lattice symmetry (as --nosym); every record carries
 sigma, draw, the bonds and u_b.  The start vectors depend on the draw (and --seed), not on SIGMA.
+KIND triangular-bilayer with VECTORS A1,A2 (--nosym): two tori stacked AA, sites l Nc + i; in-plane bonds as the torus,
+interlayer pairs from --couplings FILE ([[i, j, Jz, Jxy], ...]).
+KIND triangular-cylinder with VECTORS W,L: open triangular cylinder (YC W x L: W sites around, periodic and untwisted
+along a2, L columns along a1, open), symmetry T_y and inversion (edc.lattice.clusters.TriangularCylinder).
 --nosym: plain S^z basis (identity group): one block per sector, spin-flip parity at S^z = 0.
+--bond-scale FILE (with --nosym): JSON list [[i, j, s], ...]; nearest-neighbour bond (i, j) multiplied by s as a whole
+(both S^z S^z and the transverse part; s = 0 removes it, all bonds of a site at 0 leave a free spin); others keep s = 1.
 
 Usage: thermo_run.py <kind> <A1x,A1y,A2x,A2y> <J1[,J2,..]> --out file.jsonl [--NL 160] [--R spec] [--nup a:b]
                      [--part i/n] [--device gpu|cpu] [--dense 2000] [--max-seconds S] [--alpha 1]
@@ -55,6 +61,12 @@ ap.add_argument('--disorder', type=float, default=None, metavar='SIGMA',
                 help='random nearest-neighbour bonds J_1 (1 + sqrt(3) SIGMA u_b), u_b uniform in [-1, 1] (implies --nosym)')
 ap.add_argument('--draw', type=int, default=0, help='--disorder: realization index (base draws u_b)')
 ap.add_argument('--draw-seed', type=int, default=20261208, help='--disorder: seed of the base draws')
+ap.add_argument('--bond-scale', default='', metavar='FILE',
+                help='JSON list of [i, j, s]: nearest-neighbour bond (i, j) scaled as a whole, s J_1 [S^z S^z + a (...)]; '
+                     'bonds not listed keep s = 1 (requires --nosym; the record carries the list)')
+ap.add_argument('--couplings', default='', metavar='FILE',
+                help='JSON list of [i, j, Jz, Jxy]: extra pairs J_z S^z S^z + J_xy (S^x S^x + S^y S^y) added to the model '
+                     '(requires --nosym), e.g. the interlayer couplings of KIND triangular-bilayer')
 ap.add_argument('--deadline-seconds', type=float, default=0.0,
                 help='skip a block that, at the slowest rate (seconds per state and chain) of the large blocks timed so far, would end later than this many seconds after the start; the first block of a run always starts (0: off)')
 args = ap.parse_args()
@@ -63,7 +75,14 @@ a = [int(v) for v in args.vectors.split(',')]; J = [float(v) for v in args.J.spl
 NL, device = args.NL, args.device
 part, nparts = (int(v) for v in args.part.split('/'))
 NOSYM = args.nosym or args.disorder is not None
-cl = (L.NoSymmetry if NOSYM else L.LatticeCluster)(args.kind, (a[0], a[1]), (a[2], a[3])); model = cl.heisenberg(*J); N = cl.N
+if args.kind == 'triangular-bilayer':                                 # two tori A1, A2 stacked AA, identity group
+    assert args.nosym, 'triangular-bilayer requires --nosym'
+    cl = L.TriangularBilayerNoSymmetry('triangular', (a[0], a[1]), (a[2], a[3]))
+elif args.kind == 'triangular-cylinder':                                # open cylinder W x L: VECTORS = W,L
+    cl = (L.TriangularCylinderNoSymmetry if NOSYM else L.TriangularCylinder)(a[0], a[1])
+else:
+    cl = (L.NoSymmetry if NOSYM else L.LatticeCluster)(args.kind, (a[0], a[1]), (a[2], a[3]))
+model = cl.heisenberg(*J); N = cl.N
 DIS = None
 if args.disorder is not None:
     assert all(v == 0 for v in J[1:]), '--disorder: nearest-neighbour bonds only'
@@ -75,12 +94,45 @@ if args.disorder is not None:
     DIS = dict(sigma=args.disorder, draw=args.draw, draw_seed=args.draw_seed, bonds=bl, u=u.tolist())
     if not args.seed:
         args.seed = 1 + args.draw                                    # start vectors per draw, the same for every sigma
+elif args.bond_scale:
+    assert args.nosym, '--bond-scale requires --nosym'
+    BS = json.load(open(args.bond_scale)); sc = {}
+    nn = {frozenset(b) for b in cl.bonds(1)}
+    for i_, j_, s_ in BS:
+        key = frozenset((int(i_), int(j_))); assert key in nn, f'--bond-scale: ({i_}, {j_}) is not a nearest-neighbour bond'
+        sc[key] = float(s_)
+    model = edc.SpinHalfModel(N)
+    for sh, Jv in enumerate(J, start=1):
+        if Jv:
+            for b0, b1 in cl.bonds(sh):
+                f_ = sc.get(frozenset((b0, b1)), 1.0) if sh == 1 else 1.0
+                if f_:
+                    model.zz(b0, b1, Jv*f_); model.exchange(b0, b1, Jv*args.alpha*f_)
+    DIS = dict(bond_scale=[[int(i_), int(j_), float(s_)] for i_, j_, s_ in BS])
 elif args.alpha != 1.0:
     model = edc.SpinHalfModel(N)
     for sh, Jv in enumerate(J, start=1):
         if Jv:
             for b0, b1 in cl.bonds(sh):
                 model.zz(b0, b1, Jv); model.exchange(b0, b1, Jv*args.alpha)
+if args.couplings:
+    assert args.nosym, '--couplings requires --nosym'
+    if args.alpha == 1.0 and args.disorder is None and not args.bond_scale:
+        model = edc.SpinHalfModel(N)
+        for sh, Jv in enumerate(J, start=1):
+            if Jv:
+                for b0, b1 in cl.bonds(sh):
+                    model.zz(b0, b1, Jv); model.exchange(b0, b1, Jv)
+    CP = json.load(open(args.couplings)); ncp = 0
+    for i_, j_, jz_, jxy_ in CP:
+        i_, j_ = int(i_), int(j_); assert 0 <= i_ < N and 0 <= j_ < N and i_ != j_
+        if jz_:
+            model.zz(i_, j_, float(jz_))
+        if jxy_:
+            model.exchange(i_, j_, float(jxy_))
+        ncp += 1
+    DIS = dict(DIS or {}, couplings_file=os.path.basename(args.couplings), couplings_n=ncp)
+    print(f'--couplings {args.couplings}: {ncp} pairs added', file=sys.stderr, flush=True)
 if args.zz:
     nzz = 0
     for line in open(args.zz):
@@ -274,6 +326,8 @@ tasks = []
 def blocks_of(nup):
     if NOSYM:                                                         # (k, irrep, flip, point_ops, multiplicity)
         return [((0.0, 0.0), 'A', f, None, 1) for f in ((1, -1) if 2*nup == N else (0,))]
+    if hasattr(cl, 'blocks'):
+        return cl.blocks(nup)
     return hs.sectors(cl, nup, N-nup)
 
 
