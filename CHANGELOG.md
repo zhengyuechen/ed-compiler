@@ -11,7 +11,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   $O(N_c)$ channels per cut and no $O(K^4)$ integral tensor; optional $\lambda\hat{\mathbf S}^2$ penalty; FP64 Davidson with
   the diagonal preconditioner; OpenMP-parallel LAPACK SVDs; $\langle H\rangle$, $\langle\hat{\mathbf S}^2\rangle$ and the
   $\Delta k=0$ one-body density matrix. Check: `tests/test_qcdmrg_tiny.py` (MPO against the integral Hamiltonian on the
-  whole Fock space, DMRG against dense ED on tiny sectors); queued, not yet run.
+  whole Fock space, $K=6$-$8$: max difference $2.6\times10^{-14}$, $[H,\hat{\mathbf S}^2]$ $5.3\times10^{-15}$; DMRG
+  against dense ED on 15 exported tiny sectors and synthetic 3D-momentum models, 26 runs: $|E-E_{\rm ED}|\le4.9\times10^{-15}$,
+  $n_f(k)$ within $5.3\times10^{-12}$). Truncation keeps one state per $(n_\uparrow,n_\downarrow,k)$ label while the labels fit in
+  $M$; without it two-site DMRG lost pairs of labels at neighbouring cuts and stopped up to $3\times10^{-5}$ above ED.
 
 - `edc.ed.nou1`: the full reorthogonalisation of small blocks (`lanczos_obs`) and small N_up slices (`lanczos_sliced`)
   keeps the Lanczos vectors as the rows of one preallocated matrix and runs two passes of classical Gram-Schmidt, two
