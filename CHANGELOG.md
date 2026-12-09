@@ -4,6 +4,15 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: fermion QC-DMRG, CPU reference engine** (2026-12-09): two-site DMRG for active-space Hamiltonians
+  $H=E_{\rm core}+\sum\varepsilon_p n_{p\sigma}+\frac{U}{N_c}\sum f_pf_qf_rf_s c^\dagger_{p\uparrow}c^\dagger_{q\downarrow}c_{s\downarrow}c_{r\uparrow}$
+  with momentum conservation, $U(1)_\uparrow\times U(1)_\downarrow\times$ momentum labels on the bonds. The MPO is built
+  analytically from $f$-weighted collective operators ($F_{k\sigma}$, $\rho$, $S^\pm$, pair and three-fermion operators),
+  $O(N_c)$ channels per cut and no $O(K^4)$ integral tensor; optional $\lambda\hat{\mathbf S}^2$ penalty; FP64 Davidson with
+  the diagonal preconditioner; OpenMP-parallel LAPACK SVDs; $\langle H\rangle$, $\langle\hat{\mathbf S}^2\rangle$ and the
+  $\Delta k=0$ one-body density matrix. Check: `tests/test_qcdmrg_tiny.py` (MPO against the integral Hamiltonian on the
+  whole Fock space, DMRG against dense ED on tiny sectors); queued, not yet run.
+
 - `edc.ed.nou1`: the full reorthogonalisation of small blocks (`lanczos_obs`) and small N_up slices (`lanczos_sliced`)
   keeps the Lanczos vectors as the rows of one preallocated matrix and runs two passes of classical Gram-Schmidt, two
   GEMV each, with the coefficients left on the device; before, every kept vector cost one dot product copied to the host

@@ -1,0 +1,583 @@
+"""Two-site DMRG for the momentum-conserving active-space Hamiltonian (CPU reference engine).
+
+    eng = QCDMRG(model, n_up, n_down, q, order=None, penalty=0.0)   # penalty: + penalty S^2
+    eng.init_random(M=8) / eng.init_determinants(dets, coeffs)
+    E = eng.run([(64, 2), (256, 4)])                                 # (M, sweeps) stages, two-site sweeps
+    eng.energy(), eng.s2(), eng.rdm1()                               # <H>, <S^2>, Delta k = 0 one-body density matrix
+
+U(1)_up x U(1)_down x momentum: bond labels (n_up, n_down, k) of the left block, pruned to the sectors reachable from both
+ends.  FP64 Davidson with the diagonal of the effective Hamiltonian as preconditioner; the truncation SVDs are LAPACK
+dgesdd (dgesvd if it fails) on the OpenMP threads.  The loops over blocks run in kernels_cpu.c; Python keeps the offset
+tables and the Davidson vectors.
+"""
+import ctypes
+import os
+
+import numpy as np
+
+import edc
+from edc.dmrg.layer import one_thread_blas, _threads, _blas_controller
+
+from .bond import Space, SiteLayout, ThetaLayout, EnvLayout, SplitLayout, excl, group_offsets
+from .model import build_mpo
+
+_LIB = None
+
+
+def _capsule(module, name):
+    cap = module.__pyx_capi__[name]; api = ctypes.pythonapi
+    api.PyCapsule_GetName.restype = ctypes.c_char_p; api.PyCapsule_GetName.argtypes = [ctypes.py_object]
+    api.PyCapsule_GetPointer.restype = ctypes.c_void_p; api.PyCapsule_GetPointer.argtypes = [ctypes.py_object, ctypes.c_char_p]
+    return api.PyCapsule_GetPointer(cap, api.PyCapsule_GetName(cap))
+
+
+def library():
+    """The compiled kernels (cached), with scipy's BLAS/LAPACK and the thread count of edc.dmrg.layer."""
+    global _LIB
+    if _LIB is None:
+        import scipy.linalg.cython_blas as cb
+        import scipy.linalg.cython_lapack as cl
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kernels_cpu.c')).read()
+        lib, _, _ = edc.compile_source(src, 'qcdmrg')
+        V, I, I64 = ctypes.c_void_p, ctypes.c_int, ctypes.c_int64
+        sig = dict(set_lapack=[V, V, V], set_threads=[I], bad_count=[I],
+                   grow_left=[I, I, I] + [V]*17, grow_right=[I, I, I] + [V]*16,
+                   heff_x=[I, I] + [V]*7 + [I64, V, V], heff_y=[I, I, I] + [V]*17,
+                   heff_diag=[I, I, I] + [V]*17, form_theta=[I] + [V]*12,
+                   copy_sub=[I64] + [V]*11, rmul_blocks=[I64] + [V]*9, batch_svd=[I] + [V]*10)
+        for name, args in sig.items():
+            getattr(lib, name).argtypes = args; getattr(lib, name).restype = None
+        lib.bad_count.restype = ctypes.c_longlong
+        lib.batch_svd.restype = ctypes.c_int
+        lib.set_lapack(_capsule(cb, 'dgemm'), _capsule(cl, 'dgesdd'), _capsule(cl, 'dgesvd'))
+        nt = _threads()
+        if nt > 1 and not _blas_controller() and os.environ.get('OPENBLAS_NUM_THREADS') != '1':
+            nt = 1                                                   # BLAS threads cannot be held at one
+        lib.set_threads(nt)
+        _LIB = lib
+    return _LIB
+
+
+def _p(a):
+    return a.ctypes.data
+
+
+def _i64(a):
+    return np.ascontiguousarray(a, dtype=np.int64)
+
+
+def _i32(a):
+    return np.ascontiguousarray(a, dtype=np.int32)
+
+
+def copy_blocks(lib, src, dst, so, sld, do, dld, rows, cols, rs=None, cs=None, scale=None):
+    n = len(so)
+    if n == 0:
+        return
+    neg = np.full(n, -1, dtype=np.int64)
+    rs = neg if rs is None else _i64(rs); cs = neg if cs is None else _i64(cs)
+    scale = np.zeros(1) if scale is None else np.ascontiguousarray(scale, dtype=np.float64)
+    a = [_i64(x) for x in (so, sld, do, dld, rows, cols)]
+    lib.copy_sub(n, *[_p(x) for x in a], _p(rs), _p(cs), _p(scale), _p(src), _p(dst))
+
+
+class Env:
+    def __init__(self, layout, data):
+        self.lay, self.data = layout, data
+
+
+class Heff2:
+    """Combined two-site MPO terms of sites p, p+1 grouped by output pair and output channel b."""
+
+    def __init__(self, W1, W2):
+        o1 = np.argsort(W1.b, kind='stable'); o2 = np.argsort(W2.a, kind='stable')
+        b1 = W1.b[o1]; a2 = W2.a[o2]
+        nc = W1.nb
+        p1 = np.searchsorted(b1, np.arange(nc+1)); p2 = np.searchsorted(a2, np.arange(nc+1))
+        A, B, SP, SI, C = [], [], [], [], []
+        for c in range(nc):
+            i1 = o1[p1[c]:p1[c+1]]; i2 = o2[p2[c]:p2[c+1]]
+            if len(i1) == 0 or len(i2) == 0:
+                continue
+            x1 = np.repeat(i1, len(i2)); x2 = np.tile(i2, len(i1))
+            A.append(W1.a[x1]); B.append(W2.b[x2])
+            SP.append(4*W1.so[x1]+W2.so[x2]); SI.append(4*W1.si[x1]+W2.si[x2])
+            C.append(W1.val[x1]*W2.val[x2])
+        A, B, SP, SI, C = (np.concatenate(x) if x else np.zeros(0) for x in (A, B, SP, SI, C))
+        A, B, SP, SI = (x.astype(np.int64) for x in (A, B, SP, SI))
+        na = W1.na
+        key = ((SP*W2.nb + B)*na + A)*16 + SI
+        u, inv = np.unique(key, return_inverse=True)
+        cs = np.bincount(inv.ravel(), weights=C, minlength=len(u))
+        keep = cs != 0.0
+        u, cs = u[keep], cs[keep]
+        si = u % 16; rest = u // 16; a = rest % na; rest //= na; b = rest % W2.nb; sp = rest // W2.nb
+        gkey = sp*W2.nb + b                                         # sorted already (u is sorted)
+        gu, gstart = np.unique(gkey, return_index=True)
+        self.gb = _i32(gu % W2.nb)
+        self.gptr = _i64(np.append(gstart, len(u)))
+        self.pptr = _i64(np.searchsorted(gu // W2.nb, np.arange(17)))
+        self.ga, self.gs, self.gc = _i32(a), _i32(si), np.ascontiguousarray(cs)
+        self.nterms = len(u)
+
+
+class QCDMRG:
+    def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0):
+        self.model = model
+        self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
+        self.K = K = model.K
+        self.kp_site = model.kp[self.order]
+        self.space = Space(model.mom, n_up, n_down, q, self.kp_site)
+        self.sz = 0.5*(n_up-n_down)
+        self.penalty = float(penalty)
+        self.mpo = build_mpo(model, self.order, h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
+        self.lib = library()
+        self.rng = np.random.default_rng(seed)
+        self._heff = {}
+        self.T = None
+        self.log = []
+
+    # ---------------------------------------------------------------- MPS storage
+    def _layout(self, p):
+        return SiteLayout(self.bonds[p], self.bonds[p+1], self.space.sq[p])
+
+    def init_random(self, M=8):
+        """A random MPS with every reachable label, dimension min(M, the Hilbert-space bound), right-canonicalized."""
+        sp = self.space
+        self.bonds = [sp.bond(sp.allowed[c], np.minimum(M, sp.cap[c]).astype(np.int64)) for c in range(self.K+1)]
+        self.lays = [self._layout(p) for p in range(self.K)]
+        self.T = [self.rng.standard_normal(lay.size) for lay in self.lays]
+        self.canonicalize()
+
+    def init_determinants(self, dets, coeffs=None, mix=0.0, M=4):
+        """The MPS of sum_i c_i |det_i>, det_i = (up orbitals, down orbitals) with |det> = prod over orbitals in index
+        order of (c+_up)^n (c+_down)^n |0>; plus mix times a random MPS (bond dimension M) to open every sector."""
+        K = self.K
+        pos = np.empty(K, dtype=np.int64); pos[self.order] = np.arange(K)
+        coeffs = np.ones(len(dets)) if coeffs is None else np.asarray(coeffs, dtype=np.float64)
+        S = np.zeros((len(dets), K), dtype=np.int64); sign = np.ones(len(dets))
+        for i, (up, dn) in enumerate(dets):
+            up = np.asarray(sorted(up), dtype=np.int64); dn = np.asarray(sorted(dn), dtype=np.int64)
+            assert len(up) == self.space.Nu and len(dn) == self.space.Nd
+            S[i, pos[up]] += 1; S[i, pos[dn]] += 2
+            modes = np.concatenate([2*up, 2*dn+1]); o = np.argsort(modes); modes = modes[o]
+            key = 2*pos[modes // 2] + modes % 2                       # the same modes in chain order
+            inv = int(np.sum(np.triu(key[:, None] > key[None, :], 1)))   # inversions: orbital order -> chain order
+            sign[i] = -1.0 if inv % 2 else 1.0
+        bonds, T = self._trie(S, coeffs*sign)
+        if mix:
+            self.init_random(M)
+            bonds, T = self._sum(bonds, T, self.bonds, self.T, mix)
+        self.bonds = bonds
+        self.lays = [self._layout(p) for p in range(K)]
+        self.T = T
+        self.canonicalize()
+
+    def _trie(self, S, c):
+        """Left-prefix MPS of the configurations S (ndet, K) with amplitudes c (last site carries the amplitudes)."""
+        sp, K = self.space, self.K
+        codes = [np.array([sp.code(0, 0, 0)])]; pid = [np.zeros(len(S), dtype=np.int64)]
+        within = [np.zeros(1, dtype=np.int64)]; labof = [np.zeros(1, dtype=np.int64)]
+        nu = np.zeros(len(S), dtype=np.int64); nd = nu.copy(); k = nu.copy()
+        for p in range(K):
+            s = S[:, p]; sq = sp.sq[p]
+            nu = nu + sq[s, 0]; nd = nd + sq[s, 1]; k = sp.mom.add[k, sq[s, 2]]
+            if p < K-1:
+                u, ids = np.unique(S[:, :p+1], axis=0, return_inverse=True)
+                ids = ids.ravel()
+                lab = sp.code(nu, nd, k)
+                pl = np.zeros(len(u), dtype=np.int64); pl[ids] = lab
+            else:
+                ids = np.zeros(len(S), dtype=np.int64); pl = np.array([sp.code(sp.Nu, sp.Nd, sp.q)])
+                assert np.all(sp.code(nu, nd, k) == pl[0]), 'a determinant is outside the sector'
+            ul, li = np.unique(pl, return_inverse=True)
+            li = li.ravel()
+            w, _ = group_offsets(li, np.ones(len(li)), len(ul))       # index of each prefix inside its label
+            codes.append(ul); pid.append(ids); within.append(w); labof.append(li)
+        bonds = [sp.bond(codes[c], np.bincount(labof[c], minlength=len(codes[c]))) for c in range(K+1)]
+        T = []
+        for p in range(K):
+            lay = SiteLayout(bonds[p], bonds[p+1], sp.sq[p])
+            data = np.zeros(lay.size)
+            lprefix = pid[p]; rprefix = pid[p+1]
+            bl = bonds[p].table[codes[p][labof[p][lprefix]]]
+            br = bonds[p+1].table[codes[p+1][labof[p+1][rprefix]]]
+            s = S[:, p]
+            off = lay.off[bl*4+s]
+            assert np.all(off >= 0) and np.all(lay.right[bl*4+s] == br)
+            idx = off + within[p][lprefix]*bonds[p+1].dims[br] + within[p+1][rprefix]
+            val = c if p == K-1 else np.ones(len(S))
+            if p == K-1:
+                np.add.at(data, idx, val)
+            else:
+                data[idx] = 1.0
+            T.append(data)
+        return bonds, T
+
+    def _sum(self, b1, T1, b2, T2, w2):
+        """MPS of psi1 + w2 psi2 (direct sum of the bond spaces)."""
+        sp, K, lib = self.space, self.K, self.lib
+        bonds = []
+        for c in range(K+1):
+            codes = np.union1d(b1[c].codes, b2[c].codes)
+            if c in (0, K):
+                dims = np.ones(len(codes), dtype=np.int64)
+            else:
+                d1 = np.zeros(len(codes), dtype=np.int64); d2 = d1.copy()
+                d1[np.searchsorted(codes, b1[c].codes)] = b1[c].dims; d2[np.searchsorted(codes, b2[c].codes)] = b2[c].dims
+                dims = d1 + d2
+            bonds.append(sp.bond(codes, dims))
+        T = []
+        for p in range(K):
+            lay = SiteLayout(bonds[p], bonds[p+1], sp.sq[p]); data = np.zeros(lay.size)
+            for which, (bb, TT) in enumerate(((b1, T1), (b2, T2))):
+                ol = SiteLayout(bb[p], bb[p+1], sp.sq[p])
+                blk = np.nonzero(ol.off >= 0)[0]
+                l_old, s = blk // 4, blk % 4; r_old = ol.right[blk]
+                l_new = bonds[p].table[bb[p].codes[l_old]]; r_new = bonds[p+1].table[bb[p+1].codes[r_old]]
+                dl, dr = bb[p].dims[l_old], bb[p+1].dims[r_old]
+                ro = np.zeros(len(blk), dtype=np.int64); co = ro.copy()
+                if which == 1:
+                    if p > 0:
+                        ro = bonds[p].dims[l_new] - dl
+                    if p < K-1:
+                        co = bonds[p+1].dims[r_new] - dr
+                src = TT[p] * (w2 if (which == 1 and p == 0) else 1.0)
+                dst_off = lay.off[l_new*4+s]
+                ldd = bonds[p+1].dims[r_new]
+                copy_blocks(lib, np.ascontiguousarray(src), data, ol.off[blk], dr, dst_off + ro*ldd + co, ldd, dl, dr)
+            T.append(data)
+        return bonds, T
+
+    def canonicalize(self, tol=1e-14):
+        """Right-canonical form from the last site to site 1 (SVD per left label, U S absorbed to the left), then the norm
+        of site 0 set to 1.  Labels whose rank is zero are removed."""
+        lib, sp = self.lib, self.space
+        for p in range(self.K-1, 0, -1):
+            lay = self.lays[p]; bl, br = self.bonds[p], self.bonds[p+1]
+            blk = np.nonzero(lay.off >= 0)[0]
+            l, s = blk // 4, blk % 4; r = lay.right[blk]
+            coloff, cols = self._group(l, br.dims[r], bl.n)
+            rows = bl.dims.copy()
+            pres = np.nonzero((rows > 0) & (cols > 0))[0]
+            slot = np.full(bl.n, -1, dtype=np.int64); slot[pres] = np.arange(len(pres))
+            m, c = rows[pres], cols[pres]; k = np.minimum(m, c)
+            aoff, asz = excl(m*c); uoff, usz = excl(m*k); soff, ssz = excl(k); voff, vsz = excl(k*c)
+            A = np.zeros(asz)
+            copy_blocks(lib, self.T[p], A, lay.off[blk], br.dims[r], aoff[slot[l]] + coloff, c[slot[l]], bl.dims[l], br.dims[r])
+            U, S, VT = np.zeros(usz), np.zeros(ssz), np.zeros(vsz)
+            self._svd(m, c, aoff, A, uoff, U, soff, S, voff, VT)
+            smax = S.max() if len(S) else 0.0
+            kk = np.add.reduceat((S > tol*smax).astype(np.int64), soff) if len(S) else np.zeros(0, dtype=np.int64)
+            kk = np.where(k > 0, kk, 0)
+            newdims = np.zeros(bl.n, dtype=np.int64); newdims[pres] = kk
+            nb = sp.bond(bl.codes, newdims)
+            # new site p: rows of VT
+            nlay = SiteLayout(nb, br, sp.sq[p]); nd = np.zeros(nlay.size)
+            nblk = np.nonzero(nlay.off >= 0)[0]
+            ln, sn = nblk // 4, nblk % 4; rn = nlay.right[nblk]
+            lo = bl.table[nb.codes[ln]]                               # old index of the label
+            oblk = lo*4+sn
+            pos = np.searchsorted(blk, oblk)
+            copy_blocks(lib, VT, nd, voff[slot[lo]] + coloff[pos], c[slot[lo]], nlay.off[nblk], br.dims[rn], nb.dims[ln], br.dims[rn])
+            # U S (m x kk) per label, absorbed into site p-1
+            US = np.zeros(int(np.sum(m*kk))); usoff, _ = excl(m*kk)
+            copy_blocks(lib, U, US, uoff, k, usoff, kk, m, kk, cs=soff, scale=S)
+            play = self.lays[p-1]; pl_ = self.bonds[p-1]
+            nplay = SiteLayout(pl_, nb, sp.sq[p-1]); npd = np.zeros(nplay.size)
+            qblk = np.nonzero(nplay.off >= 0)[0]
+            lq, sq_ = qblk // 4, qblk % 4; rq = nplay.right[qblk]
+            rold = bl.table[nb.codes[rq]]
+            oo = play.off[lq*4+sq_]
+            assert np.all(oo >= 0)
+            n = len(qblk)
+            if n:
+                lib.rmul_blocks(n, _p(_i64(oo)), _p(_i64(pl_.dims[lq])), _p(_i64(bl.dims[rold])), _p(_i64(usoff[slot[rold]])),
+                                _p(_i64(nb.dims[rq])), _p(_i64(nplay.off[qblk])), _p(self.T[p-1]), _p(US), _p(npd))
+            self.bonds[p] = nb; self.lays[p] = nlay; self.T[p] = nd; self.lays[p-1] = nplay; self.T[p-1] = npd
+        nrm = np.linalg.norm(self.T[0])
+        self.T[0] /= nrm
+        self.center = 0
+        self._check()
+        return nrm
+
+    def _group(self, keys, sizes, nkeys):
+        return group_offsets(keys, sizes, nkeys)
+
+    def _svd(self, m, c, aoff, A, uoff, U, soff, S, voff, VT):
+        with one_thread_blas():
+            f = self.lib.batch_svd(len(m), _p(_i64(m)), _p(_i64(c)), _p(_i64(aoff)), _p(A), _p(_i64(uoff)), _p(U),
+                                   _p(_i64(soff)), _p(S), _p(_i64(voff)), _p(VT))
+        if f:
+            raise np.linalg.LinAlgError(f'{f} SVDs did not converge')
+
+    def _check(self):
+        b = self.lib.bad_count(1)
+        if b:
+            raise RuntimeError(f'qcdmrg kernels: {b} structural mismatches')
+
+    # ---------------------------------------------------------------- environments
+    def _left0(self):
+        lay = EnvLayout(self.bonds[0], self.mpo.q[0]); d = np.zeros(lay.size)
+        d[lay.off[lay.off >= 0]] = 1.0                                # identity channel, vacuum label (1 x 1)
+        return Env(lay, d)
+
+    def _rightK(self, mpo):
+        lay = EnvLayout(self.bonds[self.K], mpo.q[self.K]); d = np.zeros(lay.size)
+        d[lay.off[lay.off >= 0]] = 1.0
+        return Env(lay, d)
+
+    def grow_left(self, L, p, mpo=None):
+        mpo = self.mpo if mpo is None else mpo
+        W, lay = mpo.W[p], self.lays[p]
+        bl, br = self.bonds[p], self.bonds[p+1]
+        N = EnvLayout(br, mpo.q[p+1]); d = np.zeros(N.size)
+        ea, eso, esi, ew = W.dst
+        with one_thread_blas():
+            self.lib.grow_left(bl.n, br.n, W.nb, _p(lay.off), _p(lay.right), _p(lay.left), _p(bl.dims), _p(br.dims),
+                               _p(L.lay.off), _p(L.lay.bra), _p(L.data), _p(W.dst_ptr), _p(ea), _p(eso), _p(esi), _p(ew),
+                               _p(N.off), _p(N.bra), _p(d), _p(self.T[p]))
+        self._check()
+        return Env(N, d)
+
+    def grow_right(self, R, p, mpo=None):
+        mpo = self.mpo if mpo is None else mpo
+        W, lay = mpo.W[p], self.lays[p]
+        bl, br = self.bonds[p], self.bonds[p+1]
+        N = EnvLayout(bl, mpo.q[p]); d = np.zeros(N.size)
+        eb, eso, esi, ew = W.src
+        with one_thread_blas():
+            self.lib.grow_right(bl.n, br.n, W.na, _p(lay.off), _p(lay.right), _p(bl.dims), _p(br.dims),
+                                _p(R.lay.off), _p(R.lay.bra), _p(R.data), _p(W.src_ptr), _p(eb), _p(eso), _p(esi), _p(ew),
+                                _p(N.off), _p(N.bra), _p(d), _p(self.T[p]))
+        self._check()
+        return Env(N, d)
+
+    def _heff2(self, p):
+        if p not in self._heff:
+            self._heff[p] = Heff2(self.mpo.W[p], self.mpo.W[p+1])
+        return self._heff[p]
+
+    # ---------------------------------------------------------------- two-site step
+    def _theta(self, p):
+        th = ThetaLayout(self.bonds[p], self.bonds[p+2], self.space.sq[p], self.space.sq[p+1])
+        a, b = self.lays[p], self.lays[p+1]
+        x = np.zeros(th.size)
+        with one_thread_blas():
+            self.lib.form_theta(th.nt, _p(th.off), _p(th.right), _p(self.bonds[p].dims), _p(self.bonds[p+1].dims),
+                                _p(self.bonds[p+2].dims), _p(a.off), _p(a.right), _p(b.off), _p(b.right),
+                                _p(self.T[p]), _p(self.T[p+1]), _p(x))
+        self._check()
+        return th, x
+
+    def _operator(self, p, th, L, R):
+        """matvec and diagonal of the two-site effective Hamiltonian at sites p, p+1."""
+        lib, hf = self.lib, self._heff2(p)
+        bl, br = self.bonds[p], self.bonds[p+2]
+        na = self.mpo.W[p].na
+        tl = np.repeat(np.arange(bl.n), 16)                          # left label of every theta block
+        ok = (L.lay.off.reshape(na, bl.n)[:, tl] >= 0) & (th.off >= 0)[None, :]
+        bra = L.lay.bra.reshape(na, bl.n)[:, tl]
+        Xoff, Xsize = excl(np.where(ok, bl.dims[np.maximum(bra, 0)]*th.cols[None, :], 0))
+        Xoff[~ok.ravel()] = -1
+        X = np.empty(max(Xsize, 1))
+        nt = th.nt
+
+        def apply(v):
+            v = np.ascontiguousarray(v); y = np.empty_like(v)
+            with one_thread_blas():
+                lib.heff_x(bl.n, nt, _p(th.off), _p(th.cols), _p(bl.dims), _p(L.lay.off), _p(L.lay.bra), _p(L.data),
+                           _p(Xoff), na*nt, _p(X), _p(v))
+                lib.heff_y(bl.n, br.n, nt, _p(th.off), _p(th.right), _p(bl.dims), _p(br.dims), _p(L.lay.inv),
+                           _p(R.lay.inv), _p(R.lay.off), _p(R.data), _p(Xoff), _p(X), _p(hf.pptr), _p(hf.gb),
+                           _p(hf.gptr), _p(hf.ga), _p(hf.gs), _p(hf.gc), _p(y))
+            return y
+        diag = np.empty(th.size)
+        lib.heff_diag(bl.n, br.n, nt, _p(th.off), _p(th.right), _p(bl.dims), _p(br.dims), _p(L.lay.inv), _p(L.lay.off),
+                      _p(L.data), _p(R.lay.inv), _p(R.lay.off), _p(R.data), _p(hf.pptr), _p(hf.gb), _p(hf.gptr),
+                      _p(hf.ga), _p(hf.gs), _p(hf.gc), _p(diag))
+        return apply, diag
+
+    def _split(self, p, th, x, M, cut, to_right):
+        """SVD at the cut between sites p and p+1: keep at most M singular values above cut (relative to the largest).
+        to_right: site p = U, site p+1 = S V^T; else site p = U S, site p+1 = V^T.  Returns the discarded weight."""
+        lib, sp = self.lib, self.space
+        mid = sp.full(p+1)
+        sl = SplitLayout(th, mid)
+        bl, br = th.bl, th.br
+        A = np.zeros(sl.asize)
+        t = np.nonzero(th.off >= 0)[0]
+        l, s1, s2 = t // 16, (t // 4) % 4, t % 4; r = th.right[t]
+        m = sl.mrow[l*4+s1]
+        assert np.all(m >= 0) and np.all(sl.mcol[r*4+s2] == m)
+        slot = sl.slot[m]
+        cols = sl.cols[sl.present][slot]
+        copy_blocks(lib, x, A, th.off[t], br.dims[r], sl.aoff[slot] + sl.rowoff[l*4+s1]*cols + sl.coloff[r*4+s2], cols,
+                    bl.dims[l], br.dims[r])
+        U, S, VT = np.zeros(sl.usize), np.zeros(sl.ssize), np.zeros(sl.vsize)
+        rows_p, cols_p = sl.rows[sl.present], sl.cols[sl.present]
+        self._svd(rows_p, cols_p, sl.aoff, A, sl.uoff, U, sl.soff, S, sl.voff, VT)
+        smax = S.max()
+        which = np.repeat(np.arange(len(sl.present)), sl.k)
+        o = np.argsort(-S, kind='stable')
+        o = o[S[o] > cut*smax][:M]
+        kept = np.zeros(len(S), dtype=bool); kept[o] = True
+        norm2 = float(np.sum(S*S))
+        disc = float(np.sum(S[~kept]**2))/norm2
+        kk = np.bincount(which[kept], minlength=len(sl.present)).astype(np.int64)
+        # kept values are the leading ones of each matrix (LAPACK sorts them)
+        newdims = np.zeros(mid.n, dtype=np.int64); newdims[sl.present] = kk
+        nb = sp.bond(mid.codes, newdims)
+        S = S / np.sqrt(np.sum(S[kept]**2))                         # renormalize the kept part
+        lay1 = SiteLayout(bl, nb, sp.sq[p]); lay2 = SiteLayout(nb, br, sp.sq[p+1])
+        d1, d2 = np.zeros(lay1.size), np.zeros(lay2.size)
+        b1 = np.nonzero(lay1.off >= 0)[0]; l1, q1 = b1 // 4, b1 % 4; m1 = mid.table[nb.codes[lay1.right[b1]]]; z1 = sl.slot[m1]
+        b2 = np.nonzero(lay2.off >= 0)[0]; n2, q2 = b2 // 4, b2 % 4; r2 = lay2.right[b2]; m2 = mid.table[nb.codes[n2]]; z2 = sl.slot[m2]
+        k1 = sl.k[z1]; k2 = sl.k[z2]
+        copy_blocks(lib, U, d1, sl.uoff[z1] + sl.rowoff[l1*4+q1]*k1, k1, lay1.off[b1], nb.dims[lay1.right[b1]], bl.dims[l1],
+                    nb.dims[lay1.right[b1]], cs=None if to_right else sl.soff[z1], scale=None if to_right else S)
+        copy_blocks(lib, VT, d2, sl.voff[z2] + sl.coloff[r2*4+q2], sl.cols[sl.present][z2], lay2.off[b2], br.dims[r2],
+                    nb.dims[n2], br.dims[r2], rs=sl.soff[z2] if to_right else None, scale=S if to_right else None)
+        self.bonds[p+1] = nb; self.lays[p] = lay1; self.lays[p+1] = lay2; self.T[p] = d1; self.T[p+1] = d2
+        return disc
+
+    def _solve(self, p, L, R, tol, maxit):
+        th, x = self._theta(p)
+        apply, diag = self._operator(p, th, L, R)
+        E, v, it = davidson(apply, diag, x, tol=tol, maxit=maxit)
+        self._check()
+        return th, v, E, it
+
+    def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400):
+        """One left-to-right and one right-to-left two-site sweep (the center starts and ends at site 0)."""
+        K = self.K
+        assert self.center == 0
+        if not hasattr(self, 'R') or self.R is None:
+            self._build_right()
+        L = [None]*(K+1); L[0] = self._left0()
+        Es, disc = [], 0.0
+        for p in range(K-1):
+            th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
+            disc = max(disc, self._split(p, th, v, M, cut, True))
+            L[p+1] = self.grow_left(L[p], p)
+            Es.append(E)
+        self.R = [None]*(K+1); self.R[K] = self._rightK(self.mpo)
+        for p in range(K-2, -1, -1):
+            th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
+            disc = max(disc, self._split(p, th, v, M, cut, False))
+            self.R[p+1] = self.grow_right(self.R[p+2], p+1)
+            Es.append(E)
+        self.center = 0
+        self.L = L
+        return Es[-1], disc, Es
+
+    def _build_right(self):
+        K = self.K
+        self.R = [None]*(K+1); self.R[K] = self._rightK(self.mpo)
+        for p in range(K-1, 0, -1):
+            self.R[p] = self.grow_right(self.R[p+1], p)
+
+    def run(self, schedule, etol=1e-12, cut=1e-14, tol=1e-10, verbose=False):
+        """schedule: [(M, max sweeps), ...]; each stage stops early once a sweep changes E by less than etol."""
+        self.R = None
+        E = None
+        for M, nsw in schedule:
+            for i in range(nsw):
+                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol)
+                self.log.append(dict(M=M, E=Enew, disc=disc, maxdim=int(max(b.dims.max() for b in self.bonds))))
+                if verbose:
+                    print(f'  M={M} sweep {i}: E={Enew:.14f} disc={disc:.2e} maxdim={self.log[-1]["maxdim"]}', flush=True)
+                done = E is not None and abs(Enew-E) < etol
+                E = Enew
+                if done:
+                    break
+        self.E = E
+        return E
+
+    # ---------------------------------------------------------------- measurements
+    def expect(self, mpo):
+        """<psi| O |psi> / <psi|psi> for every output channel of the MPO (a full left contraction; any gauge)."""
+        env = Env(EnvLayout(self.bonds[0], mpo.q[0]), None); env.data = np.zeros(env.lay.size)
+        env.data[env.lay.off[env.lay.off >= 0]] = 1.0
+        for p in range(self.K):
+            env = self.grow_left(env, p, mpo)
+        out = env.lay.off.reshape(len(mpo.outputs), -1)[:, 0]
+        val = np.where(out >= 0, env.data[np.maximum(out, 0)], 0.0)
+        if not hasattr(self, '_norm_mpo'):
+            self._norm_mpo = build_mpo(self.model, self.order, norm=True)
+        if mpo is self._norm_mpo:
+            return val
+        nrm = self.expect(self._norm_mpo)[0]
+        return val / nrm
+
+    def energy(self):
+        if not hasattr(self, '_h_mpo'):
+            self._h_mpo = build_mpo(self.model, self.order, h=1.0)
+        return float(self.expect(self._h_mpo)[0])
+
+    def s2(self):
+        if not hasattr(self, '_s2_mpo'):
+            self._s2_mpo = build_mpo(self.model, self.order, h=0.0, s2=1.0, s2_const=self.sz*(self.sz+1))
+        return float(self.expect(self._s2_mpo)[0])
+
+    def rdm1(self):
+        """gamma[s][p, q] = <c+_{p s} c_{q s}> (orbital indices) for k_p = k_q, and n_f[s][k] = <F+_{k s} F_{k s}>."""
+        if not hasattr(self, '_rdm_mpo'):
+            self._rdm_mpo = build_mpo(self.model, self.order, rdm=True)
+        mpo = self._rdm_mpo
+        val = self.expect(mpo)
+        K = self.K
+        gam = np.zeros((2, K, K))
+        for (_, i, j, s), v in zip(mpo.outputs, val):
+            a, b = self.order[i], self.order[j]
+            gam[s, a, b] = v; gam[s, b, a] = v
+        f, kp, Nc = self.model.f, self.model.kp, self.model.mom.n
+        same = kp[:, None] == kp[None, :]
+        w = np.where(same, f[:, None]*f[None, :], 0.0)
+        nf = np.zeros((2, Nc))
+        for s in (0, 1):
+            np.add.at(nf[s], kp, np.sum(w*gam[s], axis=1))
+        return gam, nf
+
+
+def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_below=64):
+    """Lowest eigenpair with the Jacobi (diagonal) preconditioner; returns (E, vector, iterations)."""
+    n = x0.size
+    if n <= dense_below:
+        H = np.empty((n, n))
+        for i in range(n):
+            e = np.zeros(n); e[i] = 1.0; H[:, i] = apply(e)
+        w, v = np.linalg.eigh(0.5*(H+H.T))
+        return float(w[0]), v[:, 0].copy(), 0
+    V = np.zeros((maxsub, n)); AV = np.zeros((maxsub, n))
+    nx = np.linalg.norm(x0)
+    x = x0/nx if nx > 0 else np.random.default_rng(0).standard_normal(n)
+    x /= np.linalg.norm(x)
+    V[0] = x; AV[0] = apply(x); k = 1
+    theta, u = 0.0, x
+    for it in range(1, maxit+1):
+        Hs = V[:k] @ AV[:k].T; Hs = 0.5*(Hs+Hs.T)
+        w, y = np.linalg.eigh(Hs)
+        theta = float(w[0]); u = y[:, 0] @ V[:k]; Au = y[:, 0] @ AV[:k]
+        r = Au - theta*u; rn = np.linalg.norm(r)
+        if rn < tol:
+            return theta, u/np.linalg.norm(u), it
+        if k == maxsub:
+            m = min(keep, k)
+            V[:m] = y[:, :m].T @ V[:k]; AV[:m] = y[:, :m].T @ AV[:k]; k = m
+        d = diag - theta
+        small = np.abs(d) < 1e-12
+        d[small] = np.where(d[small] >= 0, 1e-12, -1e-12)
+        t = r/d
+        for _ in range(2):
+            t -= V[:k].T @ (V[:k] @ t)
+        nt = np.linalg.norm(t)
+        if nt < 1e-12*max(1.0, np.linalg.norm(r/d)):
+            t = r.copy()
+            for _ in range(2):
+                t -= V[:k].T @ (V[:k] @ t)
+            nt = np.linalg.norm(t)
+            if nt < 1e-14:
+                return theta, u/np.linalg.norm(u), it
+        V[k] = t/nt; AV[k] = apply(V[k]); k += 1
+    return theta, u/np.linalg.norm(u), maxit

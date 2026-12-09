@@ -20,8 +20,9 @@ edc = "edc.cli:main"
 # The package lives in src/edc (`import edc`, `import edc.ed.sub`, ... after `pip install`).  tests/check_package.py checks
 # this list against the package directories under src/.  src/edc/vendor/ is the OpenMP runtime that edc loads on macOS.
 [tool.setuptools]
-packages = ["edc", "edc.lattice", "edc.ed", "edc.hubbard", "edc.dmrg", "edc.umps", "edc.vendor"]
+packages = ["edc", "edc.lattice", "edc.ed", "edc.hubbard", "edc.dmrg", "edc.qcdmrg", "edc.umps", "edc.vendor"]
 package-dir = { "" = "src" }
 
 [tool.setuptools.package-data]
 "edc.vendor" = ["libomp/include/*.h", "libomp/lib/libomp.dylib", "libomp/LICENSE.TXT", "libomp/README.md"]
+"edc.qcdmrg" = ["kernels_cpu.c"]
