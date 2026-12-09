@@ -82,6 +82,55 @@ def lowest_dets(model, nu, nd, q, n, window=14):
     return [(sorted(cu[a].tolist()), sorted(cd[b].tolist())) for a, b in zip(i, j)]
 
 
+class W2Stats:
+    """For the effective bandwidth of w2_gather: on the first apply of every GOperator, per stage the number of outputs
+    (xusize), the size of X, the W2 terms each output loops over (iters) and those that read X (valid), counted by a copy of
+    the kernel, and the best of three timed w2_gather launches."""
+
+    def __init__(self, path):
+        import cupy as cp
+        from edc.qcdmrg import gpu as G
+        src = G._SRC
+        for old, new in (('void w2_gather(', 'void w2_count('),
+                         ('for (i64 q = gptr[g]; q < gptr[g+1]; q++) {', 'for (i64 q = gptr[g]; q < gptr[g+1]; q++) { s += 1.0;'),
+                         ('s += gc[q] * X[xoff[l] + (lr - r0[l] + i)*Cl[l] + th_coloff[t] + j];', 's += 1e6;')):
+            assert old in src, old
+            src = src.replace(old, new, 1)
+        self.count = cp.RawModule(code=src, options=('-std=c++14',)).get_function('w2_count')
+        self.cp, self.G, self.f, self.on, self.done = cp, G, open(path, 'w'), False, False
+        orig = G.GOperator.apply
+        me = self
+
+        def apply(op, v):
+            if me.on and not getattr(op, '_w2_seen', False):
+                op._w2_seen = True
+                op.V[:op.n] = v
+                for k, s in enumerate(op.stages):
+                    s['g1']()
+                    me.stage(op, k, s)
+            return orig(op, v)
+        G.GOperator.apply = apply
+
+    def stage(self, op, k, s):
+        cp, G = self.cp, self.G
+        n = int(s['xusize'])
+        if n <= 0:
+            return
+        grid = ((n + G.BLOCK - 1)//G.BLOCK,)
+        self.count(grid, (G.BLOCK,), s['w2args'])
+        c = op.XU[:n].get()
+        valid = np.floor(c/1e6); iters = c - valid*1e6
+        ev0, ev1 = cp.cuda.Event(), cp.cuda.Event()
+        ts = []
+        for _ in range(3):
+            ev0.record(); G._launch('w2_gather', n, s['w2args']); ev1.record(); ev1.synchronize()
+            ts.append(cp.cuda.get_elapsed_time(ev0, ev1)*1e-3)
+        self.f.write(json.dumps(dict(p=int(op.p), stage=k, G=int(op.G), nact=int(len(s['act'])), xusize=n, xsize=int(s['xsize']),
+                                     n=int(op.n), iters=int(iters.sum()), valid=int(valid.sum()), iters_max=int(iters.max()),
+                                     seconds=min(ts))) + '\n')
+        self.f.flush()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--npz', required=True)
@@ -113,6 +162,9 @@ def main():
     ap.add_argument('--profile', default=None,
                     help='profile the first alpha = 0 sweep: cProfile stats to this file, and cudaProfilerStart/Stop around it '
                          '(for nsys --capture-range=cudaProfilerApi)')
+    ap.add_argument('--w2-stats', default=None,
+                    help='first alpha = 0 sweep: for every stage of every two-site operator, the outputs, the W2 terms read and '
+                         'the time of one w2_gather launch (JSON lines to this file)')
     ap.add_argument('--out', default='probe_out')
     a = ap.parse_args()
     gpu = a.engine == 'gpu'
@@ -192,6 +244,8 @@ def main():
     peak = 0.0
     nsweep = 0
 
+    w2 = W2Stats(a.w2_stats) if gpu and a.w2_stats else None
+
     def sweep(M, alpha, tol, maxit):
         nonlocal peak, nsweep
         t1 = time.time()
@@ -205,7 +259,11 @@ def main():
             if gpu:
                 cp.cuda.Device().synchronize(); cp.cuda.profiler.start()
             prof.enable()
+        if w2 is not None and alpha == 0.0 and not w2.done:
+            w2.on = True
         eng.run([(M, 1, alpha)], tol=tol, maxit=maxit)
+        if w2 is not None and w2.on:
+            w2.on = False; w2.done = True; w2.f.close()
         if prof is not None:
             prof.disable()
             if gpu:
