@@ -155,11 +155,14 @@ class QCDMRG:
         split may keep a few more than M; the sweep log counts them).  The reduced density matrix of an SU(2)-symmetric
         state is degenerate in multiplets spread over several (n_up, n_down) labels: a cut inside one breaks the spin
         symmetry, and which of the equal weights is kept depends on rounding (CPU and GPU then differ).  0: plain top M.
-        white_floor: with White's correction keep only eigenvalues of rho' above white_floor x the largest (dsyevd gives
-        them to about n eps x the largest, and the eigenvectors of eigenvalues near that floor are arbitrary: kept, they
-        enter the next site tensor as rounding-dependent basis states).  svd_floor: the same for the plain SVD split, on
-        the singular values (S > svd_floor x the largest, a weight of 1e-22; about 1e5 above the SVD rounding eps S_max).
-        Both act only while a bond is below M, when the floor and not M ends the selection.  Every split
+        white_floor: with White's correction keep only eigenvalues of rho' above white_floor x the largest eigenvalue of
+        the same label (dsyevd gives a block's eigenvalues to about n eps x its largest, and the eigenvectors of
+        eigenvalues near that are arbitrary: kept, they enter the next site tensor as rounding-dependent basis states).
+        svd_floor: the same for the plain SVD split, on the singular values relative to the largest of the same label
+        (about 1e5 above the SVD rounding).  Both floors are per label: a label whose whole weight is small keeps its
+        leading states (a floor relative to the whole cut drops such labels, and alpha = 0 sweeps cannot bring them
+        back).  The global cut (relative to the largest of the cut) applies as well.  Both act only while a bond is
+        below M, when they and not M end the selection.  Every split
         logs the relative gap (w_last kept - w_first dropped) / w_last kept at the M boundary."""
         self.model = model
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
@@ -573,8 +576,10 @@ class QCDMRG:
         if alpha > 0.0:
             return self._split_white(p, th, sl, Psi, phioff, phik, phi, outs, doff, D, tr, M, cut, to_right, alpha)
         smax = S.max()
-        cut = max(cut, self.svd_floor)
         which = np.repeat(np.arange(len(sl.present)), sl.k)
+        # the global cut, and a floor relative to the largest singular value of the same label (LAPACK gives each block's
+        # singular vectors to about eps times that block's largest value; below it they are rounding noise)
+        thr = np.maximum(cut*smax, self.svd_floor*S[sl.soff][which]) if len(S) else S
         kept = np.zeros(len(S), dtype=bool)
         if self.floor and len(sl.present) <= M:
             # one state per label even without weight (a label lost at two neighbouring cuts at once never comes back
@@ -582,10 +587,10 @@ class QCDMRG:
             kept[sl.soff] = True
             self.floor_hits += 1
         o = np.argsort(-S, kind='stable')
-        o = o[(S[o] > cut*smax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
+        o = o[(S[o] > thr[o]) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
-        self._by_cut = int(np.sum((S > cut*smax) | kept)) <= M
-        kept = self._boundary(np.where(S > cut*smax, S*S, 0.0), kept)
+        self._by_cut = int(np.sum((S > thr) | kept)) <= M
+        kept = self._boundary(np.where(S > thr, S*S, 0.0), kept)
         norm2 = float(np.sum(S*S))
         disc = float(np.sum(S[~kept]**2))/norm2
         kk = np.bincount(which[kept], minlength=len(sl.present)).astype(np.int64)
@@ -638,13 +643,14 @@ class QCDMRG:
             kept[woff] = True
             self.floor_hits += 1
         lmax = lam.max()
-        cut = max(cut, self.white_floor)
+        # the global cut, and a floor relative to the largest eigenvalue of the same label (dsyevd gives each block's
+        # eigenvalues to about n eps times its largest; eigenvectors of eigenvalues near that are rounding noise)
+        thr = np.maximum(cut*lmax, self.white_floor*lam[woff][which])
         o = np.argsort(-lam, kind='stable')
-        above = int(np.sum(lam > cut*lmax))
-        o = o[(lam[o] > cut*lmax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
+        o = o[(lam[o] > thr[o]) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
-        self._by_cut = above + int(np.sum(kept & ~(lam > cut*lmax))) <= M     # the cut, not M, ended the selection
-        kept = self._boundary(np.where(lam > cut*lmax, lam, 0.0), kept)
+        self._by_cut = int(np.sum((lam > thr) | kept)) <= M                  # the floors, not M, ended the selection
+        kept = self._boundary(np.where(lam > thr, lam, 0.0), kept)
         kk = np.bincount(which[kept], minlength=len(outs)).astype(np.int64)
         lead = np.arange(wsize) - np.repeat(woff, n) < np.repeat(kk, n)
         assert np.array_equal(lead, kept), 'kept eigenvalues are not the leading ones of each block'
