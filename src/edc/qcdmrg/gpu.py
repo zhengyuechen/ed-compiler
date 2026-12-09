@@ -44,7 +44,7 @@ import time
 import numpy as np
 
 from .bond import EnvLayout, excl, group_offsets
-from .engine import QCDMRG, copy_blocks, lexsort
+from .engine import QCDMRG, copy_blocks, lexsort, library
 from .model import adjoint, ODD
 
 try:
@@ -438,16 +438,23 @@ class BlockCopy:
                                                       self.scale, src, dst))
 
 
+def block_order(lay, mode, keep=None):
+    """The present blocks of an EnvLayout (only the channels with keep, if given) sorted by (ket, bra, channel) (mode 0),
+    (bra, ket, channel) (mode 1) or (ket, channel) (mode 2), by counting sorts in C."""
+    m = lay.nch*lay.bond.n
+    out, tmp = np.empty(max(m, 1), dtype=np.int64), np.empty(max(m, 1), dtype=np.int64)
+    k = None if keep is None else np.ascontiguousarray(keep, dtype=np.uint8)
+    c = library().block_order(lay.nch, lay.bond.n, lay.off.ctypes.data, lay.bra.ctypes.data,
+                              None if k is None else k.ctypes.data, mode, out.ctypes.data, tmp.ctypes.data)
+    return out[:c]
+
+
 def ket_stack(lay):
     """Device offsets of the ket stack of an EnvLayout: base[l] and rows srows[l] of Lstack_l, row[ch n + l] (row of
     block (ch, ket l) inside Lstack_l, -1 if absent) and goff (its offset)."""
     n, d = lay.bond.n, lay.bond.dims
-    if 'ket_stack' not in lay.memo:
-        idx = np.nonzero(lay.off >= 0)[0]
-        a, l, lp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
-        o = lexsort((a, lp, l), (lay.nch, n, n))
-        lay.memo['ket_stack'] = idx[o], a[o], l[o], lp[o]
-    idx, a, l, lp = lay.memo['ket_stack']
+    idx = block_order(lay, 0)
+    a, l, lp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
     rowin, srows = group_offsets(l, d[lp], n)
     base, size = excl(srows*d)
     row = np.full(lay.nch*n, -1, dtype=np.int64); row[idx] = rowin
@@ -460,12 +467,8 @@ def bra_stack(lay):
     r] (row of the transposed block (ch, ket r) inside Rstack of its bra, -1 if absent), goff, and the blocks of every
     stack in order (cptr[r'], b, r, row)."""
     n, d = lay.bond.n, lay.bond.dims
-    if 'bra_stack' not in lay.memo:
-        idx = np.nonzero(lay.off >= 0)[0]
-        b, r, rp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
-        o = lexsort((b, r, rp), (lay.nch, n, n))
-        lay.memo['bra_stack'] = idx[o], b[o], r[o], rp[o]
-    idx, b, r, rp = lay.memo['bra_stack']
+    idx = block_order(lay, 1)
+    b, r, rp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
     rowin, srows = group_offsets(rp, d[r], n)
     base, size = excl(srows*d)
     row = np.full(lay.nch*n, -1, dtype=np.int64); row[idx] = rowin
@@ -547,16 +550,12 @@ class QCDMRGGPU(QCDMRG):
         blocks, so it is one transposed copy either way."""
         comp, adj, eta = self._fold_table(c)
         n, d = N.bond.n, N.bond.dims
-        key = ('fill', side, comp.tobytes(), adj.tobytes())             # the pairs depend on the labels only
-        if key not in N.memo:
-            blk = st['blk']; a = blk // n; x = blk % n
-            sel = ~comp[a] & (adj[a] >= 0)
-            blk, a, x = blk[sel], a[sel], x[sel]
-            y = N.bra[blk].astype(np.int64)
-            part = adj[a]*n + y
-            ok = (N.off[part] >= 0) & (N.bra[part] == x)
-            N.memo[key] = blk[ok], a[ok], x[ok], y[ok], part[ok]
-        blk, a, x, y, part = N.memo[key]
+        blk = np.ascontiguousarray(st['blk'], dtype=np.int64); m = len(blk)
+        o = [np.empty(max(m, 1), dtype=np.int64) for _ in range(5)]
+        cu, ad = np.ascontiguousarray(comp, dtype=np.uint8), np.ascontiguousarray(adj, dtype=np.int64)
+        c_ = library().fold_pairs(m, blk.ctypes.data, n, cu.ctypes.data, ad.ctypes.data, N.bra.ctypes.data,
+                                  N.off.ctypes.data, *[x_.ctypes.data for x_ in o])
+        blk, a, x, y, part = [x_[:c_] for x_ in o]
         if side == 'L':      # source stored d[x] x d[y] (bra x, ket y) -> destination d[y] x d[x]
             BlockCopy(st['goff'][part], d[y], st['goff'][blk], d[x], d[x], d[y], trans=True, scale=eta[a])(out, out)
         else:                # source stored d[y] x d[x] (ket y, bra x) -> destination d[x] x d[y]
@@ -638,17 +637,9 @@ class QCDMRGGPU(QCDMRG):
         T = cp.zeros(max(tsize, 1))
         gemm(0, 0, Ls['srows'], acols, bl.dims, L.data, Ls['base'], bl.dims, Arow, abase, acols, T, toff, acols)
         # U_r': rows = the blocks (l', so) -> r' (as Acol_r'), columns = the new blocks (b, ket r) with bra r'
-        comp = self._fold_table(p+1)[0] if self.fold else None
-        key = ('growL', None if comp is None else comp.tobytes())       # label-only
-        if key not in N.memo:
-            nblk = st['blk']
-            if comp is not None:
-                nblk = nblk[comp[nblk // br.n]]
-            nb_b, nb_r = nblk // br.n, nblk % br.n
-            nb_rp = N.bra[nblk].astype(np.int64)
-            o = lexsort((nb_b, nb_r, nb_rp), (N.nch, br.n, br.n))
-            N.memo[key] = nblk[o], nb_b[o], nb_r[o], nb_rp[o]
-        nblk, nb_b, nb_r, nb_rp = N.memo[key]
+        nblk = block_order(N, 1, self._fold_table(p+1)[0] if self.fold else None)
+        nb_b, nb_r = nblk // br.n, nblk % br.n
+        nb_rp = N.bra[nblk].astype(np.int64)
         ucol, ncolU = group_offsets(nb_rp, br.dims[nb_r], br.n)
         act = np.nonzero((crows > 0) & (ncolU > 0))[0]
         uoff, usize = excl(crows[act]*ncolU[act])
@@ -693,16 +684,9 @@ class QCDMRGGPU(QCDMRG):
         Tp = cp.zeros(max(tpsize, 1))
         gemm(0, 1, Rs['srows'], crows, br.dims, R.data, Rs['base'], br.dims, Bcol, cbase, br.dims, Tp, tpoff, crows)
         # Z_l: rows = the new blocks (a, ket l) sorted by a, columns = Brow_l
-        comp = self._fold_table(p)[0] if self.fold else None
-        key = ('growR', None if comp is None else comp.tobytes())       # label-only
-        if key not in N.memo:
-            nblk = np.nonzero(N.off >= 0)[0]
-            if comp is not None:
-                nblk = nblk[comp[nblk // bl.n]]
-            na_, nl_ = nblk // bl.n, nblk % bl.n
-            o = lexsort((nl_,), (bl.n,)); nblk, na_, nl_ = nblk[o], na_[o], nl_[o]     # nblk is ascending (a-major) already
-            N.memo[key] = nblk, na_, nl_, N.bra[nblk].astype(np.int64)
-        nblk, na_, nl_, nlp = N.memo[key]
+        nblk = block_order(N, 2, self._fold_table(p)[0] if self.fold else None)
+        na_, nl_ = nblk // bl.n, nblk % bl.n
+        nlp = N.bra[nblk].astype(np.int64)
         zrow, zrows = group_offsets(nl_, bl.dims[nlp], bl.n)
         act = np.nonzero((zrows > 0) & (bcols > 0))[0]
         zoff, zsize = excl(zrows[act]*bcols[act])

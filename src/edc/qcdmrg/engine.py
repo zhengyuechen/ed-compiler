@@ -57,12 +57,16 @@ def library():
                    copy_sub=[I64] + [V]*11, rmul_blocks=[I64] + [V]*9, batch_svd=[I] + [V]*10,
                    pert_acc=[I, I, I] + [V]*8 + [I] + [V]*4 + [I] + [V]*10,
                    gemm_blocks=[I64, I, I, V, V, V, ctypes.c_double, V, V, V, V, ctypes.c_double] + [V]*5,
-                   batch_eigh=[I] + [V]*5 + [I], csort=[I64, V, I64, V, V])
+                   batch_eigh=[I] + [V]*5 + [I], csort=[I64, V, I64, V, V], group_off=[I64, V, V, I64, V, V],
+                   env_layout=[I, I] + [V]*5 + [I64]*3 + [V]*6, block_order=[I, I, V, V, V, I, V, V],
+                   fold_pairs=[I64, V, I] + [V]*9)
         for name, args in sig.items():
             getattr(lib, name).argtypes = args; getattr(lib, name).restype = None
         lib.bad_count.restype = ctypes.c_longlong
         lib.batch_svd.restype = ctypes.c_int
         lib.batch_eigh.restype = ctypes.c_int
+        for name in ('env_layout', 'block_order', 'fold_pairs'):
+            getattr(lib, name).restype = ctypes.c_int64
         lib.set_lapack(_capsule(cb, 'dgemm'), _capsule(cl, 'dgesdd'), _capsule(cl, 'dgesvd'), _capsule(cl, 'dsyevd'))
         nt = _threads()
         if nt > 1 and not _blas_controller() and os.environ.get('OPENBLAS_NUM_THREADS') != '1':

@@ -403,3 +403,75 @@ void csort(int64_t n, const int64_t *key, int64_t range, const int64_t *in, int6
   for (int64_t i = 0; i < n; i++) out[cnt[key[in[i]]]++] = in[i];
   free(cnt);
 }
+
+/* For keys (-1 = none) and sizes: the offset of every item inside its key's group (items in order, -1 for none) and the
+   total tot[key] of every group. */
+void group_off(int64_t m, const int64_t *keys, const int64_t *sizes, int64_t nk, int64_t *within, int64_t *tot) {
+  memset(tot, 0, (size_t)nk*sizeof(int64_t));
+  for (int64_t i = 0; i < m; i++) {
+    int64_t g = keys[i];
+    if (g < 0) { within[i] = -1; continue; }
+    within[i] = tot[g]; tot[g] += sizes[i];
+  }
+}
+
+/* Environment layout of a bond (n labels nu, nd, k with dims; table: label code -> index, -1 if absent) for the channel
+   charges q (nch x 3): bra[c n + x] = index of x + q_c, inv[c n + x] = index of x - q_c (-1 if absent), off[c n + x] the
+   offset of the block d[bra] x d[x] in channel-major order (-1 if absent).  Returns the total size. */
+int64_t env_layout(int nch, int n, const int64_t *nu, const int64_t *nd, const int64_t *k, const int64_t *dims,
+                   const int64_t *q, int64_t Nu, int64_t Nd, int64_t Nc, const int64_t *add, const int64_t *neg,
+                   const int *table, int *bra, int *inv, int64_t *off) {
+  int64_t tot = 0;
+  for (int c = 0; c < nch; c++) {
+    int64_t q0 = q[3*c], q1 = q[3*c+1], kp = q[3*c+2], km = neg[q[3*c+2]];
+    for (int x = 0; x < n; x++) {
+      int64_t i = (int64_t)c*n + x, u = nu[x] + q0, v = nd[x] + q1;
+      int b = -1, s = -1;
+      if (u >= 0 && u <= Nu && v >= 0 && v <= Nd) b = table[(u*(Nd+1) + v)*Nc + add[k[x]*Nc + kp]];
+      u = nu[x] - q0; v = nd[x] - q1;
+      if (u >= 0 && u <= Nu && v >= 0 && v <= Nd) s = table[(u*(Nd+1) + v)*Nc + add[k[x]*Nc + km]];
+      bra[i] = b; inv[i] = s;
+      if (b >= 0) { off[i] = tot; tot += dims[b]*dims[x]; } else off[i] = -1;
+    }
+  }
+  return tot;
+}
+
+/* One stable counting-sort pass of block indices by their ket (which = 0: blk % n) or bra (which = 1: bra[blk]). */
+static void sort_blocks(int64_t m, const int64_t *in, int64_t *out, int n, int which, const int *bra) {
+  int64_t *cnt = (int64_t*)calloc((size_t)n + 1, sizeof(int64_t));
+  for (int64_t i = 0; i < m; i++) cnt[(which ? bra[in[i]] : in[i] % n) + 1]++;
+  for (int v = 0; v < n; v++) cnt[v + 1] += cnt[v];
+  for (int64_t i = 0; i < m; i++) out[cnt[which ? bra[in[i]] : in[i] % n]++] = in[i];
+  free(cnt);
+}
+
+/* The present blocks (off >= 0, and keep[channel] when keep is given) of an environment layout with nch channels and n
+   labels, sorted by (ket, bra, channel) (mode 0), (bra, ket, channel) (mode 1) or (ket, channel) (mode 2) into out;
+   tmp has room for as many.  Returns their number. */
+int64_t block_order(int nch, int n, const int64_t *off, const int *bra, const uint8_t *keep, int mode, int64_t *out,
+                    int64_t *tmp) {
+  int64_t m = 0;
+  for (int64_t i = 0; i < (int64_t)nch*n; i++)
+    if (off[i] >= 0 && (!keep || keep[i / n])) tmp[m++] = i;
+  if (mode == 0) { sort_blocks(m, tmp, out, n, 1, bra); memcpy(tmp, out, (size_t)m*sizeof(int64_t)); sort_blocks(m, tmp, out, n, 0, bra); }
+  else if (mode == 1) { sort_blocks(m, tmp, out, n, 0, bra); memcpy(tmp, out, (size_t)m*sizeof(int64_t)); sort_blocks(m, tmp, out, n, 1, bra); }
+  else sort_blocks(m, tmp, out, n, 0, bra);
+  return m;
+}
+
+/* Hermitian folding: of the blocks blk (channel a = blk / n, ket x = blk % n, bra y) of the channels not computed (comp[a]
+   = 0) with an adjoint at this cut, those whose partner block (adj[a], ket y) exists with bra x, in order: the block,
+   a, x, y and the partner.  Returns their number. */
+int64_t fold_pairs(int64_t m, const int64_t *blk, int n, const uint8_t *comp, const int64_t *adj, const int *bra,
+                   const int64_t *off, int64_t *ob, int64_t *oa, int64_t *ox, int64_t *oy, int64_t *op) {
+  int64_t c = 0;
+  for (int64_t i = 0; i < m; i++) {
+    int64_t b = blk[i], a = b / n, x = b % n;
+    if (comp[a] || adj[a] < 0) continue;
+    int64_t y = bra[b], part = adj[a]*n + y;
+    if (off[part] < 0 || bra[part] != x) continue;
+    ob[c] = b; oa[c] = a; ox[c] = x; oy[c] = y; op[c] = part; c++;
+  }
+  return c;
+}

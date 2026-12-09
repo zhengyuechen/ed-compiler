@@ -52,7 +52,7 @@ import scipy.sparse as sps
 
 from edc.qcdmrg.model import Model, load_npz, build_mpo, adjoint, ODD
 from edc.qcdmrg.engine import QCDMRG
-from edc.qcdmrg.bond import SplitLayout, excl
+from edc.qcdmrg.bond import SplitLayout, EnvLayout, excl, group_offsets
 
 POP = np.array([bin(i).count('1') for i in range(1 << 16)], dtype=np.int64)
 TOL_A = 1e-13
@@ -604,6 +604,58 @@ def gate_fold(name, model, nu, nd, q, order, penalty):
     return unpaired
 
 
+def gate_tables(name, model, nu, nd, q, order):
+    """The C index tables against the numpy ones they replaced: EnvLayout (bra, inv, off), group_offsets, the block orders
+    of the GPU stacks and growth, and the Hermitian folding pairs, on random label subsets and dimensions."""
+    from edc.qcdmrg.gpu import block_order
+    from edc.qcdmrg.engine import library
+    eng = QCDMRG(model, nu, nd, q, order=order, seed=5)
+    sp, rng, bad = eng.space, np.random.default_rng(9), 0
+    for c in range(eng.K+1):
+        codes = sp.allowed[c]
+        for trial in range(3):
+            keep = rng.random(len(codes)) < (1.0 if trial == 0 else 0.7)
+            if not keep.any():
+                keep[0] = True
+            bond = sp.bond(codes[keep], rng.integers(1, 40, size=int(keep.sum())))
+            qc = eng.mpo.q[c]
+            lay = EnvLayout(bond, qc)
+            bra = bond.shift(qc, +1); ok = bra >= 0
+            off, size = excl(np.where(ok, bond.dims[np.maximum(bra, 0)]*bond.dims[None, :], 0)); off[~ok.ravel()] = -1
+            bad += int(lay.size != size) + int(np.any(lay.off != off)) + int(np.any(lay.bra != np.where(ok, bra, -1).ravel()))
+            bad += int(np.any(lay.inv != bond.shift(qc, -1).ravel()))
+            n, nch = bond.n, len(qc)
+            idx = np.nonzero(off >= 0)[0]; ch, x, y = idx // n, idx % n, lay.bra[idx].astype(np.int64)
+            refs = [idx[np.lexsort((ch, y, x))], idx[np.lexsort((ch, x, y))], idx[np.lexsort((x,))]]
+            mask = rng.random(nch) < 0.5
+            for mode in range(3):
+                bad += int(not np.array_equal(block_order(lay, mode), refs[mode]))
+                bad += int(not np.array_equal(block_order(lay, mode, mask), refs[mode][mask[refs[mode] // n]]))
+            # folding pairs, with a random channel pairing
+            adj = rng.permutation(nch).astype(np.int64); adj[rng.random(nch) < 0.2] = -1
+            comp = rng.random(nch) < 0.5
+            blk = refs[0]; a, xx = blk // n, blk % n
+            sel = ~comp[a] & (adj[a] >= 0); b_, a_, x_ = blk[sel], a[sel], xx[sel]
+            y_ = lay.bra[b_].astype(np.int64); part = adj[a_]*n + y_
+            ok2 = (lay.off[part] >= 0) & (lay.bra[part] == x_)
+            ref = [b_[ok2], a_[ok2], x_[ok2], y_[ok2], part[ok2]]
+            o = [np.empty(max(len(blk), 1), dtype=np.int64) for _ in range(5)]
+            m = library().fold_pairs(len(blk), np.ascontiguousarray(blk).ctypes.data, n, comp.astype(np.uint8).ctypes.data,
+                                     adj.ctypes.data, lay.bra.ctypes.data, lay.off.ctypes.data, *[z.ctypes.data for z in o])
+            bad += int(m != len(ref[0])) + sum(int(not np.array_equal(z[:m], r)) for z, r in zip(o, ref))
+    # group_offsets against the bincount / stable argsort version
+    for trial in range(20):
+        nk = int(rng.integers(1, 50)); m = int(rng.integers(0, 500))
+        keys = rng.integers(-1, nk, size=m); sizes = rng.integers(0, 30, size=m)
+        ok = keys >= 0
+        tot = np.bincount(keys[ok], weights=sizes[ok], minlength=nk).astype(np.int64)
+        start, _ = excl(tot); i = np.nonzero(ok)[0]; i = i[np.argsort(keys[i], kind='stable')]
+        cs, _ = excl(sizes[i]); within = np.full(m, -1, dtype=np.int64); within[i] = cs - start[keys[i]]
+        w, t = group_offsets(keys, sizes, nk)
+        bad += int(not np.array_equal(w, within)) + int(not np.array_equal(t, tot))
+    check(f'{name}: C index tables differing from the numpy ones', bad, 0.5)
+
+
 def gate_2b0_keep(name, model, nu, nd, q, order=None):
     """(R): kept right environments against rebuilt ones."""
     t0 = time.time()
@@ -713,7 +765,7 @@ def any_sector(model, nu, nd, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'all'])
+    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'all'])
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     data = os.environ.get('EDC_QCDMRG_DATA')
@@ -789,6 +841,12 @@ def main():
                     print(f'Gate fold: {stem}{oname}', flush=True)
                     unpaired += gate_fold(stem + oname, model, sector['n_up'], sector['n_down'], sector['q'], order, pen)
         print(f'Gate fold: channels without their adjoint at the same cut, all models: {unpaired}', flush=True)
+    if a.gate in ('tables', 'all'):
+        for i, (name, model, order) in enumerate(syn):
+            gate_tables(name, model, 2, 2, any_sector(model, 2, 2, i), order)
+        for fn in files[:4]:
+            model, sector, z = load_npz(fn)
+            gate_tables(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], None)
     if a.gate in ('2b0', 'all'):
         for i, (name, model, order) in enumerate(syn[:2]):
             gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)

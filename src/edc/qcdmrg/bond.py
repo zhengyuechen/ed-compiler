@@ -140,46 +140,28 @@ class EnvLayout:
     ket of a bra (label - charge), -1 if absent."""
 
     def __init__(self, bond, q):
-        self.memo = _shifts(bond, q)                                   # label-only tables, shared by equal labels
-        bra, self.inv = self.memo['bra'], self.memo['inv']
-        ok = bra >= 0
-        size = np.where(ok, bond.dims[np.maximum(bra, 0)]*bond.dims[None, :], 0)
-        off, self.size = excl(size)
-        off[~ok.ravel()] = -1
-        self.off = off
-        self.bra = bra.ravel()
+        from .engine import library
+        sp, mom = bond.space, bond.space.mom
+        q = np.ascontiguousarray(q, dtype=np.int64).reshape(-1, 3)
+        m = len(q)*bond.n
+        self.bra, self.inv, self.off = np.empty(m, dtype=np.int32), np.empty(m, dtype=np.int32), np.empty(m, dtype=np.int64)
+        c = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+        nu, nd, k, add, neg = c(bond.nu), c(bond.nd), c(bond.k), c(mom.add), c(mom.neg)
+        self.size = int(library().env_layout(len(q), bond.n, nu.ctypes.data, nd.ctypes.data, k.ctypes.data,
+                                             bond.dims.ctypes.data, q.ctypes.data, sp.Nu, sp.Nd, sp.Nc, add.ctypes.data,
+                                             neg.ctypes.data, bond.table.ctypes.data, self.bra.ctypes.data,
+                                             self.inv.ctypes.data, self.off.ctypes.data))
         self.nch, self.bond = len(q), bond
-
-
-def _shifts(bond, q):
-    """A dict with bra = bond.shift(q, +1) and inv = bond.shift(q, -1).ravel() (int32), kept per (labels, charges) in a
-    small cache on the Space (a sweep meets the same labels at a cut again and again); users add their own label-only
-    tables to it (never write into its arrays)."""
-    q = np.ascontiguousarray(q, dtype=np.int64)
-    cache = bond.space.__dict__.setdefault('_shift_cache', {})
-    key = (bond.codes.tobytes(), q.tobytes())
-    hit = cache.pop(key, None)
-    if hit is None:
-        hit = dict(bra=np.ascontiguousarray(bond.shift(q, +1), dtype=np.int32),
-                   inv=np.ascontiguousarray(bond.shift(q, -1).ravel(), dtype=np.int32))
-        while len(cache) >= 2*(bond.space.K+1):
-            cache.pop(next(iter(cache)))
-    cache[key] = hit
-    return hit
 
 
 def group_offsets(keys, sizes, nkeys):
     """For flat keys (-1 = none) and sizes: the offset of every item inside its key's group (items in order) and the
     total of every key."""
-    keys = np.asarray(keys, dtype=np.int64).ravel(); sizes = np.asarray(sizes, dtype=np.int64).ravel()
-    ok = keys >= 0
-    tot = np.bincount(keys[ok], weights=sizes[ok], minlength=nkeys).astype(np.int64)
-    start, _ = excl(tot)
-    idx = np.nonzero(ok)[0]
-    o = np.argsort(keys[idx], kind='stable'); idx = idx[o]
-    cs, _ = excl(sizes[idx])
-    within = np.full(len(keys), -1, dtype=np.int64)
-    within[idx] = cs - start[keys[idx]]
+    from .engine import library
+    keys = np.ascontiguousarray(np.asarray(keys, dtype=np.int64).ravel())
+    sizes = np.ascontiguousarray(np.broadcast_to(np.asarray(sizes, dtype=np.int64).ravel(), keys.shape))
+    within, tot = np.empty(len(keys), dtype=np.int64), np.empty(int(nkeys), dtype=np.int64)
+    library().group_off(len(keys), keys.ctypes.data, sizes.ctypes.data, int(nkeys), within.ctypes.data, tot.ctypes.data)
     return within, tot
 
 
