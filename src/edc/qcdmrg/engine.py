@@ -57,7 +57,7 @@ def library():
                    copy_sub=[I64] + [V]*11, rmul_blocks=[I64] + [V]*9, batch_svd=[I] + [V]*10,
                    pert_acc=[I, I, I] + [V]*8 + [I] + [V]*4 + [I] + [V]*10,
                    gemm_blocks=[I64, I, I, V, V, V, ctypes.c_double, V, V, V, V, ctypes.c_double] + [V]*5,
-                   batch_eigh=[I] + [V]*5 + [I])
+                   batch_eigh=[I] + [V]*5 + [I], csort=[I64, V, I64, V, V])
         for name, args in sig.items():
             getattr(lib, name).argtypes = args; getattr(lib, name).restype = None
         lib.bad_count.restype = ctypes.c_longlong
@@ -70,6 +70,19 @@ def library():
         lib.set_threads(nt)
         _LIB = lib
     return _LIB
+
+
+def lexsort(keys, ranges):
+    """np.lexsort(keys) (the last key is the primary one) for non-negative integer keys below `ranges`, by stable
+    counting-sort passes in C: O(n) per key."""
+    lib = library()
+    n = len(keys[0])
+    perm, out = np.arange(n, dtype=np.int64), np.empty(n, dtype=np.int64)
+    for k, r in zip(keys, ranges):
+        k = np.ascontiguousarray(k, dtype=np.int64)
+        lib.csort(n, _p(k), int(r), _p(perm), _p(out))
+        perm, out = out, perm
+    return perm
 
 
 def _p(a):

@@ -44,7 +44,7 @@ import time
 import numpy as np
 
 from .bond import EnvLayout, excl, group_offsets
-from .engine import QCDMRG, copy_blocks
+from .engine import QCDMRG, copy_blocks, lexsort
 
 try:
     import cupy as cp
@@ -306,6 +306,22 @@ def _d(a, dtype=None):
     return cp.asarray(np.ascontiguousarray(a))
 
 
+def _slab(*items):
+    """Several small host arrays on the device with one upload: items are (array, dtype); returns the device views
+    (each at least one element, 8-byte aligned)."""
+    parts, offs, total = [], [], 0
+    for a, dt in items:
+        a = np.ascontiguousarray(np.asarray(a, dtype=dt)).ravel()
+        if a.size == 0:
+            a = np.zeros(1, dtype=dt)
+        offs.append((total, a.size, a.dtype)); parts.append((total, a)); total += -(-a.nbytes // 8)*8
+    host = np.zeros(total, dtype=np.uint8)
+    for o, a in parts:
+        host[o:o + a.nbytes] = a.view(np.uint8)
+    dev = cp.asarray(host)
+    return [cp.ndarray((n,), dtype=dt, memptr=dev.data + o) for o, n, dt in offs]
+
+
 def _cublas():
     global _CUBLAS
     if _CUBLAS is None:
@@ -405,7 +421,7 @@ def ket_stack(lay):
     n, d = lay.bond.n, lay.bond.dims
     idx = np.nonzero(lay.off >= 0)[0]
     a, l, lp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
-    o = np.lexsort((a, lp, l)); idx, a, l, lp = idx[o], a[o], l[o], lp[o]
+    o = lexsort((a, lp, l), (lay.nch, n, n)); idx, a, l, lp = idx[o], a[o], l[o], lp[o]
     rowin, srows = group_offsets(l, d[lp], n)
     base, size = excl(srows*d)
     row = np.full(lay.nch*n, -1, dtype=np.int64); row[idx] = rowin
@@ -420,7 +436,7 @@ def bra_stack(lay):
     n, d = lay.bond.n, lay.bond.dims
     idx = np.nonzero(lay.off >= 0)[0]
     b, r, rp = idx // n, idx % n, lay.bra[idx].astype(np.int64)
-    o = np.lexsort((b, r, rp)); idx, b, r, rp = idx[o], b[o], r[o], rp[o]
+    o = lexsort((b, r, rp), (lay.nch, n, n)); idx, b, r, rp = idx[o], b[o], r[o], rp[o]
     rowin, srows = group_offsets(rp, d[r], n)
     base, size = excl(srows*d)
     row = np.full(lay.nch*n, -1, dtype=np.int64); row[idx] = rowin
@@ -517,7 +533,7 @@ class QCDMRGGPU(QCDMRG):
         row[4 l + s] (-1 if absent), the blocks)."""
         lay, bl, br = self.lays[p], self.bonds[p], self.bonds[p+1]
         blk = np.nonzero(lay.off >= 0)[0]; r = lay.right[blk].astype(np.int64)
-        o = np.lexsort((blk, r)); blk, r = blk[o], r[o]
+        o = lexsort((r,), (br.n,)); blk, r = blk[o], r[o]                # blk is ascending already
         l = blk // 4
         rowin, nrow = group_offsets(r, bl.dims[l], br.n)
         base, size = excl(nrow*br.dims)
@@ -555,7 +571,7 @@ class QCDMRGGPU(QCDMRG):
         # U_r': rows = the blocks (l', so) -> r' (as Acol_r'), columns = the new blocks (b, ket r) with bra r'
         nblk = st['blk']; nb_b, nb_r = nblk // br.n, nblk % br.n
         nb_rp = N.bra[nblk].astype(np.int64)
-        o = np.lexsort((nb_b, nb_r, nb_rp)); nblk, nb_b, nb_r, nb_rp = nblk[o], nb_b[o], nb_r[o], nb_rp[o]
+        o = lexsort((nb_b, nb_r, nb_rp), (N.nch, br.n, br.n)); nblk, nb_b, nb_r, nb_rp = nblk[o], nb_b[o], nb_r[o], nb_rp[o]
         ucol, ncolU = group_offsets(nb_rp, br.dims[nb_r], br.n)
         act = np.nonzero((crows > 0) & (ncolU > 0))[0]
         uoff, usize = excl(crows[act]*ncolU[act])
@@ -563,12 +579,12 @@ class QCDMRGGPU(QCDMRG):
         if usize:
             rptr = np.searchsorted(cr, np.arange(br.n+1)); cptr = np.searchsorted(nb_rp, np.arange(br.n+1))
             eptr, ea, eso, esi, ew = self._w_dev(p, 'dst')
-            args = (np.int64(usize), np.int32(len(act)), _d(uoff, np.int64), _d(ncolU[act], np.int64),
-                    _d(rptr[act], np.int64), _d(rptr[act+1], np.int64), _d(cblk // 4, np.int32), _d(cblk % 4, np.int32),
-                    _d(crowin, np.int64), _d(cptr[act], np.int64), _d(cptr[act+1], np.int64), _d(nb_b, np.int32),
-                    _d(nb_r, np.int32), _d(ucol, np.int64), eptr, ea, eso, esi, ew, np.int32(bl.n),
-                    _d(lay.left, np.int32), L.dev('bra', np.int32), L.dev('row', np.int64), _d(toff, np.int64),
-                    _d(acols, np.int64), _d(acol, np.int64), T, U)
+            t = _slab((uoff, np.int64), (ncolU[act], np.int64), (rptr[act], np.int64), (rptr[act+1], np.int64),
+                      (cblk // 4, np.int32), (cblk % 4, np.int32), (crowin, np.int64), (cptr[act], np.int64),
+                      (cptr[act+1], np.int64), (nb_b, np.int32), (nb_r, np.int32), (ucol, np.int64), (lay.left, np.int32),
+                      (toff, np.int64), (acols, np.int64), (acol, np.int64))
+            args = (np.int64(usize), np.int32(len(act)), *t[:12], eptr, ea, eso, esi, ew, np.int32(bl.n),
+                    t[12], L.dev('bra', np.int32), L.dev('row', np.int64), *t[13:], T, U)
             _launch('grow_left_u', usize, args)
         # tmp_r' = Acol_r'^T U_r'  (d_r' x ncolU)
         tsz = br.dims[act]*ncolU[act]
@@ -599,7 +615,7 @@ class QCDMRGGPU(QCDMRG):
         gemm(0, 1, Rs['srows'], crows, br.dims, R.data, Rs['base'], br.dims, Bcol, cbase, br.dims, Tp, tpoff, crows)
         # Z_l: rows = the new blocks (a, ket l) sorted by a, columns = Brow_l
         nblk = np.nonzero(N.off >= 0)[0]; na_, nl_ = nblk // bl.n, nblk % bl.n
-        o = np.lexsort((na_, nl_)); nblk, na_, nl_ = nblk[o], na_[o], nl_[o]
+        o = lexsort((nl_,), (bl.n,)); nblk, na_, nl_ = nblk[o], na_[o], nl_[o]     # nblk is ascending (a-major) already
         nlp = N.bra[nblk].astype(np.int64)
         zrow, zrows = group_offsets(nl_, bl.dims[nlp], bl.n)
         act = np.nonzero((zrows > 0) & (bcols > 0))[0]
@@ -608,11 +624,11 @@ class QCDMRGGPU(QCDMRG):
         if zsize:
             rptr = np.searchsorted(nl_, np.arange(bl.n+1))
             eptr, eb, eso, esi, ew = self._w_dev(p, 'src')
-            args = (np.int64(zsize), np.int32(len(act)), _d(zoff, np.int64), _d(bcols[act], np.int64), _d(act, np.int32),
-                    _d(rptr[act], np.int64), _d(rptr[act+1], np.int64), _d(na_, np.int32), _d(nlp, np.int32),
-                    _d(zrow, np.int64), _d(bcol_l, np.int64), eptr, eb, eso, esi, ew, np.int32(br.n),
-                    _d(lay.right, np.int32), R.dev('bra', np.int32), R.dev('row', np.int64), _d(tpoff, np.int64),
-                    _d(crows, np.int64), _d(crow, np.int64), Tp, Z, self._bad)
+            t = _slab((zoff, np.int64), (bcols[act], np.int64), (act, np.int32), (rptr[act], np.int64),
+                      (rptr[act+1], np.int64), (na_, np.int32), (nlp, np.int32), (zrow, np.int64), (bcol_l, np.int64),
+                      (lay.right, np.int32), (tpoff, np.int64), (crows, np.int64), (crow, np.int64))
+            args = (np.int64(zsize), np.int32(len(act)), *t[:9], eptr, eb, eso, esi, ew, np.int32(br.n),
+                    t[9], R.dev('bra', np.int32), R.dev('row', np.int64), *t[10:], Tp, Z, self._bad)
             _launch('grow_right_z', zsize, args)
         # Out_l = Z_l Brow_l^T  ((sum d_l') x d_l)
         ooff, osize = excl(zrows[act]*bl.dims[act])
@@ -623,8 +639,7 @@ class QCDMRGGPU(QCDMRG):
         ok = pos[nl_] >= 0
         BlockCopy(ooff[pos[nl_[ok]]] + zrow[ok]*bl.dims[nl_[ok]], bl.dims[nl_[ok]], st['goff'][nblk[ok]], bl.dims[nlp[ok]],
                   bl.dims[nlp[ok]], bl.dims[nl_[ok]], trans=True)(Out, out)
-        self._check_dev()
-        return GEnv(N, st, out, 'R')
+        return GEnv(N, st, out, 'R')                                  # self._bad is checked once per sweep
 
     @_timed('rebuild')
     def _gbuild_right(self):
@@ -794,6 +809,7 @@ class QCDMRGGPU(QCDMRG):
             disc = max(disc, self._split(p, th, v, M, cut, False, noise, alpha, self.R[p+2]))
             self.R[p+1] = self.ggrow_right(self.R[p+2], p+1)
             Es.append(E)
+        self._check_dev()                                             # the environment kernels of the sweep
         self.center = 0
         self.L = L
         self.disc_sum = float(sum(self._discs[K-1:]))
@@ -816,7 +832,7 @@ class GOperator:
         self.t, self.rowoff, self.Cl, self.rowbase = t, rowbase[l] + colin, Cl, rowbase
         self.cpu_off, self.cols, self.rows = th.off[t], cols, bl.dims[l]
         # Ycol: per right label, the blocks sorted by (l', pair)
-        o = np.lexsort((t, r))
+        o = lexsort((r,), (br.n,))                                     # t is ascending already
         to, ro = t[o], r[o]
         crow, crows = group_offsets(ro, bl.dims[to // 16], br.n)
         colbase, ysize = excl(crows*br.dims)

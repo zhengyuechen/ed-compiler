@@ -393,3 +393,13 @@ int batch_eigh(int n, const int64_t *sz, const int64_t *off, double *A, const in
   }
   return fails;
 }
+
+/* One stable counting-sort pass: out = the permutation in reordered by key[in[i]] (0 <= key < range).  Passes from the
+   least to the most significant key give np.lexsort. */
+void csort(int64_t n, const int64_t *key, int64_t range, const int64_t *in, int64_t *out) {
+  int64_t *cnt = (int64_t*)calloc((size_t)range + 1, sizeof(int64_t));
+  for (int64_t i = 0; i < n; i++) cnt[key[in[i]] + 1]++;
+  for (int64_t v = 0; v < range; v++) cnt[v + 1] += cnt[v];
+  for (int64_t i = 0; i < n; i++) out[cnt[key[in[i]]]++] = in[i];
+  free(cnt);
+}
