@@ -39,6 +39,7 @@ from edc.qcdmrg.engine import QCDMRG
 from edc.qcdmrg.bond import SplitLayout
 
 FAIL, ROWS = [], []
+MAXIT = 400
 
 
 def check(name, value, tol):
@@ -189,9 +190,10 @@ def make_ref(case):
                 c.init_random(M=2)
             st = state(c)
             sched = [(M4, 2, 1e-3), (M4, 2, 0.0)]
-            c.run(sched, etol=0.0, tol=1e-12)
+            c.run(sched, etol=0.0, tol=1e-12, maxit=MAXIT)
             gam, nf = c.rdm1()
             ref['g4'][pen, start] = dict(state=st, sched=sched, E=[row['E'] for row in c.log],
+                                         log=[{k: row[k] for k in ('M', 'alpha', 'E', 'disc', 'res', 'its', 'D')} for row in c.log],
                                          codes=[b.codes.copy() for b in c.bonds], dims=[b.dims.copy() for b in c.bonds],
                                          s2=c.s2(), nf=nf, H=c.energy())
             print(f'  {name} G4 penalty {pen} from {start}: E {c.log[-1]["E"]:.14f}, max bond '
@@ -317,8 +319,13 @@ def check_case(case, ref, gates):
             t0 = time.time()
             g = QCDMRGGPU(model, nu, nd, q, order=order, penalty=pen, seed=7)
             load(g, r['state'])
-            g.run(r['sched'], etol=0.0, tol=1e-12)
+            g.run(r['sched'], etol=0.0, tol=1e-12, maxit=MAXIT)
             tag = f'G4 {name} penalty {pen} from {start}'
+            for i, row in enumerate(g.log):
+                cr = r.get('log', [{}]*len(g.log))[i] if i < len(r['E']) else {}
+                print(f"    sweep {i}: M {row['M']} alpha {row['alpha']:.0e} E_GPU {row['E']:.15f} E_CPU {r['E'][i]:.15f} "
+                      f"diff {row['E'] - r['E'][i]:+.2e} | Davidson max residual GPU {row['res']:.1e} CPU "
+                      f"{cr.get('res', float('nan')):.1e}, max iterations GPU {row['its']} CPU {cr.get('its', -1)}", flush=True)
             check(f'{tag}: the same number of sweeps', 0.0 if len(g.log) == len(r['E']) else 1.0, 0.5)
             check(f'{tag}: every sweep energy', max(abs(a['E'] - b) for a, b in zip(g.log, r['E'])), 1e-12)
             same = all(np.array_equal(b.codes, c) and np.array_equal(b.dims, d) for b, c, d in zip(g.bonds, r['codes'], r['dims']))
@@ -335,9 +342,15 @@ def main():
     ap.add_argument('--check', default=None)
     ap.add_argument('--gate', default='all', choices=['G0', 'G1', 'G2', 'G3', 'G4', 'all'])
     ap.add_argument('--json', default=None)
+    ap.add_argument('--only', default=None, help='run only the cases whose name contains this')
+    ap.add_argument('--maxit', type=int, default=400, help='Davidson iterations per step in G4')
     a = ap.parse_args()
+    global MAXIT
+    MAXIT = a.maxit
     t0 = time.time()
     cs = cases()
+    if a.only:
+        cs = [c for c in cs if a.only in c[0]]
     if a.make_ref:
         os.makedirs(a.make_ref, exist_ok=True)
         for i, case in enumerate(cs):

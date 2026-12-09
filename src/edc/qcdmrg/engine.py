@@ -692,7 +692,7 @@ class QCDMRG:
         for p in range(K-1, 0, -1):
             self.R[p] = self.grow_right(self.R[p+1], p)
 
-    def run(self, schedule, etol=1e-12, cut=1e-14, tol=1e-10, verbose=False):
+    def run(self, schedule, etol=1e-12, cut=1e-14, tol=1e-10, verbose=False, maxit=400):
         """schedule: [(M, max sweeps[, alpha[, noise]]), ...] with alpha the weight of White's correction; a stage with
         alpha = noise = 0 stops early once a sweep changes E by less than etol.  End with alpha = 0 sweeps: E is the
         Davidson energy of the last step.  Every sweep appends to self.log: the energy, the largest discarded weight,
@@ -706,7 +706,7 @@ class QCDMRG:
             noise = stage[3] if len(stage) > 3 else 0.0
             for i in range(nsw):
                 hits = self.floor_hits
-                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, noise=noise, alpha=alpha)
+                Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, maxit=maxit, noise=noise, alpha=alpha)
                 worst = max(self._diag, key=lambda d: d['eta']) if self._diag else dict(eta=0.0, cut=-1, right=True, top=[])
                 dims = [b.dims for b in self.bonds]
                 self.log.append(dict(M=M, alpha=alpha, noise=noise, E=Enew, disc=disc, maxdim=int(max(d.max() for d in dims)),
