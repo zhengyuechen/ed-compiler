@@ -425,9 +425,14 @@ class QCDMRG:
         self._svd(rows_p, cols_p, sl.aoff, A, sl.uoff, U, sl.soff, S, sl.voff, VT)
         smax = S.max()
         which = np.repeat(np.arange(len(sl.present)), sl.k)
+        kept = np.zeros(len(S), dtype=bool)
+        if len(sl.present) <= M:
+            # one state per label even without weight: a label lost at two neighbouring cuts at once never comes back in
+            # two-site DMRG (each needs the other to reappear), and noise cannot add blocks the bonds do not have
+            kept[sl.soff] = True
         o = np.argsort(-S, kind='stable')
-        o = o[S[o] > cut*smax][:M]
-        kept = np.zeros(len(S), dtype=bool); kept[o] = True
+        o = o[(S[o] > cut*smax) & ~kept[o]][:max(M - int(kept.sum()), 0)]
+        kept[o] = True
         norm2 = float(np.sum(S*S))
         disc = float(np.sum(S[~kept]**2))/norm2
         kk = np.bincount(which[kept], minlength=len(sl.present)).astype(np.int64)

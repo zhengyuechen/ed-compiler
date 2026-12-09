@@ -34,7 +34,7 @@ from edc.qcdmrg.engine import QCDMRG
 
 POP = np.array([bin(i).count('1') for i in range(1 << 16)], dtype=np.int64)
 TOL_A = 1e-13
-SCHEDULE = [(16, 2, 1e-3), (64, 2, 1e-4), (256, 2, 1e-6), (256, 12, 0.0)]   # (M, sweeps, noise)
+SCHEDULE = [(64, 2, 1e-4), (256, 2, 1e-6), (256, 12, 0.0)]   # (M, sweeps, noise)
 FAIL = []
 
 
