@@ -160,8 +160,11 @@ class Heff2:
 
 class QCDMRG:
     def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=False, multiplet=1e-8,
-                 white_floor=1e-11, svd_floor=1e-11):
-        """floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
+                 white_floor=1e-11, svd_floor=1e-11, phi_cut=1e-4):
+        """phi_cut: White's correction Delta rho is built from the source factor Phi = U S (or S V^T) cut to the singular
+        values above phi_cut x the largest of the split (rho' = Phi Phi^T + alpha Delta rho keeps the whole Phi; Delta rho
+        enters with alpha <= 1e-3, so the cut changes rho' by less than alpha phi_cut^2 relative); 0: the whole Phi.
+        floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
         it is counted in the sweep log).  eta: compute White's correction at alpha = 0 too, for the sticking
         diagnostic (off by default: at alpha = 0 the correction is not used, and computing it costs as much as the
         alpha > 0 split).  multiplet > 0 (default 1e-8): never cut inside a group of weights equal within that relative
@@ -193,6 +196,7 @@ class QCDMRG:
         self.log = []
         self.floor, self.eta, self.multiplet, self.white_floor = bool(floor), bool(eta), float(multiplet), float(white_floor)
         self.svd_floor = float(svd_floor)
+        self.phi_cut = float(phi_cut)
         self.floor_hits = 0
         self._diag = []
         self._discs = []
@@ -573,6 +577,30 @@ class QCDMRG:
             phioff[sl.present] = sl.voff
         return phioff, phik, phi
 
+    def _phi_cut(self, sl, S, phioff, phik, phi, to_right):
+        """The source factors of _phi with the columns (to_right; rows else) of singular values at or below phi_cut x the
+        largest dropped (LAPACK sorts them, so the leading ones of every label stay); labels left with none get offset -1."""
+        if self.phi_cut <= 0.0 or not len(S):
+            return phioff, phik, phi
+        pres = sl.present
+        k = sl.k
+        kc = np.add.reduceat((S > self.phi_cut*S.max()).astype(np.int64), sl.soff) if len(pres) else np.zeros(0, np.int64)
+        kc = np.where(k > 0, kc, 0)
+        if np.array_equal(kc, k):
+            return phioff, phik, phi
+        r, c = sl.rows[pres], sl.cols[pres]
+        if to_right:                                                 # rows x k (ld k) -> rows x kc (ld kc)
+            noff, size = excl(r*kc)
+            out = np.zeros(max(size, 1))
+            copy_blocks(self.lib, phi, out, phioff[pres], k, noff, kc, r, kc)
+        else:                                                        # k x cols (ld cols) -> kc x cols
+            noff, size = excl(kc*c)
+            out = np.zeros(max(size, 1))
+            copy_blocks(self.lib, phi, out, phioff[pres], c, noff, c, kc, c)
+        poff = np.full(len(phioff), -1, dtype=np.int64); pk = np.zeros(len(phik), dtype=np.int64)
+        poff[pres] = np.where(kc > 0, noff, -1); pk[pres] = kc
+        return poff, pk, out
+
     def _delta_rho(self, p, th, sl, phioff, phik, phi, env, to_right):
         """Delta rho = sum_b w_b (O_b Phi)(O_b Phi)^T at the middle cut p+1 for every middle label with rows (to_right) or
         columns (else), with env = L[p] or R[p+2].  Returns the labels, the offsets of their n x n blocks, the blocks
@@ -661,7 +689,7 @@ class QCDMRG:
         self._svd(rows_p, cols_p, sl.aoff, A, sl.uoff, U, sl.soff, S, sl.voff, VT)
         if pert:
             phioff, phik, phi = self._phi(sl, U, S, VT, to_right)
-            outs, doff, D, tr = self._delta_rho(p, th, sl, phioff, phik, phi, env, to_right)
+            outs, doff, D, tr = self._delta_rho(p, th, sl, *self._phi_cut(sl, S, phioff, phik, phi, to_right), env, to_right)
         if alpha > 0.0:
             return self._split_white(p, th, sl, Psi, phioff, phik, phi, outs, doff, D, tr, M, cut, to_right, alpha)
         smax = S.max()

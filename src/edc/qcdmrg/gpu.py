@@ -745,12 +745,12 @@ class QCDMRGGPU(QCDMRG):
         chunks.append((start, nch))
         zof = np.full(mid.n, -1, dtype=np.int64); zof[outs] = np.arange(len(outs))
         sw = _d(np.sqrt(chw), np.float64)
-        dev = [_d(x, t) for x, t in ((blist, np.int32), (boff[blist], np.int64), (bmid, np.int32))]
+        dev = _slab((blist, np.int32), (boff[blist], np.int64), (bmid, np.int32))
         for b0, b1 in chunks:                                           # D starts at zero: every chunk adds
 
             sel = (bb >= b0) & (bb < b1)
             q_, b_, s_, w_ = qq[sel], bb[sel], src[sel], width[sel]
-            o = np.lexsort((b_, zof[q_])); q_, b_, s_, w_ = q_[o], b_[o], s_[o], w_[o]
+            o = lexsort((b_, zof[q_]), (nch, len(outs))); q_, b_, s_, w_ = q_[o], b_[o], s_[o], w_[o]
             pcol, pcols = group_offsets(zof[q_], w_, len(outs))
             act = np.nonzero(pcols > 0)[0]
             if not len(act):
@@ -759,11 +759,11 @@ class QCDMRGGPU(QCDMRG):
             poff, psz = excl(msz[aq]*pcols[act])
             P = cp.zeros(max(psz, 1))
             cptr = np.searchsorted(zof[q_], np.arange(len(outs)+1))
-            args = (np.int64(psz), np.int32(len(act)), _d(poff, np.int64), _d(pcols[act], np.int64),
-                    _d(bptr[aq], np.int64), _d(bptr[aq+1], np.int64), dev[0], dev[1],
-                    _d(cptr[act], np.int64), _d(cptr[act+1], np.int64), _d(b_, np.int32), _d(s_, np.int32),
-                    _d(pcol, np.int64), sw, dev[2], ptr, ea, eso, esi, ew, np.int32(bond.n), E.dev('inv', np.int32),
-                    E.dev('row', np.int64), _d(xoff, np.int64), _d(CX, np.int64), _d(phicol, np.int64), X, P, self._bad)
+            t = _slab((poff, np.int64), (pcols[act], np.int64), (bptr[aq], np.int64), (bptr[aq+1], np.int64),
+                      (cptr[act], np.int64), (cptr[act+1], np.int64), (b_, np.int32), (s_, np.int32), (pcol, np.int64),
+                      (xoff, np.int64), (CX, np.int64), (phicol, np.int64))
+            args = (np.int64(psz), np.int32(len(act)), *t[:4], dev[0], dev[1], *t[4:9], sw, dev[2], ptr, ea, eso, esi,
+                    ew, np.int32(bond.n), E.dev('inv', np.int32), E.dev('row', np.int64), *t[9:], X, P, self._bad)
             _launch('pert_p', psz, args)
             gemm(0, 1, msz[aq], msz[aq], pcols[act], P, poff, pcols[act], P, poff, pcols[act], D, doff[act], msz[aq],
                  beta=1.0)
