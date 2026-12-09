@@ -306,7 +306,10 @@ def dmrg_case(name, model, nu, nd, q, order=None, penalty=0.0, ref=None, seed=1,
           f'max bond dim {max(int(b.dims.sum()) for b in eng.bonds)}  sweeps {len(eng.log)}', flush=True)
     if not check(f'{name}: |E_DMRG - E_ED|', abs(E - E_ed), 1e-8):
         for row in eng.log:
-            print(f"    M={row['M']} noise={row['noise']:.0e} E={row['E']:.14f} disc={row['disc']:.1e} D={row['D']}")
+            print(f"    M={row['M']} noise={row['noise']:.0e} E={row['E']:.14f} disc={row['disc']:.1e} D={row['D']} "
+                  f"Davidson max residual {row['res']:.1e} max iterations {row['its']}")
+        if order is None:
+            heff_check(name, eng, fock, Ht, w, V)
     check(f'{name}: |<H> + lambda <S^2> - E_DMRG|', abs(Eh + penalty*s2 - E), 1e-11)
     if penalty:
         check(f'{name}: |<H> - E_ED(S=0)|', abs(Eh - E_ed), 1e-8)
@@ -321,6 +324,58 @@ def dmrg_case(name, model, nu, nd, q, order=None, penalty=0.0, ref=None, seed=1,
                             S2=s2, gap=gap, sweeps=len(eng.log), seconds=time.time()-t0))
     print(f'  ({time.time()-t0:.1f} s)', flush=True)
     return eng
+
+
+def mps_right_vectors(eng, fock, c0):
+    """For every basis state (identity chain): its label index at cut c0 and the vector B_c0 ... B_{K-1} of its sites
+    (None where a block is missing)."""
+    K, sp = eng.K, eng.space
+    out = []
+    for b in fock.bits:
+        s = [int((b >> (2*p)) & 1) + 2*int((b >> (2*p+1)) & 1) for p in range(K)]
+        labs = [sp.code(0, 0, 0)]
+        nu = nd = k = 0
+        for p in range(K):
+            q = sp.sq[p][s[p]]; nu += q[0]; nd += q[1]; k = int(sp.mom.add[k, q[2]])
+            labs.append(int(sp.code(nu, nd, k)))
+        v = np.ones(1)
+        ok = True
+        for p in range(K-1, c0-1, -1):
+            li = int(eng.bonds[p].table[labs[p]]); ri = int(eng.bonds[p+1].table[labs[p+1]])
+            if li < 0 or ri < 0 or eng.lays[p].off[li*4+s[p]] < 0:
+                ok = False; break
+            dl, dr = eng.bonds[p].dims[li], eng.bonds[p+1].dims[ri]
+            o = eng.lays[p].off[li*4+s[p]]
+            v = eng.T[p][o:o+dl*dr].reshape(dl, dr) @ v
+        out.append((s, int(eng.bonds[c0].table[labs[c0]]) if ok else -1, v if ok else None))
+    return out
+
+
+def heff_check(name, eng, fock, H, w, V):
+    """Diagnostics at the final center (sites 0, 1): the effective Hamiltonian against P^T H P of the dense sector,
+    its diagonal against the preconditioner, its lowest eigenvalue, and the bond dimensions against the Schmidt ranks of
+    the exact ground state."""
+    th, x = eng._theta(0)
+    L0 = eng._left0(); R2 = eng.R[2]
+    apply, diag = eng._operator(0, th, L0, R2)
+    n = th.size
+    Hd = np.empty((n, n))
+    for i in range(n):
+        e = np.zeros(n); e[i] = 1.0; Hd[:, i] = apply(e)
+    P = np.zeros((fock.n, n))
+    for row, (s, ri, v) in enumerate(mps_right_vectors(eng, fock, 2)):
+        if ri < 0:
+            continue
+        t = (0*16 + 4*s[0] + s[1])
+        if th.off[t] < 0 or th.right[t] != ri:
+            continue
+        P[row, th.off[t]:th.off[t]+len(v)] = v
+    print(f'    diag: theta size {n}, |P^T P - 1| {np.max(np.abs(P.T @ P - np.eye(n))):.1e}, '
+          f'|H_eff - H_eff^T| {np.max(np.abs(Hd - Hd.T)):.1e}, |H_eff - P^T H P| {np.max(np.abs(Hd - P.T @ H @ P)):.1e}, '
+          f'|preconditioner - diag H_eff| {np.max(np.abs(diag - np.diag(Hd))):.1e}', flush=True)
+    print(f'    diag: lowest of H_eff {np.linalg.eigvalsh(0.5*(Hd+Hd.T))[0]:.14f}, of P^T H P '
+          f'{np.linalg.eigvalsh(P.T @ H @ P)[0]:.14f}, exact {w[0]:.14f}, |P P^T psi_ED| {np.linalg.norm(P.T @ V[:, 0]):.12f}')
+    print(f'    diag: bond dimensions {[int(b.dims.sum()) for b in eng.bonds]}', flush=True)
 
 
 def determinant_case(name, model, nu, nd, q, order, seed=3, idx=None, val=None):

@@ -450,8 +450,9 @@ class QCDMRG:
     def _solve(self, p, L, R, tol, maxit):
         th, x = self._theta(p)
         apply, diag = self._operator(p, th, L, R)
-        E, v, it = davidson(apply, diag, x, tol=tol, maxit=maxit)
+        E, v, it, rn = davidson(apply, diag, x, tol=tol, maxit=maxit)
         self._check()
+        self._res = max(self._res, rn); self._its = max(self._its, it)
         return th, v, E, it
 
     def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0):
@@ -462,6 +463,7 @@ class QCDMRG:
             self._build_right()
         L = [None]*(K+1); L[0] = self._left0()
         Es, disc = [], 0.0
+        self._res, self._its = 0.0, 0
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
             disc = max(disc, self._split(p, th, v, M, cut, True, noise))
@@ -493,7 +495,7 @@ class QCDMRG:
             noise = stage[2] if len(stage) > 2 else 0.0
             for i in range(nsw):
                 Enew, disc, _ = self.sweep(M, cut=cut, tol=tol, noise=noise)
-                self.log.append(dict(M=M, noise=noise, E=Enew, disc=disc, maxdim=int(max(b.dims.max() for b in self.bonds)),
+                self.log.append(dict(M=M, noise=noise, E=Enew, disc=disc, maxdim=int(max(b.dims.max() for b in self.bonds)), res=self._res, its=self._its,
                                      D=int(max(b.dims.sum() for b in self.bonds))))
                 if verbose:
                     print(f'  M={M} noise={noise:.0e} sweep {i}: E={Enew:.14f} disc={disc:.2e} bond {self.log[-1]["D"]}', flush=True)
@@ -551,14 +553,14 @@ class QCDMRG:
 
 
 def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_below=64):
-    """Lowest eigenpair with the Jacobi (diagonal) preconditioner; returns (E, vector, iterations)."""
+    """Lowest eigenpair with the Jacobi (diagonal) preconditioner; returns (E, vector, iterations, residual norm)."""
     n = x0.size
     if n <= dense_below:
         H = np.empty((n, n))
         for i in range(n):
             e = np.zeros(n); e[i] = 1.0; H[:, i] = apply(e)
         w, v = np.linalg.eigh(0.5*(H+H.T))
-        return float(w[0]), v[:, 0].copy(), 0
+        return float(w[0]), v[:, 0].copy(), 0, 0.0
     V = np.zeros((maxsub, n)); AV = np.zeros((maxsub, n))
     nx = np.linalg.norm(x0)
     x = x0/nx if nx > 0 else np.random.default_rng(0).standard_normal(n)
@@ -571,7 +573,7 @@ def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_bel
         theta = float(w[0]); u = y[:, 0] @ V[:k]; Au = y[:, 0] @ AV[:k]
         r = Au - theta*u; rn = np.linalg.norm(r)
         if rn < tol:
-            return theta, u/np.linalg.norm(u), it
+            return theta, u/np.linalg.norm(u), it, rn
         if k == maxsub:
             m = min(keep, k)
             V[:m] = y[:, :m].T @ V[:k]; AV[:m] = y[:, :m].T @ AV[:k]; k = m
@@ -588,6 +590,6 @@ def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_bel
                 t -= V[:k].T @ (V[:k] @ t)
             nt = np.linalg.norm(t)
             if nt < 1e-14:
-                return theta, u/np.linalg.norm(u), it
+                return theta, u/np.linalg.norm(u), it, rn
         V[k] = t/nt; AV[k] = apply(V[k]); k += 1
-    return theta, u/np.linalg.norm(u), maxit
+    return theta, u/np.linalg.norm(u), maxit, rn
