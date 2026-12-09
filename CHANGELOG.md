@@ -4,6 +4,12 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- `edc.ed.nou1`: on the GPU, `mdots` (<v|M r>, <v|M^2 r> in every step of `lanczos_obs`) is one RawKernel with a
+  fixed grid (`MDOT_GRID` = 1024 blocks of 256 threads, a fixed tree per block, the partial sums added on the host)
+  instead of two cupy ReductionKernel full reductions; the recursion (theta, w) does not use them and is unchanged.
+  On a 2.5M-row block of tri27 on the H100 a Lanczos step took about 6 ms against 1.2 ms for the product.  Checks:
+  per-operation timing and old-vs-new comparison of the same vectors on tri27 block 0, queued (2026-12-09).
+
 - **edc.qcdmrg: fermion QC-DMRG for momentum-conserving active spaces, CPU and GPU engines** (2026-12-09):
   - Model: two-site DMRG for active-space Hamiltonians
     $H=E_{\rm core}+\sum\varepsilon_p n_{p\sigma}+\frac{U}{N_c}\sum f_pf_qf_rf_s c^\dagger_{p\uparrow}c^\dagger_{q\downarrow}c_{s\downarrow}c_{r\uparrow}$

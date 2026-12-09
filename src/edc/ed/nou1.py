@@ -38,6 +38,7 @@ W3 = cmath.exp(2j*math.pi/3)
 GAMMA = (1.0+0j, W3, W3.conjugate())            # bonds along a1, a2, a2 - a1
 REORTH = 1 << 22                                # full reorthogonalisation when levels x Lanczos steps <= REORTH
 REORTH_TOTAL = 4 << 30                          # bytes of kept Lanczos vectors over the small slices of lanczos_sliced
+MDOT_GRID = 1024                                # thread blocks of the GPU kernel mdots (fixed, so the order of the sum is fixed)
 NONE32 = 0xFFFFFFFF
 
 BUILD = r'''
@@ -828,9 +829,11 @@ class NoU1LayoutEngine:
     def mdots(self, v, r):
         """(<v|M r>, <v|M^2 r>), M diagonal on the rows"""
         if self.device == 'gpu':
-            n = self.nup[:self.dim]
-            return (complex(self._vk['mdot'](v, r, n, np.float64(0.5*self.N), np.int32(1))),
-                    complex(self._vk['mdot'](v, r, n, np.float64(0.5*self.N), np.int32(2))))
+            if getattr(self, '_mdp', None) is None:
+                self._mdp = self.xp.empty(4*MDOT_GRID, np.float64)
+            self._vk['mdots']((MDOT_GRID,), (256,), (v, r, self.nup[:self.dim], np.int64(self.dim), np.float64(0.5*self.N), self._mdp))
+            s = self._mdp.get().reshape(MDOT_GRID, 4).sum(0)
+            return complex(s[0], s[1]), complex(s[2], s[3])
         out = np.zeros(4); P_ = lambda a: ctypes.c_void_p(a.ctypes.data)
         self._nl.mdots(self.dim, P_(v), P_(r), P_(self.nup), 0.5*self.N, P_(out))
         return complex(out[0], out[1]), complex(out[2], out[3])
@@ -980,6 +983,31 @@ class NoU1LayoutEngine:
         return Hr, np.array([nup[a] - 0.5*self.N for a, _ in basis]), basis
 
 
+# <v|M r>, <v|M^2 r> in one pass, two-stage: a grid-stride loop over a fixed grid (MDOT_GRID blocks of 256 threads), a
+# fixed tree in shared memory, 4 partial sums per block summed on the host (the result does not depend on the run).
+# Replaces two cupy ReductionKernel full reductions per Lanczos step, which made a step of a 2.5M-row block of tri27 on
+# the H100 several times slower than the product.
+MDOTS_CU = r'''
+extern "C" __global__ void nou1_mdots(const double2* __restrict__ v, const double2* __restrict__ r, const unsigned char* __restrict__ nup,
+                                      long long n, double half, double* __restrict__ part)
+{
+    __shared__ double s[4][256];
+    double a0 = 0.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+    for (long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (long long)gridDim.x * blockDim.x) {
+        double2 a = v[i], b = r[i]; double m = (double)nup[i] - half;
+        double re = a.x * b.x + a.y * b.y, im = a.x * b.y - a.y * b.x;
+        a0 += m * re; a1 += m * im; a2 += m * m * re; a3 += m * m * im;
+    }
+    int t = threadIdx.x; s[0][t] = a0; s[1][t] = a1; s[2][t] = a2; s[3][t] = a3;
+    __syncthreads();
+    for (int h = 128; h > 0; h >>= 1) {
+        if (t < h) { s[0][t] += s[0][t + h]; s[1][t] += s[1][t + h]; s[2][t] += s[2][t + h]; s[3][t] += s[3][t + h]; }
+        __syncthreads();
+    }
+    if (t < 4) part[4 * blockIdx.x + t] = s[t][0];
+}'''
+
+
 def _gpu_vector_kernels():
     import cupy as cp
     return dict(
@@ -991,9 +1019,7 @@ def _gpu_vector_kernels():
             x = complex<double>(re, im);''', 'nou1_zrand', preamble=SM64_CU),
         zsub=cp.ElementwiseKernel('complex128 x, float64 a', 'complex128 y', 'y = y - a * x', 'nou1_zsub'),
         zscal=cp.ElementwiseKernel('float64 a', 'complex128 x', 'x = x * a', 'nou1_zscal'),
-        mdot=cp.ReductionKernel('complex128 v, complex128 r, uint8 nup, float64 half, int32 p', 'complex128 y',
-                                '(p == 1 ? ((double)nup - half) : ((double)nup - half) * ((double)nup - half)) * (conj(v) * r)',
-                                'a + b', 'y = a', '0', 'nou1_mdot'),
+        mdots=cp.RawKernel(MDOTS_CU, 'nou1_mdots'),
         redot=cp.ElementwiseKernel('complex128 x, complex128 y', 'float64 z', 'z = x.real() * y.real() + x.imag() * y.imag()', 'nou1_redot'),
         ssub=cp.ElementwiseKernel('complex128 x, raw float64 c, uint8 nup', 'complex128 y', 'y = y - c[nup] * x', 'nou1_ssub'),
         sscal=cp.ElementwiseKernel('raw float64 c, uint8 nup', 'complex128 x', 'x = x * c[nup]', 'nou1_sscal'))
