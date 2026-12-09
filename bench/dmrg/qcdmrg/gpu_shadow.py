@@ -13,7 +13,7 @@ import numpy as np
 
 from edc.qcdmrg.bond import SplitLayout
 from edc.qcdmrg.engine import QCDMRG, davidson
-from edc.qcdmrg.gpu import QCDMRGGPU
+from edc.qcdmrg.gpu import QCDMRGGPU, davidson_dev
 
 from davidson_trace import synthetic, lowest_det
 
@@ -37,6 +37,8 @@ class Shadow(QCDMRGGPU):
         same = np.array_equal(c[0], g[0]) and np.array_equal(c[1], g[1])
         n = len(c[2]) if not len(c[0]) else int(c[1][-1] + (sl.rows if to_right else sl.cols)[c[0][-1]]**2)
         return (rel(g[2][:n], c[2][:n]) if same else float('inf')), rel(g[3], c[3]) if same else float('inf')
+
+    follow_gpu = False
 
     def shadow_sweep(self, M, alpha, rows, report, tol=1e-12):
         K = self.K
@@ -68,16 +70,24 @@ class Shadow(QCDMRGGPU):
                 d['dr'], d['tr'] = self.compare_split(p, direction == 'L->R', Lcp, Rcp, Lgp, Rgp)
                 d['n'] = int(th.size); d['dims'] = [int(self.bonds[c].dims.sum()) for c in (p, p+1, p+2)]
                 E, vv, it, rn = davidson(apply, diag, x, tol=tol, maxit=1000)
+                Eg, vg, itg, rng_ = davidson_dev(op.apply, op.diag, op.to_row(x), tol=tol, maxit=1000)
+                vg = op.to_cpu(vg)
+                d['E_cpu'], d['E_gpu'], d['its'], d['its_gpu'] = float(E), float(Eg), int(it), int(itg)
+                d['dE'] = abs(Eg - E); d['overlap'] = 1.0 - abs(float(np.dot(vv, vg)))
+                if self.follow_gpu:
+                    E, vv = Eg, vg
                 QCDMRG._split(self, p, th, vv, M, 1e-14, direction == 'L->R', 0.0, alpha, Lcp if direction == 'L->R' else Rcp)
                 if direction == 'L->R':
                     Lc.append(self.grow_left(Lcp, p)); Lg.append(self.ggrow_left(Lgp, p))
                 else:
                     self.R[p+1] = self.grow_right(Rcp, p+1); self.Rg[p+1] = self.ggrow_right(Rgp, p+1)
                 rows.append(d)
-                worst = max(d[k] for k in ('L', 'R', 'diag', 'apply', 'dr', 'tr'))
-                if worst > report:
+                worst = max(d[k] for k in ('L', 'R', 'diag', 'apply', 'dr', 'tr', 'dE'))
+                if worst > report or d['overlap'] > 1e-20:
                     print(f"  sweep {d['sweep']} {direction} p {p}: n {d['n']} dims {d['dims']} | L {d['L']:.1e} R {d['R']:.1e} "
-                          f"diag {d['diag']:.1e} matvec {d['apply']:.1e} Delta rho {d['dr']:.1e} traces {d['tr']:.1e}",
+                          f"diag {d['diag']:.1e} matvec {d['apply']:.1e} Delta rho {d['dr']:.1e} traces {d['tr']:.1e} | Davidson CPU "
+                          f"{d['E_cpu']:.15f} ({d['its']} its) GPU {d['E_gpu']:.15f} ({d['its_gpu']} its) |dE| {d['dE']:.1e} "
+                          f"1-|<v_CPU|v_GPU>| {d['overlap']:.1e}",
                           flush=True)
         self.log.append(dict(E=E))
         return E
@@ -89,6 +99,7 @@ def main():
     ap.add_argument('--penalty', type=float, default=0.0)
     ap.add_argument('--start', default='det', choices=['det', 'random'])
     ap.add_argument('--report', type=float, default=1e-13)
+    ap.add_argument('--follow-gpu', action='store_true', help='advance with the GPU Davidson vector')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     seed, K, s = (22, 24, (4, 2)) if a.model == 'k24' else (21, 20, (5, 3))
@@ -100,12 +111,13 @@ def main():
     else:
         eng.init_random(M=2)
     eng.R = None
+    eng.follow_gpu = a.follow_gpu
     rows = []
     for M, alpha in ((64, 1e-3), (64, 1e-3), (64, 0.0), (64, 0.0)):
         E = eng.shadow_sweep(M, alpha, rows, a.report)
         sw = [r for r in rows if r['sweep'] == len(eng.log) - 1]
         print(f'sweep {len(eng.log)-1} (alpha {alpha:.0e}): E {E:.15f}; largest relative differences: ' +
-              ', '.join(f'{k} {max(r[k] for r in sw):.1e}' for k in ('L', 'R', 'diag', 'apply', 'dr', 'tr')), flush=True)
+              ', '.join(f'{k} {max(r[k] for r in sw):.1e}' for k in ('L', 'R', 'diag', 'apply', 'dr', 'tr', 'dE', 'overlap')), flush=True)
     eng._check_dev()
     if a.json:
         json.dump(dict(model=a.model, penalty=a.penalty, start=a.start, rows=rows), open(a.json, 'w'), indent=1)
