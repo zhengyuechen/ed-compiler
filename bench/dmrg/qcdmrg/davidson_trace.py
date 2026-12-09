@@ -129,7 +129,7 @@ def main():
     for r in sorted(eng.rec, key=lambda r: -r['its'])[:15]:
         line = (f'  sweep {r["sweep"]} step {r["step"]} p {r["p"]}: n {r["n"]}, bond dims {r["dims"]}, labels '
                 f'{r["labels"]}, its {r["its"]}, residual {r["res"]:.1e}, Ritz {r["ritz"]}')
-        if 'gap' in r:
+        if 'long' in r:
             line += (f'\n      exact lowest {r["exact"]}, gap {r["gap"]:.3e}; diag min/median/max {r["diag_spread"]}'
                      f'\n      again with maxit 5000: its {r["long"]["its"]} residual {r["long"]["res"]:.1e}; '
                      f'no preconditioner: its {r["no_precond"]["its"]} residual {r["no_precond"]["res"]:.1e}; '
