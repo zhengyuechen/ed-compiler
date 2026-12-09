@@ -17,7 +17,8 @@ Gate 1c, getting unstuck: the floor (one state per label) off, DMRG from the sin
 energy, with White's correction alpha = 1e-3 -> 1e-5 -> 0.  (A) M below the number of labels N_sec first (M = N_sec/2,
 then the full M): the full-M energy within 1e-12 of dense ED, the small-M energy not below ED; (B) the full M (the
 Schmidt capacity, so no truncation) from the start, within 1e-12.  A random start at the small M is reported next to
-(A) (multi-start check).  White's Delta rho of the C kernel against a dense numpy contraction of the same environments
+(A) (multi-start check).  Negative control, reported and not gated: path (A) with alpha = 0 throughout (floor off too);
+plain two-site DMRG is expected to stay above ED at the full M (by > 1e-8 in milestone 1).  White's Delta rho of the C kernel against a dense numpy contraction of the same environments
 and site tensors, at every split position and both sides: max difference < 1e-13 of max |Delta rho|.
 
 Gate fold, the Hermitian folding law of the environments (milestone 2b stores half the channels): for every channel a
@@ -538,8 +539,17 @@ def gate_1c_case(name, model, nu, nd, q, penalty=0.0, order=None, idx=None, val=
     E_c = eng_c.run(small, etol=1e-13)
     print(f'  multi-start at M = {msmall}: determinant {E_small:.14f}, random {E_c:.14f}, |difference| '
           f'{abs(E_small - E_c):.1e}, discarded weight {disc_small:.1e} / {eng_c.log[-1]["disc"]:.1e}', flush=True)
+    # negative control: path (A) without White's correction
+    eng_n = QCDMRG(model, nu, nd, q, order=order, penalty=penalty, seed=1)
+    eng_n.init_determinants([det])
+    eng_n.run([(msmall, 10, 0.0)], etol=1e-13)
+    E_n = eng_n.run([(mfull, 14, 0.0)], etol=1e-14)
+    print(f'  negative control (alpha = 0, no floor, M = {msmall} then {mfull}): E - E_ED = {E_n - E_ed:.3e} '
+          f'({"stuck" if E_n - E_ed > 1e-8 else "not stuck"}), max bond {max(int(b.dims.sum()) for b in eng_n.bonds)}',
+          flush=True)
     if results is not None:
         results.append(dict(case=name, n_up=nu, n_down=nd, q=q, D=fock.n, penalty=penalty, stuck_m1=stuck, n_sec=nsec,
+                            E_negative_control=E_n,
                             m_small=msmall, m_full=mfull, E_ed=E_ed, E_small=E_small, disc_small=disc_small,
                             eta_small=eta_small, E_a=E_a, E_b=E_b, E_random_small=E_c, dr_err=max(errs),
                             dr_leak=max(leaks), opened=opened, sweeps_a=len(eng.log), sweeps_b=len(eng_b.log),
