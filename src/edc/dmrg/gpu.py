@@ -1004,24 +1004,28 @@ def _cublas():
 
 
 class Grouped:
-    """One grouped call: C_p (+)= A_p B_p for every problem p (row-major cupy views, C-contiguous)."""
-    def __init__(self, probs, beta):
-        probs = [(A, B, C) for A, B, C in probs if A is not None and B is not None and C.size and A.shape[1]]
+    """One grouped call: C_p (+)= op(A_p) op(B_p) for every problem p (row-major cupy views, C-contiguous); op is the
+    transpose when ta (tb) is set.  Row-major C = op(A) op(B) is column-major C^T = op(B)^T op(A)^T, so cuBLAS gets the
+    transposition flags swapped (tb, ta), A' = B with ld B.shape[1], B' = A with ld A.shape[1]."""
+    def __init__(self, probs, beta, ta=False, tb=False):
+        inner = (lambda A: A.shape[0]) if ta else (lambda A: A.shape[1])
+        probs = [(A, B, C) for A, B, C in probs if A is not None and B is not None and C.size and inner(A)]
         self.n = n = len(probs)
         if not n:
             return
         for A, B, C in probs:
-            assert A.flags.c_contiguous and B.flags.c_contiguous and C.flags.c_contiguous and A.shape[1] == B.shape[0] and C.shape == (A.shape[0], B.shape[1])
+            oa = A.T if ta else A; ob = B.T if tb else B
+            assert A.flags.c_contiguous and B.flags.c_contiguous and C.flags.c_contiguous and oa.shape[1] == ob.shape[0] and C.shape == (oa.shape[0], ob.shape[1])
         I = ctypes.c_int * n; Dd = ctypes.c_double * n
-        self.ta = I(*([0]*n)); self.tb = I(*([0]*n))                          # CUBLAS_OP_N
-        self.m = I(*[C.shape[1] for A, B, C in probs]); self.nn = I(*[C.shape[0] for A, B, C in probs]); self.k = I(*[A.shape[1] for A, B, C in probs])
+        self.ta = I(*([int(bool(tb))]*n)); self.tb = I(*([int(bool(ta))]*n))  # CUBLAS_OP_N = 0, CUBLAS_OP_T = 1
+        self.m = I(*[C.shape[1] for A, B, C in probs]); self.nn = I(*[C.shape[0] for A, B, C in probs]); self.k = I(*[inner(A) for A, B, C in probs])
         self.lda = I(*[B.shape[1] for A, B, C in probs]); self.ldb = I(*[A.shape[1] for A, B, C in probs]); self.ldc = I(*[C.shape[1] for A, B, C in probs])
         self.alpha = Dd(*([1.0]*n)); self.beta = Dd(*([float(beta)]*n)); self.gs = I(*([1]*n))
         self.Ap = cp.asarray(np.array([B.data.ptr for A, B, C in probs], dtype=np.uint64))
         self.Bp = cp.asarray(np.array([A.data.ptr for A, B, C in probs], dtype=np.uint64))
         self.Cp = cp.asarray(np.array([C.data.ptr for A, B, C in probs], dtype=np.uint64))
         self.keep = probs                                                   # the views must outlive the pointers
-        self.flops = 2.0*sum(A.shape[0]*A.shape[1]*B.shape[1] for A, B, C in probs)
+        self.flops = 2.0*sum(C.shape[0]*C.shape[1]*inner(A) for A, B, C in probs)
 
     def __call__(self):
         if not self.n:
