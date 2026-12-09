@@ -24,6 +24,11 @@ exported tiny sectors when EDC_QCDMRG_DATA is set.
 
     EDC_QCDMRG_DATA=<dir of tiny_*.npz> python tests/test_qcdmrg_gpu.py --make-ref DIR      (CPU)
     EDC_QCDMRG_DATA=<dir of tiny_*.npz> python tests/test_qcdmrg_gpu.py --check DIR [--gate G0|...|all] [--json FILE]
+    python tests/test_qcdmrg_gpu.py          (on a GPU node: the references in a temporary directory, then every gate)
+
+Without --make-ref and --check (as bench/regression.py runs it) both sides run in one process: the CPU references go to
+a temporary directory, then all gates are checked against them (about 5 min on 4 cores and one H100 with the exported
+sectors, less without).
 """
 import argparse
 import glob
@@ -31,7 +36,9 @@ import itertools
 import json
 import os
 import pickle
+import shutil
 import sys
+import tempfile
 import time
 
 import numpy as np
@@ -383,13 +390,26 @@ def main():
     cs = cases()
     if a.only:
         cs = [c for c in cs if a.only in c[0]]
+    tmp = None
+    if a.make_ref is None and a.check is None:                       # standalone: references here, then the checks
+        import cupy  # noqa: F401  (fail before the CPU references if there is no GPU stack)
+        tmp = a.make_ref = a.check = tempfile.mkdtemp(prefix='qcdmrg_gpuref_')
+    try:
+        return run(a, cs, t0)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def run(a, cs, t0):
     if a.make_ref:
         os.makedirs(a.make_ref, exist_ok=True)
         for i, case in enumerate(cs):
             ref = make_ref(case)
             pickle.dump(ref, open(os.path.join(a.make_ref, f'ref{i:02d}.pkl'), 'wb'), protocol=4)
-        print(f'references of {len(cs)} cases in {a.make_ref} ({time.time()-t0:.1f} s)')
-        return 0
+        print(f'references of {len(cs)} cases in {a.make_ref} ({time.time()-t0:.1f} s)', flush=True)
+        if not a.check:
+            return 0
     import cupy as cp
     import edc.dmrg.gpu as eg
     gates = {'G0', 'G1', 'G2', 'G3', 'G4'} if a.gate == 'all' else {a.gate}
