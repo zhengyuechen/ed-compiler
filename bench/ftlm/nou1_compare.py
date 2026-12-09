@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compare nou1_ftlm.py / nou1_obs.py outputs.
-  nou1_compare.py vectors A.json B.json     the same vectors in two runs (e.g. CPU and GPU, or the full space and --sym
+  nou1_compare.py vectors A.json B.json [--n K]  the same vectors (the first K of each with --n) in two runs (e.g. CPU and GPU, or the full space and --sym
                                             none): per vector max |d theta|, max |d w|, and the relative deviation of the
                                             Krylov estimates of Z, M, M^2 at T = 0.2, 0.5, 1, 3
   nou1_compare.py stat A.json B.json [--exact C.json] [--T 0.2,...]
@@ -11,8 +11,8 @@ import sys, json, argparse
 import numpy as np
 import nou1_post as Q
 
-def vectors(a, b):
-    A, B = json.load(open(a)), json.load(open(b)); va, vb = A['vectors_data'], B['vectors_data']
+def vectors(a, b, n=None):
+    A, B = json.load(open(a)), json.load(open(b)); va, vb = A['vectors_data'][:n], B['vectors_data'][:n]
     assert len(va) == len(vb), f'{len(va)} vs {len(vb)} vectors'
     dth = dw = dk = 0.0
     for x, y in zip(va, vb):
@@ -62,9 +62,9 @@ def stat(a, b, exact=None, T=None):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('mode', choices=('vectors', 'stat')); ap.add_argument('A'); ap.add_argument('B')
-    ap.add_argument('--exact'); ap.add_argument('--T')
+    ap.add_argument('--exact'); ap.add_argument('--T'); ap.add_argument('--n', type=int)
     a = ap.parse_args()
     if a.mode == 'vectors':
-        vectors(a.A, a.B)
+        vectors(a.A, a.B, a.n)
     else:
         stat(a.A, a.B, a.exact, [float(x) for x in a.T.split(',')] if a.T else None)

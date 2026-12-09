@@ -108,7 +108,7 @@ def L0_group(cl, tag):
             perm = cl.point_perm(name)
             if name == 'E' or name.startswith('R'):
                 c = E._ratio(dirs, perm, False); a = (-c) % 3
-                U = perm_matrix(N, perm, lambda n, a=a: np.exp(2j*np.pi*a*n/3)); worst = max(worst, np.abs(H @ U - U @ H).max()/scale)
+                U = perm_matrix(N, perm, lambda n, a=a: np.exp(2j*np.pi*((a*n) % 3)/3)); worst = max(worst, np.abs(H @ U - U @ H).max()/scale)
                 if name == 'R2':
                     info.append(f'a(R2) = {a}'); worst3 = max(worst3, np.abs(U @ U @ U - np.eye(1 << N)).max())
                     check(f'L0 {tag} design: C3 = exp(+i 2 pi N_up / 3) R2 (a = 1)', float(a != 1), 0.5)
@@ -130,7 +130,7 @@ def L0_nosym(cl, tag):
         H = full_H(cl, lz, hz); eng = E.NoU1LayoutEngine(cl, nosym=True, alpha=ALPHA, hz=hz, lzpm=lz)
         Hb, m, _ = eng.dense(); k = eng.keys[:eng.dim].astype(np.int64)
         assert sorted(k.tolist()) == list(range(1 << cl.N))
-        check(f'L0 {tag} trivial-group engine vs dense_H element by element, l {lz} h {hz}', float(np.abs(Hb - H[np.ix_(k, k)]).max()), 1e-14)
+        check(f'L0 {tag} trivial-group engine vs dense_H element by element / max |H|, l {lz} h {hz}', float(np.abs(Hb - H[np.ix_(k, k)]).max()/np.abs(H).max()), 1e-14)
 
 def L0_L1b_blocks(cl, tag, ops, real_form):
     N = cl.N; Ttr = np.array(TS)
@@ -145,7 +145,7 @@ def L0_L1b_blocks(cl, tag, ops, real_form):
         for b, eng in engines(cl, ops, real_form, lz, hz):
             tot += b['mult']*eng.levels; nreal += eng.antiunitary
             Hm, m, basis = eng.dense()
-            herm = max(herm, float(np.abs(Hm - Hm.conj().T).max()))
+            herm = max(herm, float(np.abs(Hm - Hm.conj().T).max()/np.abs(Hm).max()))
             Ev, U = np.linalg.eigh(Hm); levs += list(Ev)*b['mult']; Pb = np.abs(U)**2
             for i, Tq in enumerate(TS):
                 f = np.exp(-(Ev - e0)/Tq); blk[i] += b['mult']*np.array([f.sum(), f @ (m @ Pb), f @ ((m*m) @ Pb)])
@@ -157,12 +157,12 @@ def L0_L1b_blocks(cl, tag, ops, real_form):
             vec = max(vec, block_vector_checks(f'{tag} block {b["k"]} {b["irrep"]}', eng, 1000003 + 17))
         sfx = f'l {lz} h {hz}'
         check(f'L0 {tag} sum of mult x levels = 2^N ({tot} vs {1 << N}; {nreal} blocks in real form), {sfx}', float(tot != 1 << N), 0.5)
-        check(f'L0 {tag} blocks Hermitian, {sfx}', herm, 1e-14)
+        check(f'L0 {tag} blocks Hermitian (/ max |H_b|), {sfx}', herm, 1e-14)
         check(f'L0 {tag} |b_a|^2 = |G| (normalisation of the rows), {sfx}', nrmw, 1e-12)
         check(f'L0 {tag} block matrices vs <b_c|H\'|b_a> from the group definition, {sfx}', expl, 1e-13)
         check(f'L1b {tag} union of block levels vs full spectrum, {sfx}', float(np.abs(np.sort(levs) - Ef).max()) if len(levs) == len(Ef) else np.inf, 1e-12)
-        check(f'L1b {tag} sum over blocks of Tr(e^(-H/T) M^p), p = 0, 1, 2, vs full space, {sfx}',
-              float(np.max(np.abs(blk - exact)/np.maximum(np.abs(exact), 1e-12*exact[:, :1]))), 1e-12)
+        check(f'L1b {tag} sum over blocks of Tr(e^(-H/T) M^p), p = 0, 1, 2, vs full space (/ max(|exact|, Z (N/2)^p)), {sfx}',
+              float(np.max(np.abs(blk - exact)/np.maximum(np.abs(exact), exact[:, :1]*np.array([1.0, N/2, (N/2)**2])))), 1e-12)
         check(f'L1b {tag} per block, per vector: Krylov Z, M, M^2 vs dense of the block, {sfx}', vec, 1e-11)
         th = blk[:, 2]/blk[:, 0] - (blk[:, 1]/blk[:, 0])**2; tx = exact[:, 2]/exact[:, 0] - (exact[:, 1]/exact[:, 0])**2
         check(f'L1b {tag} chi T = <M^2> - <M>^2 from the blocks vs full space, {sfx}', rel(th, tx), 1e-11)

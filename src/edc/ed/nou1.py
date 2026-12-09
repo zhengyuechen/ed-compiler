@@ -835,15 +835,23 @@ class NoU1LayoutEngine:
     # ------------------------------------------------------------------ FTLM
     def lanczos_obs(self, x, NL):
         """Plain three-term Lanczos from x (normalised here, kept as r0) with <v_k|M r0>, <v_k|M^2 r0> per step, the
-        recursion of nou1_ftlm.lanczos.  Returns A, B, d1, d2 (numpy)."""
+        recursion of nou1_ftlm.lanczos.  A block with D <= NL levels can be exhausted: there the Lanczos vectors are kept
+        and w is fully reorthogonalised (twice), since plain Lanczos run to the dimension of the space loses
+        orthogonality and leaves ~1e-9 errors in the weights.  Returns A, B, d1, d2 (numpy)."""
         nrm = math.sqrt(self.dot(x, x).real); r0 = x; self.scal(1.0/nrm, r0)
         v = r0.copy(); w = self.zeros(); vp = self.zeros(); A, B, d1, d2 = [], [], [], []; beta = 0.0; D = self.levels
+        Q = [] if D <= NL else None
         for it in range(min(NL, D)):
             z1, z2 = self.mdots(v, r0); d1.append(z1); d2.append(z2)
             self.matvec(v, w)
             if it:
                 self.sub(beta, vp, w)
             a = self.dot(v, w).real; A.append(a); self.sub(a, v, w)
+            if Q is not None:
+                Q.append(v.copy())
+                for _ in range(2):
+                    for u in Q:
+                        c = self.dot(u, w); w -= (c.real if self.antiunitary else c)*u
             beta = math.sqrt(max(self.dot(w, w).real, 0.0))
             if it == min(NL, D) - 1 or beta < 1e-13:
                 break
@@ -853,7 +861,8 @@ class NoU1LayoutEngine:
 
     def lanczos_sliced(self, x, NL):
         """lambda = 0 (H conserves M): one Lanczos recursion per number of up spins n, all in one pass (one product per
-        step).  The slice r_n of x starts recursion n; returns {n: (eta_n, A_n, B_n)} with eta_n = |r_n|^2 / |x|^2."""
+        step).  The slice r_n of x starts recursion n; returns {n: (eta_n, A_n, B_n)} with eta_n = |r_n|^2 / |x|^2.  A slice
+        with at most NL levels is fully reorthogonalised on its own rows, as in lanczos_obs."""
         nb = self.N + 1; nrm2 = self.sdots(x, x); tot = nrm2.sum()
         act = [n for n in range(nb) if nrm2[n] > 0 and self.levels_n[n] > 0]
         steps = {n: min(NL, int(self.levels_n[n])) for n in act}
@@ -862,6 +871,8 @@ class NoU1LayoutEngine:
             c[n] = 1.0/math.sqrt(nrm2[n])
         v = x; self.sscal(c, v)
         w = self.zeros(); vp = self.zeros(); A = {n: [] for n in act}; B = {n: [] for n in act}; beta = np.zeros(nb); done = set()
+        nuph = self._host(self.nup[:self.dim]).astype(np.int64)
+        small = {n: self.xp.asarray(np.nonzero(nuph == n)[0]) for n in act if self.levels_n[n] <= NL}; Q = {n: [] for n in small}
         for it in range(NL):
             live = [n for n in act if n not in done]
             if not live:
@@ -873,6 +884,13 @@ class NoU1LayoutEngine:
             for n in live:
                 A[n].append(al[n]); alc[n] = al[n]
             self.ssub(alc, v, w)
+            for n, ix in small.items():
+                if n in live:
+                    Q[n].append(v[ix].copy()); ws = w[ix]
+                    for _ in range(2):
+                        for u in Q[n]:
+                            c = complex(self.xp.vdot(u, ws)); ws -= (c.real if self.antiunitary else c)*u
+                    w[ix] = ws
             b2 = self.sdots(w, w); sc = np.zeros(nb); beta = np.zeros(nb)
             for n in live:
                 bn = math.sqrt(max(b2[n], 0.0))
