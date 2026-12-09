@@ -50,9 +50,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
       $8.0\times10^{-15}$ in every sweep energy.
     - `tier2.py` (jobs 4923237, 4924115): 14 sectors and fixed-$S$ targets of 16-cell exports, $K=20$-24, up to
       $7\times10^6$ states, within $2.4\times10^{-9}$ of the exact references at $M=1600$; $n_f$ within $4.2\times10^{-8}$.
-    - Queued: the same Gate 1b, 1c, `test_qcdmrg_tiny.py` and G0-G4 at the rebased head, which adds the pulse
-      verdicts, the closing rule and the per-step log after `ec4bb3f`; criterion: every value within $10^{-12}$ of jobs
-      4924000 and 4924114.
+    - At the rebased head, which adds the pulse verdicts, the closing rule and the per-step log after `ec4bb3f`: Gate
+      1a, 1b, 1c, fold and `test_qcdmrg_tiny.py` (job 4925721) and G0-G4 (job 4925722) give every value bit for bit
+      equal to jobs 4924000 and 4924114; `tests/test_qcdmrg_gpu.py` without arguments, as `bench/regression.py` runs
+      it: 528 checks, 0 failures, 256 s on one H100 (job 4926331).
 
 - `edc.ed.nou1`: the full reorthogonalisation of small blocks (`lanczos_obs`) and small N_up slices (`lanczos_sliced`)
   keeps the Lanczos vectors as the rows of one preallocated matrix and runs two passes of classical Gram-Schmidt, two
@@ -62,8 +63,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   sums in thread order), not numpy: numpy's threaded BLAS beside the OpenMP threads of the product made the small GEMV
   of `tests/test_nou1_sym.py` so slow that the file did not finish in 23 min on 16 cores (943 s before).  The kept vectors of the small slices are logged and capped at 4 GB (`REORTH_TOTAL`; slices
   with the most levels run unreorthogonalised beyond it, with a warning).  `sdots` on the GPU converts n_up to int64
-  once.  Checks: `tests/test_nou1_sym.py` and `tests/test_cylinder_bilayer_nou1.py` on CPU, and the GPU timing of the
-  M-sliced run against the previous commit, queued (2026-12-09).
+  once.  Checks: `tests/test_nou1_sym.py` and `tests/test_cylinder_bilayer_nou1.py` on CPU, 185/185 (job 4924852); on
+  one H100 an M-sliced vector of a 24-site block takes 0.5 s instead of 19.7 s, and its Krylov Z, M, M^2 agree with the
+  previous commit within 2.5e-14 (job 4924555) (2026-12-09).
 - `edc.ed.nou1.ftlm_record(..., real_form)`: records of real-form blocks no longer carry `aM_im_max`, `aM2_im_max`
   (there the inner product is the real part of the complex one, so the imaginary parts of <v_k|M^p|r> are a by-product of
   the storage, up to 2.4e-3 on a 24-site block at l_zpm = 0, not an error); they carry `real_form: true` instead.  aM,
