@@ -20,6 +20,7 @@ injected.  The eigenvectors of rho' become the new site tensor, the other site c
 alpha = 0: plain SVD truncation.  Each split also logs eta = the share of Tr(Delta rho) in labels left with no state (the
 sticking diagnostic; also at alpha = 0 while `eta` is on) and the five largest such labels.
 """
+import copy
 import ctypes
 import os
 
@@ -948,6 +949,68 @@ class QCDMRG:
             self.pulses = []
         self.pulses.append(r)
         return r
+
+    # ---------------------------------------------------------------- two-site variance
+    def _var_right(self):
+        """The right environments of the variance pass (built if missing)."""
+        if self.R is None:
+            self._build_right()
+
+    def _var_tools(self):
+        """The left boundary, the left growth and H_eff theta (host vector) of the variance pass."""
+        def residual(p, th, x, L, R):
+            apply, _ = self._operator(p, th, L, R)
+            return apply(x)
+        return self._left0(), self.grow_left, residual
+
+    def variance(self):
+        """Hubig, Haegeman and Schollwoeck's one- and two-site variances (PRB 97, 045125) of the MPS with respect to the
+        MPO of the engine (H + penalty S^2): with Z_p = (H_eff - E) theta_p at the sites p, p+1 of a left-to-right pass
+        (A_{<p} left-canonical, B_{>p} right-canonical), A_p and B_{p+1} the site tensors of theta_p = A_p C B_{p+1},
+            Delta_1 = sum_{p<K-1} |(1 - A_p A_p^T) Z_p B_{p+1}^T|^2 + |A_{K-2}^T Z_{K-2}|^2,
+            Delta_2 = sum_p |(1 - A_p A_p^T) Z_p (1 - B_{p+1}^T B_{p+1})|^2,
+        both sums of squares (no cancellation against E^2).  A_p and B_{p+1} are taken from the SVD of theta_p per middle
+        label (the leading D_m vectors, D_m the bond dimension there), so they span the MPS tensors' spaces when theta_p
+        has full rank D_m.  The pass works on a copy of the MPS lists (the center moves by exact SVD splits); the engine's
+        MPS, environments and logs are left as they were.  Returns (Delta_1, Delta_2)."""
+        assert self.center == 0
+        K, sp, lib = self.K, self.space, self.lib
+        self._var_right()
+        w = copy.copy(self)
+        w.T, w.bonds, w.lays = list(self.T), list(self.bonds), list(self.lays)
+        w._diag, w._discs = [], []
+        w.svd_floor, w.multiplet, w.floor = 0.0, 0.0, False             # the center moves without truncation
+        L, grow, residual = w._var_tools()                              # bound to the copy
+        d1 = d2 = 0.0
+        for p in range(K-1):
+            th, x = w._theta(p)
+            y = residual(p, th, x, L, self.R[p+2])
+            E = float(x @ y)/float(x @ x)
+            z = y - E*x
+            sl = SplitLayout(th, sp.full(p+1))
+            X, Z = w._pack(th, x, sl), w._pack(th, z, sl)
+            rows, cols, k = sl.rows[sl.present], sl.cols[sl.present], sl.k
+            U, S, VT = np.zeros(sl.usize), np.zeros(sl.ssize), np.zeros(sl.vsize)
+            w._svd(rows, cols, sl.aoff, X, sl.uoff, U, sl.soff, S, sl.voff, VT)
+            i = w.bonds[p+1].table[sl.mid.codes[sl.present]]
+            D = np.minimum(np.where(i >= 0, w.bonds[p+1].dims[np.maximum(i, 0)], 0), k)
+            g = np.nonzero(D > 0)[0]
+            r_, c_, D_ = rows[g], cols[g], D[g]
+            poff, psz = excl(D_*c_); qoff, qsz = excl(r_*D_)
+            P, Q = np.zeros(max(psz, 1)), np.zeros(max(qsz, 1))
+            Z1 = Z.copy()
+            gemm_blocks(lib, 1, 0, D_, c_, r_, U, sl.uoff[g], k[g], Z, sl.aoff[g], c_, P, poff, c_)            # A^T Z
+            gemm_blocks(lib, 0, 0, r_, c_, D_, U, sl.uoff[g], k[g], P, poff, c_, Z1, sl.aoff[g], c_, -1.0, 1.0)  # (1 - A A^T) Z
+            gemm_blocks(lib, 0, 1, r_, D_, c_, Z1, sl.aoff[g], c_, VT, sl.voff[g], c_, Q, qoff, D_)          # ... B^T
+            gemm_blocks(lib, 0, 0, r_, c_, D_, Q, qoff, D_, VT, sl.voff[g], c_, Z1, sl.aoff[g], c_, -1.0, 1.0) # ... (1 - B^T B)
+            d1 += float(np.dot(Q[:qsz], Q[:qsz]))
+            d2 += float(np.dot(Z1, Z1))
+            if p == K-2:
+                d1 += float(np.dot(P[:psz], P[:psz]))
+            w._split(p, th, x, np.iinfo(np.int64).max, 0.0, True)
+            L = grow(L, p) if p < K-2 else None
+        self._var = (d1, d2)
+        return d1, d2
 
     # ---------------------------------------------------------------- measurements
     def expect(self, mpo):

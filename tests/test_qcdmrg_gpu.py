@@ -15,7 +15,8 @@ G3  White's correction: at every bond and both sides, Delta rho of every middle 
     included): < 1e-13 of max |Delta rho|, the same labels; a full split with alpha = 1e-3 at three positions and both
     sides: the same new bond (labels and dimensions), discarded weight and eta within 1e-12.
 G4  sweeps: from the same determinant and from the same random MPS, penalty 0 and 0.3, 2 sweeps with alpha = 1e-3 and 2
-    with alpha = 0: every sweep energy within 1e-12, the same bond dimensions, <S^2> within 1e-12, n_f(k) within 1e-11.
+    with alpha = 0: every sweep energy within 1e-12, the same bond dimensions, <S^2> within 1e-12, n_f(k) within 1e-11,
+    the one- and two-site variances (QCDMRG.variance) within 1e-12.
     Tiny models with M above the Schmidt capacity; medium ones with M = 64 in sectors with n_up != n_down (in S_z = 0
     sectors the spin-flip partners of a label carry equal weights, and a cut between them depends on rounding).
 
@@ -225,7 +226,7 @@ def make_ref(case):
                                          log=[{k: row[k] for k in ('M', 'alpha', 'E', 'disc', 'res', 'its', 'D', 'cut_gap_min',
                                                                    'cut_gap_small', 'multiplet_extra', 'splits_by_cut')} for row in c.log],
                                          codes=[b.codes.copy() for b in c.bonds], dims=[b.dims.copy() for b in c.bonds],
-                                         s2=c.s2(), nf=nf, H=c.energy())
+                                         s2=c.s2(), nf=nf, H=c.energy(), var=c.variance())
             for i, row in enumerate(c.log):
                 print(f"    sweep {i}: M {row['M']} alpha {row['alpha']:.0e} E {row['E']:.15f} res {row['res']:.1e} its "
                       f"{row['its']} D {row['D']} gap {row['cut_gap_min']:.1e} extra {row['multiplet_extra']} (max "
@@ -369,6 +370,10 @@ def check_case(case, ref, gates):
             check(f'{tag}: the same bonds', 0.0 if same else 1.0, 0.5)
             check(f'{tag}: <S^2>', abs(g.s2() - r['s2']), 1e-12)
             check(f'{tag}: n_f(k)', float(np.max(np.abs(g.rdm1()[1] - r['nf']))), 1e-11)
+            if 'var' in r:
+                v = g.variance()
+                print(f"    Delta_1 GPU {v[0]:.6e} CPU {r['var'][0]:.6e}, Delta_2 GPU {v[1]:.6e} CPU {r['var'][1]:.6e}", flush=True)
+                check(f'{tag}: Delta_1, Delta_2 (two-site variance)', max(abs(v[0] - r['var'][0]), abs(v[1] - r['var'][1])), 1e-12)
             print(f'  E {g.log[-1]["E"]:.14f} (CPU {r["E"][-1]:.14f}), max bond {max(int(b.dims.sum()) for b in g.bonds)} '
                   f'({time.time()-t0:.1f} s)', flush=True)
 

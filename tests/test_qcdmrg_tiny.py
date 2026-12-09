@@ -656,6 +656,87 @@ def gate_tables(name, model, nu, nd, q, order):
     check(f'{name}: C index tables differing from the numpy ones', bad, 0.5)
 
 
+def mps_side_vectors(eng, fock, c, side):
+    """For every basis state (identity chain): its label index at cut c, the key of its sites on that side of the cut
+    and the vector of those sites (left: T_0 ... T_{c-1}, a row; right: T_c ... T_{K-1}, a column); index -1 where a
+    block is missing."""
+    K, sp = eng.K, eng.space
+    out = []
+    for b in fock.bits:
+        s = [int((b >> (2*p)) & 1) + 2*int((b >> (2*p+1)) & 1) for p in range(K)]
+        labs = [sp.code(0, 0, 0)]
+        nu = nd = k = 0
+        for p in range(K):
+            q = sp.sq[p][s[p]]; nu += q[0]; nd += q[1]; k = int(sp.mom.add[k, q[2]])
+            labs.append(int(sp.code(nu, nd, k)))
+        sites = range(c) if side == 'L' else range(K-1, c-1, -1)
+        v = np.ones(1); ok = True
+        for p in sites:
+            li = int(eng.bonds[p].table[labs[p]]); ri = int(eng.bonds[p+1].table[labs[p+1]])
+            if li < 0 or ri < 0 or eng.lays[p].off[li*4+s[p]] < 0:
+                ok = False; break
+            dl, dr = eng.bonds[p].dims[li], eng.bonds[p+1].dims[ri]
+            o = eng.lays[p].off[li*4+s[p]]
+            blk = eng.T[p][o:o+dl*dr].reshape(dl, dr)
+            v = v @ blk if side == 'L' else blk @ v
+        key = tuple(s[:c]) if side == 'L' else tuple(s[c:])
+        out.append((int(eng.bonds[c].table[labs[c]]) if ok else -1, key, v if ok else None))
+    return out
+
+
+def side_projector(eng, fock, c, side):
+    """The projector (dense, on the sector) onto (states of the MPS on that side of cut c) x (anything on the other)."""
+    vec = mps_side_vectors(eng, fock, c, side)
+    P = np.zeros((fock.n, fock.n))
+    groups = {}
+    for i, (l, key, v) in enumerate(vec):
+        if l >= 0:
+            other = tuple(int((fock.bits[i] >> (2*p)) & 3) for p in (range(c, eng.K) if side == 'L' else range(c)))
+            groups.setdefault((l, other), []).append((i, v))
+    for (l, other), items in groups.items():
+        idx = [i for i, _ in items]
+        U = np.array([v for _, v in items])                           # (configurations) x d_l
+        u, sv, _ = np.linalg.svd(U, full_matrices=False)
+        Q = u[:, sv > 1e-12*max(sv.max(), 1e-300)] if len(sv) else u[:, :0]
+        P[np.ix_(idx, idx)] += Q @ Q.T
+    return P
+
+
+def gate_var(name, model, nu, nd, q, M, idx=None, val=None, penalty=0.0, seed=4):
+    """Delta_1 and Delta_2 of a truncated MPS against the dense projector formulas
+    Delta_2 = sum_p |(P^L_p - P^L_{p+1})(P^R_{p+2} - P^R_{p+1}) Z|^2, Delta_1 = sum_p |(P^L_p - P^L_{p+1}) P^R_{p+1} Z|^2 +
+    |P^L_{K-1} Z|^2, Z = (H - E) psi, P^L_c / P^R_c the projectors onto the MPS's states left / right of cut c; and both
+    below the full variance <H^2> - E^2."""
+    fock, H, S2 = dense_sector(model, nu, nd, q, idx, val)
+    if fock.n > 1500:
+        print(f'Gate var: {name}: sector dimension {fock.n} (dense projectors skipped above 1500)', flush=True)
+        return None
+    Ht = H + penalty*S2
+    eng = QCDMRG(model, nu, nd, q, penalty=penalty, seed=seed)
+    eng.init_random(M=4)
+    eng.run([(M, 3, 0.0)], etol=0.0)
+    T0 = [t.copy() for t in eng.T]; E0 = eng.energy()
+    d1, d2 = eng.variance()
+    same = all(np.array_equal(a, b) for a, b in zip(T0, eng.T)) and eng.energy() == E0
+    psi = np.array([v[0] if l >= 0 else 0.0 for l, _, v in mps_side_vectors(eng, fock, eng.K, 'L')])
+    psi /= np.linalg.norm(psi)
+    E = float(psi @ Ht @ psi)
+    Z = Ht @ psi - E*psi
+    K = eng.K
+    PL = [side_projector(eng, fock, c, 'L') for c in range(K+1)]
+    PR = [side_projector(eng, fock, c, 'R') for c in range(K+1)]
+    r2 = sum(float(np.sum(((PL[p] - PL[p+1]) @ (PR[p+2] - PR[p+1]) @ Z)**2)) for p in range(K-1))
+    r1 = sum(float(np.sum(((PL[p] - PL[p+1]) @ PR[p+1] @ Z)**2)) for p in range(K-1)) + float(np.sum((PL[K-1] @ Z)**2))
+    var = float(Z @ Z)
+    print(f'Gate var: {name} (penalty {penalty}, M {M}, D = {fock.n}): Delta_1 {d1:.6e} (dense {r1:.6e}), Delta_2 {d2:.6e} '
+          f'(dense {r2:.6e}), variance {var:.6e}, bonds {[int(b.dims.sum()) for b in eng.bonds]}', flush=True)
+    check(f'{name}: |Delta_1 - dense|', abs(d1 - r1), 1e-12)
+    check(f'{name}: |Delta_2 - dense|', abs(d2 - r2), 1e-12)
+    check(f'{name}: Delta_1 + Delta_2 - variance (<= 0)', max(d1 + d2 - var, 0.0), 1e-12)
+    check(f'{name}: the variance pass leaves the MPS unchanged', 0.0 if same else 1.0, 0.5)
+    return d1, d2, var
+
+
 def gate_2b0_keep(name, model, nu, nd, q, order=None):
     """(R): kept right environments against rebuilt ones."""
     t0 = time.time()
@@ -765,7 +846,7 @@ def any_sector(model, nu, nd, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'all'])
+    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'var', 'all'])
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     data = os.environ.get('EDC_QCDMRG_DATA')
@@ -847,6 +928,15 @@ def main():
         for fn in files[:4]:
             model, sector, z = load_npz(fn)
             gate_tables(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], None)
+    if a.gate in ('var', 'all'):
+        for i, (name, model, order) in enumerate(syn):
+            for M in (2, 4):
+                gate_var(name, model, 2, 2, any_sector(model, 2, 2, i), M)
+            gate_var(name, model, 2, 2, any_sector(model, 2, 2, i), 4, penalty=0.3)
+        for fn in files[:4]:
+            model, sector, z = load_npz(fn)
+            idx, val = z['g2e_coo_idx'].astype(np.int64), z['g2e_coo_val']
+            gate_var(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], 6, idx=idx, val=val)
     if a.gate in ('2b0', 'all'):
         for i, (name, model, order) in enumerate(syn[:2]):
             gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)

@@ -773,6 +773,19 @@ class QCDMRGGPU(QCDMRG):
         self._steps.append((int(p), float(E), int(it), float(rn), int(self.bonds[p+1].dims.sum())))
         return th, op.to_cpu(v), E, it
 
+    # ---------------------------------------------------------------- two-site variance on the device
+    def _var_right(self):
+        if self.R is None or not isinstance(self.R[self.K], GEnv):
+            self._gbuild_right()
+
+    def _var_tools(self):
+        def residual(p, th, x, L, R):
+            op = self._goperator(p, th, L, R)
+            y = op.to_cpu(op.apply(op.to_row(x)))
+            self._check_dev()
+            return y
+        return self._gleft0(), self.ggrow_left, residual
+
     # ---------------------------------------------------------------- White's correction on the device
     @_timed('pert')
     def _delta_rho(self, p, th, sl, phioff, phik, phi, env, to_right):
