@@ -372,7 +372,7 @@ class GemmPlan:
         self.tra, self.trb = I.from_buffer_copy(i32(tb)), I.from_buffer_copy(i32(ta))
         self.mm, self.nn, self.kk = I.from_buffer_copy(i32(n)), I.from_buffer_copy(i32(m)), I.from_buffer_copy(i32(k))
         self.la, self.lb, self.lc = I.from_buffer_copy(i32(ldb)), I.from_buffer_copy(i32(lda)), I.from_buffer_copy(i32(ldc))
-        self.al, self.be = Dd(*([float(alpha)]*cnt)), Dd(*([float(beta)]*cnt))
+        self.al, self.be = Dd.from_buffer_copy(np.full(cnt, float(alpha))), Dd.from_buffer_copy(np.full(cnt, float(beta)))
         self.gs = I.from_buffer_copy(np.ones(cnt, dtype=np.int32))
         ptrs = np.concatenate([np.uint64(B.data.ptr) + 8*boff.astype(np.uint64), np.uint64(A.data.ptr) + 8*aoff.astype(np.uint64),
                                np.uint64(C.data.ptr) + 8*coff.astype(np.uint64)])
@@ -439,11 +439,17 @@ class BlockCopy:
                                                       self.scale, src, dst))
 
 
+_ORDER_TMP = np.empty(0, dtype=np.int64)
+
+
 def block_order(lay, mode, keep=None):
     """The present blocks of an EnvLayout (only the channels with keep, if given) sorted by (ket, bra, channel) (mode 0),
     (bra, ket, channel) (mode 1) or (ket, channel) (mode 2), by counting sorts in C."""
+    global _ORDER_TMP
     m = lay.nch*lay.bond.n
-    out, tmp = np.empty(max(m, 1), dtype=np.int64), np.empty(max(m, 1), dtype=np.int64)
+    if _ORDER_TMP.size < max(m, 1):
+        _ORDER_TMP = np.empty(max(m, 1), dtype=np.int64)             # work space, kept between calls
+    out, tmp = np.empty(max(m, 1), dtype=np.int64), _ORDER_TMP
     k = None if keep is None else np.ascontiguousarray(keep, dtype=np.uint8)
     c = library().block_order(lay.nch, lay.bond.n, lay.off.ctypes.data, lay.bra.ctypes.data,
                               None if k is None else k.ctypes.data, mode, out.ctypes.data, tmp.ctypes.data)
@@ -596,20 +602,20 @@ class QCDMRGGPU(QCDMRG):
         return self._dW[key]
 
     # ---------------------------------------------------------------- site tensors in row / column layouts
-    def _site_row(self, p):
-        """Site tensor p (host) as Arow_l = [A(l, 0) | A(l, 1) | A(l, 2) | A(l, 3)] on the device: (data, base[l], ncol[l],
-        col[4 l + s] (-1 if absent))."""
+    def _site_row(self, p, Td):
+        """Site tensor p (Td: its data on the device) as Arow_l = [A(l, 0) | A(l, 1) | A(l, 2) | A(l, 3)]: (data, base[l],
+        ncol[l], col[4 l + s] (-1 if absent))."""
         lay, bl, br = self.lays[p], self.bonds[p], self.bonds[p+1]
         blk = np.nonzero(lay.off >= 0)[0]; l, r = blk // 4, lay.right[blk]
         colin, ncol = group_offsets(l, br.dims[r], bl.n)
         base, size = excl(bl.dims*ncol)
-        out = np.zeros(max(size, 1))
-        copy_blocks(self.lib, self.T[p], out, lay.off[blk], br.dims[r], base[l] + colin, ncol[l], bl.dims[l], br.dims[r])
+        out = cp.zeros(max(size, 1))
+        BlockCopy(lay.off[blk], br.dims[r], base[l] + colin, ncol[l], bl.dims[l], br.dims[r])(Td, out)
         col = np.full(4*bl.n, -1, dtype=np.int64); col[blk] = colin
-        return cp.asarray(out), base, ncol, col
+        return out, base, ncol, col
 
-    def _site_col(self, p):
-        """Site tensor p as Acol_r = the blocks (l, s) -> r one below the other, sorted by (l, s): (data, base[r], nrow[r],
+    def _site_col(self, p, Td):
+        """Site tensor p (Td: its data on the device) as Acol_r = the blocks (l, s) -> r one below the other, sorted by (l, s): (data, base[r], nrow[r],
         row[4 l + s] (-1 if absent), the blocks)."""
         lay, bl, br = self.lays[p], self.bonds[p], self.bonds[p+1]
         blk = np.nonzero(lay.off >= 0)[0]; r = lay.right[blk].astype(np.int64)
@@ -617,11 +623,10 @@ class QCDMRGGPU(QCDMRG):
         l = blk // 4
         rowin, nrow = group_offsets(r, bl.dims[l], br.n)
         base, size = excl(nrow*br.dims)
-        out = np.zeros(max(size, 1))
-        copy_blocks(self.lib, self.T[p], out, lay.off[blk], br.dims[r], base[r] + rowin*br.dims[r], br.dims[r], bl.dims[l],
-                    br.dims[r])
+        out = cp.zeros(max(size, 1))
+        BlockCopy(lay.off[blk], br.dims[r], base[r] + rowin*br.dims[r], br.dims[r], bl.dims[l], br.dims[r])(Td, out)
         row = np.full(4*bl.n, -1, dtype=np.int64); row[blk] = rowin
-        return cp.asarray(out), base, nrow, row, blk, r, rowin
+        return out, base, nrow, row, blk, r, rowin
 
     # ---------------------------------------------------------------- environments
     def _gleft0(self):
@@ -641,8 +646,9 @@ class QCDMRGGPU(QCDMRG):
         lay = self.lays[p]
         N = EnvLayout(br, self.mpo.q[p+1]); st = ket_stack(N)
         out = cp.zeros(max(st['size'], 1))
-        Arow, abase, acols, acol = self._site_row(p)
-        Acol, cbase, crows, crow, cblk, cr, crowin = self._site_col(p)
+        Td = cp.asarray(self.T[p])                                     # one upload for both layouts
+        Arow, abase, acols, acol = self._site_row(p, Td)
+        Acol, cbase, crows, crow, cblk, cr, crowin = self._site_col(p, Td)
         Ls = L.st
         # T_l = Lstack_l Arow_l
         toff, tsize = excl(Ls['srows']*acols)
@@ -688,8 +694,9 @@ class QCDMRGGPU(QCDMRG):
         lay = self.lays[p]
         N = EnvLayout(bl, self.mpo.q[p]); st = bra_stack(N)
         out = cp.zeros(max(st['size'], 1))
-        Brow, bbase, bcols, bcol_l = self._site_row(p)
-        Bcol, cbase, crows, crow, cblk, cr, crowin = self._site_col(p)
+        Td = cp.asarray(self.T[p])                                     # one upload for both layouts
+        Brow, bbase, bcols, bcol_l = self._site_row(p, Td)
+        Bcol, cbase, crows, crow, cblk, cr, crowin = self._site_col(p, Td)
         Rs = R.st
         # T'_r' = Rstack_r' Bcol_r'^T   ((sum d_r) x (sum d_l'))
         tpoff, tpsize = excl(Rs['srows']*crows)
@@ -1067,9 +1074,7 @@ def davidson_dev(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense
         w, y = np.linalg.eigh(Hs)
         theta = float(w[0]); y0 = cp.asarray(y[:, 0])
         u = y0 @ V[:k]; Au = y0 @ AV[:k]
-        r = Au - theta*u; rn = float(cp.linalg.norm(r))
-        if rn < tol:
-            return theta, u/cp.linalg.norm(u), it, rn
+        r = Au - theta*u; rnd = cp.linalg.norm(r)                     # fetched below with the correction norms
         if k == maxsub:
             m = min(keep, k); ym = cp.asarray(y[:, :m].T.copy())
             V[:m] = ym @ V[:k]; AV[:m] = ym @ AV[:k]; k = m
@@ -1081,7 +1086,9 @@ def davidson_dev(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense
         nrd = cp.linalg.norm(t)
         for _ in range(2):
             t -= V[:k].T @ (V[:k] @ t)
-        nt, nrd = (float(z) for z in cp.stack([cp.linalg.norm(t), nrd]).get())
+        nt, nrd, rn = (float(z) for z in cp.stack([cp.linalg.norm(t), nrd, rnd]).get())
+        if rn < tol:
+            return theta, u/cp.linalg.norm(u), it, rn
         if nt < 1e-12*max(1.0, nrd):
             t = r.copy()
             for _ in range(2):
