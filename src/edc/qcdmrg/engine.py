@@ -922,19 +922,41 @@ class QCDMRG:
         self.E = E
         return E
 
-    def pulse(self, M, alpha=1e-4, closing=8, etol=1e-12, cut=1e-14, tol=1e-10, maxit=400, c=50.0, converged=True):
+    def pulse(self, M, alpha=1e-4, closing=8, etol=1e-12, cut=1e-14, tol=1e-10, maxit=400, c=50.0, converged=True,
+              kappa=None, measure=False):
         """Perturbation pulse test of a converged alpha = 0 state: one sweep with alpha, then alpha = 0 sweeps until E
         changes by less than etol (at most `closing`).  With dE_last the change of the last sweep before the pulse and
         disc its largest discarded weight: STUCK if the drop exceeds max(10 dE_last, c disc) (without being stuck the
         pulse recovers at most the truncation error of this M, about 25-50 disc); BASIS if it exceeds 10 dE_last only
         (the fixed point at this M can still improve); OK otherwise; UNCONVERGED if the state before was not converged
         (converged=False).  Returns (and appends to self.pulses) E before and after, the drop, dE_last, disc, drop / disc
-        and the verdict."""
+        and the verdict.
+        measure: also <S^2> and n_f(k) before and after, dnf = sum_{k, s} |n_f,after - n_f,before| and dS2.  kappa (the
+        run's own slope E / disc_sum): the three-way verdict3 with eps = kappa disc_sum (disc_sum of the last sweep
+        before): BRANCH_JUMP if dnf >= 0.05 or |dS2| >= 0.1 or drop > 10 eps (needs measure for dnf, dS2), CONVERGED if
+        drop <= 2 eps, SLOW_BASIS otherwise (the same branch, the basis of this M not relaxed)."""
         assert len(self.log) >= 2 and self.log[-1]['alpha'] == 0.0, 'the pulse test needs two alpha = 0 sweeps before it'
         E0, dE0, disc0 = self.log[-1]['E'], abs(self.log[-1]['E'] - self.log[-2]['E']), self.log[-1]['disc']
+        dsum0 = self.log[-1].get('disc_sum', disc0)
+        if measure:
+            s20, nf0 = self.s2(), self.rdm1()[1]
         self.run([(M, 1, alpha)], cut=cut, tol=tol, maxit=maxit)
         E1 = self.run([(M, closing, 0.0)], etol=etol, cut=cut, tol=tol, maxit=maxit)
         drop = E0 - E1
+        extra = {}
+        if measure:
+            s21, nf1 = self.s2(), self.rdm1()[1]
+            extra.update(S2_before=s20, S2_after=s21, dS2=s21 - s20, dnf=float(np.sum(np.abs(nf1 - nf0))))
+        if kappa is not None:
+            eps = float(kappa)*dsum0
+            dnf, dS2 = extra.get('dnf', 0.0), abs(extra.get('dS2', 0.0))
+            if dnf >= 0.05 or dS2 >= 0.1 or drop > 10.0*eps:
+                v3 = 'BRANCH_JUMP'
+            elif drop <= 2.0*eps:
+                v3 = 'CONVERGED'
+            else:
+                v3 = 'SLOW_BASIS'
+            extra.update(kappa=float(kappa), disc_sum=dsum0, eps_trunc=eps, verdict3=v3)
         if not converged:
             verdict = 'UNCONVERGED'
         elif drop > max(10.0*dE0, c*disc0, 1e-15):
@@ -944,7 +966,8 @@ class QCDMRG:
         else:
             verdict = 'OK'
         r = dict(M=M, alpha=alpha, E_before=E0, E_after=E1, drop=drop, dE_last=dE0, disc=disc0,
-                 drop_over_disc=drop/disc0 if disc0 > 0 else float('inf'), c=c, verdict=verdict, stuck=verdict == 'STUCK')
+                 drop_over_disc=drop/disc0 if disc0 > 0 else float('inf'), c=c, verdict=verdict, stuck=verdict == 'STUCK',
+                 **extra)
         if not hasattr(self, 'pulses'):
             self.pulses = []
         self.pulses.append(r)

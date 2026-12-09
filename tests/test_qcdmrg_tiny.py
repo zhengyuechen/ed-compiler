@@ -737,6 +737,33 @@ def gate_var(name, model, nu, nd, q, M, idx=None, val=None, penalty=0.0, seed=4)
     return d1, d2, var
 
 
+def gate_seed2(name, model, nu, nd, q):
+    """Seed 2 of bench/dmrg/qcdmrg/probe64.py: every configuration spin-adapted to S = S_z, so <S^2> = S (S + 1) of the
+    MPS; and its <H> against the dense sector."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('probe64', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
+                                                                          'bench', 'dmrg', 'qcdmrg', 'probe64.py'))
+    pr = importlib.util.module_from_spec(spec); spec.loader.exec_module(pr)
+    dets, coefs, info = pr.seed2(model, nu, nd, q, n=12, window=model.K, nf_min=0)
+    if not dets:
+        print(f'Gate seed2: {name}: no configuration', flush=True)
+        return
+    eng = QCDMRG(model, nu, nd, q, seed=1)
+    eng.init_determinants(dets, coefs)
+    S = 0.5*(nu - nd)
+    fock, H, S2 = dense_sector(model, nu, nd, q)
+    v = np.zeros(fock.n)
+    for (up, dn), c in zip(dets, coefs):
+        i = int(fock.index(np.array([sum(1 << (2*o) for o in up) + sum(1 << (2*o+1) for o in dn)]))[0])
+        v[i] += c
+    v /= np.linalg.norm(v)
+    print(f'Gate seed2: {name} ({nu}, {nd}): {info["configs"]} configurations, {info["dets"]} determinants, <S^2> MPS '
+          f'{eng.s2():.3e}, dense {float(v @ S2 @ v):.3e}', flush=True)
+    check(f'{name}: Seed 2 <S^2> - S(S+1) (MPS)', abs(eng.s2() - S*(S+1)), 1e-12)
+    check(f'{name}: Seed 2 <S^2> - S(S+1) (dense, interleaved convention)', abs(float(v @ S2 @ v) - S*(S+1)), 1e-12)
+    check(f'{name}: Seed 2 <H> MPS - dense', abs(eng.energy() - float(v @ H @ v)), 1e-11)
+
+
 def gate_2b0_keep(name, model, nu, nd, q, order=None):
     """(R): kept right environments against rebuilt ones."""
     t0 = time.time()
@@ -846,7 +873,7 @@ def any_sector(model, nu, nd, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'var', 'all'])
+    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'var', 'seed2', 'all'])
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     data = os.environ.get('EDC_QCDMRG_DATA')
@@ -937,6 +964,13 @@ def main():
             model, sector, z = load_npz(fn)
             idx, val = z['g2e_coo_idx'].astype(np.int64), z['g2e_coo_val']
             gate_var(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], 6, idx=idx, val=val)
+    if a.gate in ('seed2', 'all'):
+        for i, (name, model, order) in enumerate(syn):
+            for nu_, nd_ in ((2, 2), (3, 1), (3, 2)):
+                gate_seed2(name, model, nu_, nd_, any_sector(model, nu_, nd_, i))
+        for fn in files[:4]:
+            model, sector, z = load_npz(fn)
+            gate_seed2(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'])
     if a.gate in ('2b0', 'all'):
         for i, (name, model, order) in enumerate(syn[:2]):
             gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)

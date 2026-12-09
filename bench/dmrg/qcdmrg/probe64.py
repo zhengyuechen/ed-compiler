@@ -26,6 +26,13 @@ last value for the stages beyond the list), instead of --penalty.  Ladder 'defau
 1e-7, 30), (1000, [1e-4, 1e-5], 1e-8, 36), (2000, [1e-5], 1e-8, 40); 'smoke' (a driver test on small exports with exact
 references, the schedule of bench/dmrg/qcdmrg/tier2.py): M = 100, 200, 400 with alpha 1e-3, 1e-3, 1e-5, 1e-5, Davidson tol
 1e-10, maxit 400.  --mmin / --mmax cut the ladder; --resume starts from a checkpoint (the stages from --mmin on).
+Ladder 'b2' (the 2b-1 design, sections B.2-B.3): 3-4 alpha sweeps per M with a looser Davidson tol (B2 below, up to
+M = 4000); the closing alpha = 0 sweeps stop when the geometric tail |dE_t| r_t / (1 - r_t) (r_t = dE_t / dE_{t-1} clipped
+to [0, 0.92]) is below max(--eps-stage, 0.05 |E(M_k) - E(M_{k-1})|) and the one-site variance Delta_1 <= 0.1 Delta_2 (at most
+--closing sweeps); the pulse gets the run's own slope kappa = clip((E(M_{k-1}) - E(M_k)) / max(disc_sum(M_{k-1}) -
+disc_sum(M_k), 0.2 disc_sum(M_{k-1})), 10, 1e4) (50 at the first stage) and logs dn_f, d<S^2> and the three-way verdict;
+every stage end logs Delta_1 and Delta_2 (QCDMRG.variance) with disc_sum.  --start S2: section E Seed 2 (seed2 below), the
+spin-adapted configurations of lowest one-body energy with at least --seed2-nf-min f electrons.
 """
 import argparse
 import itertools
@@ -45,6 +52,10 @@ except ImportError:
 LADDER = [(250, [1e-3, 1e-3, 1e-4], 1e-6, 24), (500, [1e-4, 1e-4], 1e-7, 30), (1000, [1e-4, 1e-5], 1e-8, 36),
           (2000, [1e-5], 1e-8, 40)]
 SMOKE = [(M, [1e-3, 1e-3, 1e-5, 1e-5], 1e-10, 400) for M in (100, 200, 400)]
+# 2b-1 schedule (M, alphas, Davidson tol of the alpha sweeps, maxit, Davidson tol of the closing sweeps)
+B2 = [(250, [1e-3, 1e-3, 3e-4, 1e-4], 1e-5, 24, 1e-5), (500, [3e-4, 1e-4, 3e-5], 1e-5, 30, 1e-6),
+      (1000, [1e-4, 3e-5, 1e-5], 1e-6, 36, 1e-6), (2000, [1e-4, 3e-5, 1e-5, 3e-6], 1e-6, 40, 1e-7),
+      (4000, [3e-5, 1e-5, 3e-6], 1e-7, 40, 1e-7)]
 TIMERS = ('solve', 'theta', 'layout', 'matvec', 'transfer', 'split', 'pert', 'env', 'rebuild')
 
 
@@ -131,14 +142,84 @@ class W2Stats:
         self.f.flush()
 
 
+def spin_square(dets):
+    """S^2 on determinants (up orbitals, down orbitals) of one spatial configuration in the interleaved convention of
+    QCDMRG.init_determinants (moving an electron between the up and down mode of one orbital has sign +1 there):
+    S^2 = S_- S_+ + S_z (S_z + 1)."""
+    key = {(tuple(sorted(u)), tuple(sorted(d))): i for i, (u, d) in enumerate(dets)}
+    n = len(dets)
+    Sp = np.zeros((n, n))
+    for j, (u, d) in enumerate(dets):
+        for o in d:
+            if o not in u:
+                i = key.get((tuple(sorted(list(u) + [o])), tuple(x for x in sorted(d) if x != o)))
+                if i is not None:
+                    Sp[i, j] += 1.0
+    sz = 0.5*(len(dets[0][0]) - len(dets[0][1]))
+    return Sp.T @ Sp + sz*(sz + 1.0)*np.eye(n)
+
+
+def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05):
+    """Section E Seed 2: the n spatial configurations of lowest one-body energy sum eps in the `window` lowest orbitals
+    with total momentum q and at least nf_min electrons in the f-like orbitals (f_p^2 > 0.5), each spin-adapted to
+    S = S_z (the eigenvectors of S^2 with S (S + 1) on its determinants), weighted (E_I - E_min + shift)^{-1}.  Returns
+    the determinants, their coefficients and a summary."""
+    o = np.argsort(model.eps, kind='stable')[:window].tolist()
+    fl = {p for p in o if model.f[p]**2 > 0.5}
+    mom, N = model.mom, nu + nd
+    S = 0.5*(nu - nd)
+    cands = []
+    for dbl in range(min(nd, N//2) + 1):
+        ns = N - 2*dbl
+        if nu - dbl < 0 or nu - dbl > ns:
+            continue
+        for D in itertools.combinations(o, dbl):
+            rest = [p for p in o if p not in D]
+            kD = 0
+            for p in D:
+                kD = mom.add[kD, mom.add[model.kp[p], model.kp[p]]]
+            eD = 2.0*sum(model.eps[p] for p in D); fD = 2*sum(1 for p in D if p in fl)
+            for O in itertools.combinations(rest, ns):
+                if fD + sum(1 for p in O if p in fl) < nf_min:
+                    continue
+                k = kD
+                for p in O:
+                    k = mom.add[k, model.kp[p]]
+                if k != q:
+                    continue
+                cands.append((eD + sum(model.eps[p] for p in O), D, O))
+    cands.sort(key=lambda c: c[0])
+    dets, coefs, confs = [], [], []
+    Emin = cands[0][0] if cands else 0.0
+    for E, D, O in cands:
+        if len(confs) >= n:
+            break
+        ups = [tuple(sorted(D + U)) for U in itertools.combinations(O, nu - len(D))]
+        cd = [(u, tuple(sorted(D + tuple(p for p in O if p not in u)))) for u in ups]
+        w, V = np.linalg.eigh(spin_square(cd))
+        sel = np.abs(w - S*(S + 1)) < 1e-8
+        if not sel.any():
+            continue
+        wt = 1.0/(E - Emin + shift)
+        for v in V[:, sel].T:
+            dets += [(list(u), list(d)) for u, d in cd]; coefs += list(wt*v/np.sqrt(sel.sum()))
+        confs.append(dict(E=float(E), double=list(D), open=list(O), csf=int(sel.sum())))
+    return dets, np.array(coefs), dict(configs=len(confs), dets=len(dets), window=window, nf_min=nf_min,
+                                       E_min=float(Emin), E_max=confs[-1]['E'] if confs else None, first=confs[:5])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--npz', required=True)
     ap.add_argument('--engine', default='gpu', choices=['gpu', 'cpu'])
-    ap.add_argument('--ladder', default='default', choices=['default', 'smoke'])
+    ap.add_argument('--ladder', default='default', choices=['default', 'smoke', 'b2'])
     ap.add_argument('--mmin', type=int, default=0)
     ap.add_argument('--resume', default=None)
-    ap.add_argument('--start', default='A', choices=['A', 'B', 'SCI'])
+    ap.add_argument('--start', default='A', choices=['A', 'B', 'SCI', 'S2'])
+    ap.add_argument('--seed2-n', type=int, default=48, help='Seed 2: spatial configurations')
+    ap.add_argument('--seed2-window', type=int, default=20, help='Seed 2: lowest orbitals by eps')
+    ap.add_argument('--seed2-nf-min', type=int, default=6, help='Seed 2: least electrons in f-like orbitals')
+    ap.add_argument('--eps-stage', type=float, default=1e-6, help='ladder b2: the closing target of the tail estimate')
     ap.add_argument('--sci', default=None, help='selected-CI vector for --start SCI')
     ap.add_argument('--m0', type=int, default=500, help='bond dimension of the compressed selected-CI start')
     ap.add_argument('--sci-tol', type=float, default=1e-3)
@@ -154,7 +235,7 @@ def main():
     ap.add_argument('--etol', type=float, default=None, help='closing tolerance floor (default 1e-9, smoke 1e-10)')
     ap.add_argument('--etol-disc', type=float, default=0.1,
                     help='closing stops when |dE| < max(etol, etol_disc x the largest discarded weight of the sweep)')
-    ap.add_argument('--max-sweep-s', default='250:120,500:120,1000:180,2000:600')
+    ap.add_argument('--max-sweep-s', default='250:120,500:120,1000:180,2000:600,4000:1800')
     ap.add_argument('--max-vram-gib', type=float, default=65.0)
     ap.add_argument('--no-pulse', action='store_true')
     ap.add_argument('--no-nf', action='store_true', help='skip n_f(k) at the stage ends (the 1-RDM MPO is large)')
@@ -170,7 +251,8 @@ def main():
     gpu = a.engine == 'gpu'
     if gpu:
         import cupy as cp
-    ladder = LADDER if a.ladder == 'default' else SMOKE
+    ladder = dict(default=LADDER, smoke=SMOKE, b2=B2)[a.ladder]
+    b2 = a.ladder == 'b2'
     if a.etol is None:
         a.etol = 1e-9 if a.ladder == 'default' else 1e-10
     if a.ladder == 'smoke':
@@ -232,6 +314,17 @@ def main():
             load(eng, keep_path)
         start = dict(kind='SCI', file=a.sci, convention=conv, m0=a.m0, E_var=Evar, scan=scan, seconds=time.time() - t1,
                      **info)
+    elif a.start == 'S2':
+        t1 = time.time()
+        dets, coefs, info = seed2(model, nu, nd, q, a.seed2_n, a.seed2_window, a.seed2_nf_min)
+        if not dets:
+            raise SystemExit('Seed 2: no configuration in the window satisfies the constraints')
+        eng.init_determinants(dets, coefs)
+        Eh0, s20 = eng.energy(), eng.s2()
+        print(f"Seed 2: {info['configs']} configurations, {info['dets']} determinants, one-body energies "
+              f"{info['E_min']:.4f} .. {info['E_max']:.4f}; <H> {Eh0:.10f}, <S^2> {s20:.3e}, bond "
+              f"{int(max(b.dims.sum() for b in eng.bonds))} ({time.time() - t1:.0f} s)", flush=True)
+        start = dict(kind='S2', H=Eh0, S2=s20, **info)
     else:
         eng.init_random(M=1)
         start = dict(kind='B')
@@ -298,7 +391,10 @@ def main():
             print('    time: ' + ', '.join(f'{k} {v:.1f}' for k, v in row['t'].items() if k != 'solve'), flush=True)
         return row
 
-    for istage, (M, alphas, tol, maxit) in enumerate([s for s in ladder if a.mmin <= s[0] <= a.mmax]):
+    hist = []                                                            # (E, disc_sum) at the end of every stage
+    for istage, st_ in enumerate([s for s in ladder if a.mmin <= s[0] <= a.mmax]):
+        M, alphas, tol, maxit = st_[:4]
+        tolc = st_[4] if len(st_) > 4 else tol
         if stop:
             break
         if anneal and anneal[min(istage, len(anneal)-1)] != eng.penalty:
@@ -316,8 +412,10 @@ def main():
                 stop = f'peak device memory {row["peak_vram_gib"]:.1f} GiB'
             if stop:
                 break
+        Ec, var = [], None
         for i in range(a.closing if not stop else 0):
-            row = sweep(M, 0.0, tol, maxit)
+            row = sweep(M, 0.0, tolc, maxit)
+            Ec.append(row['E'])
             if prev is not None and row['E'] > prev + 1e-5:
                 stop = f'alpha = 0 sweep raised E by {row["E"] - prev:.2e}'
             elif not np.isfinite(row['E']):
@@ -326,19 +424,52 @@ def main():
                 stop = f'sweep {row["seconds"]:.0f} s > {limits[M]:.0f} s at M = {M}'
             elif row['peak_vram_gib'] > a.max_vram_gib:
                 stop = f'peak device memory {row["peak_vram_gib"]:.1f} GiB'
-            if stop or (prev is not None and i >= 1 and abs(row['E'] - prev) < max(a.etol, a.etol_disc*row['disc'])):
+            if b2 and not stop and len(Ec) >= 3:
+                # section B.2: geometric tail of the closing decreases, then Delta_1 <= 0.1 Delta_2
+                d1_, d0_ = Ec[-2] - Ec[-1], Ec[-3] - Ec[-2]
+                r_ = min(max(d1_/d0_, 0.0), 0.92) if d0_ > 0 and d1_ > 0 else 0.0
+                rem = abs(d1_)*r_/(1.0 - r_)
+                thr = max(a.eps_stage, 0.05*abs(hist[-1][0] - row['E'])) if hist else a.eps_stage
+                if rem < thr:
+                    t1 = time.time()
+                    var = eng.variance()
+                    print(f"  closing: tail {rem:.1e} < {thr:.1e}, Delta_1 {var[0]:.3e}, Delta_2 {var[1]:.3e} "
+                          f"({time.time() - t1:.1f} s)", flush=True)
+                    if var[0] <= 0.1*var[1]:
+                        converged = True
+                        prev = row['E']
+                        break
+            if not b2 and (stop or (prev is not None and i >= 1 and abs(row['E'] - prev) < max(a.etol, a.etol_disc*row['disc']))):
                 converged = not stop
                 prev = row['E']
+                break
+            if stop:
                 break
             prev = row['E']
         stage = dict(stage_end=M, penalty=eng.penalty)
         if not stop and not a.no_pulse and len(eng.log) >= 2 and eng.log[-1]['alpha'] == 0.0 and eng.log[-2]['alpha'] == 0.0:
             t1 = time.time()
-            pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=max(a.etol, a.etol_disc*eng.log[-1]['disc']), tol=tol,
-                           maxit=maxit, converged=converged)
+            kappa = None
+            if b2:                                                     # section B.3: the run's own slope
+                kappa = 50.0
+                if hist:
+                    (Ep, wp), Ek, wk = hist[-1], eng.log[-1]['E'], eng.log[-1]['disc_sum']
+                    kappa = float(np.clip((Ep - Ek)/max(wp - wk, 0.2*wp, 1e-300), 10.0, 1e4))
+            pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=max(a.etol, a.etol_disc*eng.log[-1]['disc']), tol=tolc,
+                           maxit=maxit, converged=converged, kappa=kappa, measure=b2)
             stage['pulse'] = dict(pr, seconds=time.time() - t1)
             print(f"  pulse at M {M}: {pr['E_before']:.12f} -> {pr['E_after']:.12f}, drop {pr['drop']:+.2e}, last change "
-                  f"{pr['dE_last']:.1e}, disc {pr['disc']:.1e}, drop/disc {pr['drop_over_disc']:.2f}: {pr['verdict']}", flush=True)
+                  f"{pr['dE_last']:.1e}, disc {pr['disc']:.1e}, drop/disc {pr['drop_over_disc']:.2f}: {pr['verdict']}"
+                  + (f"; kappa {pr['kappa']:.0f}, eps {pr['eps_trunc']:.1e}, dn_f {pr['dnf']:.3f}, d<S^2> {pr['dS2']:+.2e}: "
+                     f"{pr['verdict3']}" if 'verdict3' in pr else ''), flush=True)
+        if b2 and not stop:
+            t1 = time.time()
+            var = eng.variance()                                       # of the final state of the stage
+            stage.update(var1=var[0], var2=var[1], var_seconds=time.time() - t1, disc_sum=eng.log[-1]['disc_sum'],
+                         disc=eng.log[-1]['disc'], converged=converged)
+            hist.append((eng.log[-1]['E'], eng.log[-1]['disc_sum']))
+            print(f"  stage end: Delta_1 {var[0]:.4e}, Delta_2 {var[1]:.4e}, disc_sum {eng.log[-1]['disc_sum']:.4e} "
+                  f"({time.time() - t1:.1f} s)", flush=True)
         t1 = time.time()
         Eh, s2 = eng.energy(), eng.s2()
         pen_s2 = eng.penalty*(s2 - eng.sz*(eng.sz + 1))                 # the penalty term of the Davidson energy
