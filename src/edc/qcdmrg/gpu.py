@@ -17,8 +17,8 @@ Device layouts (the environments hold exactly the blocks of the CPU EnvLayout, i
 Matvec, for every bucket g of left labels (a contiguous range of labels; the rows of Lstack_l and of Ycol_r' that belong
 to it are contiguous since both are sorted by the left label; buckets bound the work space, G = 1 when it fits):
   stage 1   X_l = Lstack_l[rows of g] Theta_l                                       grouped GEMM over l
-  stage 2   XU_r'[(l', s1' s2', i), (b, r, j)] = sum_terms c X_l[(l', a), (l, s1 s2)] kernel w2_gather (the Heff2
-                                                                                    terms; one thread per output number)
+  stage 2   XU_r'[(l', s1' s2', i), (b, r, j)] = sum_terms c X_l[(l', a), (l, s1 s2)] kernel w2_rows (the Heff2
+                                                                                    terms; one thread block per row of XU)
   stage 3   Ycol_r'[rows of g] = XU_r' Rstack_r'                                    grouped GEMM over r'
 and Ycol is copied into the row layout.  grow_left: T_l = Lstack_l A_l (GEMM), U = sum_terms w T (kernel), L'_{r'} =
 Acol_{r'}^T U_{r'} (GEMM, transA) and a block copy into the ket stack; grow_right: T'_{r'} = Rstack_{r'} Bcol_{r'}^T
@@ -86,44 +86,44 @@ __global__ void copy_blocks_scaled(i64 total, int nb, const i64 *eoff, const i64
   if (trans) dst[doff[k] + cc*dld[k] + r] = v; else dst[doff[k] + r*dld[k] + cc] = v;
 }
 
-/* stage 2 of the matvec, one bucket: XU_r'[(t', i), (b, r, j)] = sum_terms c X_l[(Lrow(a, l) - r0[l] + i), coloff(t) + j]
-   for the active right labels k (r' = act_r[k], numbers from act_off[k], act_ncol[k] columns), their row blocks
-   rb_t/rb_row in [rb0[k], rb1[k]) and the blocks of Rstack_r' cb_b/cb_r/cb_col in [cptr[r'], cptr[r'+1]). */
-__global__ void w2_gather(i64 total, int nact, const i64 *act_off, const i64 *act_ncol, const int *act_r,
-                          const i64 *rb0, const i64 *rb1, const int *rb_t, const i64 *rb_row,
-                          const i64 *cptr, const int *cb_b, const int *cb_r, const i64 *cb_col,
-                          const i64 *pptr, const int *gb, const i64 *gptr, const int *ga, const int *gs, const double *gc,
-                          int nl, const int *invL, const i64 *Lrow, const i64 *r0, const i64 *xoff, const i64 *Cl,
-                          const int *th_right, const i64 *th_coloff, const double *X, double *XU, int *bad) {
-  i64 e = blockIdx.x*(i64)blockDim.x + threadIdx.x;
-  if (e >= total) return;
-  int k = bs_le(act_off, nact, e);
-  i64 w = e - act_off[k], ncol = act_ncol[k], row = w / ncol, col = w - row*ncol;
-  int rp = act_r[k];
-  i64 a0 = rb0[k];
-  i64 rb = a0 + bs_le(rb_row + a0, (int)(rb1[k] - a0), row);
-  int tp = rb_t[rb]; i64 i = row - rb_row[rb];
+/* stage 2 of the matvec, one bucket, one thread block per row of XU: XU_r'[(t', i), (b, r, j)] = sum_terms c
+   X_l[(Lrow(a, l) - r0[l] + i), coloff(t) + j].  Row `row` of the bucket is row i = row_i[row] of the row block
+   rb = row_rb[row] (theta block rb_t[rb] from row rb_row[rb] of XU_r', r' = act_r[k], k = rb_k[rb], XU_r' from act_off[k]
+   with act_ncol[k] columns); column col of XU_r' belongs to the block cb = col_cb[colstart[k] + col] of Rstack_r'
+   (channel cb_b, ket cb_r, from column cb_col); the W2 terms of (pair, b) are group gof[pair nb + b] (-1: none).  The
+   threads run along the columns, so the writes of XU are contiguous and the reads of X are contiguous inside a block. */
+__global__ void w2_rows(const int *row_rb, const int *row_i, const int *rb_k, const int *rb_t, const i64 *rb_row,
+                        const i64 *act_off, const i64 *act_ncol, const i64 *colstart, const int *col_cb,
+                        const int *cb_b, const int *cb_r, const i64 *cb_col, const int *gof, int nb,
+                        const i64 *gptr, const int *ga, const int *gs, const double *gc,
+                        int nl, const int *invL, const i64 *Lrow, const i64 *r0, const i64 *xoff, const i64 *Cl,
+                        const int *th_right, const i64 *th_coloff, const double *X, double *XU, int *bad) {
+  i64 row = blockIdx.x;
+  int rb = row_rb[row], k = rb_k[rb], tp = rb_t[rb];
+  i64 i = row_i[row];
   int lp = tp / 16, pair = tp % 16;
-  i64 c0 = cptr[rp];
-  i64 cb = c0 + bs_le(cb_col + c0, (int)(cptr[rp+1] - c0), col);
-  int b = cb_b[cb], r = cb_r[cb]; i64 j = col - cb_col[cb];
-  i64 lo = pptr[pair], hi = pptr[pair+1] - 1, g = -1;
-  while (lo <= hi) { i64 m = (lo + hi) >> 1; if (gb[m] == b) { g = m; break; } if (gb[m] < b) lo = m + 1; else hi = m - 1; }
-  double s = 0.0;
-  if (g >= 0) {
-    for (i64 q = gptr[g]; q < gptr[g+1]; q++) {
-      int a = ga[q], l = invL[(i64)a*nl + lp];
-      if (l < 0) continue;
-      int t = l*16 + gs[q];
-      int tr = th_right[t];
-      if (tr < 0) continue;
-      if (tr != r) { atomicAdd(bad, 1); continue; }
-      i64 lr = Lrow[(i64)a*nl + l];
-      if (lr < 0) continue;
-      s += gc[q] * X[xoff[l] + (lr - r0[l] + i)*Cl[l] + th_coloff[t] + j];
+  i64 ncol = act_ncol[k], out = act_off[k] + (rb_row[rb] + i)*ncol, cs = colstart[k];
+  for (i64 col = threadIdx.x; col < ncol; col += blockDim.x) {
+    int cb = col_cb[cs + col];
+    int b = cb_b[cb], r = cb_r[cb];
+    i64 j = col - cb_col[cb];
+    int g = gof[pair*nb + b];
+    double s = 0.0;
+    if (g >= 0) {
+      for (i64 q = gptr[g]; q < gptr[g+1]; q++) {
+        int a = ga[q], l = invL[(i64)a*nl + lp];
+        if (l < 0) continue;
+        int t = l*16 + gs[q];
+        int tr = th_right[t];
+        if (tr < 0) continue;
+        if (tr != r) { atomicAdd(bad, 1); continue; }
+        i64 lr = Lrow[(i64)a*nl + l];
+        if (lr < 0) continue;
+        s += gc[q] * X[xoff[l] + (lr - r0[l] + i)*Cl[l] + th_coloff[t] + j];
+      }
     }
+    XU[out + col] = s;
   }
-  XU[e] = s;
 }
 
 /* diagonal of the two-site effective Hamiltonian in the row layout (terms with s = s' and d_a = d_b = 0) */
@@ -279,6 +279,7 @@ __global__ void pert_p(i64 total, int nact, const i64 *act_off, const i64 *act_n
 '''
 _mod = None
 BLOCK = 256
+W2_THREADS = 128                                                        # threads per row of XU in w2_rows
 _CUBLAS = None
 
 
@@ -574,6 +575,17 @@ class QCDMRGGPU(QCDMRG):
             self._dheff[p] = [_d(hf.pptr, np.int64), _d(hf.gb, np.int32), _d(hf.gptr, np.int64), _d(hf.ga, np.int32),
                               _d(hf.gs, np.int32), _d(hf.gc, np.float64)]
         return self._dheff[p]
+
+    def _gof_dev(self, p):
+        """The W2 term group of (pair, b) of sites p, p+1 as a dense table gof[pair nb + b] (-1: none) on the device, and nb."""
+        if ('gof', p) not in self._dheff:
+            hf, nb = self._heff2(p), self.mpo.W[p+1].nb
+            gof = np.full(16*nb, -1, dtype=np.int32)
+            for pair in range(16):
+                g = np.arange(hf.pptr[pair], hf.pptr[pair+1])
+                gof[pair*nb + hf.gb[g]] = g
+            self._dheff[('gof', p)] = (_d(gof), np.int32(nb))
+        return self._dheff[('gof', p)]
 
     def _w_dev(self, p, which):
         key = (p, which)
@@ -912,7 +924,7 @@ class GOperator:
         self.Y = cp.zeros(max(ysize, 1))
         self.back = BlockCopy(ycol, br.dims[r], self.rowoff, Cl[l], bl.dims[l], cols)       # Ycol -> row layout
         Ls, Rs = L.st, R.st
-        hf = eng._heff_dev(p)
+        hf = eng._heff_dev(p); gof, nb = eng._gof_dev(p)
         # buckets of left labels: contiguous ranges with balanced rows
         if buckets is None:
             xbytes = float(np.sum(Ls['srows']*Cl))*8
@@ -928,6 +940,9 @@ class GOperator:
         self.stages = []
         Rsrows = Rs['srows']
         dCl, dright, dcoloff = _slab((Cl, np.int64), (th.right, np.int32), (th_coloff, np.int64))     # shared by the stages
+        Rcolstart, _ = excl(Rsrows)
+        if 'col_cb' not in R._dev:                                      # the block of every column of the R stacks
+            R._dev['col_cb'] = _d(np.repeat(np.arange(len(Rs['blk']), dtype=np.int32), br.dims[Rs['r']]))
         for g in range(G):
             lo, hi = int(bounds[g]), int(bounds[g+1])
             if hi <= lo:
@@ -955,12 +970,19 @@ class GOperator:
             rptr = np.searchsorted(rg, np.arange(br.n+1))
             stage = dict(lo=lo, hi=hi, r0=r0, xr=xr, xoff=xoff, xsize=xsize, act=act, xuoff=xuoff, xusize=xusize,
                          rcount=rcount, rstart=rstart)
-            t_ = _slab((xuoff, np.int64), (Rsrows[act], np.int64), (act, np.int32), (rptr[act], np.int64),
-                       (rptr[act+1], np.int64), (tg, np.int32), (crow[tb] - rstart[rg], np.int64), (r0, np.int64),
-                       (xoff, np.int64))
-            stage['w2'] = (np.int64(xusize), np.int32(len(act)), *t_[:7], R.dev('cptr', np.int64), R.dev('b', np.int32),
-                           R.dev('r', np.int32), R.dev('rowin', np.int64), *hf, np.int32(bl.n), L.dev('inv', np.int32),
-                           L.dev('row', np.int64), *t_[7:], dCl, dright, dcoloff)
+            # the rows of XU of the bucket: row block (theta block tg, from row rb_row of XU_r') and row inside it
+            kof = np.full(br.n, -1, dtype=np.int64); kof[act] = np.arange(len(act))
+            rbk = kof[rg]; live = np.nonzero(rbk >= 0)[0]
+            rbrows = bl.dims[tg[live] // 16]
+            rstart_, nrows = excl(rbrows)
+            row_rb = np.repeat(live, rbrows); row_i = np.arange(nrows) - np.repeat(rstart_, rbrows)
+            t_ = _slab((row_rb, np.int32), (row_i, np.int32), (rbk, np.int32), (tg, np.int32),
+                       (crow[tb] - rstart[rg], np.int64), (xuoff, np.int64), (Rsrows[act], np.int64),
+                       (Rcolstart[act], np.int64), (r0, np.int64), (xoff, np.int64))
+            stage['nrows'] = nrows
+            stage['w2'] = (*t_[:8], R._dev['col_cb'], R.dev('b', np.int32), R.dev('r', np.int32), R.dev('rowin', np.int64),
+                           gof, nb, hf[2], hf[3], hf[4], hf[5], np.int32(bl.n), L.dev('inv', np.int32),
+                           L.dev('row', np.int64), *t_[8:], dCl, dright, dcoloff)
             self.stages.append(stage)
         self.wsize = max([s['xsize'] for s in self.stages] + [1]), max([s['xusize'] for s in self.stages] + [1])
         self.X = cp.zeros(self.wsize[0]); self.XU = cp.zeros(self.wsize[1])
@@ -992,7 +1014,8 @@ class GOperator:
         self.Y.fill(0.0)
         for s in self.stages:
             s['g1']()
-            _launch('w2_gather', s['xusize'], s['w2args'])
+            if s['nrows']:
+                _kernel('w2_rows')((int(s['nrows']),), (W2_THREADS,), s['w2args'])
             s['g3']()
         y = cp.zeros(max(self.n, 1))
         self.back(self.Y, y)

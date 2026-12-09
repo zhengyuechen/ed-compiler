@@ -83,15 +83,15 @@ def lowest_dets(model, nu, nd, q, n, window=14):
 
 
 class W2Stats:
-    """For the effective bandwidth of w2_gather: on the first apply of every GOperator, per stage the number of outputs
+    """For the effective bandwidth of w2_rows: on the first apply of every GOperator, per stage the number of outputs
     (xusize), the size of X, the W2 terms each output loops over (iters) and those that read X (valid), counted by a copy of
-    the kernel, and the best of three timed w2_gather launches."""
+    the kernel, and the best of three timed w2_rows launches."""
 
     def __init__(self, path):
         import cupy as cp
         from edc.qcdmrg import gpu as G
         src = G._SRC
-        for old, new in (('void w2_gather(', 'void w2_count('),
+        for old, new in (('void w2_rows(', 'void w2_count('),
                          ('for (i64 q = gptr[g]; q < gptr[g+1]; q++) {', 'for (i64 q = gptr[g]; q < gptr[g+1]; q++) { s += 1.0;'),
                          ('s += gc[q] * X[xoff[l] + (lr - r0[l] + i)*Cl[l] + th_coloff[t] + j];', 's += 1e6;')):
             assert old in src, old
@@ -116,14 +116,14 @@ class W2Stats:
         n = int(s['xusize'])
         if n <= 0:
             return
-        grid = ((n + G.BLOCK - 1)//G.BLOCK,)
-        self.count(grid, (G.BLOCK,), s['w2args'])
+        grid, block = (int(s['nrows']),), (G.W2_THREADS,)
+        self.count(grid, block, s['w2args'])
         c = op.XU[:n].get()
         valid = np.floor(c/1e6); iters = c - valid*1e6
         ev0, ev1 = cp.cuda.Event(), cp.cuda.Event()
         ts = []
         for _ in range(3):
-            ev0.record(); G._launch('w2_gather', n, s['w2args']); ev1.record(); ev1.synchronize()
+            ev0.record(); G._kernel('w2_rows')(grid, block, s['w2args']); ev1.record(); ev1.synchronize()
             ts.append(cp.cuda.get_elapsed_time(ev0, ev1)*1e-3)
         self.f.write(json.dumps(dict(p=int(op.p), stage=k, G=int(op.G), nact=int(len(s['act'])), xusize=n, xsize=int(s['xsize']),
                                      n=int(op.n), iters=int(iters.sum()), valid=int(valid.sum()), iters_max=int(iters.max()),
@@ -164,7 +164,7 @@ def main():
                          '(for nsys --capture-range=cudaProfilerApi)')
     ap.add_argument('--w2-stats', default=None,
                     help='first alpha = 0 sweep: for every stage of every two-site operator, the outputs, the W2 terms read and '
-                         'the time of one w2_gather launch (JSON lines to this file)')
+                         'the time of one w2_rows launch (JSON lines to this file)')
     ap.add_argument('--out', default='probe_out')
     a = ap.parse_args()
     gpu = a.engine == 'gpu'
