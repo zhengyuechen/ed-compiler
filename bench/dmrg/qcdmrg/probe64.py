@@ -109,6 +109,10 @@ def main():
     ap.add_argument('--max-vram-gib', type=float, default=65.0)
     ap.add_argument('--no-pulse', action='store_true')
     ap.add_argument('--no-nf', action='store_true', help='skip n_f(k) at the stage ends (the 1-RDM MPO is large)')
+    ap.add_argument('--no-alpha', action='store_true', help='skip the alpha > 0 sweeps of every stage (closing sweeps only)')
+    ap.add_argument('--profile', default=None,
+                    help='profile the first alpha = 0 sweep: cProfile stats to this file, and cudaProfilerStart/Stop around it '
+                         '(for nsys --capture-range=cudaProfilerApi)')
     ap.add_argument('--out', default='probe_out')
     a = ap.parse_args()
     gpu = a.engine == 'gpu'
@@ -193,7 +197,20 @@ def main():
         t1 = time.time()
         tm0 = dict(eng.timers) if gpu else {}
         pool_peak0 = pool.total_bytes() if gpu else 0
+        prof = None
+        if a.profile and alpha == 0.0 and not getattr(sweep, 'profiled', False):
+            import cProfile
+            sweep.profiled = True
+            prof = cProfile.Profile()
+            if gpu:
+                cp.cuda.Device().synchronize(); cp.cuda.profiler.start()
+            prof.enable()
         eng.run([(M, 1, alpha)], tol=tol, maxit=maxit)
+        if prof is not None:
+            prof.disable()
+            if gpu:
+                cp.cuda.Device().synchronize(); cp.cuda.profiler.stop()
+            prof.dump_stats(a.profile)
         r = eng.log[-1]
         if gpu:
             peak = max(peak, pool.total_bytes(), pool_peak0)
@@ -231,7 +248,7 @@ def main():
             print(f'stage M {M}: penalty lambda {eng.penalty}', flush=True)
         prev = None
         converged = False
-        for al in alphas:
+        for al in ([] if a.no_alpha else alphas):
             row = sweep(M, al, tol, maxit)
             if not np.isfinite(row['E']):
                 stop = 'NaN energy'
