@@ -147,7 +147,7 @@ class Heff2:
 
 class QCDMRG:
     def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=True, multiplet=1e-8,
-                 white_floor=1e-11):
+                 white_floor=1e-11, svd_floor=1e-11):
         """floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
         it is counted in the sweep log).  eta: compute White's correction at alpha = 0 too, for the sticking
         diagnostic.  multiplet > 0 (default 1e-8): never cut inside a group of weights equal within that relative
@@ -157,7 +157,9 @@ class QCDMRG:
         symmetry, and which of the equal weights is kept depends on rounding (CPU and GPU then differ).  0: plain top M.
         white_floor: with White's correction keep only eigenvalues of rho' above white_floor x the largest (dsyevd gives
         them to about n eps x the largest, and the eigenvectors of eigenvalues near that floor are arbitrary: kept, they
-        enter the next site tensor as rounding-dependent basis states).  Every split
+        enter the next site tensor as rounding-dependent basis states).  svd_floor: the same for the plain SVD split, on
+        the singular values (S > svd_floor x the largest, a weight of 1e-22; about 1e5 above the SVD rounding eps S_max).
+        Both act only while a bond is below M, when the floor and not M ends the selection.  Every split
         logs the relative gap (w_last kept - w_first dropped) / w_last kept at the M boundary."""
         self.model = model
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
@@ -173,6 +175,7 @@ class QCDMRG:
         self.T = None
         self.log = []
         self.floor, self.eta, self.multiplet, self.white_floor = bool(floor), bool(eta), float(multiplet), float(white_floor)
+        self.svd_floor = float(svd_floor)
         self.floor_hits = 0
         self._diag = []
         self._chw = {}
@@ -570,6 +573,7 @@ class QCDMRG:
         if alpha > 0.0:
             return self._split_white(p, th, sl, Psi, phioff, phik, phi, outs, doff, D, tr, M, cut, to_right, alpha)
         smax = S.max()
+        cut = max(cut, self.svd_floor)
         which = np.repeat(np.arange(len(sl.present)), sl.k)
         kept = np.zeros(len(S), dtype=bool)
         if self.floor and len(sl.present) <= M:
