@@ -4,6 +4,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- `tests/check_package.py`: `edc.ed.star` is checkout-only like `edc.ed.triplet_source` (it imports `gapcert/` at
+  module level); its docstring says so. The import sweep no longer reports it as a failure (2026-12-09).
 - **NQS E-series: star, amplitudes, parity sums** (2026-12-09, branch `nqs-e-series`):
   - `edc.ed.parity`: the brute-force kernel `mask_sums` dropped the factor (-1)^|M| of chi_M = prod sigma^z (odd-degree
     masks came out with the wrong sign); the factor is now applied to its output. New default: partial Walsh-Hadamard

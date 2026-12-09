@@ -32,7 +32,7 @@ import tempfile
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))           # the checkout
 SRC = os.path.join(HERE, 'src')
 # research tools that import explore/ and gapcert/ of a checkout: they do not import from an installed package alone
-CHECKOUT_ONLY = {'edc.dmrg.su2_sym', 'edc.ed.triplet_source'}
+CHECKOUT_ONLY = {'edc.dmrg.su2_sym', 'edc.ed.star', 'edc.ed.triplet_source'}
 
 
 def declared(path='pyproject.toml'):

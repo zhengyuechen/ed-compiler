@@ -20,7 +20,8 @@ on several tori.  isolated: every level of the isolated star (S_z blocks, total 
 torus: geometry checks of the star on the torus, the RDM of the lowest singlet level (uniform mixture if degenerate),
 its C6v average, eigenvalues grouped into degenerate multiplets, top-K cuts that keep whole multiplets, and the weight
 of the RDM on the levels of the isolated star.  Run from the repository root with PYTHONPATH=src:. ; all numerical
-execution belongs on a compute node."""
+execution belongs on a compute node.  Needs gapcert/ of a checkout (imported at module level), which the installed
+package does not include."""
 import json
 import math
 import sys
