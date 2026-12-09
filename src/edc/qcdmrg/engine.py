@@ -771,9 +771,13 @@ class QCDMRG:
         return gam, nf
 
 
-def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_below=64):
-    """Lowest eigenpair with the Jacobi (diagonal) preconditioner; returns (E, vector, iterations, residual norm)."""
+def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_below=64, info=None, precond=True):
+    """Lowest eigenpair with the Jacobi (diagonal) preconditioner; returns (E, vector, iterations, residual norm).
+    info (a dict): filled with the residual norm of every iteration ('res') and the two lowest Ritz values of the last
+    projected problem ('ritz').  precond=False: no preconditioner (for comparisons)."""
     n = x0.size
+    if info is not None:
+        info['res'] = []; info['ritz'] = None
     if n <= dense_below:
         H = np.empty((n, n))
         for i in range(n):
@@ -791,12 +795,14 @@ def davidson(apply, diag, x0, tol=1e-10, maxit=400, maxsub=24, keep=4, dense_bel
         w, y = np.linalg.eigh(Hs)
         theta = float(w[0]); u = y[:, 0] @ V[:k]; Au = y[:, 0] @ AV[:k]
         r = Au - theta*u; rn = np.linalg.norm(r)
+        if info is not None:
+            info['res'].append(float(rn)); info['ritz'] = [float(x) for x in w[:2]]
         if rn < tol:
             return theta, u/np.linalg.norm(u), it, rn
         if k == maxsub:
             m = min(keep, k)
             V[:m] = y[:, :m].T @ V[:k]; AV[:m] = y[:, :m].T @ AV[:k]; k = m
-        d = diag - theta
+        d = diag - theta if precond else np.ones(n)
         small = np.abs(d) < 1e-12
         d[small] = np.where(d[small] >= 0, 1e-12, -1e-12)
         t = r/d
