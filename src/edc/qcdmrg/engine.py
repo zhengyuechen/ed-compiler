@@ -50,7 +50,7 @@ def library():
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kernels_cpu.c')).read()
         lib, _, _ = edc.compile_source(src, 'qcdmrg')
         V, I, I64 = ctypes.c_void_p, ctypes.c_int, ctypes.c_int64
-        sig = dict(set_lapack=[V, V, V], set_threads=[I], bad_count=[I],
+        sig = dict(set_lapack=[V, V, V, V], set_threads=[I], bad_count=[I],
                    grow_left=[I, I, I] + [V]*17, grow_right=[I, I, I] + [V]*16,
                    heff_x=[I, I] + [V]*7 + [I64, V, V], heff_y=[I, I, I] + [V]*17,
                    heff_diag=[I, I, I] + [V]*17, form_theta=[I] + [V]*12,
