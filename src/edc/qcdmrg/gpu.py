@@ -637,6 +637,7 @@ class QCDMRGGPU(QCDMRG):
         E, v, it, rn = davidson_dev(op.apply, op.diag, op.to_row(x), tol=tol, maxit=maxit)
         self._check_dev()
         self._res = max(self._res, rn); self._its = max(self._its, it)
+        self._steps.append((int(p), float(E), int(it), float(rn), int(self.bonds[p+1].dims.sum())))
         return th, op.to_cpu(v), E, it
 
     # ---------------------------------------------------------------- White's correction on the device
@@ -751,6 +752,7 @@ class QCDMRGGPU(QCDMRG):
         L = [None]*(K+1); L[0] = self._gleft0()
         Es, disc = [], 0.0
         self._res, self._its = 0.0, 0
+        self._steps = []
         self._diag = []
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)

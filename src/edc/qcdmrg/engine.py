@@ -181,6 +181,7 @@ class QCDMRG:
         self.svd_floor = float(svd_floor)
         self.floor_hits = 0
         self._diag = []
+        self._steps = []
         self._chw = {}
 
     # ---------------------------------------------------------------- MPS storage
@@ -701,6 +702,7 @@ class QCDMRG:
         E, v, it, rn = davidson(apply, diag, x, tol=tol, maxit=maxit)
         self._check()
         self._res = max(self._res, rn); self._its = max(self._its, it)
+        self._steps.append((int(p), float(E), int(it), float(rn), int(self.bonds[p+1].dims.sum())))
         return th, v, E, it
 
     def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0, alpha=0.0):
@@ -713,6 +715,7 @@ class QCDMRG:
         L = [None]*(K+1); L[0] = self._left0()
         Es, disc = [], 0.0
         self._res, self._its = 0.0, 0
+        self._steps = []
         self._diag = []
         for p in range(K-1):
             th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
@@ -758,6 +761,7 @@ class QCDMRG:
                                      n_act=[int(len(d)) for d in dims],
                                      n_eff2=[float(d.sum()**2/np.sum(d.astype(np.float64)**2)) for d in dims],
                                      floor_hits=self.floor_hits - hits,
+                                     steps=list(getattr(self, '_steps', [])),
                                      cut_gap_min=min([d['gap'] for d in self._diag] + [1.0]),
                                      cut_gap_small=sum(1 for d in self._diag if d['gap'] < 1e-8),
                                      multiplet_extra=sum(d['extra'] for d in self._diag),

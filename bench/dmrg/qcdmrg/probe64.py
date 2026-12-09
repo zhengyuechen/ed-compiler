@@ -148,6 +148,12 @@ def main():
                    n_act_max=max(r['n_act']), n_eff2_mid=r['n_eff2'][model.K//2], multiplet_extra=r['multiplet_extra'],
                    multiplet_extra_max=r['multiplet_extra_max'], splits_by_cut=r['splits_by_cut'], res=r['res'],
                    its=r['its'], seconds=time.time() - t1, peak_vram_gib=peak/2**30, elapsed=time.time() - t0)
+        st = r.get('steps', [])                                         # (p, E, its, residual, bond of cut p+1) per step
+        if st:
+            its_ = np.array([x[2] for x in st]); res_ = np.array([x[3] for x in st])
+            row.update(maxit=maxit, tol=tol, solves=len(st), capped=int(np.sum(its_ >= maxit)),
+                       res_median=float(np.median(res_)), res_max=float(res_.max()), its_median=float(np.median(its_)),
+                       steps=[[x[0], x[1], x[2], x[3], x[4]] for x in st], bond=[int(b.dims.sum()) for b in eng.bonds])
         if gpu:
             tm = {k: eng.timers.get(k, 0.0) - tm0.get(k, 0.0) for k in TIMERS}
             tm['davidson_other'] = tm['solve'] - tm['theta'] - tm['layout'] - tm['matvec'] - tm['transfer']
