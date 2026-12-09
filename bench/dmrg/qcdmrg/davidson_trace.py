@@ -45,9 +45,9 @@ def thin(h, n=40):
 
 
 class Traced(QCDMRG):
-    def __init__(self, *a, slow=100, deep=12, **kw):
+    def __init__(self, *a, slow=100, deep=12, gap_sweeps=0, **kw):
         super().__init__(*a, **kw)
-        self.rec, self.slow, self.deep = [], slow, deep
+        self.rec, self.slow, self.deep, self.gap_sweeps = [], slow, deep, gap_sweeps
         self.ndeep = 0
 
     def _solve(self, p, L, R, tol, maxit):
@@ -64,6 +64,17 @@ class Traced(QCDMRG):
                  dims=[int(b[p].dims.sum()), int(b[p+1].dims.sum()), int(b[p+2].dims.sum())],
                  labels=[int(b[p].n), int(b[p+1].n), int(b[p+2].n)], its=int(it), res=float(rn), E=float(E),
                  ritz=info.get('ritz'), seconds=dt, hist=thin(info.get('res', [])))
+        if len(self.log) < self.gap_sweeps and th.size > 3:           # exact gap of every step of the first sweeps
+            if th.size <= 400:
+                Hd = np.empty((th.size, th.size))
+                for i in range(th.size):
+                    e = np.zeros(th.size); e[i] = 1.0; Hd[:, i] = apply(e)
+                w = np.linalg.eigvalsh(0.5*(Hd + Hd.T))[:3]
+            else:
+                op = sla.LinearOperator((th.size, th.size), matvec=apply, dtype=np.float64)
+                w = np.sort(sla.eigsh(op, k=3, which='SA', tol=1e-14, maxiter=50000, return_eigenvectors=False))
+            r['exact'] = [float(z) for z in w]
+            r['gap'] = float(w[1] - w[0])
         if it >= self.slow and self.ndeep < self.deep and th.size > 64:
             self.ndeep += 1
             op = sla.LinearOperator((th.size, th.size), matvec=apply, dtype=np.float64)
@@ -91,15 +102,18 @@ def main():
     ap.add_argument('--deep', type=int, default=12)
     ap.add_argument('--penalty', type=float, default=0.0)
     ap.add_argument('--multiplet', type=float, default=1e-8)
+    ap.add_argument('--gap-sweeps', type=int, default=0, help='exact gap of H_eff at every step of the first sweeps')
+    ap.add_argument('--tol', type=float, default=1e-12)
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     seed, K, s = (22, 24, (4, 2)) if a.model == 'k24' else (21, 20, (5, 3))
     model = synthetic(seed, (4, 2, 2), K)
     det, q = lowest_det(model, *s)
-    eng = Traced(model, s[0], s[1], q, penalty=a.penalty, seed=7, slow=a.slow, deep=a.deep, multiplet=a.multiplet)
+    eng = Traced(model, s[0], s[1], q, penalty=a.penalty, seed=7, slow=a.slow, deep=a.deep, multiplet=a.multiplet,
+                 gap_sweeps=a.gap_sweeps)
     eng.init_determinants([det])
     t0 = time.time()
-    eng.run([(64, 2, 1e-3), (64, 2, 0.0)], etol=0.0, tol=1e-12, maxit=a.maxit)
+    eng.run([(64, 2, 1e-3), (64, 2, 0.0)], etol=0.0, tol=a.tol, maxit=a.maxit)
     print(f'model {a.model} sector {s} q {q} penalty {a.penalty} maxit {a.maxit}: E {eng.log[-1]["E"]:.15f} '
           f'({time.time()-t0:.1f} s)')
     for i, row in enumerate(eng.log):
@@ -117,6 +131,12 @@ def main():
                      f'maxsub 48: its {r["maxsub48"]["its"]} residual {r["maxsub48"]["res"]:.1e}'
                      f'\n      residual curve (iteration, norm): {r["long"]["hist"][::4]}')
         print(line, flush=True)
+    gs = [r for r in eng.rec if 'gap' in r and r['sweep'] < a.gap_sweeps]
+    if gs:
+        print(f'exact gap lambda_1 - lambda_0 of H_eff, sweeps < {a.gap_sweeps} ({len(gs)} steps), smallest ten:')
+        for r in sorted(gs, key=lambda r: r['gap'])[:10]:
+            print(f'  sweep {r["sweep"]} step {r["step"]} p {r["p"]}: n {r["n"]}, bond dims {r["dims"]}, labels {r["labels"]}, '
+                  f'gap {r["gap"]:.3e}, lowest {r["exact"]}, its {r["its"]}', flush=True)
     its = np.array([r['its'] for r in eng.rec])
     print(f'iterations over {len(its)} steps: median {np.median(its):.0f}, 90% {np.percentile(its, 90):.0f}, max '
           f'{its.max()}, at the cap {int(np.sum(its >= a.maxit))}')
