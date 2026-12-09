@@ -74,6 +74,10 @@ class Shadow(QCDMRGGPU):
                 vg = op.to_cpu(vg)
                 d['E_cpu'], d['E_gpu'], d['its'], d['its_gpu'] = float(E), float(Eg), int(it), int(itg)
                 d['dE'] = abs(Eg - E); d['overlap'] = 1.0 - abs(float(np.dot(vv, vg)))
+                for tag, (Ev, w) in (('cpu', (E, vv)), ('gpu', (Eg, vg))):   # both vectors through the CPU matvec
+                    hw = apply(w); nn = float(np.dot(w, w)); rq = float(np.dot(w, hw))/nn
+                    d['rq_' + tag] = rq; d['rq_diff_' + tag] = rq - float(Ev)
+                    d['res_' + tag] = float(np.linalg.norm(hw - rq*w))/np.sqrt(nn); d['norm_' + tag] = nn
                 if self.follow_gpu:
                     E, vv = Eg, vg
                 QCDMRG._split(self, p, th, vv, M, 1e-14, direction == 'L->R', 0.0, alpha, Lcp if direction == 'L->R' else Rcp)
@@ -87,7 +91,9 @@ class Shadow(QCDMRGGPU):
                     print(f"  sweep {d['sweep']} {direction} p {p}: n {d['n']} dims {d['dims']} | L {d['L']:.1e} R {d['R']:.1e} "
                           f"diag {d['diag']:.1e} matvec {d['apply']:.1e} Delta rho {d['dr']:.1e} traces {d['tr']:.1e} | Davidson CPU "
                           f"{d['E_cpu']:.15f} ({d['its']} its) GPU {d['E_gpu']:.15f} ({d['its_gpu']} its) |dE| {d['dE']:.1e} "
-                          f"1-|<v_CPU|v_GPU>| {d['overlap']:.1e}",
+                          f"1-|<v_CPU|v_GPU>| {d['overlap']:.1e} | CPU matvec: RQ - E_reported CPU {d['rq_diff_cpu']:+.1e} GPU "
+                          f"{d['rq_diff_gpu']:+.1e}, residual CPU {d['res_cpu']:.1e} GPU {d['res_gpu']:.1e}, |v|^2 GPU "
+                          f"{d['norm_gpu']:.15f}",
                           flush=True)
         self.log.append(dict(E=E))
         return E
