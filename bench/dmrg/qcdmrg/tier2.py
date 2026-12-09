@@ -91,7 +91,7 @@ def main():
             pr = eng.pulse(M, closing=a.closing, etol=a.etol, tol=a.tol)
             E = pr['E_after']
             print(f'  M {M} pulse: E {pr["E_before"]:.12f} -> {pr["E_after"]:.12f}, drop {pr["drop"]:+.2e}, last change '
-                  f'{pr["dE_last"]:.1e}: {"STUCK" if pr["stuck"] else "not stuck"}', flush=True)
+                  f'{pr["dE_last"]:.1e}, drop/disc {pr["drop_over_disc"]:.2f}: {pr["verdict"]}', flush=True)
         last = eng.log[-1]
         Eh, s2 = eng.energy(), eng.s2()
         nf = eng.rdm1()[1]

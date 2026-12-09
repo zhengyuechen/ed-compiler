@@ -84,7 +84,7 @@ def main():
     ap.add_argument('--ndet', type=int, default=32)
     ap.add_argument('--penalty', type=float, default=0.0)
     ap.add_argument('--mmax', type=int, default=2000)
-    ap.add_argument('--closing', type=int, default=4)
+    ap.add_argument('--closing', type=int, default=8)
     ap.add_argument('--etol', type=float, default=None, help='closing tolerance (default 1e-9, smoke 1e-10)')
     ap.add_argument('--max-sweep-s', default='250:120,500:120,1000:180,2000:600')
     ap.add_argument('--max-vram-gib', type=float, default=65.0)
@@ -163,6 +163,7 @@ def main():
 
     for M, alphas, tol, maxit in [s for s in ladder if a.mmin <= s[0] <= a.mmax]:
         prev = None
+        converged = False
         for al in alphas:
             row = sweep(M, al, tol, maxit)
             if not np.isfinite(row['E']):
@@ -184,16 +185,17 @@ def main():
             elif row['peak_vram_gib'] > a.max_vram_gib:
                 stop = f'peak device memory {row["peak_vram_gib"]:.1f} GiB'
             if stop or (prev is not None and i >= 1 and abs(row['E'] - prev) < a.etol):
+                converged = not stop
                 prev = row['E']
                 break
             prev = row['E']
         stage = dict(stage_end=M)
         if not stop and not a.no_pulse and len(eng.log) >= 2 and eng.log[-1]['alpha'] == 0.0 and eng.log[-2]['alpha'] == 0.0:
             t1 = time.time()
-            pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=a.etol, tol=tol, maxit=maxit)
+            pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=a.etol, tol=tol, maxit=maxit, converged=converged)
             stage['pulse'] = dict(pr, seconds=time.time() - t1)
             print(f"  pulse at M {M}: {pr['E_before']:.12f} -> {pr['E_after']:.12f}, drop {pr['drop']:+.2e}, last change "
-                  f"{pr['dE_last']:.1e}: {'STUCK' if pr['stuck'] else 'not stuck'}", flush=True)
+                  f"{pr['dE_last']:.1e}, disc {pr['disc']:.1e}, drop/disc {pr['drop_over_disc']:.2f}: {pr['verdict']}", flush=True)
         t1 = time.time()
         Eh, s2 = eng.energy(), eng.s2()
         stage.update(E_dav=eng.log[-1]['E'], H=Eh, S2=s2, H_minus_dav=Eh + a.penalty*s2 - eng.log[-1]['E'],

@@ -774,17 +774,29 @@ class QCDMRG:
         self.E = E
         return E
 
-    def pulse(self, M, alpha=1e-4, closing=8, etol=1e-12, cut=1e-14, tol=1e-10, maxit=400):
+    def pulse(self, M, alpha=1e-4, closing=8, etol=1e-12, cut=1e-14, tol=1e-10, maxit=400, c=50.0, converged=True):
         """Perturbation pulse test of a converged alpha = 0 state: one sweep with alpha, then alpha = 0 sweeps until E
-        changes by less than etol (at most `closing`).  Stuck if the energy drops by more than 10 times the change of the
-        last sweep before the pulse.  Returns (and appends to self.pulses) E before and after, the drop, that change and
-        the verdict."""
+        changes by less than etol (at most `closing`).  With dE_last the change of the last sweep before the pulse and
+        disc its largest discarded weight: STUCK if the drop exceeds max(10 dE_last, c disc) (without being stuck the
+        pulse recovers at most the truncation error of this M, about 25-50 disc); BASIS if it exceeds 10 dE_last only
+        (the fixed point at this M can still improve); OK otherwise; UNCONVERGED if the state before was not converged
+        (converged=False).  Returns (and appends to self.pulses) E before and after, the drop, dE_last, disc, drop / disc
+        and the verdict."""
         assert len(self.log) >= 2 and self.log[-1]['alpha'] == 0.0, 'the pulse test needs two alpha = 0 sweeps before it'
-        E0, dE0 = self.log[-1]['E'], abs(self.log[-1]['E'] - self.log[-2]['E'])
+        E0, dE0, disc0 = self.log[-1]['E'], abs(self.log[-1]['E'] - self.log[-2]['E']), self.log[-1]['disc']
         self.run([(M, 1, alpha)], cut=cut, tol=tol, maxit=maxit)
         E1 = self.run([(M, closing, 0.0)], etol=etol, cut=cut, tol=tol, maxit=maxit)
-        r = dict(M=M, alpha=alpha, E_before=E0, E_after=E1, drop=E0 - E1, dE_last=dE0,
-                 stuck=bool(E0 - E1 > 10.0*max(dE0, 1e-15)))
+        drop = E0 - E1
+        if not converged:
+            verdict = 'UNCONVERGED'
+        elif drop > max(10.0*dE0, c*disc0, 1e-15):
+            verdict = 'STUCK'
+        elif drop > max(10.0*dE0, 1e-15):
+            verdict = 'BASIS'
+        else:
+            verdict = 'OK'
+        r = dict(M=M, alpha=alpha, E_before=E0, E_after=E1, drop=drop, dE_last=dE0, disc=disc0,
+                 drop_over_disc=drop/disc0 if disc0 > 0 else float('inf'), c=c, verdict=verdict, stuck=verdict == 'STUCK')
         if not hasattr(self, 'pulses'):
             self.pulses = []
         self.pulses.append(r)
