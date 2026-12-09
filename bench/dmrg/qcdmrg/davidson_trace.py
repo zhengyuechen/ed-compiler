@@ -48,11 +48,14 @@ class Traced(QCDMRG):
     def __init__(self, *a, slow=100, deep=12, gap_sweeps=0, **kw):
         super().__init__(*a, **kw)
         self.rec, self.slow, self.deep, self.gap_sweeps = [], slow, deep, gap_sweeps
+        self.jitter, self.jrng = 0.0, np.random.default_rng(123)
         self.ndeep = 0
 
     def _solve(self, p, L, R, tol, maxit):
         th, x = self._theta(p)
         apply, diag = self._operator(p, th, L, R)
+        if self.jitter > 0.0:                                         # rounding-size change of the start vector
+            x = x + self.jitter*np.linalg.norm(x)*self.jrng.standard_normal(x.size)/np.sqrt(x.size)
         info = {}
         t0 = time.time()
         E, v, it, rn = davidson(apply, diag, x, tol=tol, maxit=maxit, info=info)
@@ -104,6 +107,7 @@ def main():
     ap.add_argument('--multiplet', type=float, default=1e-8)
     ap.add_argument('--gap-sweeps', type=int, default=0, help='exact gap of H_eff at every step of the first sweeps')
     ap.add_argument('--tol', type=float, default=1e-12)
+    ap.add_argument('--jitter', type=float, default=0.0, help='relative random change of every Davidson start vector')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     seed, K, s = (22, 24, (4, 2)) if a.model == 'k24' else (21, 20, (5, 3))
@@ -111,6 +115,7 @@ def main():
     det, q = lowest_det(model, *s)
     eng = Traced(model, s[0], s[1], q, penalty=a.penalty, seed=7, slow=a.slow, deep=a.deep, multiplet=a.multiplet,
                  gap_sweeps=a.gap_sweeps)
+    eng.jitter = a.jitter
     eng.init_determinants([det])
     t0 = time.time()
     eng.run([(64, 2, 1e-3), (64, 2, 0.0)], etol=0.0, tol=a.tol, maxit=a.maxit)
