@@ -36,7 +36,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - Checks: `tests/test_qcdmrg_tiny.py --gate tables` (the C tables against the numpy ones), `--gate var` ($\Delta_1$,
     $\Delta_2$ against dense projector formulas on truncated MPS, $<10^{-12}$; the first run, job 4932355, found the
     center moved by splits that kept rounding-level singular values, fixed), `--gate seed2`
-    ($\langle\hat{\mathbf S}^2\rangle=S(S+1)$ of the Seed 2 MPS, $\langle H\rangle$ against the dense vector);
+    ($\langle\hat{\mathbf S}^2\rangle=S(S+1)$ of the Seed 2 MPS, $\langle H\rangle$ against the dense vector; the first
+    run, job 4943190, found $S_+$ looked up among the determinants of the same $S_z$, so $\hat{\mathbf S}^2$ was
+    $S_z(S_z+1)$ times the identity and Seed 2 not spin-adapted, fixed);
     `tests/test_qcdmrg_gpu.py` G4 compares $\Delta_1$, $\Delta_2$ of the GPU engine with the CPU engine.
 - **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
   - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
