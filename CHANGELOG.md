@@ -40,6 +40,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     run, job 4943190, found $S_+$ looked up among the determinants of the same $S_z$, so $\hat{\mathbf S}^2$ was
     $S_z(S_z+1)$ times the identity and Seed 2 not spin-adapted, fixed);
     `tests/test_qcdmrg_gpu.py` G4 compares $\Delta_1$, $\Delta_2$ of the GPU engine with the CPU engine.
+  - Regression at this head (rebased on the Kohn Drude weight entry below): Gates 1a, 1b, 1c, fold, 2b0, tables bit for bit equal to
+    the run before the variance work (job 4931695; every check value and every JSON value); `--gate var` 13 cases,
+    $|\Delta_{1,2}-{\rm dense}|\le1.4\times10^{-17}$; `--gate seed2` 13 sectors, $\langle\hat{\mathbf S}^2\rangle$ and
+    $\langle H\rangle$ within $3.6\times10^{-15}$; `test_qcdmrg_tiny.py` without arguments 0 failures (336 s);
+    `check_package`, `test_repo_contracts` pass (job 4943215).  `tests/test_qcdmrg_gpu.py` without arguments (as
+    `bench/regression.py` runs it; one H100): 0 failures, 238 s; the 1040 checks it had before bit for bit equal to job
+    4932268, the 32 new variance checks (GPU against CPU) within $5.5\times10^{-17}$ (job 4943191).
 - **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
   - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
     $\phi=K_x\psi_0$, $K_x=-i\,\partial H/\partial A$ (real antisymmetric), $\tau_{xx}=\partial^2H/\partial A^2$, for
