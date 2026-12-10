@@ -48,6 +48,8 @@ def kron_model(kw):
     for d in kw['bonds'].values():
         for (a, b), t in d.items():
             m.hop(a, b, t)
+    if not m.hops:
+        m.hop(0, 1, 0.0)                                   # kron's hopping table needs one bond (value 0 adds nothing)
     m.U = kw.get('U', 0.0)
     for d in kw.get('tn_bonds', {}).values():
         for (a, b), v in d.items():
