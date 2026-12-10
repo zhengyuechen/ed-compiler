@@ -29,6 +29,10 @@ KINDS = {
                       gens={'C6': ((0, -1), (1, 1)), 'My': ((1, 1), (0, -1))}, order=6),
     'kagome': dict(cart=np.array([[1.0, 0.0], [0.5, S3/2]]).T, basis=[(Fr(1, 2), Fr(0)), (Fr(0), Fr(1, 2)), (Fr(1, 2), Fr(1, 2))],
                    gens={'C6': ((0, -1), (1, 1)), 'My': ((1, 1), (0, -1))}, order=6),
+    # CuO2 plane (three-band Emery model): Cu at the cell origin, O_x at (1/2, 0), O_y at (0, 1/2); sites Cu 0..Nc-1,
+    # O_x Nc..2Nc-1, O_y 2Nc..3Nc-1 (sublattice-major).  The model lives in edc.hubbard.emery.
+    'cuo2': dict(cart=np.array([[1.0, 0.0], [0.0, 1.0]]).T, basis=[(Fr(0), Fr(0)), (Fr(1, 2), Fr(0)), (Fr(0), Fr(1, 2))],
+                 gens={'C4': ((0, -1), (1, 0)), 'Mx': ((-1, 0), (0, 1))}, order=4),
 }
 
 
@@ -119,6 +123,13 @@ class LatticeCluster:
             if fx.denominator == 1 and fy.denominator == 1:
                 return self.site(s, int(fx), int(fy))
         raise ValueError('not a lattice site')
+
+    def is_bipartite(self):
+        """Square-lattice kinds (square, cuo2): True when the checkerboard sign (-1)^(x+y) of the cells is single valued on
+        the torus, i.e. both A1 and A2 have an even x + y."""
+        if self.kind not in ('square', 'cuo2'):
+            raise ValueError(f'is_bipartite: square-lattice kinds only, not {self.kind}')
+        return all(int(self.M[0, c]+self.M[1, c]) % 2 == 0 for c in range(2))
 
     def bonds(self, shell):
         """Pairs (a, b), a < b, at the shell-th smallest distance (1 = nearest neighbours), with periodic images."""

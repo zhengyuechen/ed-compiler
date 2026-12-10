@@ -84,6 +84,12 @@
     sector Nup=6 Ndn=6 all               # or: k=.. irrep=.. flip=..
     solve device=cpu
 
+    # three-band Emery model of the CuO2 plane (holes; edc.hubbard.emery, uniform gauge, bipartite clusters)
+    lattice cuo2 a1=2,2 a2=-2,2          # Cu at the cell origin, O_x at (1/2, 0), O_y at (0, 1/2); irreps X0, X1, ...
+    model emery tpd=1 tpp=0.5 tpp2=0 Ud=8 Up=3.5 Delta_pd=3 Vpd=0.5
+    sector Nup=5 Ndn=5 all               # each block also reports its physical labels (phys: k, irrep; odd N shifts k by (pi, pi))
+    solve device=cpu
+
 Hexagonal lattices (triangular, honeycomb, kagome) use lattice coordinates with a2 at 60 degrees, momenta as phases per
 step along a1, a2 (units of pi) and irreps named X0, X1, ... (edc.lattice.clusters.LatticeCluster.irrep_table).
 `devices=0,1,2,3` in `solve` spreads one sector over several GPUs of a node (sub engine; no measurements there).
@@ -108,8 +114,10 @@ class SpecError(ValueError):
 
 COUPLINGS = ('J1', 'J2', 'J3', 'Delta')
 LATTICES = dict(square=(('a1', 'a2'), ()), rect=(('Lx', 'Ly'), ()), chain=(('L',), ()), triangular=(('a1', 'a2'), ()),
-                honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')))   # kind: (required, optional)
-MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp'))
+                honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')),
+                cuo2=(('a1', 'a2'), ()))   # kind: (required, optional)
+MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
+FERMION = ('hubbard', 'emery')                                         # models of the edc.hubbard.sym path
 SCAN_OPTIONS = ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune')
 KEYS = dict(couplings=COUPLINGS, bond=('J',), sector=('Sz', 'S', 'k', 'irrep', 'flip', 'px', 'py', 'Nup', 'Ndn'), scan=COUPLINGS+SCAN_OPTIONS,
             solve=('method', 'engine', 'device', 'devices', 'levels', 'tol', 'rule', 'stored', 'reserve', 'steps', 'time_product', 'fold', 'expand',
@@ -191,7 +199,7 @@ def path(spec):
         return 'dmrg'
     if sol.get('engine') in ('rows', 'layout3'):
         return sol['engine']
-    return 'hubbard' if spec['model'][0] == 'hubbard' else sol.get('engine', 'sub')
+    return 'hubbard' if spec['model'][0] in FERMION else sol.get('engine', 'sub')
 
 
 def check(spec):
@@ -336,7 +344,7 @@ def parse(text):
 def cluster(spec):
     kind, kv = spec['lattice']
     vec = lambda s: tuple(int(v) for v in s.split(','))
-    if kind in HEX:
+    if kind in HEX or kind == 'cuo2':
         import edc.lattice.clusters as L
         return kind, L.LatticeCluster(kind, vec(kv['a1']), vec(kv['a2']))
     if kind == 'square':
@@ -725,7 +733,8 @@ def run(spec):
     sec, sol = spec['sector'], spec['solve']
     nev = int(sol.get('levels', 1)); tol = float(sol.get('tol', 1e-12)); device = sol.get('device', 'cpu')
     engine = sol.get('engine', 'sub'); devices = [int(v) for v in sol['devices'].split(',')] if 'devices' in sol else None
-    assert not (spec['measure'] and mname == 'hubbard'), 'measurements: spin models only'
+    assert not (spec['measure'] and mname in FERMION), 'measurements: spin models only'
+    assert (kind == 'cuo2') == (mname == 'emery'), 'model emery goes with lattice cuo2 (and only there)'
     t0 = time.perf_counter()
     out = dict(lattice=kind, N=cl.N, model=mname, device=device, engine=engine if mname == 'heisenberg' else 'hubbard_sym')
     import edc.hubbard.sym as hs
@@ -737,6 +746,17 @@ def run(spec):
             E, it, t = e.ground_energy(tol=tol, nev=nev) if e.dim else (None, 0, 0.0)
             return dict(dim=e.dim, E=E, iterations=it)
         out.update(U=U, Nup=nu, Ndn=nd)
+    elif mname == 'emery':
+        import edc.hubbard.emery as em
+        par = dict(tpd=1.0, tpp=0.5, tpp2=0.0, Ud=8.0, Up=3.0, Delta_pd=3.0, Vpd=0.0)
+        par.update({kk: float(v) for kk, v in mkv.items()})
+        model = em.emery_model(cl, **par); nu, nd = int(sec['Nup']), int(sec['Ndn'])
+        def one(k, ir, fl, pops):
+            e = hs.HubbardSym(cl, nup=nu, ndn=nd, k=k, irrep=ir, flip=fl, device=device, point_ops=pops, **model)
+            E, it, t = e.ground_energy(tol=tol, nev=nev) if e.dim else (None, 0, 0.0)
+            kp, irp = em.map_emery_qnum(cl, k, ir, nu+nd, pops)    # engine labels are those of the uniform gauge
+            return dict(dim=e.dim, E=E, iterations=it, phys=dict(k_over_pi=[v/math.pi for v in kp], irrep=irp, flip=fl))
+        out.update(par, Nup=nu, Ndn=nd, gauge='uniform')
     else:
         m = spin_model(spec, kind, cl)
         nu = cl.N//2+int(round(float(sec.get('Sz', 0))))
@@ -751,16 +771,16 @@ def run(spec):
             if len(sc['axes']) > 1:
                 out['scan']['grid'] = [list(p) for p in scan_grid(sc)]
     if spec['sector_all']:
-        nd = cl.N-nu if mname != 'hubbard' else nd
+        nd = cl.N-nu if mname not in FERMION else nd
         res, best, tot = [], None, 0
         named = None
         if spec.get('sector_named'):                             # every irrep of every little group resolved, nothing solved twice
-            assert mname != 'hubbard' and hasattr(cl, 'irrep_table'), 'sector ... named: spin models on the hexagonal lattices'
+            assert mname not in FERMION and hasattr(cl, 'irrep_table'), 'sector ... named: spin models on the hexagonal lattices'
             named = hs.sectors_named(cl, nu, nd)
             seclist = [(b['k'], b['irrep'], b['flip'], b['allowed'], b['star']*b['degeneracy']) for b in named]
         else:
             seclist = list(hs.sectors(cl, nu, nd))
-        if mname != 'hubbard' and engine == 'sub' and device == 'gpu' and not devices and sol.get('precompile', '1') != '0':
+        if mname not in FERMION and engine == 'sub' and device == 'gpu' and not devices and sol.get('precompile', '1') != '0':
             import edc.ed.sub as edc_sub
             compile_model = scan_models(spec, kind, cl)[1] if spec['scan'] else m
             out['precompile'] = edc_sub.precompile(compile_model, nu, cl, seclist, device=device, **_store_opts(spec))
@@ -852,10 +872,10 @@ def run(spec):
             out.update(E=Es.min(axis=0).tolist(), ground_sector=[int(have[i]) for i in Es.argmin(axis=0)],
                        products=sum(r.get('products', 0) for r in res))
         out.update(sectors=res, ground_state=best[1] if best else None, sum_mult_dim=tot,
-                   full_dim=(math.comb(cl.N, nu)*math.comb(cl.N, nd) if mname == 'hubbard' else math.comb(cl.N, nu)))
+                   full_dim=(math.comb(cl.N, nu)*math.comb(cl.N, nd) if mname in FERMION else math.comb(cl.N, nu)))
     else:
         k = tuple(float(v)*math.pi for v in sec.get('k', '0,0').split(','))
-        ir = sec.get('irrep', 'X0' if kind in HEX else 'A1'); flip = int(sec.get('flip', 0))
+        ir = sec.get('irrep', 'X0' if (kind in HEX or kind == 'cuo2') else 'A1'); flip = int(sec.get('flip', 0))
         out.update(k_over_pi=[v/math.pi for v in k], irrep=ir, flip=flip, **one(k, ir, flip, None))
     out['seconds'] = time.perf_counter()-t0
     return out

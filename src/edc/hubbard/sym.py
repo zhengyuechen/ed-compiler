@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Fermi-Hubbard model with lattice symmetries, generated C/OpenMP (CPU) or CUDA (GPU) from one source.
 
-H = sum_<ab>,sigma -t_ab (c+_a,s c_b,s + h.c.) + U sum_a n_a,up n_a,dn,   fixed N_up, N_dn.
+H = sum_<ab>,sigma -t_ab (c+_a,s c_b,s + h.c.) + U sum_a n_a,up n_a,dn,   fixed N_up, N_dn;
+optional terms (HubbardSym keywords): per-site U_a and eps_a, density-density V (all spins) and V_updn (opposite spins
+only) on any pairs, correlated hopping t_n on any bonds (amplitude t + t_n (n_a,-s + n_b,-s)).  Couplings are run-time
+values (retune(), term_expectations()); edc.hubbard.emery builds the three-band Emery model on these.
 
 Symmetry sector: momentum k, a 1D irrep of the little group of k (translations x point operations of an
 edc.lattice.square.Cluster), and for N_up = N_dn optionally the spin flip F (c_up <-> c_dn) with parity +1 or -1.
@@ -84,9 +87,34 @@ def _hex(v):
     return f'{hex(v)}u'
 
 
-def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=True):
+def _diag_source(diag, L):
+    """C/CUDA for the diagonal: count expressions per class (in u, d) and the declarations they need.  diag: list of
+    classes (term, kind, value, structure); kind U: g popc(u & d & M); E: g (popc(u & M) + popc(d & M)); S (same-spin
+    pairs a < b): g sum_(a in u) popc(u & M[a]) + the same for d; X (opposite-spin pairs, M[a] symmetric):
+    g sum_(a in u) popc(d & M[a]).  The couplings g are CPL[k], bound at run time; the structure is compiled in."""
+    full = (1 << L)-1
+    decl, cnt = [], []
+    for k, (_, kind, _, st) in enumerate(diag):
+        if kind == 'U':
+            cnt.append('POPC(u & d)' if st == full else f'POPC(u & d & {_hex(st)})')
+        elif kind == 'E':
+            cnt.append(f'(POPC(u & {_hex(st)}) + POPC(d & {_hex(st)}))')
+        else:
+            decl.append(f'GLOB const st_t DM{k}[NS] = {{{", ".join(_hex(v) for v in st)}}};')
+            if kind == 'S':
+                decl.append(f'DEV int dc{k}(st_t u, st_t d) {{ int c = 0; st_t z = u; while (z) {{ int a = FFS(z) - 1; z &= z - 1; c += POPC(u & DM{k}[a]); }}'
+                            f' z = d; while (z) {{ int a = FFS(z) - 1; z &= z - 1; c += POPC(d & DM{k}[a]); }} return c; }}')
+            else:
+                decl.append(f'DEV int dc{k}(st_t u, st_t d) {{ int c = 0; st_t z = u; while (z) {{ int a = FFS(z) - 1; z &= z - 1; c += POPC(d & DM{k}[a]); }} return c; }}')
+            cnt.append(f'dc{k}(u, d)')
+    return decl, cnt
+
+
+def source(L, nup, ndn, fams, diag, ngr, nch, flip, real, target, fs, sflip, tab=True, tn=False):
     """Generated C (target 'c') or CUDA (target 'cuda') for one model and sector shape.  Tables are global pointers
-    bound at run time, so the code depends only on the model, N_up, N_dn, the group size and real/complex.
+    bound at run time, so the code depends only on the model's structure (bond topology, diagonal classes, tn or not),
+    N_up, N_dn, the group size and real/complex; every coupling is read at run time (CPL: diagonal classes, HA: hopping
+    amplitude of each (family, first site) [x 3 occupations of the opposite spin with tn], HAI: their stored codes).
     tab: the product works on string ranks with a table APPR[g][rank s] = rank(g s) | sign << 31 (no bit
     permutations and no sign loops in the inner loop); otherwise group action by byte tables and sign loops."""
     LA = L//2
@@ -111,7 +139,7 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
             ('long long', 'JAD'), ('unsigned', 'JB'), ('int', 'REPU'), ('unsigned short', 'G0'), ('unsigned', 'UREP'),
             ('int', 'SP'), ('unsigned short', 'SI'), ('unsigned', 'DSTR'), ('unsigned long long', 'BITS'),
             ('unsigned long long', 'RANK'), ('unsigned', 'STU'), ('unsigned', 'STD'), ('unsigned char', 'SGA'),
-            ('unsigned', 'APPR'), ('unsigned char', 'SIS')]
+            ('unsigned', 'APPR'), ('unsigned char', 'SIS'), ('double', 'CPL'), ('double', 'HA'), ('unsigned short', 'HAI')]
     for ty, nm in tabs:
         o.append(f'GLOB const {ty}* {nm};')
     o.append('GLOB long long DD;')                      # number of down strings
@@ -198,23 +226,26 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
     chk += [' return st; }']
     o.append(' '.join(chk))
     # hopping families
-    amps = sorted({abs(float(tv)) for f in fams for (b_, tv) in f.values()})   # distinct |t| (stored coefficient codes)
     o.append(f'#define NSTC {2*ngr + 1}')
-    body = []
+    dsrc, dcnt = _diag_source(diag, L)
+    o += dsrc
+    # diagonal in u, d: one product per class, added in class order (one class: the plain Hubbard U term)
+    dexpr = ('(' + ' + '.join(f'CPL[{k}] * (double){c}' for k, c in enumerate(dcnt)) + ')') if dcnt else '0.0'
+    body, hidx = [], []
     for fi, f in enumerate(fams):
-        flipm, bet, amp = [0]*L, [0]*L, [0.0]*L
+        flipm, bet = [0]*L, [0]*L
         groups = {}
         for a, (b, tv) in f.items():
             flipm[a] = (1 << a) | (1 << b)
             lo, hi = min(a, b), max(a, b)
             bet[a] = ((1 << hi)-1) & ~((1 << (lo+1))-1)
-            amp[a] = -tv
             groups[b-a] = groups.get(b-a, 0) | (1 << a)
         o.append(f'GLOB const st_t FL{fi}[NS] = {{{", ".join(_hex(v) for v in flipm)}}};')
         o.append(f'GLOB const st_t BT{fi}[NS] = {{{", ".join(_hex(v) for v in bet)}}};')
-        o.append(f'GLOB const double AM{fi}[NS] = {{{", ".join(repr(float(v)) for v in amp)}}};')
-        o.append(f'GLOB const unsigned short AMI{fi}[NS] = {{{", ".join(str(amps.index(abs(float(v))) if v else 0) for v in amp)}}};')
         for sp in ('u', 'd'):
+            # amplitude slot: (family, first site), and with tn the occupation n_a,-s + n_b,-s of the opposite spin
+            ix = (f'({fi}*NS + a)*3 + POPC({"d" if sp == "u" else "u"} & FL{fi}[a])' if tn else f'{fi}*NS + a')
+            hidx.append(ix)
             ex = ' | '.join(f'(({sp} ^ ({sp} >> {dd})) & {_hex(m)})' if dd > 0 else f'(({sp} ^ ({sp} << {-dd})) & {_hex(m)})'
                             for dd, m in sorted(groups.items()))
             tgt = f'{sp} ^ FL{fi}[a]'
@@ -227,7 +258,7 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
                 find = (f'st_t ru, rd; int st; vt ph; rep_of{arg}, &ru, &rd, &st, &ph); '
                         f'u64 f = (u64)REPU[ranku(ru)] * (u64)DD + (u64)rankd(rd); u64 w = BITS[f >> 6]; ')
             body.append(f'{{ st_t z = {ex}; while (z) {{ int a = FFS(z) - 1; z &= z - 1; '
-                        f'double h = AM{fi}[a] * ((POPC({sp} & BT{fi}[a]) & 1) ? -1.0 : 1.0); ' + find +
+                        f'double h = HA[{ix}] * ((POPC({sp} & BT{fi}[a]) & 1) ? -1.0 : 1.0); ' + find +
                         f'if (!((w >> (f & 63)) & 1ull)) continue; '
                         f'i64 j = (i64)RANK[f >> 6] + POPC64(w & ((1ull << (f & 63)) - 1)); '
                         f'acc += (h * SQVAL(st)) * ph * x[j]; }} }}')
@@ -238,7 +269,7 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
         own_expr = 'rep_t(iuu, idd, &rq, &rb, &st, &ph);' if tab else 'rep_of(u, d, &ru, &rd, &st, &ph);'
         decl = 'int rq, st; long long rb; vt ph;' if tab else 'st_t ru, rd; int st; vt ph;'
         o.append(f'  int st_; if (STAB) st_ = (int)STAB[i]; else {{ {decl} {own_expr} st_ = st; }}')
-        o.append(f'  return ({float(U)!r} * (double)POPC(u & d)) * x[i] + acc * ISQVAL(st_); }}')
+        o.append(f'  return {dexpr} * x[i] + acc * ISQVAL(st_); }}')
         # stored connections: the same terms in the same order, counted, then written as (column, coefficient)
         term = 'acc += (h * SQVAL(st)) * ph * x[j];'
         assert all(b.count(term) == 1 for b in body)
@@ -253,7 +284,7 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
             # coefficient codes: |v| = |t| sqrt(st) exactly when every character is +-1, so (|t| index, st, sign) names v
             o.append('DEV void row_fill16(i64 i, unsigned* JJ, unsigned short* MM, i64 k) { ' + head)
             o += ['  ' + b.replace(term, f'{{ double v_ = (h * SQVAL(st)) * ph; JJ[k] = (unsigned)j; '
-                                         f'MM[k] = (unsigned short)((((unsigned)AMI{bi // 2}[a] * NSTC + (unsigned)st) << 1) | (v_ < 0.0 ? 1u : 0u)); k++; }}')
+                                         f'MM[k] = (unsigned short)((((unsigned)HAI[{hidx[bi]}] * NSTC + (unsigned)st) << 1) | (v_ < 0.0 ? 1u : 0u)); k++; }}')
                   for bi, b in enumerate(body)]
             o.append('  }')
             o.append('void sfill16(const u64* RP, unsigned* JJ, unsigned short* MM, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
@@ -263,7 +294,7 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
                      ' for (u64 e = RP[i]; e < RP[i + 1]; e++) acc += VT[MM[e]] * x[JJ[e]];'
                      ' int st_; if (STAB) st_ = (int)STAB[i]; else { ' + (('int rq, st; long long rb; vt ph; rep_t(ranku(STU[i]), rankd(STD[i]), &rq, &rb, &st, &ph);')
                      if tab else 'st_t ru, rd; int st; vt ph; rep_of(STU[i], STD[i], &ru, &rd, &st, &ph);') + ' st_ = st; }'
-                     f' vt r = ({float(U)!r} * (double)POPC(STU[i] & STD[i])) * x[i] + acc * ISQVAL(st_); y[i] = accumulate ? y[i] + r : r; }} }}')
+                     f' st_t u = STU[i], d = STD[i]; vt r = {dexpr} * x[i] + acc * ISQVAL(st_); y[i] = accumulate ? y[i] + r : r; }} }}')
         o.append('void scnt(i64* c, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n for (i64 i = 0; i < n; i++) c[i] = row_cnt(i); }')
         o.append('void sfill(const u64* RP, unsigned* JJ, vt* VV, i64 n) {\n#pragma omp parallel for schedule(dynamic, 1024)\n'
                  ' for (i64 i = 0; i < n; i++) row_fill(i, JJ, VV, (i64)RP[i]); }')
@@ -272,13 +303,13 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
                  ' for (u64 e = RP[i]; e < RP[i + 1]; e++) acc += VV[e] * x[JJ[e]];'
                  ' int st_; if (STAB) st_ = (int)STAB[i]; else { ' + (('int rq, st; long long rb; vt ph; rep_t(ranku(STU[i]), rankd(STD[i]), &rq, &rb, &st, &ph);')
                  if tab else 'st_t ru, rd; int st; vt ph; rep_of(STU[i], STD[i], &ru, &rd, &st, &ph);') + ' st_ = st; }'
-                 f' vt r = ({float(U)!r} * (double)POPC(STU[i] & STD[i])) * x[i] + acc * ISQVAL(st_); y[i] = accumulate ? y[i] + r : r; }} }}')
+                 f' st_t u = STU[i], d = STD[i]; vt r = {dexpr} * x[i] + acc * ISQVAL(st_); y[i] = accumulate ? y[i] + r : r; }} }}')
     else:
         if tab:
             o.append('  int rq, st; long long rb; vt ph; rep_t(iuu, idd, &rq, &rb, &st, &ph);')
         else:
             o.append('  st_t ru, rd; int st; vt ph; rep_of(u, d, &ru, &rd, &st, &ph);')
-        o.append(f'  return ({float(U)!r} * (double)POPC(u & d)) * x[i] + acc * ISQVAL(st); }}')
+        o.append(f'  return {dexpr} * x[i] + acc * ISQVAL(st); }}')
     # set-up: bitmap of representatives over (up-orbit minimum) x (down strings), then the state list
     o.append('DEV u64 bits_word(i64 w, i64 nbits) { u64 word = 0; for (int b = 0; b < 64; b++) { i64 f = w * 64 + b;'
              ' if (f >= nbits) break; int q = (int)(f / DD); st_t d = DSTR[f - (i64)q * DD]; if (stab_ok(q, UREP[q], d)) word |= 1ull << b; }'
@@ -320,7 +351,110 @@ def source(L, nup, ndn, fams, U, ngr, nch, flip, real, target, fs, sflip, tab=Tr
                  ' while (word) { int b = __builtin_ctzll(word); word &= word - 1; i64 f = w * 64 + b; int q = (int)(f / DD);'
                  ' unsigned u = UREP[q]; unsigned d = DSTR[f - (i64)q * DD]; su[k] = u; sd[k] = d;'
                  ' if (stab) stab[k] = (unsigned short)stab_ok(q, u, d); k++; } } }')
+    # expectation values of the diagonal classes (term_expectations): sum_i |x_i|^2 count_k(row i); x as doubles
+    # (complex: two per entry).  Every class is symmetric, so it is diagonal in the symmetric basis with the value of r.
+    nd_ = len(dcnt)
+    o.append('DEV double dcount(int k, st_t u, st_t d) { switch (k) { '
+             + ' '.join(f'case {k}: return (double){c};' for k, c in enumerate(dcnt)) + ' } return 0.0; }')
+    if target == 'cuda':
+        o.append('extern "C" __global__ void dterm(int k, const double* __restrict__ x, double* __restrict__ w, i64 n, int cplx) {'
+                 ' i64 i = (i64)blockIdx.x * blockDim.x + threadIdx.x; if (i >= n) return;'
+                 ' double a = cplx ? x[2 * i] * x[2 * i] + x[2 * i + 1] * x[2 * i + 1] : x[i] * x[i]; w[i] = a * dcount(k, STU[i], STD[i]); }')
+    else:
+        o.append(f'void dterms(const double* x, double* out, i64 n, int cplx) {{ double part[256][{nd_ + 1}]; int nt = omp_get_max_threads(); if (nt > 256) nt = 256;\n'
+                 f' for (int t = 0; t < 256; t++) for (int k = 0; k <= {nd_}; k++) part[t][k] = 0.0;\n#pragma omp parallel num_threads(nt)\n'
+                 f' {{ int t = omp_get_thread_num(); double s[{nd_ + 1}]; for (int k = 0; k <= {nd_}; k++) s[k] = 0.0;\n#pragma omp for schedule(static) nowait\n'
+                 ' for (i64 i = 0; i < n; i++) { double a = cplx ? x[2 * i] * x[2 * i] + x[2 * i + 1] * x[2 * i + 1] : x[i] * x[i];'
+                 f' for (int k = 0; k < {nd_}; k++) s[k] += a * dcount(k, STU[i], STD[i]); }}\n'
+                 f' for (int k = 0; k <= {nd_}; k++) part[t][k] = s[k]; }}\n'
+                 f' for (int k = 0; k < {nd_}; k++) {{ double v = 0.0; for (int t = 0; t < nt; t++) v += part[t][k]; out[k] = v; }} }}')
     return '\n'.join(o)+'\n'
+
+
+# ------------------------------------------------------------------ model terms
+def _named(spec, default):
+    """{name: value-spec}: a dict whose values are dicts (bonds, pairs) or (sites, value) tuples is already named."""
+    if spec is None:
+        return {}
+    if isinstance(spec, dict) and spec and all(isinstance(v, (dict, tuple)) for v in spec.values()) and \
+            all(isinstance(k, str) for k in spec):
+        return dict(spec)
+    return {default: spec}
+
+
+def _pairs(d, L, what):
+    out = {}
+    for pr, v in d.items():
+        a, b = int(pr[0]), int(pr[1])
+        if isinstance(v, complex) and abs(v.imag) > 0:
+            raise NotImplementedError(f'{what}: complex values (twist) are not supported yet')
+        if a == b or not (0 <= a < L and 0 <= b < L):
+            raise ValueError(f'{what}: bad pair {pr}')
+        key = (min(a, b), max(a, b)); out[key] = out.get(key, 0.0)+float(np.real(v))
+    return out
+
+
+def _model(L, bonds, U, U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None, tn_bonds=None):
+    """Named terms of the model.  hops / tns: {name: {(a, b): t}} (H = -sum t (c+_a c_b + h.c.); with tn the amplitude of
+    a hop of spin s on (a, b) is t + tn (n_a,-s + n_b,-s)); diag: classes (name, kind, value, structure) as in
+    _diag_source, one per distinct value of a named term; topo: all hopping pairs."""
+    full = (1 << L)-1
+    hops = {n: _pairs(d, L, 'bonds') for n, d in _named(bonds, 'T').items()}
+    tns = {n: _pairs(d, L, 'tn_bonds') for n, d in _named(tn_bonds, 'T_n').items()}
+    tns = {n: d for n, d in tns.items() if d}
+    topo = sorted({pr for d in list(hops.values())+list(tns.values()) for pr in d})
+    diag = []
+    if U_site is None or U:
+        diag.append(('U', 'U', float(U or 0.0), full))
+
+    def sites(name, spec, kind):
+        if isinstance(spec, tuple):
+            ss, v = spec; vals = np.zeros(L); vals[list(ss)] = float(v)
+        else:
+            vals = np.asarray(spec, float); assert vals.shape == (L,), f'{name}: one value per site'
+        for v in sorted({float(x) for x in vals if x != 0.0}):
+            diag.append((name, kind, v, sum(1 << a for a in range(L) if vals[a] == v)))
+    for n, sp in _named(U_site, 'U_site').items():
+        sites(n, sp, 'U')
+    for n, sp in _named(eps_site, 'eps').items():
+        sites(n, sp, 'E')
+
+    def pairs(name, d, kinds):
+        d = _pairs(d, L, name)
+        for v in sorted({x for x in d.values() if x != 0.0}):
+            prs = [pr for pr, x in d.items() if x == v]
+            for kind in kinds:
+                m = [0]*L
+                for a, b in prs:
+                    m[a] |= 1 << b
+                    if kind == 'X':
+                        m[b] |= 1 << a
+                diag.append((name, kind, v, tuple(m)))
+    for n, d in _named(V_pairs, 'V').items():
+        pairs(n, d, ('S', 'X'))
+    for n, d in _named(Vud_pairs, 'Vud').items():
+        pairs(n, d, ('X',))
+    return dict(hops=hops, tns=tns, diag=diag, topo=topo)
+
+
+def _hop_tables(L, fams, model, only=None):
+    """HA: amplitude per slot, -(t + occ tn) (H's sign); only: one named term (the others read as 0)."""
+    tn = bool(model['tns']); w = 3 if tn else 1
+    HA = np.zeros(max(len(fams)*L*w, 1))
+    for fi, f in enumerate(fams):
+        for a, (b, _) in f.items():
+            pr = (min(a, b), max(a, b))
+            t = sum(d.get(pr, 0.0) for n, d in model['hops'].items() if only is None or n == only)
+            n_ = sum(d.get(pr, 0.0) for n, d in model['tns'].items() if only is None or n == only)
+            s = (fi*L+a)*w
+            for oc in range(w):
+                HA[s+oc] = -(t+oc*n_)
+    return HA
+
+
+def _slots(L, fams, tn):
+    w = 3 if tn else 1
+    return [(fi*L+a)*w+oc for fi, f in enumerate(fams) for a in f for oc in range(w)]
 
 
 # ------------------------------------------------------------------ engine
@@ -329,10 +463,16 @@ class HubbardSym:
     device: 'cpu' (generated C + OpenMP) or 'gpu' (generated CUDA via CuPy)."""
 
     def __init__(self, cl, bonds, U, nup, ndn, k=(0.0, 0.0), irrep='A1', flip=0, device='cpu', point_ops=None, tab=None,
-                 block=256, stored='auto'):
+                 block=256, stored='auto', U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None, tn_bonds=None):
+        """bonds {(a, b): t} (H = -sum t (c+_a c_b + h.c.)), U uniform.  Further terms (each a dict of named terms or one
+        unnamed term; names label term_expectations): U_site (per-site U: L values or (sites, value)), eps_site (on-site
+        energies eps_a n_a), V_pairs {(a, b): V} (V n_a n_b, n = n_up + n_dn), Vud_pairs {(a, b): V} (V (n_a,up n_b,dn +
+        n_b,up n_a,dn)), tn_bonds {(a, b): tn} (correlated hopping: the hop of spin s on (a, b) has amplitude
+        t + tn (n_a,-s + n_b,-s), any bond list).  Couplings are run-time values (retune)."""
         t0 = time.perf_counter()
         L = cl.N
-        assert L <= 32
+        if L > 32:
+            raise ValueError(f'{L} orbitals: at most 32 (one uint32 string per spin)')
         assert flip in (0, 1, -1) and (flip == 0 or nup == ndn), 'spin flip needs N_up = N_dn'
         self.cl, self.L, self.nup, self.ndn, self.k, self.irrep, self.flip, self.device = cl, L, nup, ndn, k, irrep, flip, device
         if hasattr(cl, 'irrep_table'):                     # edc.lattice.clusters: irreps of the (restricted) little group
@@ -425,12 +565,12 @@ class HubbardSym:
             self.host['CHR'] = chars.real.copy()
             self.host['CHI_'] = chars.imag.copy()
         nch = (L+7)//8
-        fams = hop_families(bonds)
-        fs = float(flip) if flip else 1.0
-        sflip = (nup*ndn) & 1
-        target = 'cuda' if device == 'gpu' else 'c'
-        self.src = source(L, nup, ndn, fams, U, ngr, nch, flip != 0, self.real, target, fs, sflip, self.tab)
-        self._amps = sorted({abs(float(tv)) for f in fams for (b_, tv) in f.values()}); self._nstc = 2*ngr + 1
+        self._spec = dict(bonds=bonds, U=U, U_site=U_site, eps_site=eps_site, V_pairs=V_pairs, Vud_pairs=Vud_pairs, tn_bonds=tn_bonds)
+        self.model = _model(L, **self._spec)
+        self._ngr, self._nch, self._fs, self._sflip = ngr, nch, (float(flip) if flip else 1.0), (nup*ndn) & 1
+        self._nstc = 2*ngr + 1
+        self.src = self._make_source()
+        self.host.update(self._coupling_tables())
         self.cpu_tables_seconds = time.perf_counter()-t0
         nbits = self.nq*self.dd
         nw = (nbits+63)//64
@@ -444,6 +584,102 @@ class HubbardSym:
             ok = self.build_stored()
             assert ok or stored == 'auto', 'stored connections do not fit in the memory budget'
         self.setup_seconds = time.perf_counter()-t0
+
+    def _make_source(self):
+        m = self.model
+        self._fams = hop_families({pr: 0.0 for pr in m['topo']})
+        self.has_tn = bool(m['tns'])
+        self._struct = (tuple(m['topo']), self.has_tn, tuple((n, kd, st) for n, kd, _, st in m['diag']))
+        return source(self.L, self.nup, self.ndn, self._fams, m['diag'], self._ngr, self._nch, self.flip != 0, self.real,
+                      'cuda' if self.device == 'gpu' else 'c', self._fs, self._sflip, self.tab, tn=self.has_tn)
+
+    def _coupling_tables(self):
+        """CPL, HA, HAI for the current model; also the distinct |amplitudes| of the stored codes (zero included)."""
+        HA = _hop_tables(self.L, self._fams, self.model)
+        sl = _slots(self.L, self._fams, self.has_tn)
+        self._amps = sorted({abs(float(HA[s])) for s in sl})
+        HAI = np.zeros(len(HA), np.uint16)
+        for s in sl:
+            HAI[s] = self._amps.index(abs(float(HA[s])))
+        CPL = np.array([v for _, _, v, _ in self.model['diag']] or [0.0], np.float64)
+        return dict(CPL=CPL, HA=HA, HAI=HAI)
+
+    def terms(self):
+        """Names of the model's terms (hopping first, then diagonal), as returned by term_expectations."""
+        m = self.model; names = list(m['hops'])+list(m['tns'])
+        for n, _, _, _ in m['diag']:
+            if n not in names:
+                names.append(n)
+        return names
+
+    def retune(self, **kw):
+        """New coupling values (keywords of the constructor: bonds, U, U_site, eps_site, V_pairs, Vud_pairs, tn_bonds) on
+        the same basis.  If the structure (bond pairs, diagonal classes, tn or not) is unchanged only the run-time tables
+        change; otherwise the product is generated and compiled again.  Stored connections are rebuilt when the hopping
+        changed.  Returns True when a new product was compiled."""
+        bad = set(kw)-set(self._spec)
+        assert not bad, f'retune: unknown {bad}'
+        old_struct, old_ha = self._struct, self.host['HA'].copy()
+        self._spec.update(kw)
+        self.model = _model(self.L, **self._spec)
+        src = self._make_source()
+        new = src != self.src
+        tabs = self._coupling_tables()
+        if new:
+            self.src = src
+            self.host.update(tabs)
+            if self.device == 'gpu':
+                import cupy as cp
+                self.mod = cp.RawModule(code=self.src, options=('-std=c++17',))
+                for nm in tabs:
+                    self.dev[nm] = cp.asarray(tabs[nm])
+                self._bind_gpu(); self.kern = self.mod.get_function('mv')
+            else:
+                self.lib, dt, _ = edc.compile_source(self.src, 'hubsym'); self.compile_seconds += dt
+                self.arrs.update(tabs); self._bind_cpu()
+        else:
+            self._set_tables(tabs)
+        if self._st is not None and (new or not np.array_equal(old_ha, self.host['HA'])):
+            self._st = None; self.build_stored(budget=1e30)
+        return new
+
+    def _set_tables(self, tabs):
+        for nm, a in tabs.items():
+            self.host[nm][...] = a
+            if self.device == 'gpu':
+                self.dev[nm][...] = self.xp.asarray(a)
+            else:
+                self.arrs[nm][...] = a
+        if self.device != 'gpu':
+            self._bind_cpu()
+
+    def _mv_fly(self, x, y):
+        """The product on the fly (never the stored table): reads the current run-time couplings."""
+        self._ensure_bound()
+        if self.device == 'gpu':
+            self.kern((self.grid,), (self.block,), (x, y, np.int64(self.dim), np.int32(0)))
+        else:
+            self.lib.mv(x.ctypes.data_as(ctypes.c_void_p), y.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim), ctypes.c_int(0))
+        return y
+
+    def _diag_counts(self, psi):
+        """sum_i |psi_i|^2 count_k(i) for every diagonal class k (generated C / CUDA)."""
+        K = len(self.model['diag']); self._ensure_bound()
+        cplx = 0 if self.real else 1
+        if K == 0:
+            return np.zeros(0)
+        if self.device == 'gpu':
+            cp = self.xp; w = cp.empty(self.dim, cp.float64); f = self.mod.get_function('dterm'); out = []
+            xv = psi.view(cp.float64)
+            for k in range(K):
+                f((self.grid,), (self.block,), (np.int32(k), xv, w, np.int64(self.dim), np.int32(cplx))); out.append(float(w.sum()))
+            return np.array(out)
+        out = np.zeros(K); xv = np.ascontiguousarray(psi).view(np.float64)
+        self.lib.dterms(xv.ctypes.data_as(ctypes.c_void_p), out.ctypes.data_as(ctypes.c_void_p), ctypes.c_int64(self.dim), ctypes.c_int(cplx))
+        return out
+
+    def term_expectations(self, psi):
+        return term_expectations(self, psi)
 
     # -------------------------------------------------- GPU
     def _bind_gpu(self):
@@ -511,7 +747,7 @@ class HubbardSym:
 
     def _bind_cpu(self):
         order = ['PT', 'MSK', 'CHR', 'CHI_', 'JAU', 'JAD', 'JB', 'REPU', 'G0', 'UREP', 'SP', 'SI', 'DSTR', 'BITS', 'RANK', 'STU', 'STD', 'SGA',
-                 'APPR', 'SIS']
+                 'APPR', 'SIS', 'CPL', 'HA', 'HAI']
         self.arrs = {k: np.ascontiguousarray(v) for k, v in self.arrs.items()}
         ptrs = (ctypes.c_void_p*len(order))(*[self.arrs[k].ctypes.data for k in order])
         self._ptrs = ptrs
@@ -619,6 +855,32 @@ class HubbardSym:
 
     def ground_energy(self, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3):
         return lanczos(self, tol, maxit, seed, nev, stable)
+
+
+def term_expectations(eng, psi):
+    """<psi|H_term|psi> / <psi|psi> for every named term of a HubbardSym engine ({name: value}), plus 'sum' (of the
+    terms) and 'H' (<psi|H|psi> / <psi|psi> from the engine's product, stored or not).  Diagonal terms: summed in the
+    generated code; hopping terms: one on-the-fly product each with only that term switched on (run-time tables)."""
+    xp = eng.xp
+    dot = (lambda a, b: float(xp.vdot(a, b).real))
+    nrm = dot(psi, psi)
+    out = {n: 0.0 for n in eng.terms()}
+    for (n, _, g, _), c in zip(eng.model['diag'], eng._diag_counts(psi)):
+        out[n] += g*c/nrm
+    keep = {nm: eng.host[nm].copy() for nm in ('CPL', 'HA', 'HAI')}
+    y = xp.empty_like(psi)
+    try:
+        for n in list(eng.model['hops'])+list(eng.model['tns']):
+            tabs = dict(keep); tabs['CPL'] = np.zeros_like(keep['CPL'])
+            tabs['HA'] = _hop_tables(eng.L, eng._fams, dict(eng.model, hops={k: (d if k == n else {}) for k, d in eng.model['hops'].items()},
+                                                        tns={k: (d if k == n else {}) for k, d in eng.model['tns'].items()}))
+            eng._set_tables(tabs); eng._mv_fly(psi, y)
+            out[n] += dot(psi, y)/nrm
+    finally:
+        eng._set_tables(keep)
+    out['sum'] = sum(out[n] for n in eng.terms())
+    eng.matvec(psi, y); out['H'] = dot(psi, y)/nrm
+    return out
 
 
 def _popcount64(a):

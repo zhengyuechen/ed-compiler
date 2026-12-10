@@ -4,6 +4,31 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.hubbard: three-band Emery model, per-site and density terms, run-time couplings** (2026-12-10):
+  - `edc.lattice.clusters`: kind `cuo2` (Cu at the cell origin, O$_x$ at $(1/2,0)$, O$_y$ at $(0,1/2)$, $C_{4v}$) and
+    `LatticeCluster.is_bipartite()` (square-lattice kinds: $(-1)^{x+y}$ single valued on the torus).
+  - `edc.hubbard.emery`: the Emery model in the uniform gauge $s(\mathrm{Cu},x,y)=s(\mathrm{O}_x,x,y)=(-1)^{x+y}$,
+    $s(\mathrm{O}_y,x,y)=-(-1)^{x+y}$, in which every $t_{pd}$, $t_{pp}$ and across-Cu $t'_{pp}$ bond has one sign and the
+    plain permutations of `HubbardSym` are symmetries (bipartite clusters; a non-bipartite cluster raises unless the
+    $(\pi,\pi)$ twist is given, whose complex bonds `HubbardSym` does not take yet).  `map_emery_qnum` gives the physical
+    labels of a block: $\mathbf k+(N \bmod 2)(\pi,\pi)$ and $\chi(R)(-1)^{N\,\mathrm{swap}(R)}$.
+  - `edc.hubbard.sym.HubbardSym`: keywords `U_site`, `eps_site`, `V_pairs`, `Vud_pairs` (and `tn_bonds`, checked in a
+    later entry), optionally as named terms.  Every coupling is now a run-time table (`CPL` diagonal classes, `HA`
+    hopping amplitudes, `HAI` their stored codes) instead of a literal in the generated source; `retune()` changes them on
+    the same basis (recompiling only when the structure changes; the stored table is rebuilt only when the hopping
+    changed); `term_expectations(psi)` returns $\langle H_\alpha\rangle$ per named term (diagonal classes summed in the
+    generated code, hopping terms by one on-the-fly product each) with their sum and $\langle H\rangle$.  More than 32
+    orbitals raise `ValueError`.  The stored codes index the distinct $|$amplitude$|$ of every bond slot (zero included).
+  - The plain Hubbard source now reads $U$ and $t_{ab}$ from those tables: the generated text changes, so
+    `bench/ed/execution_cache.py` (which keys on the source hash of `sym.py`) recomputes its entries once.
+  - `edc.hubbard.kron.HubbardModel`: `site_U`, `site_eps`, `density`, `density_ud` (a diagonal table filled in C; the
+    plain model compiles the unchanged source).  CLI: `lattice cuo2`, `model emery tpd= tpp= tpp2= Ud= Up= Delta_pd= Vpd=`
+    (every block also reports its physical labels).
+  - Checks: `tests/test_emery.py` (physical-gauge dense reference with lobe-signed symmetry operations on $2\times2$
+    CuO$_2$, $N_h=2,3,4$; one-body limit; $3\times3$ with the twist; `kron` against the blocks; term expectations;
+    `retune` and stored codes).  Results, the existing `tests/test_hubbard*.py`, unchanged `sectors()` /
+    `sectors_named()` and products against the previous code, and the timing comparison: queued.
+
 - **edc.qcdmrg: sweep overheads, orbital orders, selected-CI starts** (2026-12-09):
   - `QCDMRG(eta=False)` by default: White's correction is computed only for $\alpha>0$ (at $\alpha=0$ it was computed at
     every split and thrown away; the sweep log keeps the boundary gap, multiplet extras and floor counts without it).

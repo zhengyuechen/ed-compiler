@@ -21,7 +21,8 @@ Run the commands from the repository root after `python -m pip install -e .` (or
 | `edc/ed/nou1.py` | the layout engine without S_z conservation: triangular XXZ with the bond-dependent S^z S^+- term and a field along z, symmetry blocks of the magnetic group (rotations with N_up phases, mirrors as antiunitary elements: real form), M and M^2 per row; C/OpenMP and CUDA; driver `bench/ftlm/nou1_ftlm.py --sym all` |
 | `edc/ed/mgpu.py` | bulk-transpose multi-GPU S_z product across several GPUs of one node |
 | `edc/hubbard/kron.py`, `edc/hubbard/gpu.py` | Fermi-Hubbard with fixed N↑, N↓, species-product kernel |
-| `edc/hubbard/sym.py` | Fermi-Hubbard with translations, point group (1D irreps), any momentum and spin flip; representatives found species by species; one generated source for C/OpenMP and CUDA |
+| `edc/hubbard/sym.py` | Fermi-Hubbard with translations, point group (1D irreps), any momentum and spin flip; representatives found species by species; one generated source for C/OpenMP and CUDA; optional per-site $U_a$, $\epsilon_a$, density-density $V$ and $V_{\uparrow\downarrow}$ on any pairs, correlated hopping $t_n$ on any bonds; run-time couplings (`retune`), per-term expectation values (`term_expectations`) |
+| `edc/hubbard/emery.py` | Three-band Emery model of the CuO$_2$ plane on `LatticeCluster('cuo2', ...)`: uniform gauge on bipartite clusters (`emery_bonds`, `emery_vpd_pairs`, `emery_model`), physical labels of the blocks (`map_emery_qnum`) |
 | `edc/ed/rows.py` | ring-of-rows engine: total spin S = 0 together with both translations on tori |
 | `edc/ed/plan.py` | measure, then choose: the fastest product for this machine and sector |
 | `edc/cli.py` (command `edc`) | plain-text model description (`lattice`, `model`, `couplings`, `bond`, `sector [all]`, `solve`, `measure`) for all lattices and engines |

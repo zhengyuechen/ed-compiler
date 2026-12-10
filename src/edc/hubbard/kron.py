@@ -2,6 +2,9 @@
 """edc.hubbard.kron — Fermi-Hubbard model, fixed N_up and N_down, no spatial symmetry.
 
 H = -sum_<ij>,sigma t_ij (c+_i,sigma c_j,sigma + h.c.) + U sum_i n_i,up n_i,down
+  [+ sum_i U_i n_i,up n_i,down + sum_i,s eps_i n_i,s + sum_<ij> V_ij n_i n_j + sum_<ij> W_ij (n_i,up n_j,dn + n_j,up n_i,dn)]
+The optional terms (HubbardModel.site_U, site_eps, density, density_ud) make a diagonal table, filled once in C; the
+plain model keeps the U popcount (the same generated source as before).
 
 Structure used: with all up operators ordered before all down operators (Jordan-Wigner), the up hopping does not
 see the down electrons and vice versa, so H = T_up (x) 1 + 1 (x) T_dn + U D.  Store the vector as a matrix
@@ -20,9 +23,27 @@ from edc import ptr, PD, PI64, PU32
 class HubbardModel:
     def __init__(self, n):
         self.n = n; self.hops = []; self.U = 0.0
+        self.Us = np.zeros(n); self.eps = np.zeros(n); self.pairs = []      # pairs: (i, j, V all spins, W opposite spins)
 
     def hop(self, i, j, t=1.0):
         self.hops.append((min(i, j), max(i, j), t))
+
+    def site_U(self, i, U):
+        self.Us[i] += U
+
+    def site_eps(self, i, eps):
+        self.eps[i] += eps
+
+    def density(self, i, j, V):
+        assert i != j
+        self.pairs.append((i, j, float(V), float(V)))       # n_i n_j: same-spin and opposite-spin pairs
+
+    def density_ud(self, i, j, W):
+        assert i != j
+        self.pairs.append((i, j, 0.0, float(W)))
+
+    def extended(self):
+        return bool(np.any(self.Us) or np.any(self.eps) or self.pairs)
 
 
 def chain(L, t=1.0, U=8.0):
@@ -159,11 +180,31 @@ void lanczos_step(int kind, const double* restrict v, const double* restrict vp,
 '''
 
 
+SRC_EXT = (SRC.replace('UU * (double)__builtin_popcountll(su & DN[id]) * xr[id]', 'DG[iu*DD + id] * xr[id]')
+              .replace('UU * (double)__builtin_popcountll(UP[iu] & DN[id]) * x[i]', 'DG[i] * x[i]')
+              .replace('static int64_t DU, DD; static double UU;', 'static int64_t DU, DD; static double UU; static const double* DG;') + r'''
+void bind_dg(const double* g){ DG = g; }
+void fill_dg(double* g, const double* us, const double* ep, int np, const int* pa, const int* pb, const double* vs, const double* vx, int L){
+  #pragma omp parallel for schedule(static)
+  for (int64_t i = 0; i < DU*DD; i++) {
+    const int64_t iu = i / DD, id = i - iu*DD; const int64_t u = UP[iu], d = DN[id];
+    double e = UU * (double)__builtin_popcountll(u & d);
+    for (int a = 0; a < L; a++) { const int nu = (u >> a) & 1, nd = (d >> a) & 1; e += us[a] * (nu & nd) + ep[a] * (nu + nd); }
+    for (int p = 0; p < np; p++) { const int a = pa[p], b = pb[p];
+      const int ua = (u >> a) & 1, ub = (u >> b) & 1, da = (d >> a) & 1, db = (d >> b) & 1;
+      e += vs[p] * (ua * ub + da * db) + vx[p] * (ua * db + da * ub); }
+    g[i] = e; }
+}
+''')
+assert SRC_EXT.count('DG[') == 4
+
+
 class HubbardEngine:
     def __init__(self, model, nup, ndn, threads=None):
         t0 = time.perf_counter()
         L = model.n
-        self.lib, self.compile_seconds, _ = edc.compile_source(SRC, tag='hub')
+        ext = model.extended()
+        self.lib, self.compile_seconds, _ = edc.compile_source(SRC_EXT if ext else SRC, tag='hubx' if ext else 'hub')
         if threads:
             self.lib.edc_threads(threads)
         self.up, self.dn = basis(L, nup), basis(L, ndn)
@@ -175,6 +216,15 @@ class HubbardEngine:
         self.lib.bind(self.du, self.dd, model.U, ptr(self.up, ctypes.c_int64), ptr(self.dn, ctypes.c_int64),
                       ptr(self.tu[0], ctypes.c_int64), ptr(self.tu[1], ctypes.c_uint32), ptr(self.tu[2], ctypes.c_double),
                       ptr(self.td[0], ctypes.c_int64), ptr(self.td[1], ctypes.c_uint32), ptr(self.td[2], ctypes.c_double))
+        if ext:                                            # diagonal table: U, U_i, eps_i, V, W, filled in C
+            self.dg = np.empty(self.dim)
+            pa = np.array([p[0] for p in model.pairs] or [0], np.int32); pb = np.array([p[1] for p in model.pairs] or [0], np.int32)
+            vs = np.array([p[2] for p in model.pairs] or [0.0]); vx = np.array([p[3] for p in model.pairs] or [0.0])
+            us, ep = np.ascontiguousarray(model.Us, float), np.ascontiguousarray(model.eps, float)
+            P = lambda a: a.ctypes.data_as(ctypes.c_void_p)
+            self._keep = (pa, pb, vs, vx, us, ep)
+            self.lib.fill_dg(P(self.dg), P(us), P(ep), ctypes.c_int(len(model.pairs)), P(pa), P(pb), P(vs), P(vx), ctypes.c_int(L))
+            self.lib.bind_dg(P(self.dg))
         for f in ('mv_kron', 'mv_flat'):
             getattr(self.lib, f).argtypes = [PD, PD]
         self.lib.lanczos_step.argtypes = [ctypes.c_int, PD, PD, PD, ctypes.c_double, PD]
