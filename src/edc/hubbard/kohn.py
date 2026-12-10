@@ -18,7 +18,8 @@ warns when it is negative (with E_0 below the whole current spectrum Lambda rise
 Images: on a small torus several images of a bond join the same pair of sites (vector_bonds adds their values).  The
 current and tau tables are summed over the images with their own dx (sum h dx and sum h dx^2 per pair, dx taken from a to
 b with a < b), never from one shortest displacement: on sqrt8 the two diagonal images of a pair have dx = +1 and -1 and
-their current cancels.
+their current cancels; the four third-neighbour images (t'', t''_n) of a pair have dx = +2, 0, -2, 0: no current,
+tau 8 t''.
 
 Sectors: K_x commutes with translations and the spin flip, changes sign under C2 and Mx and keeps it under My; C4 and the
 diagonal mirrors map it to K_y.  The ground state is taken in the sector (k, irrep, flip) restricted to the point
@@ -142,17 +143,19 @@ def current_irrep(cl, k, irrep):
 
 
 class Kohn:
-    """Ground state, K_x, tau_xx and D_0 for hubbard_model(cl, t, tp, tn, tnp, U, V, Vud, tc) in the sector (k, irrep,
+    """Ground state, K_x, tau_xx and D_0 for hubbard_model(cl, t, tp, tn, tnp, U, V, Vud, tc, tpp, tnpp) in the sector (k, irrep,
     flip) restricted to {E, C2, Mx, My}.  engine_kw go to both HubbardSym engines (device, stored, tab, ...)."""
 
     def __init__(self, cl, nup, ndn, k=(0.0, 0.0), irrep='A1', flip=0, t=1.0, tp=0.0, tn=0.0, tnp=0.0, U=0.0, V=0.0, Vud=0.0,
-                 tc=0.0, allow_su2_breaking=False, device='cpu', **engine_kw):
+                 tc=0.0, allow_su2_breaking=False, device='cpu', tpp=0.0, tnpp=0.0, **engine_kw):
         if not isinstance(cl, el.Cluster):
             raise ValueError('Kohn: an edc.lattice.square.Cluster')
         t0 = time.perf_counter()
         self.cl, self.device = cl, device
-        self.params = dict(t=t, tp=tp, tn=tn, tnp=tnp, U=U, V=V, Vud=Vud, tc=tc, allow_su2_breaking=allow_su2_breaking)
-        kw = hs.hubbard_model(cl, t=t, tp=tp, tn=tn, tnp=tnp, U=U, V=V, Vud=Vud, tc=tc, allow_su2_breaking=allow_su2_breaking)
+        self.params = dict(t=t, tp=tp, tn=tn, tnp=tnp, U=U, V=V, Vud=Vud, tc=tc, allow_su2_breaking=allow_su2_breaking, tpp=tpp,
+                           tnpp=tnpp)
+        kw = hs.hubbard_model(cl, t=t, tp=tp, tn=tn, tnp=tnp, U=U, V=V, Vud=Vud, tc=tc, allow_su2_breaking=allow_su2_breaking,
+                              tpp=tpp, tnpp=tnpp)
         self.irrep_src, self.irrep_dst = irrep, current_irrep(cl, k, irrep)
         self.ops = _sector_ops(cl, k, irrep)
         self.src = hs.HubbardSym(cl, nup=nup, ndn=ndn, k=k, irrep=irrep, flip=flip, device=device, point_ops=list(XOPS), **kw, **engine_kw)
@@ -160,7 +163,7 @@ class Kohn:
                                  **kw, **engine_kw)
         if not (self.src.real and self.dst.real):
             raise ValueError(f'Kohn: sector k={k} is not real')
-        self._tables(kw, t, tp, tn, tnp, tc)
+        self._tables(kw, t, tp, tn, tnp, tc, tpp, tnpp)
         self.src_text = self.src.src + _kernel_source(self.src, 'cuda' if device == 'gpu' else 'c')
         if device == 'gpu':
             import cupy as cp
@@ -177,11 +180,12 @@ class Kohn:
         self.setup_seconds = time.perf_counter()-t0
 
     # -------------------------------------------------- tables
-    def _tables(self, kw, t, tp, tn, tnp, tc):
+    def _tables(self, kw, t, tp, tn, tnp, tc, tpp=0.0, tnpp=0.0):
         cl, L, eng = self.cl, self.cl.N, self.src
-        nn, dg = ((1, 0), (0, 1)), ((1, 1), (1, -1))
-        hops = [x_moments(cl, nn, t)] + ([x_moments(cl, dg, tp)] if tp else [])
-        tns = ([x_moments(cl, nn, tn)] if tn else []) + ([x_moments(cl, dg, tnp)] if tnp else [])
+        nn, dg, th = ((1, 0), (0, 1)), ((1, 1), (1, -1)), ((2, 0), (0, 2))
+        hops = [x_moments(cl, nn, t)] + ([x_moments(cl, dg, tp)] if tp else []) + ([x_moments(cl, th, tpp)] if tpp else [])
+        tns = (([x_moments(cl, nn, tn)] if tn else []) + ([x_moments(cl, dg, tnp)] if tnp else [])
+               + ([x_moments(cl, th, tnpp)] if tnpp else []))
         tcs = [x_moments(cl, nn, tc)] if tc else []
         S = lambda ms, pr, i: sum(m.get(pr, (0.0, 0.0, 0.0))[i] for m in ms)
         # the images reproduce the engine's couplings pair by pair

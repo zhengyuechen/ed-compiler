@@ -24,6 +24,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     summed (on $\sqrt8$ the four third neighbours are one site: each pair carries $4t''$); terms `T_t''`, `T_tn''`; CLI
     `tpp=`, `tnpp=`.
   - CLI `model hubbard`: the JSON holds every parameter (`t tp tn tnp tpp tnpp V Vud tc U twist`, defaults included).
+  - `Kohn(..., tpp=, tnpp=)`: the current and $\tau_{xx}$ tables include the $(2,0)$, $(0,2)$ shell, image by image (on
+    $\sqrt8$ the four images of a pair have $dx=+2,0,-2,0$: no current, $\tau$ $8t''$); `tests/test_hubbard_kohn.py` K1, K2,
+    K5 and K9 with $t''$, $t''_n$, and W5 of `tests/test_hubbard_twist.py` with them.
   - Checks: `tests/test_hubbard_tpp.py`, `tests/test_hubbard_twist.py`, `tests/test_cli_hubbard.py`, twist cases in
     `tests/test_cli_errors.py`; $t''$ also against an independent code's $\sqrt8$ archive ($E_{\rm gs}$, $E_{\rm ls}$,
     $N=6$–$10$).  Results: queued.

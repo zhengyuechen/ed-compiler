@@ -271,7 +271,7 @@ for cl, nup, ndn in ((s8, 3, 3), (s10, 3, 2)):
 # ---------------------------------------------------------------- W5 Kohn
 XO = list(ko.XOPS)
 for name, nup in (('Lange', 3), ('mixed', 3)):
-    p = {k_: v for k_, v in MODELS[name].items() if k_ not in ('tpp', 'tnpp')}     # Kohn has no t''
+    p = MODELS[name]                                    # t'', t''_n included (four images per pair on sqrt8)
     best = None
     for k in s8.momenta():
         if any(abs(math.sin(kk)) > 1e-9 for kk in k):

@@ -11,7 +11,9 @@ K3  continued fraction: Lambda after each step against a dense solve in the curr
     runs that many steps unless the Krylov space is exhausted (beta ~ 0), where it stops with the exact value.
 K4  U = 0, closed shell (sqrt8, N = 6): Lambda = 0 and D_0 = sum over occupied k of d^2 eps / dA^2.
 K5  particle-hole duality c -> (-1)^(x+y) c+: D_0(H, N) = D_0(H', 2L - N), (t, t_n) -> (t + 2 t_n, -t_n),
-    (t', t'_n) -> (-t' - 2 t'_n, t'_n).
+    (t', t'_n) -> (-t' - 2 t'_n, t'_n), (t'', t''_n) -> (-t'' - 2 t''_n, t''_n).
+K9  third neighbours t'', t''_n ('Lange full' in K1, K2 and K5, sqrt10 in K1): on sqrt8 the four images of a pair have
+    dx = +2, 0, -2, 0 (no current, tau 8 per unit amplitude), on sqrt10 one image per pair.
 K7  tab=False (group action by byte tables) gives the same K_x psi, tau_xx psi and D_0 as the rank tables.
 K8  a sector that is not the ground state (sqrt8 t-t', N = 8, By): its current sector holds the ground state, drude()
     returns below < 0 and warns.
@@ -26,7 +28,7 @@ import edc.hubbard.sym as hs
 import edc.hubbard.kron as hk
 import edc.hubbard.kohn as ko
 
-NN, DG = ((1, 0), (0, 1)), ((1, 1), (1, -1))
+NN, DG, TH = ((1, 0), (0, 1)), ((1, 1), (1, -1)), ((2, 0), (0, 2))
 
 
 # ---------------------------------------------------------------- reference H(A) and its derivatives
@@ -56,7 +58,8 @@ def build(cl, p, nup, ndn, A=0.0, order=0):
             for dx, dy in vecs:
                 yield s, cl.site(x+dx, y+dy), dx
 
-    for vecs, t, tn in ((NN, p.get('t', 0.0), p.get('tn', 0.0)), (DG, p.get('tp', 0.0), p.get('tnp', 0.0))):
+    for vecs, t, tn in ((NN, p.get('t', 0.0), p.get('tn', 0.0)), (DG, p.get('tp', 0.0), p.get('tnp', 0.0)),
+                        (TH, p.get('tpp', 0.0), p.get('tnpp', 0.0))):
         for s, o, dx in images(vecs):
             hop = [(1, o), (0, s)]                           # c+_o c_s: one electron s -> o
             if t:
@@ -187,11 +190,17 @@ MODELS = {
     'Lange': dict(t=1.0, tp=0.07, tn=0.54, U=12.93, Vud=0.09, tc=0.09),
     'Lange+tnp': dict(t=1.0, tp=0.07, tn=0.54, tnp=0.05, U=12.93, Vud=0.09, tc=0.09),
     'mixed': dict(t=1.0, tp=-0.25, tn=0.54, tnp=0.05, U=8.0, V=0.29, Vud=0.09, tc=0.3, allow_su2_breaking=True),
+    'Lange full': dict(t=1.0, tp=0.07, tpp=-0.05, tn=0.54, tnp=0.05, tnpp=-0.07, U=12.93, Vud=0.09, tc=0.09),
 }
+m8, m10 = ko.x_moments(s8, TH), ko.x_moments(s10, TH)
+assert len(m8) == 4 and all(m == (4.0, 0.0, 8.0) for m in m8.values()), m8
+assert len(m10) == 20 and all(m[0] == 1.0 and m[2] == m[1]**2 for m in m10.values()) and any(m[1] for m in m10.values()), m10
+print(f'K9 third-neighbour images: sqrt8 {len(m8)} pairs, (sum 1, sum dx, sum dx^2) = {sorted(set(m8.values()))}; '
+      f'sqrt10 {len(m10)} pairs, {sorted(set(m10.values()))}')
 done = 0; keep = None
 for name, p in MODELS.items():
     for nup in (3, 4, 5):
-        out = kohn_case(s8, p, nup, nup, f'sqrt8 {name} N={2*nup}', check_fd=(name in ('Lange', 'mixed') and nup == 3))
+        out = kohn_case(s8, p, nup, nup, f'sqrt8 {name} N={2*nup}', check_fd=(name in ('Lange', 'mixed', 'Lange full') and nup == 3))
         done += out is not None
         if out is not None and keep is None:
             keep = out
@@ -203,6 +212,9 @@ for name, nup in (('Lange', 5), ('Lange', 3), ('Hubbard t\'', 5), ('mixed', 5), 
         assert out[0].ops == ['E', 'C2']
         kn10 = out[0]; break
 assert kn10 is not None
+kf10 = next((o for o in (kohn_case(s10, MODELS['Lange full'], nup, nup, f'sqrt10 Lange full N={2*nup}') for nup in (5, 3, 4))
+             if o is not None), None)
+assert kf10 is not None
 
 # ---------------------------------------------------------------- K3 continued fraction
 for kn, tag in ((keep[0], 'sqrt8'), (kn10, 'sqrt10')):
@@ -243,21 +255,24 @@ print(f'K4 U=0 sqrt8 N=6 closed shell (t={t_}, t\'={tp_}): Lambda {r["Lambda"]:.
 
 # ---------------------------------------------------------------- K5 particle-hole
 def ph(p):
-    q = dict(p); tn, tnp = p.get('tn', 0.0), p.get('tnp', 0.0)
+    q = dict(p); tn, tnp, tnpp = p.get('tn', 0.0), p.get('tnp', 0.0), p.get('tnpp', 0.0)
     q.update(t=p['t']+2*tn, tn=-tn, tp=-p.get('tp', 0.0)-2*tnp, tnp=tnp)
+    if 'tpp' in p or 'tnpp' in p:
+        q.update(tpp=-p.get('tpp', 0.0)-2*tnpp, tnpp=tnpp)
     return q
 
 
-p = MODELS['mixed']; nph = 0
-for nup in (3, 4):
-    a = kohn_case(s8, p, nup, nup, f'PH H N={2*nup}')
-    b = kohn_case(s8, ph(p), 8-nup, 8-nup, f'PH H\' N={16-2*nup}')
+nph = 0
+for p, nup in ((MODELS['mixed'], 3), (MODELS['mixed'], 4), (MODELS['Lange full'], 3)):
+    nm = 'Lange full ' if 'tpp' in p else ''
+    a = kohn_case(s8, p, nup, nup, f'PH {nm}H N={2*nup}')
+    b = kohn_case(s8, ph(p), 8-nup, 8-nup, f'PH {nm}H\' N={16-2*nup}')
     if a is None or b is None:
         continue
     dv = abs(a[1]['D0']-b[1]['D0']); nph += 1
     assert dv < 1e-10*max(1.0, abs(a[1]['D0'])), dv
-    print(f'K5 PH: D0(H, N={2*nup}) {a[1]["D0"]:+.12f} = D0(H\', N={16-2*nup}) {b[1]["D0"]:+.12f}, dev {dv:.1e}')
-assert nph >= 1
+    print(f'K5 PH {nm}: D0(H, N={2*nup}) {a[1]["D0"]:+.12f} = D0(H\', N={16-2*nup}) {b[1]["D0"]:+.12f}, dev {dv:.1e}')
+assert nph >= 2
 
 # ---------------------------------------------------------------- K6 library isolation
 kn = keep[0]
