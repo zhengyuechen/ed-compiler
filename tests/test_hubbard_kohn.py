@@ -156,12 +156,17 @@ def kohn_case(cl, p, nup, ndn, tag, check_fd=False):
             H = build(cl, p, nup, ndn, A=A)
             return float(np.linalg.eigvalsh(H.toarray())[0]) if H.shape[0] <= 5000 else \
                 float(spl.eigsh(H, k=1, which='SA', tol=0, v0=np.ones(H.shape[0], complex))[0][0])
-        e0 = E(0.0); hh = (0.08, 0.04, 0.02)
-        R = [2*(E(h)-e0)/h**2 for h in hh]                      # E is even in A
-        R1 = [(4*R[i+1]-R[i])/3 for i in range(2)]
-        fd = (16*R1[1]-R1[0])/15
-        assert abs(fd-ref['D0']) < 1e-7*sc, (fd, ref['D0'])
-        print(f'K2 {tag}: finite-difference d^2 E0/dA^2 (Richardson, h = {hh}) {fd:+.12f}; vs sum over states {abs(fd-ref["D0"]):.1e}')
+        e0 = E(0.0); hs_ = (0.04, 0.02, 0.01, 0.005)
+        R = {h: 2*(E(h)-e0)/h**2 for h in hs_}                 # E is even in A
+        def rich(hh):                                          # removes the h^2 and h^4 terms
+            R1 = [(4*R[hh[i+1]]-R[hh[i]])/3 for i in range(2)]
+            return (16*R1[1]-R1[0])/15
+        coarse, fd = rich(hs_[:3]), rich(hs_[1:])
+        # E_0(A) of a sector with a strongly coupled level close by curves fast: steps of 0.02-0.08 left 6e-5 here (v1)
+        assert abs(fd-ref['D0']) < 1e-7*sc, (R, coarse, fd, ref['D0'])
+        print(f'K2 {tag}: finite-difference d^2 E0/dA^2, Richardson on h = {hs_[1:]}: {fd:+.12f} (on h = {hs_[:3]}: '
+              f'{coarse:+.12f}); vs sum over states {abs(fd-ref["D0"]):.1e} ({abs(coarse-ref["D0"]):.1e}); '
+              f'plain 2 (E(h) - E(0)) / h^2: ' + ', '.join(f'{h}: {v:+.9f}' for h, v in R.items()))
     return kn, r
 
 
