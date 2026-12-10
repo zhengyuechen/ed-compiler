@@ -244,6 +244,23 @@ def bonds_nn(m):
     return sorted(out)
 
 
+def converge_state(eng, M=4096, tol=1e-13, most=20):
+    """Further alpha = 0 sweeps (two at a time, no stop on the energy) until the one-body density matrix changes by
+    less than tol.  The energy stops changing long before the state (its error is second order in the state's, times
+    the gap), so the energy criterion of run() can end the sweeps while the correlations still move at 1e-10."""
+    G0 = obs.green(eng)
+    n, d = 0, float('inf')
+    while n < most:
+        E = eng.run([(M, 2, 0.0)], etol=0.0, tol=1e-13)
+        n += 2
+        G1 = obs.green(eng)
+        d = float(np.max(np.abs(G1 - G0)))
+        G0 = G1
+        if d < tol:
+            break
+    return E, n, d
+
+
 def obs_case(name, eng, m, H, up, dn, tol=1e-10):
     """One-body density matrix, S_i.S_j, n_i n_j, pair-pair correlations of the DMRG state against ED."""
     w, V = ed_ground(H, 2)
@@ -399,7 +416,9 @@ def gate_r2(big):
             H, up, dn = kron_sparse(km, nu, nd)
             w, _ = ed_ground(H, 2)
             eng, E = run_dmrg(m, nu, nd, order)
+            E, nsw, dG = converge_state(eng)
             tdm = time.time() - t0
+            note(f'{name} state convergence', extra_sweeps=nsw, last_change_1rdm=dG)
             check(f'{name} |E_DMRG - E_ED|', abs(E - w[0]), 1e-10, E=E, E_ED=float(w[0]), seconds=round(tdm, 1),
                   bond=int(max(b.dims.sum() for b in eng.bonds)))
             check(f'{name} |<H> - E_DMRG|', abs(eng.energy() - E), 1e-10)
