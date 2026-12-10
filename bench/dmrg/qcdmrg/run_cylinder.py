@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Production driver of edc.qcdmrg for the single-band lattice models (edc.qcdmrg.lattice.RealSpaceHubbardModel) on an
-L_x x L_y square cylinder (open x) or torus (pbc_x): an M ladder of two-site sweeps, each stage some sweeps with White's
+L_x x L_y square cylinder (open x) or torus (pbc_x); L_x (--Lx) is the length, the open direction (periodic with
+--bc pbc_x), L_y (--Ly) the circumference, the periodic direction (--theta-y), sites x L_y + y, so a 4-leg cylinder of
+length 16 is --Lx 16 --Ly 4: an M ladder of two-site sweeps, each stage some sweeps with White's
 correction, alpha = 0 sweeps until converged (the 2b-1 closing rule of bench/dmrg/qcdmrg/probe64.py --ladder b2), a
 perturbation pulse test with the run's own slope kappa, and at every stage end <H>, <S^2>, the rung density n(x), the
 one- and two-site variances Delta_1, Delta_2 (QCDMRG.variance) and a checkpoint.  Every sweep and every stage end is one
 JSON line of OUT/sweeps.jsonl (the format bench/dmrg/qcdmrg/extrapolate.py reads); OUT/result.json holds the header and
 all stage ends at the end of the run.
 
-    python bench/dmrg/qcdmrg/run_cylinder.py --model L7e --Lx 4 --Ly 16 --nup 31 --ndn 31 [--bc open|pbc_x]
+    python bench/dmrg/qcdmrg/run_cylinder.py --model L7e --Lx 16 --Ly 4 --nup 31 --ndn 31 [--bc open|pbc_x]
         [--theta-y 0|pi] [--order snake|col] [--ladder b2|ramp|smoke] [--mmin M] [--mmax M] [--penalty 0] [--seed 11]
         [--engine gpu|cpu] [--out DIR] [--t 1.0 --tp ... (any term overrides the preset)]
 
@@ -45,7 +47,11 @@ parameters, the boundary conditions, theta_y, the chain order, the sector [n_up,
 run), penalty, seed, mix, the start determinant, the device, the edc git SHA (EDC_GIT_SHA, else git rev-parse of the
 package's repository, with a dirty flag) and the sha256 of this file.  Per sweep: E, the largest discarded weight, disc_sum,
 the bond, Davidson residual and iterations, wall time, the pool peak of device memory (cupy's pool high water, an upper
-bound of the device memory in use) and the GPU time split (eng.timers: solve and inside it theta, layout, matvec,
+bound of the device memory in use; peak_vram_gib, the running maximum over the run) and per sweep pool_used_gib
+(cupy pool used_bytes at the end of the sweep: the arrays still referenced), pool_total_gib (total_bytes at the same
+moment, used plus cached free blocks) and pool_used_hw_gib (the high water of used_bytes inside the sweep, sampled at
+the end of every timed GPU section, eng.timers, so a transient between two samples is missed; hw_sample_seconds is the
+time the sampling took), and the GPU time split (eng.timers: solve and inside it theta, layout, matvec,
 transfer and the rest of Davidson; split and inside it pert (White's correction on the device) and split_host; env;
 rebuild).  Per stage end (stage_end = M): E_dav (the last Davidson energy, of H + penalty S^2), H = <H>, S2, H_minus_dav,
 nx (the rung density n(x)), var1, var2 (Delta_1, Delta_2 of the MPO H + penalty S^2; Delta_2 is the two-site estimate of
@@ -61,6 +67,7 @@ with disc ~ 1e-3, the alpha = 0 sweeps of an exact-rank run do not rise), a stag
 1 if it stopped, 0 if the ladder completed.
 """
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -213,8 +220,9 @@ def main(argv=None):
     ap.add_argument('--model', required=True, help='L5e L5h L7e L7h N5e N5h N7e N7h custom')
     for k in TERMS:
         ap.add_argument('--' + k, type=float, default=None)
-    ap.add_argument('--Lx', type=int, required=True)
-    ap.add_argument('--Ly', type=int, required=True)
+    ap.add_argument('--Lx', type=int, required=True,
+                    help='length: the open direction (periodic with --bc pbc_x); a 4-leg cylinder of length 16 is --Lx 16 --Ly 4')
+    ap.add_argument('--Ly', type=int, required=True, help='circumference: the periodic direction (boundary twist --theta-y)')
     ap.add_argument('--bc', choices=['open', 'pbc_x'], default='open', help='x direction (y is periodic)')
     ap.add_argument('--theta-y', choices=['0', 'pi'], default='0')
     ap.add_argument('--order', choices=['snake', 'col'], default='snake')
@@ -290,21 +298,39 @@ def main(argv=None):
     print(json.dumps(head), flush=True)
     peak = [0.0]
     nsweep = [0]
+    hw = [0.0, 0.0]                                                     # used_bytes high water in the sweep, sampling time
+    if gpu:
+        class HWTimers(collections.defaultdict):                       # every eng.timers update samples pool.used_bytes()
+            def __setitem__(self, k, v):
+                super().__setitem__(k, v)
+                t = time.perf_counter()
+                hw[0] = max(hw[0], float(pool.used_bytes()))
+                hw[1] += time.perf_counter() - t
+        eng.timers = HWTimers(float, eng.timers)
 
     def mem():
         if gpu:
             peak[0] = max(peak[0], float(pool.total_bytes()))
         return peak[0]/2**30
 
+    def pool_now():
+        if not gpu:
+            return {}
+        used = float(pool.used_bytes())
+        return dict(pool_used_gib=used/2**30, pool_total_gib=float(pool.total_bytes())/2**30,
+                    pool_used_hw_gib=max(hw[0], used)/2**30, hw_sample_seconds=hw[1])
+
     def sweep(M, alpha, tol, maxit):
         t1 = time.time()
         tm0 = dict(eng.timers) if gpu else {}
+        if gpu:
+            hw[0], hw[1] = float(pool.used_bytes()), 0.0
         eng.run([(M, 1, alpha)], tol=tol, maxit=maxit)
         r = eng.log[-1]
         row = dict(i=nsweep[0], M=M, alpha=alpha, penalty=eng.penalty, E=r['E'], disc=r['disc'], disc_sum=r['disc_sum'], D=r['D'],
                    maxdim=r['maxdim'], res=r['res'], its=r['its'], tol=tol, maxit=maxit, multiplet_extra=r['multiplet_extra'],
                    eta_max=r['eta_max'], n_act_mid=r['n_act'][model.K//2], bond=[int(b.dims.sum()) for b in eng.bonds],
-                   seconds=time.time() - t1, peak_vram_gib=mem(), elapsed=time.time() - t0)
+                   seconds=time.time() - t1, peak_vram_gib=mem(), elapsed=time.time() - t0, **pool_now())
         if gpu:
             tm = {k: eng.timers.get(k, 0.0) - tm0.get(k, 0.0) for k in TIMERS}
             tm['davidson_other'] = tm['solve'] - tm['theta'] - tm['layout'] - tm['matvec'] - tm['transfer']
@@ -313,7 +339,9 @@ def main(argv=None):
         nsweep[0] += 1
         log.write(json.dumps(jsonable(row)) + '\n'); log.flush()
         print(f"sweep {row['i']}: M {M} alpha {alpha:.0e} E {row['E']:.12f} disc {row['disc']:.1e} D {row['D']} res {row['res']:.1e} "
-              f"its {row['its']} {row['seconds']:.1f} s, pool peak {row['peak_vram_gib']:.1f} GiB", flush=True)
+              f"its {row['its']} {row['seconds']:.1f} s, pool peak {row['peak_vram_gib']:.1f} GiB" +
+              (f" (used {row['pool_used_gib']:.1f}, total {row['pool_total_gib']:.1f}, used high water "
+               f"{row['pool_used_hw_gib']:.1f} GiB)" if gpu else ''), flush=True)
         if gpu:
             print('    time: ' + ', '.join(f'{k} {v:.2f}' for k, v in row['t'].items()), flush=True)
         return row

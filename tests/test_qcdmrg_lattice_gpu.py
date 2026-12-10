@@ -243,6 +243,16 @@ def gate_driver():
             check(f'driver {model}: every stage has tail and tail_kind (geometric or oscillation)',
                   float(sum(('tail' not in s_) + (s_.get('tail_kind') not in ('geometric', 'oscillation')) for s_ in res['stages'])),
                   0.5, tails=[(s_['stage_end'], s_.get('tail'), s_.get('tail_kind'), s_.get('converged')) for s_ in res['stages']])
+            sw = [json.loads(l) for l in open(os.path.join(d, 'sweeps.jsonl'))]
+            sw = [r for r in sw if 'i' in r and 'M' in r]
+            mk = ('pool_used_gib', 'pool_total_gib', 'pool_used_hw_gib', 'peak_vram_gib')
+            check(f'driver {model}: every sweep has {mk}, used <= used high water, used <= total <= peak',
+                  float(sum(any(k not in r for k in mk) or not (r['pool_used_gib'] <= r['pool_used_hw_gib'] + 1e-12
+                                                               and r['pool_used_gib'] <= r['pool_total_gib'] + 1e-12
+                                                               and r['pool_total_gib'] <= r['peak_vram_gib'] + 1e-12)
+                            for r in sw)) + (0.0 if sw else 1.0), 0.5,
+                  pool=[(r['M'], r.get('pool_used_gib'), r.get('pool_used_hw_gib'), r.get('pool_total_gib'),
+                         r.get('hw_sample_seconds'), r.get('seconds')) for r in sw])
             hd = res['header']
             check(f'driver {model}: header has git SHA field and driver sha256',
                   0.0 if ('sha' in hd['edc_git'] and len(hd['driver_sha256']) == 64) else 1.0, 0.5)

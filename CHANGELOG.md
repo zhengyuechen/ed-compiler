@@ -30,9 +30,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - `tests/test_qcdmrg_lattice_gpu.py` (c0: 4x4 torus free fermions with $t''$, g2: GPU against CPU sweep by sweep,
     g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: three $n(x)$ cases and the
     exact-rank cases of `run_cylinder.kappa_calib`.
-  - Device memory (H100 80 GB, pool peak): 4x4 torus L7 at $M=4000$ 37-72 GB depending on the sector; 4x16 open L7e
-    ($N=62$) 67 GB at $M=1000$-2000 and out of memory at $M=4000$ (every cut's L and R environments stay on the device,
-    $\propto K D_W M^2$), so 4-leg cylinders of length 16 need environment offload beyond $M=2000$.
+  - Device memory (H100 80 GB, pool peak): 4x4 torus L7 at $M=4000$ 37-72 GB depending on the sector.  The open L7e
+    run with $N=62$ that gave 67 GB at $M=1000$-2000 and out of memory at $M=4000$ was `--Lx 4 --Ly 16` (length 4,
+    circumference 16: a 16-leg ring, $D_W\le354$), copied from a wrong docstring example, not a 4-leg cylinder of length
+    16 (`--Lx 16 --Ly 4`); the 4-leg numbers come from a rerun.  Every cut's L and R environments stay on the device
+    ($\propto K D_W M^2$).  `run_cylinder.py` now records per sweep `pool_used_gib`, `pool_total_gib` and the in-sweep
+    high water `pool_used_hw_gib` besides the running `peak_vram_gib` (cupy pool total), and `--Lx` / `--Ly` have help
+    texts (length / circumference).
   - Checks (one H100): `test_qcdmrg_gpu.py` bit for bit as on main; `test_qcdmrg_lattice_gpu.py` all gates (GPU against
     CPU every sweep: $E$ 4.8e-12, discarded weight 1.4e-13, $\Delta$ 6.0e-12; folding 5.5e-13; device measurements
     6.7e-16; c0 3.2e-14); active-space $M=2000$ sweep time within 0.3% of main; `bench/regression.py --quick` 8 of 8 and
