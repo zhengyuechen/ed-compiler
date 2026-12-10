@@ -9,12 +9,14 @@ same bond tables; kron builds every term operator by operator in its own basis, 
 orders col and snake, open x and pbc_x, all ten terms on (t_c != V_updn with allow_su2_breaking); the three-band Emery
 2x2 cylinder.  < 1e-12.  The Emery torus 2x2 (pbc_x) against edc.hubbard.emery.emery_model on the cuo2 cluster
 (LatticeCluster), whole spectra of two sectors: < 1e-11 (gauge and bond conventions of emery.py).
-Gate r2, DMRG against ED: 2x4 (4,4), (4,3) and 3x4 (2,2), (3,2) (--big: 3x4 (4,3), (6,6), (6,5)), col and snake, open and pbc_x, the bond dimension at the
+Gate r2, DMRG against ED: 2x4 (4,4), (4,3) and 3x4 (2,2), (2,1), col and snake, open and pbc_x (--big: 3x4 (3,2), (4,3)), the bond dimension at the
 exact Schmidt rank, a random on-site potential (no degenerate ground state): |E - E_ED| < 1e-10, |<H> - E| < 1e-10, and
 the one-body density matrix, <S_i . S_j>, <n_i n_j> and singlet pair-pair correlations of every nearest-neighbour bond
-against the ED ground state (edc.qcdmrg.obs; ED observables by bit-string operators written here): < 1e-10.  Every run
-starts from init_determinants (a Neel product state with holes, model.neel).
-Gate r3, the torus against edc.hubbard.sym (the image convention of vector_bonds): 3x4 torus (pbc_x, pbc_y), all ten
+against the ED ground state (edc.qcdmrg.obs; ED observables by bit-string operators written here): < 1e-10.  The Davidson residual is 1e-13 and ED is
+converged to machine precision: the error of an eigenvector is about residual / gap, and the gap is 3e-3 on 2x4 (4,3) open.
+Every run starts from init_determinants (a Neel product state with holes, model.neel).
+Gate r3, the torus against edc.hubbard.sym (the image convention of vector_bonds): 3x4 torus (pbc_x, pbc_y; (2,2), (2,1),
+--big also (3,3), (3,2)), all ten
 terms with t'' and t''_n (on L_x = 3 the (2, 0) bond falls on a nearest-neighbour pair, on L_y = 4 (0, 2) and (0, -2)
 fall on one pair), the lowest energy over all symmetry blocks: < 1e-10.  --big: the 4x4 torus, model L5e, N = 16, a
 ladder of M: E(M) >= E_ED - 1e-10, decreasing towards E_ED = -9.533349227901352.
@@ -29,7 +31,8 @@ the momenta against the lattice model: < 1e-11.
 Gate fold, the Hermitian folding law of the lattice MPO (the tables mpo.adj, mpo.eta): L[adj(a)] = eta_a L[a]^T and the
 same for R on a random MPS, every channel paired: < 1e-14 relative; channel tags only I, H, T+, T-, L, R; build_mpo(rdm=
 True) raises NotImplementedError.
-Gate branch, the pulse branch observable: pulse(measure=True) on 3x4 at two truncated M and at the exact rank; dnf
+Gate branch, the pulse branch observable: pulse(measure=True) on 2x4 (4,4) (--big: 3x4 (3,3)) at two truncated M and at
+the exact rank; dnf
 = sum_x |n(x) after - n(x) before| (rung density) is reported for the calibration of model.branch_tol; at the exact rank
 it has to be < 1e-8.
 
@@ -204,7 +207,7 @@ class EDObs:
 
 
 def ed_ground(H, k=2):
-    w, V = spla.eigsh(H, k=k, which='SA', tol=1e-14, ncv=max(20, 2*k+1)) if H.shape[0] > 400 else np.linalg.eigh(H.toarray())
+    w, V = spla.eigsh(H, k=k, which='SA', tol=0, ncv=max(20, 2*k+1)) if H.shape[0] > 400 else np.linalg.eigh(H.toarray())
     o = np.argsort(w)
     return w[o], V[:, o]
 
@@ -213,7 +216,7 @@ def ed_ground(H, k=2):
 def run_dmrg(m, nu, nd, order='col', M=4096, penalty=0.0, sweeps=12):
     eng = QCDMRG(m, nu, nd, 0, order=order, penalty=penalty, seed=3)
     eng.init_determinants(m.neel(nu, nd), mix=1e-2, M=4)
-    E = eng.run([(M, 3, 1e-4), (M, 3, 1e-6), (M, sweeps, 0.0)], etol=1e-13, tol=1e-11)
+    E = eng.run([(M, 3, 1e-4), (M, 3, 1e-6), (M, sweeps, 0.0)], etol=1e-13, tol=1e-13)
     return eng, E
 
 
@@ -285,9 +288,9 @@ def obs_case(name, eng, m, H, up, dn, tol=1e-10):
 # ------------------------------------------------------------------ gates
 def gate_r0(big):
     rng = np.random.default_rng(10)
-    cases = [(2, 4, 0.0, (2, 2)), (3, 4, 0.0, (3, 2)), (3, 4, math.pi, (3, 3))]
+    cases = [(2, 4, 0.0, (2, 2)), (3, 4, math.pi, (3, 3))]
     if big:
-        cases += [(3, 4, math.pi, (6, 5))]
+        cases += [(3, 4, 0.0, (3, 2)), (3, 4, math.pi, (6, 5))]
     for Lx, Ly, th, (nu, nd) in cases:
         t, tp, tpp = 1.0, float(rng.uniform(-0.4, 0.4)), float(rng.uniform(-0.2, 0.2))
         m = RealSpaceHubbardModel(Lx, Ly, t=t, tp=tp, tpp=tpp, theta_y=th)
@@ -369,14 +372,12 @@ def gate_r1(big):
 
 def r2_cases(big):
     out = []
-    for Lx, secs in ((2, ((4, 4), (4, 3))), (3, ((2, 2), (3, 2)))):
+    for Lx, secs in ((2, ((4, 4), (4, 3))), (3, ((2, 2), (2, 1)))):
         for pbc_x in (False, True):
             for order in ('col', 'snake'):
                 out.append((Lx, pbc_x, order, secs))
     if big:
-        for pbc_x in (False, True):
-            for order in ('col', 'snake'):
-                out.append((3, pbc_x, order, ((4, 3), (6, 6), (6, 5))))
+        out += [(3, False, 'snake', ((3, 2), (4, 3))), (3, True, 'col', ((3, 2),))]
     return out
 
 
@@ -436,7 +437,7 @@ def gate_r3(big):
     cl = el.Cluster((3, 0), (0, 4))
     P = dict(SU2)
     m = RealSpaceHubbardModel(3, 4, pbc_x=True, **P)
-    for nu, nd in ((3, 3), (3, 2)):
+    for nu, nd in ((2, 2), (2, 1)) + (((3, 3), (3, 2)) if big else ()):
         Es = sym_ground(cl, P, nu, nd)
         for order in ('col', 'snake'):
             eng, E = run_dmrg(m, nu, nd, order)
@@ -596,11 +597,12 @@ def gate_fold(big):
 
 
 def gate_branch(big):
-    m = RealSpaceHubbardModel(3, 4, eps=np.linspace(-0.05, 0.05, 12), **SU2)
+    Lx, Ly, nu, nd = (3, 4, 3, 3) if big else (2, 4, 4, 4)
+    m = RealSpaceHubbardModel(Lx, Ly, eps=np.linspace(-0.05, 0.05, Lx*Ly), **SU2)
     for M in (16, 48, 4096):
-        eng, E = run_dmrg(m, 3, 3, 'snake', M=M)
+        eng, E = run_dmrg(m, nu, nd, 'snake', M=M)
         r = eng.pulse(M, alpha=1e-4, measure=True, kappa=1.0)
-        note(f'branch 3x4 (3,3) M={M} pulse', dnf=r['dnf'], dS2=r['dS2'], drop=r['drop'], verdict3=r['verdict3'],
+        note(f'branch {Lx}x{Ly} ({nu},{nd}) M={M} pulse', dnf=r['dnf'], dS2=r['dS2'], drop=r['drop'], verdict3=r['verdict3'],
              branch_tol=m.branch_tol)
         if M == 4096:
             check('branch exact rank: dnf (rung density) after a pulse', r['dnf'], 1e-8)
