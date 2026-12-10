@@ -49,7 +49,9 @@ nx (the rung density n(x)), var1, var2 (Delta_1, Delta_2 of the MPO H + penalty 
 pulse record (E before and after, drop, dnf = sum_x |dn(x)|, dS2, kappa, verdict3), dnx_max (max_x |n_x - n_x(previous
 stage)|), E_e_equiv (h side), timings and the pool peak.
 
-Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than 1e-5, a stage end with |<H> + penalty
+Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than max(1e-5, disc |E|) (disc: the
+largest discarded weight of that sweep; truncated two-site sweeps on a 4x4 torus at M = 250-500 rise by 6e-5 to 4e-4
+with disc ~ 1e-3, the alpha = 0 sweeps of an exact-rank run do not rise), a stage end with |<H> + penalty
 <S^2> - E_Davidson| > 1e-7, a sweep slower than --max-sweep-s for its M, or a pool peak above --max-vram-gib.  Exit code
 1 if it stopped, 0 if the ladder completed.
 """
@@ -333,8 +335,9 @@ def main(argv=None):
             row = sweep(M, 0.0, tolc, maxit)
             Ec.append(row['E'])
             stop = bad(row, M)
-            if not stop and len(Ec) >= 2 and Ec[-1] > Ec[-2] + 1e-5:
-                stop = f'alpha = 0 sweep raised E by {Ec[-1] - Ec[-2]:.2e}'
+            rise_tol = max(1e-5, row['disc']*abs(row['E']))              # a truncated sweep may rise by about disc |E|
+            if not stop and len(Ec) >= 2 and Ec[-1] > Ec[-2] + rise_tol:
+                stop = f'alpha = 0 sweep raised E by {Ec[-1] - Ec[-2]:.2e} (> {rise_tol:.1e})'
             if stop:
                 break
             if len(Ec) >= 3:
