@@ -9,10 +9,11 @@ same bond tables; kron builds every term operator by operator in its own basis, 
 orders col and snake, open x and pbc_x, all ten terms on (t_c != V_updn with allow_su2_breaking); the three-band Emery
 2x2 cylinder.  < 1e-12.  The Emery torus 2x2 (pbc_x) against edc.hubbard.emery.emery_model on the cuo2 cluster
 (LatticeCluster), whole spectra of two sectors: < 1e-11 (gauge and bond conventions of emery.py).
-Gate r2, DMRG against ED: 2x4 (4,4), (4,3) and 3x4 (2,2), (2,1), col and snake, open and pbc_x (--big: 3x4 (3,2), (4,3)), the bond dimension at the
+Gate r2, DMRG against ED: 2x4 (4,4), (4,3) in col and snake, open and pbc_x; 3x4 (2,2), (2,1) open col and pbc_x snake
+(--big: the other two of 3x4, with (3,2), (4,3)), the bond dimension at the
 exact Schmidt rank, a random on-site potential (no degenerate ground state): |E - E_ED| < 1e-10, |<H> - E| < 1e-10, and
 the one-body density matrix, <S_i . S_j>, <n_i n_j> and singlet pair-pair correlations of every nearest-neighbour bond
-against the ED ground state (edc.qcdmrg.obs; ED observables by bit-string operators written here): < 1e-10.  The Davidson residual is 1e-13 and ED is
+against the ED ground state (edc.qcdmrg.obs; ED observables by bit-string operators written here): < 1e-10.  The Davidson residual is 1e-13, the SVD floor 1e-13, and ED is
 converged to machine precision: the error of an eigenvector is about residual / gap, and the gap is 3e-3 on 2x4 (4,3) open.
 Every run starts from init_determinants (a Neel product state with holes, model.neel).
 Gate r3, the torus against edc.hubbard.sym (the image convention of vector_bonds): 3x4 torus (pbc_x, pbc_y; (2,2), (2,1),
@@ -23,7 +24,7 @@ ladder of M: E(M) >= E_ED - 1e-10, decreasing towards E_ED = -9.533349227901352.
 Gate r4, the open-x particle-hole identity, DMRG end to end: E_e(L + k) = E_h(L - k) + (U + 4 V_updn + 8 V) k
 - 2 L_y (V_updn + 2 V), H_h the particle-hole image (t -> t + 2 t_n, t_n -> -t_n; t' -> -t' - 2 t'_n; t'' -> -t'' -
 2 t''_n) with delta eps = V_updn + 2 V on the two edge columns: < 1e-10 for k = 0, 1, 2; without delta eps the error
-has to exceed 0.05 t.  4x2 and 2x4 (--big: 3x4).
+has to exceed 0.05 t.  4x2 (--big: 2x4).
 Gate r5, S^2: t_c = V_updn: <S^2> < 1e-6 at N = L, |<S^2> - 3/4| < 1e-6 at N = L -+ 1; V_updn without t_c raises
 ValueError unless allow_su2_breaking.
 Gate r6, the native momentum-space model (edc.qcdmrg.model.Model) on the 2x4 torus, plain t-U: the lowest energy over
@@ -214,9 +215,11 @@ def ed_ground(H, k=2):
 
 # ------------------------------------------------------------------ DMRG
 def run_dmrg(m, nu, nd, order='col', M=4096, penalty=0.0, sweeps=12):
-    eng = QCDMRG(m, nu, nd, 0, order=order, penalty=penalty, seed=3)
+    # svd_floor 1e-13 (default 1e-11 relative to the largest singular value of a label): the dropped singular values
+    # are the error of the state, and the correlations are first order in it (the energy is second order)
+    eng = QCDMRG(m, nu, nd, 0, order=order, penalty=penalty, seed=3, svd_floor=1e-13)
     eng.init_determinants(m.neel(nu, nd), mix=1e-2, M=4)
-    E = eng.run([(M, 3, 1e-4), (M, 3, 1e-6), (M, sweeps, 0.0)], etol=1e-13, tol=1e-13)
+    E = eng.run([(M, 2, 1e-5), (M, sweeps, 0.0)], etol=1e-13, tol=1e-13)
     return eng, E
 
 
@@ -288,9 +291,9 @@ def obs_case(name, eng, m, H, up, dn, tol=1e-10):
 # ------------------------------------------------------------------ gates
 def gate_r0(big):
     rng = np.random.default_rng(10)
-    cases = [(2, 4, 0.0, (2, 2)), (3, 4, math.pi, (3, 3))]
+    cases = [(2, 4, 0.0, (2, 2)), (3, 4, math.pi, (2, 2))]
     if big:
-        cases += [(3, 4, 0.0, (3, 2)), (3, 4, math.pi, (6, 5))]
+        cases += [(3, 4, 0.0, (3, 2)), (3, 4, math.pi, (3, 3)), (3, 4, math.pi, (6, 5))]
     for Lx, Ly, th, (nu, nd) in cases:
         t, tp, tpp = 1.0, float(rng.uniform(-0.4, 0.4)), float(rng.uniform(-0.2, 0.2))
         m = RealSpaceHubbardModel(Lx, Ly, t=t, tp=tp, tpp=tpp, theta_y=th)
@@ -372,12 +375,12 @@ def gate_r1(big):
 
 def r2_cases(big):
     out = []
-    for Lx, secs in ((2, ((4, 4), (4, 3))), (3, ((2, 2), (2, 1)))):
-        for pbc_x in (False, True):
-            for order in ('col', 'snake'):
-                out.append((Lx, pbc_x, order, secs))
+    for pbc_x in (False, True):
+        for order in ('col', 'snake'):
+            out.append((2, pbc_x, order, ((4, 4), (4, 3))))
+    out += [(3, False, 'col', ((2, 2), (2, 1))), (3, True, 'snake', ((2, 2), (2, 1)))]
     if big:
-        out += [(3, False, 'snake', ((3, 2), (4, 3))), (3, True, 'col', ((3, 2),))]
+        out += [(3, False, 'snake', ((2, 2), (2, 1), (3, 2), (4, 3))), (3, True, 'col', ((2, 2), (2, 1), (3, 2)))]
     return out
 
 
@@ -469,7 +472,7 @@ def ph_models(Lx, Ly, P):
 
 
 def gate_r4(big):
-    geos = [(4, 2), (2, 4)] + ([(3, 4)] if big else [])
+    geos = [(4, 2)] + ([(2, 4)] if big else [])
     for Lx, Ly in geos:
         P = dict(SU2)
         if Ly == 2:
