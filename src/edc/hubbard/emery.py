@@ -92,7 +92,9 @@ def emery_bonds(cl, tpd=1.0, tpp=0.5, tpp2=0.0, gauge='uniform', twist=(0.0, 0.0
             a, b, t = b, a, (t.conjugate() if isinstance(t, complex) else t)
         key = 'T_'+kind
         terms[key][(a, b)] = terms[key].get((a, b), 0.0)+t
-    terms = {k: {pr: (v if isinstance(v, complex) and abs(v.imag) > 1e-15 else float(np.real(v))) for pr, v in d.items()}
+    # bonds of value exactly 0 (e.g. tpp2 = 0) are left out: no zero hops in the product (switching them on later
+    # through HubbardSym.retune changes the structure and recompiles)
+    terms = {k: {pr: (v if isinstance(v, complex) and abs(v.imag) > 1e-15 else float(np.real(v))) for pr, v in d.items() if v != 0}
              for k, d in terms.items()}
     if split:
         return terms
