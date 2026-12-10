@@ -4,6 +4,18 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
+  - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
+    $\phi=K_x\psi_0$, $K_x=-i\,\partial H/\partial A$ (real antisymmetric), $\tau_{xx}=\partial^2H/\partial A^2$, for
+    `hubbard_model` ($t,t',t_n,t'_n,U,V,V_{\uparrow\downarrow},t_c$; the pair part of $t_c$ carries charge 2, the
+    spin-flip part none).  The ground state is taken in the sector restricted to $\{E,C_2,M_x,M_y\}$; $\phi$ lies in the
+    sector with the same $k$ and spin flip and characters $\chi(g)s(g)$, $s(C_2)=s(M_x)=-1$, $s(M_y)=1$.
+  - Current and $\tau$ amplitudes are summed over the images of each pair with their own $\Delta x$ (on $\sqrt8$ the two
+    diagonal images of a pair cancel in the current).
+  - $K_x$ and $\tau_{xx}$: generated C/CUDA kernels appended to the ground-state engine's source, compiled as a library of
+    their own and bound to that engine's tables before every call; `edc.hubbard.sym` is unchanged.  $\Lambda$: Lanczos
+    from $\phi/|\phi|$ in the current sector, $[(T_m-E_0)^{-1}]_{00}$ as a continued fraction after every step.
+  - Checks: `tests/test_hubbard_kohn.py`.
 - **edc.hubbard: correlated hopping $t_n$ and pair hopping $t_c$ in the single-band model** (2026-12-10):
   - `edc.hubbard.sym.HubbardSym`: `tn_bonds` (any bond list: the hop of spin $\sigma$ on $(i,j)$ has amplitude
     $t+t_n(n_{i\bar\sigma}+n_{j\bar\sigma})$, read from a three-entry table per bond) and `tc_bonds`, the term
