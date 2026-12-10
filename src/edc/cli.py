@@ -778,6 +778,9 @@ def run(spec):
                 r.update(point_ops=list(e.ops), K_phys_over_pi=[v/math.pi for v in e.K_phys])
             return r
         out.update(U=U, Nup=nu, Ndn=nd, **ext)
+        par = dict(t=1.0, tp=0.0, tn=0.0, tnp=0.0, tpp=0.0, tnpp=0.0, V=0.0, Vud=0.0, tc=0.0)   # every parameter, defaults included
+        par.update({kk: float(mkv[kk]) for kk in par if kk in mkv})
+        out.update(par, twist=[float(v) for v in mkv['twist'].split(',')] if 'twist' in mkv else [0.0, 0.0])
         if tw:
             A = hs.twist_vector(cl, tw)
             out.update(twist_over_pi=[v/math.pi for v in tw], A_over_pi=[float(v)/math.pi for v in A],
