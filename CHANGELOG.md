@@ -47,6 +47,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     `check_package`, `test_repo_contracts` pass (job 4943215).  `tests/test_qcdmrg_gpu.py` without arguments (as
     `bench/regression.py` runs it; one H100): 0 failures, 238 s; the 1040 checks it had before bit for bit equal to job
     4932268, the 32 new variance checks (GPU against CPU) within $5.5\times10^{-17}$ (job 4943191).
+  - Later fix: the stage-end check of `probe64.py` compares $\langle H\rangle+\lambda\langle\hat{\mathbf S}^2\rangle$
+    with the Davidson energy (the engine MPO is $H+\lambda\hat{\mathbf S}^2$, as the `set_penalty` docstring now says);
+    it subtracted $\lambda S_z(S_z+1)$ too and stopped a correct $S_z=1$ run with $\lambda=0.03$ (job 4943255_3,
+    difference 0.06).  $S_z=0$ runs were not affected.
 - **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
   - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
     $\phi=K_x\psi_0$, $K_x=-i\,\partial H/\partial A$ (real antisymmetric), $\tau_{xx}=\partial^2H/\partial A^2$, for
