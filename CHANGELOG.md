@@ -22,7 +22,15 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - Checks: `tests/test_hubbard_tn.py` (particle-hole duality $(t,t_n)\to(t+2t_n,-t_n)$,
     $(t',t'_n)\to(-t'-2t'_n,t'_n)$ with the constant $(U+zV_{\uparrow\downarrow}+2zV)(N-L)$; $[H,\mathbf S^2]=0$ and
     $[H,F]=0$ for $t_c=V_{\uparrow\downarrow}$; `kron` against the blocks; term expectations), `tests/test_hubbard_stored.py`
-    (Emery, $t$-$t'$-$t_n$-$t'_n$-$t_c$, complex $k$, forced fallback, `retune`).  Results: queued.
+    (Emery, $t$-$t'$-$t_n$-$t'_n$-$t_c$, complex $k$, forced fallback, `retune`).  Results: particle-hole duality on the
+    $\sqrt8$ torus, whole spectra (3136 and 1568 levels) to $1.3\times10^{-13}$; $t_c=V_{\uparrow\downarrow}$:
+    $\max|[H,\mathbf S^2]|=8.9\times10^{-16}$, $[H,F]=0$, $S_z=1$ levels inside the $S_z=0$ spectrum to
+    $8.7\times10^{-14}$ (without $t_c$: $\max|[H,\mathbf S^2]|=0.36$); `kron` against the blocks $\le 6.9\times10^{-13}$; term
+    expectations against `kron` $1.8\times10^{-14}$, sum $-\langle H\rangle$ $4\times10^{-15}$; stored against on the fly
+    0 (codes, values, value-table-only `retune`, forced fallback).  GPU (H100) against CPU with $t_n$, $t_c$: 48 blocks,
+    products $2\times10^{-16}$, energies $4.6\times10^{-13}$.  Against the previous code on a 64-core node: the 34 sector
+    lists identical, the 8 Hubbard cases bit-equal; 18 sites $\Gamma$ $A_1$ stored Lanczos step 0.04300 / 0.04310 s before,
+    0.04284 / 0.04285 s after; the existing Hubbard, Emery and CLI tests pass.
 
 - **edc.hubbard: three-band Emery model, per-site and density terms, run-time couplings** (2026-12-10):
   - `edc.lattice.clusters`: kind `cuo2` (Cu at the cell origin, O$_x$ at $(1/2,0)$, O$_y$ at $(0,1/2)$, $C_{4v}$) and
