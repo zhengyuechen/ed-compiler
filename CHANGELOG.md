@@ -16,11 +16,14 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     order, sector, M ladder `b2` / `ramp` / `smoke`, penalty, seed); Néel start with holes; per sweep and per stage end
     one JSON line (energy, discarded weight, $\Delta_1,\Delta_2$, $\langle\hat S^2\rangle$, $n(x)$, pulse verdict, wall
     time, device memory, timers, git SHA and the driver's sha256); h runs on open cylinders get the edge potential
-    $\delta\epsilon=V_{\uparrow\downarrow}+2V$ and record the electron-side energy $E_e(2L-N)$.
+    $\delta\epsilon=V_{\uparrow\downarrow}+2V$ and record the electron-side energy $E_e(2L-N)$.  Its `kappa_calib` has
+    the exact-rank fallback of `probe64.kappa_calib` (a previous stage with $\delta w_{\rm sum}\le10^{-14}$ does not
+    calibrate $\hat\kappa$).
   - `bench/dmrg/qcdmrg/extrapolate.py`: lattice stage ends carry `nx`; a window is invalid when $n(x)$ moves by more
     than `--max-dnx` (default 0.05) at one rung between neighbouring stages; stage ends without `nx` are read as before.
   - `tests/test_qcdmrg_lattice_gpu.py` (c0: 4x4 torus free fermions with $t''$, g2: GPU against CPU sweep by sweep,
-    g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: two $n(x)$ cases.
+    g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: two $n(x)$ cases and the
+    exact-rank cases of `run_cylinder.kappa_calib`.
   - Device memory (H100 80 GB, pool peak): 4x4 torus L7 at $M=4000$ 37-72 GB depending on the sector; 4x16 open L7e
     ($N=62$) 67 GB at $M=1000$-2000 and out of memory at $M=4000$ (every cut's L and R environments stay on the device,
     $\propto K D_W M^2$), so 4-leg cylinders of length 16 need environment offload beyond $M=2000$.

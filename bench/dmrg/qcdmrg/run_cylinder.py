@@ -33,7 +33,8 @@ clipped to [0, 0.92]) is below max(--eps-stage, 0.05 |E(M_k) - E(M_{k-1})|) and 
 --closing sweeps; --no-variance: the tail alone).  The pulse (alpha 1e-4, QCDMRG.pulse(measure=True)) gets kappa =
 clip((E_prev - E_now) / max(w_prev - w_now, 0.2 w_prev), 10, 1e4) from the previous stage end (w = disc_sum; 50 at the
 first stage; a pair across a branch change, the previous pulse a BRANCH_JUMP or <S^2> moved by more than 0.5 or n(x) by
-more than --max-dnx at one rung, keeps the last valid kappa).  --probe-last N: at the last stage of the ladder only N
+more than --max-dnx at one rung, keeps the last valid kappa, and so does a previous stage at exact rank, disc_sum <= 1e-14,
+as in probe64.kappa_calib).  --probe-last N: at the last stage of the ladder only N
 alpha sweeps, then stop (no closing, no measurements; for the memory probe of a large M).
 
 Records.  Header: all model parameters (RealSpaceHubbardModel.params with the edge eps), the preset and side, the e-side
@@ -180,9 +181,10 @@ def load(eng, path):
     eng.invalidate()
 
 
-def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnx=0.05):
+def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnx=0.05, w_min=1e-14):
     """probe64.kappa_calib with the rung density n(x) (max_x |dn_x|) in place of n_f: (kappa, last valid kappa, reason
-    of a fallback or None)."""
+    of a fallback or None).  As there, a previous stage at exact rank (disc_sum <= w_min) does not calibrate either (the
+    denominator vanishes and kappa would only hit a clip bound): the last valid kappa (50 if there is none)."""
     why = []
     if prev.get('verdict3') == 'BRANCH_JUMP':
         why.append('previous stage BRANCH_JUMP')
@@ -191,6 +193,8 @@ def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnx=0.05):
     d = float(np.max(np.abs(np.asarray(now['nx']) - np.asarray(prev['nx']))))
     if d > max_dnx:
         why.append(f'n(x) moved by {d:.3f} at one rung')
+    if prev['disc_sum'] <= w_min:
+        why.append(f"previous stage at exact rank (disc_sum {prev['disc_sum']:.1e})")
     if why:
         return (last_valid if last_valid is not None else 50.0), last_valid, '; '.join(why)
     k = float(np.clip((prev['E'] - now['E'])/max(prev['disc_sum'] - now['disc_sum'], 0.2*prev['disc_sum'], 1e-300), 10.0, 1e4))

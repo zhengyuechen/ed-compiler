@@ -839,6 +839,18 @@ def gate_extrap():
               abs(k - 120.0) + (0.0 if why and 'exact rank' in why else 1.0), 1e-12)
     k, kv, why = pr.kappa_calib(dict(prev, disc_sum=0.0), dict(now, disc_sum=0.0), None)
     check('kappa: previous stage at exact rank, no valid kappa yet: 50', abs(k - 50.0) + (0.0 if kv is None else 1.0), 1e-12)
+    rc = bench_module('run_cylinder')                                   # the lattice driver's copy (n(x) in place of n_f)
+    prx, nwx = dict(prev, nx=list(stripe)), dict(now, nx=list(stripe))
+    k, kv, why = rc.kappa_calib(prx, nwx, None)
+    check('kappa (run_cylinder): valid pair, |kappa - 4e-4 / 8e-6|', abs(k - 50.0) + abs(kv - 50.0) + (0.0 if why is None else 1.0),
+          1e-9)
+    for w in (0.0, 1e-30):
+        k, kv, why = rc.kappa_calib(dict(prx, disc_sum=w), dict(nwx, disc_sum=0.0), 120.0)
+        check(f'kappa (run_cylinder): previous stage at exact rank (disc_sum {w:g}): falls back to the last valid kappa',
+              abs(k - 120.0) + abs(kv - 120.0) + (0.0 if why and 'exact rank' in why else 1.0), 1e-12)
+    k, kv, why = rc.kappa_calib(dict(prx, disc_sum=0.0), dict(nwx, disc_sum=0.0), None)
+    check('kappa (run_cylinder): previous stage at exact rank, no valid kappa yet: 50',
+          abs(k - 50.0) + (0.0 if kv is None and why and 'exact rank' in why else 1.0), 1e-12)
 
 
 def gate_pulse_eps():
