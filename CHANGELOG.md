@@ -20,6 +20,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - `tests/test_qcdmrg_lattice.py`: free fermions, the MPO against `edc.hubbard.kron` and `edc.hubbard.emery`, DMRG
     against ED (energy and correlations), tori against `edc.hubbard.sym` and the momentum-space model, the
     particle-hole identity with its edge potential, $\langle\hat S^2\rangle$, the folding law (`--big`: larger cases).
+  - Results (CPU, job 4946084): MPO against `kron` $1.1\times10^{-14}$ and the Emery torus against `cuo2` $4.0\times10^{-13}$;
+    DMRG against ED $8.7\times10^{-14}$ (energies), correlations $\le8.5\times10^{-11}$ (tolerance $10^{-9}$: the slowest
+    case converges its state more slowly than its energy); 3x4 torus against `edc.hubbard.sym` $1.4\times10^{-14}$;
+    particle-hole $9.8\times10^{-15}$; folding law $1.2\times10^{-16}$.  The active-space path is unchanged: CPU runs
+    bit-equal to the previous release (18/18), GPU gates G0–G4 bit-equal to the 2b-1 references (job 4946566),
+    every `test_qcdmrg_tiny.py` gate passes (job 4946567).  The GPU engine does not fold the lattice channels yet
+    (their names are not those of `adjoint`; correct, not the fastest): it is to read `MPO.adj`, `MPO.eta` (queued, M2).
 
 - **edc.hubbard.sym: complex twist for twist averaging; third-neighbour $t''$, $t''_n$; CLI records every Hubbard
   parameter** (2026-12-10):
