@@ -792,7 +792,7 @@ def gate_extrap():
     r = ex.extrapolate(rows())
     check('extrap: exact line, valid', 0.0 if r['valid'] else 1.0, 0.5)
     check('extrap: exact line, |E_inf - E0|', abs(r['E_inf'] - E0), 1e-12)
-    check('extrap: exact line, error bar', r['err'], 1e-12)
+    check('extrap: exact line, error bar - |E(M_max) - E_inf| / 2', abs(r['err'] - 0.5*abs(r['E'][-1] - E0)), 1e-12)
     for name, kw in (('BRANCH_JUMP in the window', dict(v3=('BRANCH_JUMP', 'CONVERGED', 'CONVERGED'))),
                      ('<S^2> 6 -> 2', dict(S2=(2.0, 6.0, 2.0))), ('n_f +0.89', dict(nf=(3.0, 3.0, 3.89)))):
         r = ex.extrapolate(rows(**kw))
