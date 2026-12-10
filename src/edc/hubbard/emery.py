@@ -11,8 +11,13 @@ Orbital phases (Cu d_x2-y2, O_x p_x, O_y p_y; the physical gauge): around Cu(x, 
 These signs are not invariant under the point group of the plain site permutations used by HubbardSym.  On a bipartite
 cluster (A1 and A2 with even x + y) the gauge c+_phys(t) = s(t) c+(t),
     s(Cu, x, y) = s(O_x, x, y) = (-1)^(x+y),  s(O_y, x, y) = -(-1)^(x+y),
-makes every pd matrix element -tpd, every pp one -tpp and every across-Cu pp one +tpp2 (the 'uniform' gauge; Lange et al.'s
-Emery gauge with all kept hoppings negative).  In HubbardSym's convention H = -sum t_ab (c+_a c_b + h.c.) these are the bond
+makes every pd matrix element -tpd, every pp one -tpp and every across-Cu pp one +tpp2 (the 'uniform' gauge: pd and pp
+negative, across-Cu positive).  Lange et al. (arXiv:2609.38150v1, after Eq. (1)) call all hoppings negative; for tpp2 this
+cannot hold literally: the loop O_x(x-1, y) -> Cu(x, y) -> O_x(x, y) has the gauge-invariant product (-tpp2)(-tpd)(+tpd) =
++tpp2 tpd^2 here, against -tpp2 tpd^2 for 'all negative'.  The sign here is the one of their Table I: at (pi, 0) the d
+orbital mixes with p_x only, tpp2 moves the p_x level by +2 tpp2, and E(pi, 0) - E(pi/2, pi/2) of the lowest hole band
+(single-band 4t') grows with tpp2, as t'/t does with t'_pp in Table I (also Slater-Koster: p_x-p_x sigma in the hole
+picture is -V_pp_sigma < 0).  So tpp2 > 0 here is their t'_pp = +0.15 (tests/test_emery.py T5).  In HubbardSym's convention H = -sum t_ab (c+_a c_b + h.c.) these are the bond
 values t_ab = +tpd, +tpp, -tpp2 returned by emery_bonds().
 
 Quantum numbers: G U_phys(T_(dx,dy) R) G^-1 = (-1)^(N (dx + dy + swap(R))) U(T R), swap(R) = 1 when R exchanges the x and y

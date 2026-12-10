@@ -363,4 +363,44 @@ for cl, nup, ndn, k, ir, fl, pops in cases:
           f'dim {e.dim} real {e.real}: stored {kind} vs fly {ds:.1e}; retune diag (table kept) + hop (rebuilt) vs new engine {d4:.1e} '
           f'(fly {d4f:.1e}); recompiled {d5:.1e}; terms sum - <H> {te["sum"]-te["H"]:.1e}')
 
+
+# ---------------------------------------------------------------- T5: sign of tpp2 (fixes the convention)
+# Lange et al. say "all considered hopping contributions are negative"; for the across-Cu tpp2 this cannot hold literally
+# together with tpd, tpp (loop O_x(x-1) -> Cu -> O_x(x): product +tpp2 tpd^2 here).  Our tpp2 > 0 (physical h = -tpp2,
+# uniform +tpp2) raises the p_x level at (pi, 0) by 2 tpp2, so E(pi, 0) - E(pi/2, pi/2) of the lowest hole band grows with
+# tpp2 (Table I: t'/t grows with t'_pp).  Non-interacting, Delta_pd = 3.5, tpp = 0.5, on the sqrt8 cluster.
+cl8 = LC.LatticeCluster('cuo2', (2, 2), (-2, 2)); assert cl8.is_bipartite()
+def one_body(cl, entries, D):
+    H = np.zeros((cl.N, cl.N))
+    for a, b, h in entries:
+        H[a, b] += h; H[b, a] += h
+    for t in range(cl.N):
+        if cl.where(t)[0] != 0:
+            H[t, t] += D
+    return H
+def band_min(cl, H, k):
+    V = np.zeros((cl.N, 3), complex)
+    for t in range(cl.N):
+        orb, x, y = cl.where(t)
+        V[t, orb] = np.exp(1j*(k[0]*x+k[1]*y))/math.sqrt(cl.Nc)
+    Hk = V.conj().T @ H @ V
+    assert np.max(np.abs(H @ V-V @ Hk)) < TOL                 # k is a momentum of the cluster
+    return float(np.linalg.eigvalsh(Hk)[0])
+gap = {}
+for tp2 in (-0.15, 0.0, 0.15):
+    Hp = one_body(cl8, [(a, b, h) for a, b, h, _ in em.physical_hoppings(cl8, 1.0, 0.5, tp2)], 3.5)
+    Hu = one_body(cl8, [(a, b, -t) for (a, b), t in em.emery_bonds(cl8, 1.0, 0.5, tp2).items()], 3.5)
+    d5 = float(np.max(np.abs(np.linalg.eigvalsh(Hp)-np.linalg.eigvalsh(Hu))))
+    assert d5 < TOL, d5
+    kx, kd = (math.pi, 0.0), (math.pi/2, math.pi/2)
+    gp = band_min(cl8, Hp, kx)-band_min(cl8, Hp, kd)
+    # uniform gauge, one particle: k_phys = k + (pi, pi)
+    gu = band_min(cl8, Hu, (kx[0]-math.pi, kx[1]-math.pi))-band_min(cl8, Hu, (kd[0]-math.pi, kd[1]-math.pi))
+    assert abs(gp-gu) < TOL, (gp, gu)
+    gap[tp2] = gp
+    print(f'T5 tpp2 = {tp2:+.2f}: one-body spectra physical vs uniform {d5:.1e}; lowest hole band E(pi,0) - E(pi/2,pi/2) = '
+          f'{gp:.12f} (uniform gauge at k - (pi,pi): {gu - gp:+.1e})')
+assert gap[0.15] > gap[0.0] > gap[-0.15], gap
+print('T5 E(pi,0) - E(pi/2,pi/2) grows with tpp2: tpp2 > 0 is the sign of Lange et al. Table I')
+
 print('test_emery: all checks passed')
