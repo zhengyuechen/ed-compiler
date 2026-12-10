@@ -102,6 +102,20 @@ for change in (dict(solve='solve device=cpu levels=1'), dict(solve='solve engine
                dict(sector='sector Sz=0 named', solve='solve device=cpu refine=2\nscan J2=0:1:5 prune=3 screen=0')):
     cli.parse(text(**change))                                     # a request the path meets is not refused for being written out
 
+# model hubbard twist=: two numbers (units of pi), square and rect lattices only, not a key of model emery
+HUB = dict(lattice='lattice rect Lx=4 Ly=4', couplings=None, sector='sector Nup=3 Ndn=3 all', solve='solve device=cpu\nmodel hubbard U=6 twist=0.3,0.1')
+twist_cases = ((dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=0.3'), ('line 4', 'twist=0.3', 'two numbers')),
+               (dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=0.3,x'), ('line 4', 'two numbers')),
+               (dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=0.3,0.1,0.2'), ('line 4', 'two numbers')),
+               (dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=nan,0'), ('line 4', 'two numbers')),
+               (dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist='), ('line 4',)),
+               (dict(HUB, lattice='lattice kagome a1=2,0 a2=0,2'), ('line 4', 'square and rect lattices only')),
+               (dict(HUB, lattice='lattice cuo2 a1=2,0 a2=0,2', solve='solve device=cpu\nmodel emery twist=0.3,0.1'), ('line 4', "'twist'")))
+for change, parts in twist_cases:
+    refused(text(**change), *parts)
+cli.parse(text(**HUB)); cli.parse(text(**dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=0,0')))
+print(f'cli twist= checks: {len(twist_cases)} refused inputs name their line; twist=0.3,0.1 and twist=0,0 parse')
+
 files = sorted(glob.glob('**/*.edc', recursive=True))
 for path in files:                                                # everything written so far is still the language
     cli.parse(open(path).read())

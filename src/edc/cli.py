@@ -82,7 +82,9 @@
     lattice kagome a1=2,0 a2=0,2
     model hubbard t=1 U=6 tp=0
                                          # square, rect: tn= tnp= V= Vud= tc= tpp= tnpp= (edc.hubbard.sym.hubbard_model;
-                                         # tpp, tnpp: t'', t''_n on (2, 0), (0, 2), images summed)
+                                         # tpp, tnpp: t'', t''_n on (2, 0), (0, 2), images summed); twist=0.25,0.5:
+                                         # boundary twists theta1,theta2 along a1, a2 in units of pi (uniform gauge, complex
+                                         # sectors, point group = the twist's stabiliser; each block reports K_phys = k - N A)
     sector Nup=6 Ndn=6 all               # or: k=.. irrep=.. flip=..
     solve device=cpu
 
@@ -118,7 +120,7 @@ COUPLINGS = ('J1', 'J2', 'J3', 'Delta')
 LATTICES = dict(square=(('a1', 'a2'), ()), rect=(('Lx', 'Ly'), ()), chain=(('L',), ()), triangular=(('a1', 'a2'), ()),
                 honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')),
                 cuo2=(('a1', 'a2'), ()))   # kind: (required, optional)
-MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
+MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp', 'twist'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
 FERMION = ('hubbard', 'emery')                                         # models of the edc.hubbard.sym path
 SCAN_OPTIONS = ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune')
 KEYS = dict(couplings=COUPLINGS, bond=('J',), sector=('Sz', 'S', 'k', 'irrep', 'flip', 'px', 'py', 'Nup', 'Ndn'), scan=COUPLINGS+SCAN_OPTIONS,
@@ -226,6 +228,16 @@ def check(spec):
     if spec['model'][0] == 'hubbard' and float(spec['model'][1].get('Vud', 0.0)) != float(spec['model'][1].get('tc', 0.0)):
         stop('model', '`model hubbard`: Vud= and tc= break SU(2) unless they are equal (tc=Vud; the Python API takes '
              'allow_su2_breaking=True)')
+    if spec['model'][0] == 'hubbard' and 'twist' in spec['model'][1]:
+        tw = spec['model'][1]['twist']
+        try:
+            vals = [float(v) for v in tw.split(',')]
+        except ValueError:
+            vals = []
+        if len(vals) != 2 or not all(math.isfinite(v) for v in vals):
+            stop('model', f'`model hubbard twist={tw}`: two numbers theta1,theta2 in units of pi (boundary twists along a1, a2), e.g. twist=0.25,0')
+        if kind not in ('square', 'rect'):
+            stop('model', f'`model hubbard twist={tw}`: square and rect lattices only')
     if (kind == 'cuo2') != (spec['model'][0] == 'emery'):
         stop('model', f'`model {spec["model"][0]}` on `lattice {kind}`: model emery goes with lattice cuo2, and only there')
     if p == 'dmrg' and spec['model'][0] != 'heisenberg':
@@ -747,18 +759,29 @@ def run(spec):
     t0 = time.perf_counter()
     out = dict(lattice=kind, N=cl.N, model=mname, device=device, engine=engine if mname == 'heisenberg' else 'hubbard_sym')
     import edc.hubbard.sym as hs
+    tw = None                                                     # model hubbard twist= (units of pi), radians here
     if mname == 'hubbard':
         U = float(mkv.get('U', 0.0)); nu, nd = int(sec['Nup']), int(sec['Ndn'])
         ext = {kk: float(mkv[kk]) for kk in ('tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp') if kk in mkv}
-        if ext:                                                   # named terms (vector_bonds: explicit bond lists)
-            kwm = hs.hubbard_model(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0)), U=U, **ext)
+        if 'twist' in mkv:
+            tw = tuple(float(v)*math.pi for v in mkv['twist'].split(','))
+            tw = tw if any(v != 0.0 for v in tw) else None        # twist=0,0: the model without twist
+        if ext or tw:                                             # named terms (vector_bonds: explicit bond lists)
+            kwm = hs.hubbard_model(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0)), U=U, **ext, **({'twist': tw} if tw else {}))
         else:
             kwm = dict(bonds=hs.hubbard_bonds(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0))), U=U)
         def one(k, ir, fl, pops):
             e = hs.HubbardSym(cl, nup=nu, ndn=nd, k=k, irrep=ir, flip=fl, device=device, point_ops=pops, **kwm)
             E, it, t = e.ground_energy(tol=tol, nev=nev) if e.dim else (None, 0, 0.0)
-            return dict(dim=e.dim, E=E, iterations=it)
+            r = dict(dim=e.dim, E=E, iterations=it)
+            if tw:                                                # the block's point operations and physical momentum
+                r.update(point_ops=list(e.ops), K_phys_over_pi=[v/math.pi for v in e.K_phys])
+            return r
         out.update(U=U, Nup=nu, Ndn=nd, **ext)
+        if tw:
+            A = hs.twist_vector(cl, tw)
+            out.update(twist_over_pi=[v/math.pi for v in tw], A_over_pi=[float(v)/math.pi for v in A],
+                       stabilizer=hs.twist_stabilizer(cl, A), gauge='uniform')
     elif mname == 'emery':
         import edc.hubbard.emery as em
         par = dict(tpd=1.0, tpp=0.5, tpp2=0.0, Ud=8.0, Up=3.0, Delta_pd=3.0, Vpd=0.0)
@@ -792,7 +815,7 @@ def run(spec):
             named = hs.sectors_named(cl, nu, nd)
             seclist = [(b['k'], b['irrep'], b['flip'], b['allowed'], b['star']*b['degeneracy']) for b in named]
         else:
-            seclist = list(hs.sectors(cl, nu, nd))
+            seclist = list(hs.sectors(cl, nu, nd, **({'twist': tw} if tw else {})))
         if mname not in FERMION and engine == 'sub' and device == 'gpu' and not devices and sol.get('precompile', '1') != '0':
             import edc.ed.sub as edc_sub
             compile_model = scan_models(spec, kind, cl)[1] if spec['scan'] else m
