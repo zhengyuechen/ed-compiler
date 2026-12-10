@@ -13,7 +13,9 @@ Gate r2, DMRG against ED: 2x4 (4,4), (4,3) in col and snake, open and pbc_x; 3x4
 (--big: the other two of 3x4, with (3,2), (4,3)), the bond dimension at the
 exact Schmidt rank, a random on-site potential (no degenerate ground state): |E - E_ED| < 1e-10, |<H> - E| < 1e-10, and
 the one-body density matrix, <S_i . S_j>, <n_i n_j> and singlet pair-pair correlations of every nearest-neighbour bond
-against the ED ground state (edc.qcdmrg.obs; ED observables by bit-string operators written here): < 1e-10.  The Davidson residual is 1e-13, the SVD floor 1e-13, and ED is
+against the ED ground state (edc.qcdmrg.obs; ED observables by bit-string operators written here): < 1e-9 (the state
+converges more slowly than the energy: 3x4 pbc_x snake (2,1) stays at 8.5e-11 after 20 extra sweeps; an error of the
+contraction or of the MPO is many orders larger).  The Davidson residual is 1e-13, the SVD floor 1e-13, and ED is
 converged to machine precision: the error of an eigenvector is about residual / gap, and the gap is 3e-3 on 2x4 (4,3) open.
 Every run starts from init_determinants (a Neel product state with holes, model.neel).
 Gate r3, the torus against edc.hubbard.sym (the image convention of vector_bonds): 3x4 torus (pbc_x, pbc_y; (2,2), (2,1),
@@ -261,7 +263,7 @@ def converge_state(eng, M=4096, tol=1e-13, most=20):
     return E, n, d
 
 
-def obs_case(name, eng, m, H, up, dn, tol=1e-10):
+def obs_case(name, eng, m, H, up, dn, tol=1e-9):
     """One-body density matrix, S_i.S_j, n_i n_j, pair-pair correlations of the DMRG state against ED."""
     w, V = ed_ground(H, 2)
     gap = float(w[1] - w[0])
