@@ -109,7 +109,7 @@ def strings(n):
 
 
 def below(s, a):
-    return np.bitwise_count(s & ((1 << a)-1)) & 1
+    return int(np.bitwise_count(s & ((1 << a)-1))) & 1      # a Python int: (-1)**k of a uint8 overflows
 
 
 def splus(nup, ndn):
