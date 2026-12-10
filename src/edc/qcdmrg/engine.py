@@ -209,7 +209,7 @@ class QCDMRG:
         self.R = None
 
     def set_penalty(self, penalty):
-        """The MPO of H + penalty (S^2 - S_z(S_z + 1)); drops everything built from the previous MPO."""
+        """The MPO of H + penalty S^2 (penalty (T- T+ + S_z (S_z + 1))); drops everything built from the previous MPO."""
         self.penalty = float(penalty)
         self.mpo = build_mpo(self.model, self.order, h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
         self._heff = {}

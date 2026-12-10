@@ -473,7 +473,7 @@ def main():
                   f"({time.time() - t1:.1f} s)", flush=True)
         t1 = time.time()
         Eh, s2 = eng.energy(), eng.s2()
-        pen_s2 = eng.penalty*(s2 - eng.sz*(eng.sz + 1))                 # the penalty term of the Davidson energy
+        pen_s2 = eng.penalty*s2                                         # the penalty term of the Davidson energy (MPO H + penalty S^2)
         stage.update(E_dav=eng.log[-1]['E'], H=Eh, S2=s2, H_minus_dav=Eh + pen_s2 - eng.log[-1]['E'],
                      measure_seconds=time.time() - t1)
         if Eref is not None:
