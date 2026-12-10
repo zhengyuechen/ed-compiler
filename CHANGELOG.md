@@ -21,7 +21,17 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     than `--max-dnx` (default 0.05) at one rung between neighbouring stages; stage ends without `nx` are read as before.
   - `tests/test_qcdmrg_lattice_gpu.py` (c0: 4x4 torus free fermions with $t''$, g2: GPU against CPU sweep by sweep,
     g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: two $n(x)$ cases.
-  - Checks: queued.
+  - Device memory (H100 80 GB, pool peak): 4x4 torus L7 at $M=4000$ 37-72 GB depending on the sector; 4x16 open L7e
+    ($N=62$) 67 GB at $M=1000$-2000 and out of memory at $M=4000$ (every cut's L and R environments stay on the device,
+    $\propto K D_W M^2$), so 4-leg cylinders of length 16 need environment offload beyond $M=2000$.
+  - Checks (one H100): `test_qcdmrg_gpu.py` bit for bit as on main; `test_qcdmrg_lattice_gpu.py` all gates (GPU against
+    CPU every sweep: $E$ 4.8e-12, discarded weight 1.4e-13, $\Delta$ 6.0e-12; folding 5.5e-13; device measurements
+    6.7e-16; c0 3.2e-14); active-space $M=2000$ sweep time within 0.3% of main; `bench/regression.py --quick` 8 of 8 and
+    the qcdmrg checks 6 of 6 pass; `test_qcdmrg_lattice.py` twice on one commit gives the same values bit for bit;
+    `extrapolate.py` output on five active-space runs bit for bit as on main.  4x4 torus L7 against exact
+    diagonalization (b2 ladder to $M=4000$, two-point extrapolation in the discarded weight): $E(N)$ within 5e-3,
+    binding energies $B_-=E(14)+E(16)-2E(15)$ 0.02346 (exact 0.02698), $B_+$ (particle-hole side) -0.65520 (exact
+    -0.65478).
 
 - **edc.qcdmrg: real-space lattice models (cylinders, CPU)** (2026-12-10):
   - `edc.qcdmrg.lattice`: `RealSpaceHubbardModel` ($t,t',t'',t_n,t_n',t_n'',U,V,V_{\uparrow\downarrow},t_c$, the
