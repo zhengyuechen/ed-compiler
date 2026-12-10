@@ -33,7 +33,7 @@ clipped to [0, 0.92]) is below max(--eps-stage, 0.05 |E(M_k) - E(M_{k-1})|) and 
 --closing sweeps; --no-variance: the tail alone).  The pulse (alpha 1e-4, QCDMRG.pulse(measure=True)) gets kappa =
 clip((E_prev - E_now) / max(w_prev - w_now, 0.2 w_prev), 10, 1e4) from the previous stage end (w = disc_sum; 50 at the
 first stage; a pair across a branch change, the previous pulse a BRANCH_JUMP or <S^2> moved by more than 0.5 or n(x) by
-more than --max-dnx at one rung, keeps the last valid kappa, and so does a previous stage at exact rank, disc_sum <= 1e-14,
+more than --max-dnx (default 0.01, as in extrapolate.py) at one rung, keeps the last valid kappa, and so does a previous stage at exact rank, disc_sum <= 1e-14,
 as in probe64.kappa_calib).  --probe-last N: at the last stage of the ladder only N
 alpha sweeps, then stop (no closing, no measurements; for the memory probe of a large M).
 
@@ -181,10 +181,13 @@ def load(eng, path):
     eng.invalidate()
 
 
-def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnx=0.05, w_min=1e-14):
+def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnx=0.01, w_min=1e-14):
     """probe64.kappa_calib with the rung density n(x) (max_x |dn_x|) in place of n_f: (kappa, last valid kappa, reason
     of a fallback or None).  As there, a previous stage at exact rank (disc_sum <= w_min) does not calibrate either (the
-    denominator vanishes and kappa would only hit a clip bound): the last valid kappa (50 if there is none)."""
+    denominator vanishes and kappa would only hit a clip bound): the last valid kappa (50 if there is none).  max_dnx
+    (default 0.01) is the n(x) threshold of bench/dmrg/qcdmrg/extrapolate.py, calibrated on the 4x4 torus L7 runs only
+    (M2 report, section 5): runs without a jump move n(x) by at most 2.4e-3 at one rung between stages, the S jump of L7h
+    N15 (M = 1000 to 2000) by 2.1e-2."""
     why = []
     if prev.get('verdict3') == 'BRANCH_JUMP':
         why.append('previous stage BRANCH_JUMP')
@@ -224,7 +227,8 @@ def main(argv=None):
     ap.add_argument('--resume', default=None, help='a checkpoint mps_M*.npz of the same model, sector and order')
     ap.add_argument('--closing', type=int, default=8)
     ap.add_argument('--eps-stage', type=float, default=1e-6)
-    ap.add_argument('--max-dnx', type=float, default=0.05)
+    ap.add_argument('--max-dnx', type=float, default=0.01,
+                    help='largest change of n(x) at one rung for a kappa pair (default 0.01, see extrapolate.py)')
     ap.add_argument('--no-pulse', action='store_true')
     ap.add_argument('--no-variance', action='store_true')
     ap.add_argument('--no-checkpoint', action='store_true')

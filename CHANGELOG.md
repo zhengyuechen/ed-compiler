@@ -20,9 +20,12 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     the exact-rank fallback of `probe64.kappa_calib` (a previous stage with $\delta w_{\rm sum}\le10^{-14}$ does not
     calibrate $\hat\kappa$).
   - `bench/dmrg/qcdmrg/extrapolate.py`: lattice stage ends carry `nx`; a window is invalid when $n(x)$ moves by more
-    than `--max-dnx` (default 0.05) at one rung between neighbouring stages; stage ends without `nx` are read as before.
+    than `--max-dnx` (default 0.01) at one rung between neighbouring stages; stage ends without `nx` are read as before.
+    The default (also of `run_cylinder.py --max-dnx` for the $\hat\kappa$ pairs) is calibrated on the 4x4 torus L7 runs
+    only: without a jump neighbouring stages move $n(x)$ by at most $2.4\times10^{-3}$ at one rung, the $S$ jump of L7h
+    $N=15$ ($M$ 1000 to 2000) by $2.1\times10^{-2}$; 0.01 is 4 times the former and catches the latter (0.05 did not).
   - `tests/test_qcdmrg_lattice_gpu.py` (c0: 4x4 torus free fermions with $t''$, g2: GPU against CPU sweep by sweep,
-    g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: two $n(x)$ cases and the
+    g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: three $n(x)$ cases and the
     exact-rank cases of `run_cylinder.kappa_calib`.
   - Device memory (H100 80 GB, pool peak): 4x4 torus L7 at $M=4000$ 37-72 GB depending on the sector; 4x16 open L7e
     ($N=62$) 67 GB at $M=1000$-2000 and out of memory at $M=4000$ (every cut's L and R environments stay on the device,

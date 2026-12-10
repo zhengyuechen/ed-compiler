@@ -814,6 +814,10 @@ def gate_extrap():
     check('extrap: n(x) uniform 1e-3 per stage: valid, |E_inf - E0|', abs(r['E_inf'] - E0) if r['valid'] else 1.0, 1e-12)
     check('extrap: n(x) uniform 1e-3: dnx_max, dnx_sum', abs(r['dnx_max'][1] - 1e-3) + abs(r['dnx_sum'][2] - 16e-3)
           + (0.0 if r['dnx_max'][0] is None else 1.0), 1e-12)
+    one = np.zeros(16); one[5] = 0.021                                  # a jump at one rung (L7h N15, M 1000 -> 2000: 2.1e-2)
+    r = ex.extrapolate(rows(nx=(stripe, stripe, stripe + one)))
+    check('extrap: n(x) moved by 0.021 at one rung, default max_dnx 0.01: invalid without E_inf',
+          0.0 if not r['valid'] and 'E_inf' not in r and r['reasons'] else 1.0, 0.5)
     r = ex.extrapolate(rows(nx=(stripe, stripe + 1e-3, stripe + 2e-3)), max_dnx=5e-4)
     check('extrap: n(x) uniform 1e-3 with max_dnx 5e-4: invalid', 0.0 if not r['valid'] else 1.0, 0.5)
     r = ex.extrapolate(rows(), last=2)

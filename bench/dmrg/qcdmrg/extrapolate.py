@@ -12,13 +12,16 @@ variational upper bound of E(S) at every M; S is --target-s (default S_z of the 
 The window must lie on one branch: it is invalid (valid false, the reasons listed, no E_inf) if a stage in it has the pulse
 verdict BRANCH_JUMP, or <S^2> or n_f (the total f occupation) changes by more than --max-ds2 / --max-dnf (default 0.5)
 between neighbouring stages of the window.  Lattice runs (bench/dmrg/qcdmrg/run_cylinder.py) write the rung density n(x)
-(`nx`) instead of n_f: the window is also invalid if max_x |n_x - n_x(previous stage)| exceeds --max-dnx (default 0.05,
-per rung so that it does not grow with L_x; a shifted stripe moves most rungs by about 0.1); the output then also lists
+(`nx`) instead of n_f: the window is also invalid if max_x |n_x - n_x(previous stage)| exceeds --max-dnx (default 0.01,
+per rung so that it does not grow with L_x; a shifted stripe moves most rungs by about 0.1).  The default is calibrated on
+the 4x4 torus L7 runs only (M2 report, section 5): neighbouring stages of the runs without a jump move n(x) by at most
+2.4e-3 at one rung, the S jump of L7h N15 from M = 1000 to 2000 moves it by 2.1e-2; 0.01 is 4 times the former and still
+catches the latter (0.05 did not).  The output then also lists
 dnx_max and dnx_sum = sum_x |n_x - n_x(previous stage)| (None for the first stage of the window).  Stage ends without
 `nx` (the active-space runs) are read as before.
 
     python bench/dmrg/qcdmrg/extrapolate.py RUN_DIR [RUN_DIR ...] [--window 3] [--energy H|pen] [--target-s S]
-        [--max-ds2 0.5] [--max-dnf 0.5] [--max-dnx 0.05] [--json OUT]
+        [--max-ds2 0.5] [--max-dnf 0.5] [--max-dnx 0.01] [--json OUT]
 """
 import argparse
 import json
@@ -63,7 +66,7 @@ def dnx(p, r):
     return float(d.max()), float(d.sum())
 
 
-def window_reasons(rows, max_ds2=0.5, max_dnf=0.5, max_dnx=0.05):
+def window_reasons(rows, max_ds2=0.5, max_dnf=0.5, max_dnx=0.01):
     """Why a window of stage ends is not on one branch (empty if it is)."""
     why = []
     for r in rows:
@@ -82,7 +85,7 @@ def window_reasons(rows, max_ds2=0.5, max_dnf=0.5, max_dnx=0.05):
     return why
 
 
-def extrapolate(rows, last=3, energy='H', target_s=None, sz=None, max_ds2=0.5, max_dnf=0.5, max_dnx=0.05):
+def extrapolate(rows, last=3, energy='H', target_s=None, sz=None, max_ds2=0.5, max_dnf=0.5, max_dnx=0.01):
     rows = rows[-last:]
     M = [r['stage_end'] for r in rows]
     if energy == 'pen':
@@ -122,7 +125,7 @@ def main():
     ap.add_argument('--target-s', type=float, default=None)
     ap.add_argument('--max-ds2', type=float, default=0.5)
     ap.add_argument('--max-dnf', type=float, default=0.5)
-    ap.add_argument('--max-dnx', type=float, default=0.05, help='lattice runs: largest change of n(x) at one rung')
+    ap.add_argument('--max-dnx', type=float, default=0.01, help='lattice runs: largest change of n(x) at one rung')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     if a.window < 2:
