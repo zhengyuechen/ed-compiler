@@ -30,7 +30,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     0 (codes, values, value-table-only `retune`, forced fallback).  GPU (H100) against CPU with $t_n$, $t_c$: 48 blocks,
     products $2\times10^{-16}$, energies $4.6\times10^{-13}$.  Against the previous code on a 64-core node: the 34 sector
     lists identical, the 8 Hubbard cases bit-equal; 18 sites $\Gamma$ $A_1$ stored Lanczos step 0.04300 / 0.04310 s before,
-    0.04284 / 0.04285 s after; the existing Hubbard, Emery and CLI tests pass.
+    0.04284 / 0.04285 s after; the existing Hubbard, Emery and CLI tests pass.  The on-the-fly CPU product (same sector)
+    is 0.1265 / 0.1276 s before (c4cf461) and 0.1301 / 0.1322 s after, about 3 % slower: the run-time coupling tables of
+    the previous entry (its on-the-fly GPU product is unchanged within 0.2 %); the plain generated source is the same
+    as in the previous entry.
 
 - **edc.hubbard: three-band Emery model, per-site and density terms, run-time couplings** (2026-12-10):
   - `edc.lattice.clusters`: kind `cuo2` (Cu at the cell origin, O$_x$ at $(1/2,0)$, O$_y$ at $(0,1/2)$, $C_{4v}$) and
