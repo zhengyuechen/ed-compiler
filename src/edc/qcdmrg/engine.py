@@ -673,11 +673,13 @@ class QCDMRG:
         self._diag.append(dict(cut=c, right=bool(to_right), eta=eta, top=top, gap=getattr(self, '_gap', 1.0), by_cut=getattr(self, '_by_cut', False),
                                extra=getattr(self, '_extra', 0)))
 
-    def _split(self, p, th, x, M, cut, to_right, noise=0.0, alpha=0.0, env=None):
+    def _split(self, p, th, x, M, cut, to_right, noise=0.0, alpha=0.0, env=None, keep=None):
         """Truncation at the cut between sites p and p+1: keep at most M states with weight above cut (relative to the
         largest).  alpha = 0: SVD of theta; to_right: site p = U, site p+1 = S V^T; else site p = U S, site p+1 = V^T.
         alpha > 0 (env = L[p] to_right, else R[p+2]): eigenvectors of White's corrected density matrix (module
-        docstring).  noise > 0 adds a random vector of that norm to theta first.  Returns the discarded weight."""
+        docstring).  noise > 0 adds a random vector of that norm to theta first.  keep (alpha = 0; one count per present
+        middle label of SplitLayout): keep exactly the leading keep[i] singular vectors of label i instead (M and cut
+        unused).  Returns the discarded weight."""
         lib, sp = self.lib, self.space
         if noise > 0.0:
             r = self.rng.standard_normal(x.size)
@@ -703,14 +705,18 @@ class QCDMRG:
         # singular vectors to about eps times that block's largest value; below it they are rounding noise)
         thr = np.maximum(cut*smax, self.svd_floor*S[sl.soff][which]) if len(S) else S
         kept = np.zeros(len(S), dtype=bool)
-        if self.floor and len(sl.present) <= M:
+        if keep is not None:
+            kept = np.arange(len(S)) - sl.soff[which] < np.asarray(keep)[which]
+            thr = np.zeros(len(S)); M = int(kept.sum())
+        elif self.floor and len(sl.present) <= M:
             # one state per label even without weight (a label lost at two neighbouring cuts at once never comes back
             # in plain two-site DMRG); off by default, White's correction (alpha > 0) brings such labels back instead
             kept[sl.soff] = True
             self.floor_hits += 1
-        o = np.argsort(-S, kind='stable')
-        o = o[(S[o] > thr[o]) & ~kept[o]][:max(M - int(kept.sum()), 0)]
-        kept[o] = True
+        if keep is None:
+            o = np.argsort(-S, kind='stable')
+            o = o[(S[o] > thr[o]) & ~kept[o]][:max(M - int(kept.sum()), 0)]
+            kept[o] = True
         self._by_cut = int(np.sum((S > thr) | kept)) <= M
         kept = self._boundary(np.where(S > thr, S*S, 0.0), kept)
         norm2 = float(np.sum(S*S))
@@ -1002,7 +1008,7 @@ class QCDMRG:
         w = copy.copy(self)
         w.T, w.bonds, w.lays = list(self.T), list(self.bonds), list(self.lays)
         w._diag, w._discs = [], []
-        w.svd_floor, w.multiplet, w.floor = 0.0, 0.0, False             # the center moves without truncation
+        w.svd_floor, w.multiplet, w.floor = 0.0, 0.0, False             # the center moves by the exact splits below
         L, grow, residual = w._var_tools()                              # bound to the copy
         d1 = d2 = 0.0
         for p in range(K-1):
@@ -1030,7 +1036,7 @@ class QCDMRG:
             d2 += float(np.dot(Z1, Z1))
             if p == K-2:
                 d1 += float(np.dot(P[:psz], P[:psz]))
-            w._split(p, th, x, np.iinfo(np.int64).max, 0.0, True)
+            w._split(p, th, x, 0, 0.0, True, keep=D)                     # A_p = the leading D_m vectors used above
             L = grow(L, p) if p < K-2 else None
         self._var = (d1, d2)
         return d1, d2
