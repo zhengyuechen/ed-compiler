@@ -12,6 +12,9 @@ K3  continued fraction: Lambda after each step against a dense solve in the curr
 K4  U = 0, closed shell (sqrt8, N = 6): Lambda = 0 and D_0 = sum over occupied k of d^2 eps / dA^2.
 K5  particle-hole duality c -> (-1)^(x+y) c+: D_0(H, N) = D_0(H', 2L - N), (t, t_n) -> (t + 2 t_n, -t_n),
     (t', t'_n) -> (-t' - 2 t'_n, t'_n).
+K7  tab=False (group action by byte tables) gives the same K_x psi, tau_xx psi and D_0 as the rank tables.
+K8  a sector that is not the ground state (sqrt8 t-t', N = 8, By): its current sector holds the ground state, drude()
+    returns below < 0 and warns.
 K6  the Kohn library is separate: products of the ground-state and current-sector engines, and of another engine that
     shares their compiled library, are the same bits before and after K_x and tau_xx."""
 import math
@@ -275,4 +278,28 @@ after = [fly(kn.src, xs), fly(kn.dst, xd), kn.src.matvec(xs, np.empty_like(xs)).
 assert all(np.array_equal(a_, b_) for a_, b_ in zip(before, after)) and np.array_equal(tw0, tw1) and np.array_equal(tw1, tw2)
 assert np.array_equal(tw0, before[0])
 print('K6 K_x and tau_xx run in a library of their own: products of both engines (and of another engine) are the same bits')
+
+# ---------------------------------------------------------------- K7 tab=False
+import warnings
+kt = ko.Kohn(s8, kn.src.nup, kn.src.ndn, k=kn.src.k, irrep=kn.src.irrep, flip=kn.src.flip, tab=False, **kn.params)
+assert kt.src.tab is False and kn.src.tab is True and 'rep_t' not in kt.src_text
+psi, E0, _ = kn.ground_state()
+dphi = float(np.max(np.abs(kn.apply_current_x(psi)-kt.apply_current_x(psi))))
+dtau = float(np.max(np.abs(kn.apply_tau_xx(psi)-kt.apply_tau_xx(psi))))
+r1, r2 = kn.drude(), kt.drude()
+assert dphi < 1e-14 and dtau < 1e-14 and abs(r1['D0']-r2['D0']) < 1e-12, (dphi, dtau, r1['D0'], r2['D0'])
+print(f'K7 tab=False: K_x psi dev {dphi:.1e}, tau_xx psi dev {dtau:.1e}, D0 {r2["D0"]:+.12f} vs {r1["D0"]:+.12f} '
+      f'(dev {abs(r1["D0"]-r2["D0"]):.1e}); below {r2["below"]:+.4f}')
+
+# ---------------------------------------------------------------- K8 not the ground state
+pt = MODELS['Hubbard t\'']
+g = ko.Kohn(s8, 4, 4, k=(0.0, 0.0), irrep='A1', flip=1, **pt).drude()
+ex = ko.Kohn(s8, 4, 4, k=(0.0, 0.0), irrep='By', flip=1, **pt)
+assert ex.irrep_dst == 'A1'
+with warnings.catch_warnings(record=True) as wl:
+    warnings.simplefilter('always')
+    r = ex.drude()
+assert g['below'] > 0 and r['below'] < 0 and r['E0'] > g['E0'] and any('not the ground' in str(w.message) for w in wl), (g, r)
+print(f'K8 sqrt8 t-t\' N=8: ground state (A1 +1) below {g["below"]:+.4f}; By +1 (E0 {r["E0"]:+.6f} > {g["E0"]:+.6f}): '
+      f'below {r["below"]:+.4f}, warning issued')
 print('test_hubbard_kohn: all checks passed')

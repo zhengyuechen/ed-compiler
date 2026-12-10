@@ -9,8 +9,11 @@ Then
     tau_xx  = d^2 H / dA^2 |_0 = -sum_img q^2 dx^2 h (O_ab + h.c.)                (real symmetric)
     K_x     = -i dH/dA |_0    = sum_img q dx h (O_ab - O_ab^+)                       (real antisymmetric)
     D_0     = <tau_xx> - Lambda,  Lambda = 2 <phi| (H - E_0)^-1 |phi>,  phi = K_x |psi_0>
-(second-order perturbation theory; -J (H - E_0)^-1 J = K^T (H - E_0)^-1 K).  D_0 is the total (extensive) curvature;
-the twist theta = 2 A of some references gives d^2 E_0 / d theta^2 = D_0 / 4.
+(second-order perturbation theory; -J (H - E_0)^-1 J = K^T (H - E_0)^-1 K).  D_0 is the total (extensive) curvature.
+It is the ground-state Drude weight only when psi_0 is the ground state of the whole system: Kohn works in one sector and
+does not scan the others.  If the current sector has a level below E_0 (psi_0 is not the ground state), D_0 is the
+curvature of that excited level and Lambda converges slowly and not monotonically; drude() returns ritz_min - E_0 and
+warns when it is negative (with E_0 below the whole current spectrum Lambda rises monotonically with the step).
 
 Images: on a small torus several images of a bond join the same pair of sites (vector_bonds adds their values).  The
 current and tau tables are summed over the images with their own dx (sum h dx and sum h dx^2 per pair, dx taken from a to
@@ -26,7 +29,7 @@ The product K_x (ground-state sector -> phi sector) and tau_xx are generated C (
 ground-state engine's source and compiled as a library of their own (its global tables are bound to the ground-state
 engine's tables before every call, so the engines' own libraries are never rebound).  Lambda: Lanczos in the phi sector
 started from phi / |phi|, [(T_m - E_0)^-1]_00 as a continued fraction, step by step."""
-import math, ctypes, time
+import math, ctypes, re, time, warnings
 import numpy as np
 import edc
 import edc.lattice.square as el
@@ -65,6 +68,7 @@ def _kernel_source(eng, target):
     for fi, f in enumerate(eng._fams):
         groups = {}
         for a, (b, _) in f.items():
+            assert b > a, (a, b)                               # shifts >> (b - a) and the sign of `anti` assume a < b
             groups[b-a] = groups.get(b-a, 0) | (1 << a)
         for sp in ('u', 'd'):
             ix = (f'({fi}*NS + a)*3 + POPC({"d" if sp == "u" else "u"} & FL{fi}[a])' if tn else f'{fi}*NS + a')
@@ -87,6 +91,7 @@ def _kernel_source(eng, target):
     for fi, f in enumerate(eng._tcf):
         groups = {}
         for a, (b, _) in f.items():
+            assert b > a, (a, b)
             groups[b-a] = groups.get(b-a, 0) | (1 << a)
         exs = ['(' + ' | '.join(f'(({sp} ^ ({sp} >> {dd})) & {hs._hex(m)})' for dd, m in sorted(groups.items())) + ')' for sp in ('u', 'd')]
         if tab:
@@ -163,6 +168,11 @@ class Kohn:
             self.kern = self.mod.get_function('kmv')
             self.dev = {nm: cp.asarray(a) for nm, a in self.tabs.items()}
         else:
+            # the table order of the generated bind() has to be _ORDER (a copy of HubbardSym._bind_cpu's)
+            line = next(ln for ln in self.src.src.splitlines() if ln.startswith('void bind('))
+            got = [nm for nm, _ in sorted(((m.group(1), int(m.group(2))) for m in re.finditer(r'(\w+) = \(const [^)]*\)p\[(\d+)\]', line)),
+                                          key=lambda a: a[1])]
+            assert got == _ORDER, f'Kohn: bind() of edc.hubbard.sym has the tables {got}, expected {_ORDER}'
             self.lib, self.compile_seconds, _ = edc.compile_source(self.src_text, 'hubkohn')
         self.setup_seconds = time.perf_counter()-t0
 
@@ -302,7 +312,9 @@ class Kohn:
 
     def drude(self, psi=None, E0=None, **cf):
         """D_0 = <tau_xx> - Lambda for the ground state of the sector (or psi with energy E0, both given).  Returns
-        dict(D0, tau, Lambda, phi2 = <psi|K^T K|psi> = <J_x^2>, E0, residual, cf (lambda_cf), dims, seconds)."""
+        dict(D0, tau, Lambda, phi2 = <psi|K^T K|psi> = <J_x^2>, E0, residual, cf (lambda_cf), below = lowest Ritz value of
+        the current sector minus E0 (negative: a level below E0 there, psi is not the ground state; a warning is issued),
+        dims, seconds).  D_0 is the ground-state Drude weight only if psi is the ground state of the whole system."""
         t0 = time.perf_counter()
         res = None
         if psi is None:
@@ -313,5 +325,9 @@ class Kohn:
         tau = self.tau_xx(psi)
         phi = self.apply_current_x(psi)
         c = self.lambda_cf(phi, E0, **cf)
-        return dict(D0=tau-c['Lambda'], tau=tau, Lambda=c['Lambda'], phi2=c['phi2'], E0=E0, residual=res, cf=c,
+        below = None if c['ritz_min'] is None else c['ritz_min']-E0
+        if below is not None and below < -1e-10*max(1.0, abs(E0)):
+            warnings.warn(f'Kohn: the current sector ({self.irrep_dst}) has a level {below:.3e} below E0: psi is not the ground '
+                          'state, D0 is the curvature of an excited level', RuntimeWarning, stacklevel=2)
+        return dict(D0=tau-c['Lambda'], below=below, tau=tau, Lambda=c['Lambda'], phi2=c['phi2'], E0=E0, residual=res, cf=c,
                     dims=(self.src.dim, self.dst.dim), irreps=(self.irrep_src, self.irrep_dst), seconds=time.perf_counter()-t0)
