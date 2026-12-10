@@ -30,7 +30,9 @@ Ladder 'b2' (the 2b-1 design, sections B.2-B.3): 3-4 alpha sweeps per M with a l
 M = 4000); the closing alpha = 0 sweeps stop when the geometric tail |dE_t| r_t / (1 - r_t) (r_t = dE_t / dE_{t-1} clipped
 to [0, 0.92]) is below max(--eps-stage, 0.05 |E(M_k) - E(M_{k-1})|) and the one-site variance Delta_1 <= 0.1 Delta_2 (at most
 --closing sweeps); the pulse gets the run's own slope kappa = clip((E(M_{k-1}) - E(M_k)) / max(disc_sum(M_{k-1}) -
-disc_sum(M_k), 0.2 disc_sum(M_{k-1})), 10, 1e4) (50 at the first stage) and logs dn_f, d<S^2> and the three-way verdict;
+disc_sum(M_k), 0.2 disc_sum(M_{k-1})), 10, 1e4) (50 at the first stage; a pair across a branch change, the previous
+pulse a BRANCH_JUMP or <S^2> / n_f moved by more than --kappa-max-ds2 / --kappa-max-dnf, keeps the last valid kappa, see
+kappa_calib) and logs dn_f, d<S^2> and the three-way verdict;
 every stage end logs Delta_1 and Delta_2 (QCDMRG.variance) with disc_sum.  --start S2: section E Seed 2 (seed2 below), the
 spin-adapted configurations of lowest one-body energy with at least --seed2-nf-min (at most --seed2-nf-max) f electrons;
 the start's <H>, <S^2> and n_f (unless --no-nf) go into the header.
@@ -214,6 +216,25 @@ def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05, nf_max=None):
                                        first=confs[:5])
 
 
+def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnf=0.5):
+    """Ladder b2, section B.3: the pulse slope kappa = clip((E_prev - E_now) / max(w_prev - w_now, 0.2 w_prev), 10, 1e4) from
+    the previous stage end prev and the state before the pulse now (dicts with E, disc_sum, S2 and nf, the total f
+    occupation or None; prev also verdict3).  A pair across a branch change does not calibrate: if the previous stage's
+    pulse was a BRANCH_JUMP, or <S^2> or n_f moved by more than max_ds2 / max_dnf in between, kappa falls back to the last
+    valid one (50 if there is none).  Returns (kappa, the last valid kappa, the reason of a fallback or None)."""
+    why = []
+    if prev.get('verdict3') == 'BRANCH_JUMP':
+        why.append('previous stage BRANCH_JUMP')
+    if prev.get('S2') is not None and now.get('S2') is not None and abs(now['S2'] - prev['S2']) > max_ds2:
+        why.append(f"<S^2> moved by {now['S2'] - prev['S2']:+.3f}")
+    if prev.get('nf') is not None and now.get('nf') is not None and abs(now['nf'] - prev['nf']) > max_dnf:
+        why.append(f"n_f moved by {now['nf'] - prev['nf']:+.3f}")
+    if why:
+        return (last_valid if last_valid is not None else 50.0), last_valid, '; '.join(why)
+    k = float(np.clip((prev['E'] - now['E'])/max(prev['disc_sum'] - now['disc_sum'], 0.2*prev['disc_sum'], 1e-300), 10.0, 1e4))
+    return k, k, None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--npz', required=True)
@@ -245,6 +266,10 @@ def main():
     ap.add_argument('--max-sweep-s', default='250:120,500:120,1000:180,2000:600,4000:1800')
     ap.add_argument('--max-vram-gib', type=float, default=65.0)
     ap.add_argument('--no-pulse', action='store_true')
+    ap.add_argument('--kappa-max-ds2', type=float, default=0.5,
+                    help='ladder b2: no kappa calibration across a change of <S^2> larger than this')
+    ap.add_argument('--kappa-max-dnf', type=float, default=0.5,
+                    help='ladder b2: no kappa calibration across a change of n_f larger than this')
     ap.add_argument('--no-nf', action='store_true', help='skip n_f(k) at the stage ends (the 1-RDM MPO is large)')
     ap.add_argument('--no-alpha', action='store_true', help='skip the alpha > 0 sweeps of every stage (closing sweeps only)')
     ap.add_argument('--profile', default=None,
@@ -401,6 +426,7 @@ def main():
         return row
 
     hist = []                                                            # (E, disc_sum) at the end of every stage
+    prevst, kappa_valid = None, None                                     # the previous stage end for kappa; the last valid kappa
     for istage, st_ in enumerate([s for s in ladder if a.mmin <= s[0] <= a.mmax]):
         M, alphas, tol, maxit = st_[:4]
         tolc = st_[4] if len(st_) > 4 else tol
@@ -458,15 +484,19 @@ def main():
         stage = dict(stage_end=M, penalty=eng.penalty)
         if not stop and not a.no_pulse and len(eng.log) >= 2 and eng.log[-1]['alpha'] == 0.0 and eng.log[-2]['alpha'] == 0.0:
             t1 = time.time()
-            kappa = None
+            kappa, kskip = None, None
             if b2:                                                     # section B.3: the run's own slope
                 kappa = 50.0
-                if hist:
-                    (Ep, wp), Ek, wk = hist[-1], eng.log[-1]['E'], eng.log[-1]['disc_sum']
-                    kappa = float(np.clip((Ep - Ek)/max(wp - wk, 0.2*wp, 1e-300), 10.0, 1e4))
+                if prevst is not None:
+                    now = dict(E=eng.log[-1]['E'], disc_sum=eng.log[-1]['disc_sum'], S2=eng.s2(),
+                               nf=None if a.no_nf else float(np.sum(eng.rdm1()[1])))
+                    kappa, kappa_valid, kskip = kappa_calib(prevst, now, kappa_valid, a.kappa_max_ds2, a.kappa_max_dnf)
             pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=max(a.etol, a.etol_disc*eng.log[-1]['disc']), tol=tolc,
                            maxit=maxit, converged=converged, kappa=kappa, measure=b2)
             stage['pulse'] = dict(pr, seconds=time.time() - t1)
+            if kskip:
+                stage['pulse']['kappa_fallback'] = kskip
+                print(f'  pulse: no kappa calibration ({kskip}), kappa {kappa:.0f}', flush=True)
             print(f"  pulse at M {M}: {pr['E_before']:.12f} -> {pr['E_after']:.12f}, drop {pr['drop']:+.2e}, last change "
                   f"{pr['dE_last']:.1e}, disc {pr['disc']:.1e}, drop/disc {pr['drop_over_disc']:.2f}: {pr['verdict']}"
                   + (f"; kappa {pr['kappa']:.0f}, eps {pr['eps_trunc']:.1e}, dn_f {pr['dnf']:.3f}, d<S^2> {pr['dS2']:+.2e}: "
@@ -509,6 +539,9 @@ def main():
               f"{abs(stage['H_minus_dav']):.1e} (measure {stage['measure_seconds']:.0f} s)", flush=True)
         if abs(stage['H_minus_dav']) > 1e-7 and not stop:
             stop = f'|<H> - E_Davidson| = {abs(stage["H_minus_dav"]):.1e} at the end of M = {M}'
+        if b2 and 'disc_sum' in stage:
+            prevst = dict(E=hist[-1][0], disc_sum=hist[-1][1], S2=s2, nf=float(np.sum(stage['nf'])) if 'nf' in stage else None,
+                          verdict3=stage.get('pulse', {}).get('verdict3'))
         log.write(json.dumps(stage) + '\n'); log.flush()
         if stop:
             break

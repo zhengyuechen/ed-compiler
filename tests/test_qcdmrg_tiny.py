@@ -34,7 +34,7 @@ without invalidate() must be refused.  (S) the dense ground state of a tiny sect
 chain with the up-then-down sign convention <H> and <S^2> equal the dense values within 1e-12; the batched build equals
 the one-batch build; a compression below the exact bond dimension stays variational.
 
-    EDC_QCDMRG_DATA=<directory of tiny_*.npz> python tests/test_qcdmrg_tiny.py [--gate 1a|1b|1c|fold|2b0|all] [--json FILE]
+    EDC_QCDMRG_DATA=<directory of tiny_*.npz> python tests/test_qcdmrg_tiny.py [--gate 1a|1b|1c|fold|2b0|extrap|all] [--json FILE]
 
 Without EDC_QCDMRG_DATA only the synthetic models run (random eps, f, momenta on 2x2x1, 3x1x2 and 2x2x2 grids, one
 orbital with f = 0, permuted chains).
@@ -740,10 +740,7 @@ def gate_var(name, model, nu, nd, q, M, idx=None, val=None, penalty=0.0, seed=4)
 def gate_seed2(name, model, nu, nd, q, nf_max=None):
     """Seed 2 of bench/dmrg/qcdmrg/probe64.py: every configuration spin-adapted to S = S_z, so <S^2> = S (S + 1) of the
     MPS; and its <H> against the dense sector."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('probe64', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
-                                                                          'bench', 'dmrg', 'qcdmrg', 'probe64.py'))
-    pr = importlib.util.module_from_spec(spec); spec.loader.exec_module(pr)
+    pr = bench_module('probe64')
     dets, coefs, info = pr.seed2(model, nu, nd, q, n=12, window=model.K, nf_min=0, nf_max=nf_max)
     if nf_max is not None:
         name = f'{name} nf_max {nf_max}'
@@ -766,6 +763,61 @@ def gate_seed2(name, model, nu, nd, q, nf_max=None):
     check(f'{name}: Seed 2 <S^2> - S(S+1) (MPS)', abs(eng.s2() - S*(S+1)), 1e-12)
     check(f'{name}: Seed 2 <S^2> - S(S+1) (dense, interleaved convention)', abs(float(v @ S2 @ v) - S*(S+1)), 1e-12)
     check(f'{name}: Seed 2 <H> MPS - dense', abs(eng.energy() - float(v @ H @ v)), 1e-11)
+
+
+def bench_module(name):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
+                                                                      'bench', 'dmrg', 'qcdmrg', name + '.py'))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def gate_extrap():
+    """bench/dmrg/qcdmrg/extrapolate.py and the kappa calibration of probe64.py on synthetic stage ends: an exact line is
+    reproduced; a window across a branch change (a BRANCH_JUMP, <S^2> or n_f moving by more than the threshold) is
+    invalid and gives no E_inf; a 2-stage window gives no error bar; --energy pen uses E_Davidson - lambda S (S + 1); a
+    kappa pair across a branch change falls back to the last valid kappa (50 if none)."""
+    ex, pr = bench_module('extrapolate'), bench_module('probe64')
+    E0, lam = -10.0, 0.01
+
+    def rows(S2=(2.0, 2.0, 2.0), nf=(3.0, 3.0, 3.0), v3=('CONVERGED',)*3, pen=(0.0, 0.0, 0.0)):
+        out = []
+        for i, M in enumerate((1000, 2000, 4000)):
+            v2 = 4e-6/2**(2*i)
+            H = E0 + 30.0*v2
+            out.append(dict(stage_end=M, H=H, E_dav=H + pen[i]*S2[i], penalty=pen[i], var1=0.03*v2, var2=v2,
+                            disc_sum=0.5*v2, S2=S2[i], nf=[[nf[i]/2], [nf[i]/2]], pulse=dict(verdict3=v3[i])))
+        return out
+    r = ex.extrapolate(rows())
+    check('extrap: exact line, valid', 0.0 if r['valid'] else 1.0, 0.5)
+    check('extrap: exact line, |E_inf - E0|', abs(r['E_inf'] - E0), 1e-12)
+    check('extrap: exact line, error bar', r['err'], 1e-12)
+    for name, kw in (('BRANCH_JUMP in the window', dict(v3=('BRANCH_JUMP', 'CONVERGED', 'CONVERGED'))),
+                     ('<S^2> 6 -> 2', dict(S2=(2.0, 6.0, 2.0))), ('n_f +0.89', dict(nf=(3.0, 3.0, 3.89)))):
+        r = ex.extrapolate(rows(**kw))
+        check(f'extrap: {name}: invalid without E_inf', 0.0 if not r['valid'] and 'E_inf' not in r and r['reasons'] else 1.0, 0.5)
+    r = ex.extrapolate(rows(nf=(3.0, 3.0, 3.3)))
+    check('extrap: n_f +0.3 (below the threshold 0.5): valid', 0.0 if r['valid'] else 1.0, 0.5)
+    r = ex.extrapolate(rows(nf=(3.0, 3.0, 3.3)), max_dnf=0.2)
+    check('extrap: n_f +0.3 with max_dnf 0.2: invalid', 0.0 if not r['valid'] else 1.0, 0.5)
+    r = ex.extrapolate(rows(), last=2)
+    check('extrap: window 2: |E_inf - E0|, no error bar', abs(r['E_inf'] - E0) + (0.0 if r['err'] is None else 1.0), 1e-12)
+    r = ex.extrapolate(rows(pen=(lam, 0.0, 0.0)), energy='pen', sz=1.0)
+    check('extrap: energy pen, S = S_z = 1: |E_inf - E0|', abs(r['E_inf'] - E0), 1e-12)
+    r = ex.extrapolate(rows(S2=(2.0000001,)*3, pen=(lam, lam, lam)), energy='pen', target_s=1.0)
+    check('extrap: energy pen, target S 1: E - (<H> + lambda (<S^2> - 2))',
+          max(abs(e - (h + lam*1e-7)) for e, h in zip(r['E'], r['H'])), 1e-12)
+    prev = dict(E=-1.0, disc_sum=1e-5, S2=2.0, nf=3.0, verdict3='CONVERGED')
+    now = dict(E=-1.0 - 4e-4, disc_sum=2e-6, S2=2.0, nf=3.0)
+    k, kv, why = pr.kappa_calib(prev, now, None)
+    check('kappa: valid pair, |kappa - 4e-4 / 8e-6|', abs(k - 50.0) + abs(kv - 50.0) + (0.0 if why is None else 1.0), 1e-9)
+    for name, p_, n_ in (('previous BRANCH_JUMP', dict(prev, verdict3='BRANCH_JUMP'), now), ('<S^2> 6 -> 2', dict(prev, S2=6.0), now),
+                         ('n_f -0.89', dict(prev, nf=6.85), dict(now, nf=5.96))):
+        k, kv, why = pr.kappa_calib(p_, dict(n_, E=-1.01), 120.0)
+        check(f'kappa: {name}: falls back to the last valid kappa', abs(k - 120.0) + abs(kv - 120.0) + (1.0 if why is None else 0.0), 1e-12)
+        k, kv, why = pr.kappa_calib(p_, dict(n_, E=-1.01), None)
+        check(f'kappa: {name}, no valid kappa yet: 50', abs(k - 50.0) + (0.0 if kv is None else 1.0), 1e-12)
 
 
 def gate_2b0_keep(name, model, nu, nd, q, order=None):
@@ -877,7 +929,7 @@ def any_sector(model, nu, nd, seed):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'var', 'seed2', 'all'])
+    ap.add_argument('--gate', default='all', choices=['1a', '1b', '1c', 'fold', '2b0', 'tables', 'var', 'seed2', 'extrap', 'all'])
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     data = os.environ.get('EDC_QCDMRG_DATA')
@@ -976,6 +1028,8 @@ def main():
             model, sector, z = load_npz(fn)
             gate_seed2(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'])
             gate_seed2(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], nf_max=2)
+    if a.gate in ('extrap', 'all'):
+        gate_extrap()
     if a.gate in ('2b0', 'all'):
         for i, (name, model, order) in enumerate(syn[:2]):
             gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)

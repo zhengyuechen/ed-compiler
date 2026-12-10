@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
 """Energy extrapolation of a probe64 run (--ladder b2): from the stage ends of sweeps.jsonl, E(M) against the two-site
-variance Delta_2 and against disc_sum, each a least-squares line through the last --last stages (default 3), E_inf the
+variance Delta_2 and against disc_sum, each a least-squares line through the last --window stages (default 3), E_inf the
 intercept.  The error bar (section B.1 of the 2b design): max(|E_inf(Delta_2) - E_inf(disc_sum)|, (E(M_max) - E_inf) / 2)
-with E_inf the Delta_2 value.  E is <H> at the stage end (the penalty term excluded).
+with E_inf the Delta_2 value; with a window of 2 stages the lines go exactly through both points and no error bar is given
+(a 2-point extrapolation).
 
-    python bench/dmrg/qcdmrg/extrapolate.py RUN_DIR [RUN_DIR ...] [--last 3] [--json OUT]
+--energy H (default): E is <H> at the stage end (the penalty term excluded).  --energy pen: E = E_Davidson - lambda S (S + 1)
+with E_Davidson = <H> + lambda <S^2> the energy of the engine MPO H + lambda S^2 and lambda the stage's penalty, a
+variational upper bound of E(S) at every M; S is --target-s (default S_z of the run's sector).
+
+The window must lie on one branch: it is invalid (valid false, the reasons listed, no E_inf) if a stage in it has the pulse
+verdict BRANCH_JUMP, or <S^2> or n_f (the total f occupation) changes by more than --max-ds2 / --max-dnf (default 0.5)
+between neighbouring stages of the window.
+
+    python bench/dmrg/qcdmrg/extrapolate.py RUN_DIR [RUN_DIR ...] [--window 3] [--energy H|pen] [--target-s S]
+        [--max-ds2 0.5] [--max-dnf 0.5] [--json OUT]
 """
 import argparse
 import json
@@ -13,13 +23,20 @@ import os
 import numpy as np
 
 
-def stages(path):
-    rows = []
+def read(path):
+    """(header, stage ends with the variances) of a sweeps.jsonl."""
+    header, rows = {}, []
     for line in open(path):
         r = json.loads(line)
-        if 'stage_end' in r and 'var2' in r:
+        if 'header' in r:
+            header = r['header']
+        elif 'stage_end' in r and 'var2' in r:
             rows.append(r)
-    return rows
+    return header, rows
+
+
+def stages(path):
+    return read(path)[1]
 
 
 def line(x, y):
@@ -29,38 +46,87 @@ def line(x, y):
     return float(a), float(b)
 
 
-def extrapolate(rows, last=3):
+def nf_total(r):
+    """Total f occupation of a stage end (sum of its n_f[s][k]), None if not measured."""
+    return float(np.sum(r['nf'])) if 'nf' in r else None
+
+
+def window_reasons(rows, max_ds2=0.5, max_dnf=0.5):
+    """Why a window of stage ends is not on one branch (empty if it is)."""
+    why = []
+    for r in rows:
+        if r.get('pulse', {}).get('verdict3') == 'BRANCH_JUMP':
+            why.append(f"pulse verdict BRANCH_JUMP at M = {r['stage_end']}")
+    for p, r in zip(rows, rows[1:]):
+        d = r['S2'] - p['S2']
+        if abs(d) > max_ds2:
+            why.append(f"<S^2> changes by {d:+.3f} from M = {p['stage_end']} to {r['stage_end']}")
+        n0, n1 = nf_total(p), nf_total(r)
+        if n0 is not None and n1 is not None and abs(n1 - n0) > max_dnf:
+            why.append(f"n_f changes by {n1 - n0:+.3f} from M = {p['stage_end']} to {r['stage_end']}")
+    return why
+
+
+def extrapolate(rows, last=3, energy='H', target_s=None, sz=None, max_ds2=0.5, max_dnf=0.5):
     rows = rows[-last:]
     M = [r['stage_end'] for r in rows]
-    E = [r['H'] for r in rows]
+    if energy == 'pen':
+        S = target_s if target_s is not None else sz
+        if S is None:
+            raise ValueError('--energy pen needs --target-s (no sector in the header)')
+        E = [r['E_dav'] - r['penalty']*S*(S + 1) for r in rows]
+    else:
+        S = None
+        E = [r['H'] for r in rows]
     v2 = [r['var2'] for r in rows]
     ws = [r['disc_sum'] for r in rows]
-    out = dict(M=M, E=E, var1=[r['var1'] for r in rows], var2=v2, disc_sum=ws, S2=[r['S2'] for r in rows],
+    out = dict(M=M, energy=energy, target_s=S, E=E, H=[r['H'] for r in rows], penalty=[r.get('penalty', 0.0) for r in rows],
+               var1=[r['var1'] for r in rows], var2=v2, disc_sum=ws, S2=[r['S2'] for r in rows], nf=[nf_total(r) for r in rows],
                verdict3=[r.get('pulse', {}).get('verdict3') for r in rows])
+    why = window_reasons(rows, max_ds2, max_dnf)
     if len(rows) < 2:
-        return dict(out, note='fewer than two stages')
+        why.append('fewer than two stages')
+    if why:
+        return dict(out, valid=False, reasons=why)
     a2, b2 = line(v2, E)
     aw, bw = line(ws, E)
-    err = max(abs(a2 - aw), 0.5*abs(E[-1] - a2))
-    return dict(out, E_inf_var2=a2, slope_var2=b2, E_inf_disc=aw, slope_disc=bw, E_inf=a2, err=err)
+    res = dict(out, valid=True, E_inf_var2=a2, slope_var2=b2, E_inf_disc=aw, slope_disc=bw, E_inf=a2)
+    if len(rows) == 2:
+        return dict(res, err=None, note='2-point extrapolation, no error bar')
+    return dict(res, err=max(abs(a2 - aw), 0.5*abs(E[-1] - a2)))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('runs', nargs='+')
-    ap.add_argument('--last', type=int, default=3)
+    ap.add_argument('--window', '--last', dest='window', type=int, default=3, help='number of stage ends in the fit (>= 2)')
+    ap.add_argument('--energy', choices=['H', 'pen'], default='H')
+    ap.add_argument('--target-s', type=float, default=None)
+    ap.add_argument('--max-ds2', type=float, default=0.5)
+    ap.add_argument('--max-dnf', type=float, default=0.5)
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
+    if a.window < 2:
+        ap.error('--window must be at least 2')
     res = {}
     for d in a.runs:
-        rows = stages(os.path.join(d, 'sweeps.jsonl') if os.path.isdir(d) else d)
-        r = extrapolate(rows, a.last)
+        header, rows = read(os.path.join(d, 'sweeps.jsonl') if os.path.isdir(d) else d)
+        sec = header.get('sector')
+        sz = 0.5*(sec[0] - sec[1]) if sec else None
+        r = extrapolate(rows, a.window, a.energy, a.target_s, sz, a.max_ds2, a.max_dnf)
         res[d] = r
         print(d)
+        lab = '<H>' if a.energy == 'H' else f'E_pen - lambda S(S+1) (S = {r["target_s"]:g})'
         for i, M in enumerate(r['M']):
-            print(f"  M {M}: <H> {r['E'][i]:.10f}  Delta_1 {r['var1'][i]:.3e}  Delta_2 {r['var2'][i]:.3e}  disc_sum "
-                  f"{r['disc_sum'][i]:.3e}  <S^2> {r['S2'][i]:.3e}  pulse {r['verdict3'][i]}")
-        if 'E_inf' in r:
+            nf = f"{r['nf'][i]:.4f}" if r['nf'][i] is not None else '-'
+            print(f"  M {M}: {lab} {r['E'][i]:.10f}  Delta_1 {r['var1'][i]:.3e}  Delta_2 {r['var2'][i]:.3e}  disc_sum "
+                  f"{r['disc_sum'][i]:.3e}  <S^2> {r['S2'][i]:.3e}  n_f {nf}  pulse {r['verdict3'][i]}")
+        if not r['valid']:
+            print('  INVALID window: ' + '; '.join(r['reasons']))
+        elif r['err'] is None:
+            print(f"  E_inf (Delta_2) {r['E_inf_var2']:.8f}  E_inf (disc_sum) {r['E_inf_disc']:.8f}  ->  {r['E_inf']:.8f} "
+                  f"({r['note']})")
+        else:
             print(f"  E_inf (Delta_2) {r['E_inf_var2']:.8f}  E_inf (disc_sum) {r['E_inf_disc']:.8f}  ->  "
                   f"{r['E_inf']:.8f} +- {r['err']:.1e}")
     if a.json:
