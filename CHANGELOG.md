@@ -4,6 +4,26 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.hubbard: correlated hopping $t_n$ and pair hopping $t_c$ in the single-band model** (2026-12-10):
+  - `edc.hubbard.sym.HubbardSym`: `tn_bonds` (any bond list: the hop of spin $\sigma$ on $(i,j)$ has amplitude
+    $t+t_n(n_{i\bar\sigma}+n_{j\bar\sigma})$, read from a three-entry table per bond) and `tc_bonds`, the term
+    $t_c(c^\dagger_{i\uparrow}c_{j\uparrow}c^\dagger_{j\downarrow}c_{i\downarrow}+c^\dagger_{i\uparrow}c_{j\uparrow}c^\dagger_{i\downarrow}c_{j\downarrow}+\mathrm{h.c.})$
+    (both species hop across the bond; a separate connection class, compiled only when $t_c$ bonds are given, so the
+    plain source is unchanged).  $V_{\uparrow\downarrow}$ and $t_c$ have to agree pair by pair ($SU(2)$); otherwise
+    `ValueError`, unless `allow_su2_breaking=True`.
+  - `hubbard_model(cl, t, tp, tn, tnp, U, V, Vud, tc)` (named terms `T_t`, `T_t'`, `T_tn`, `T_tn'`, `U`, `V`, `V_ud`,
+    `T_c` for `term_expectations`) and `vector_bonds(cl, vecs)` (explicit bonds by lattice vector, multiplicities added).
+  - Stored products: the 2-byte codes cover every amplitude (several hoppings, the three $t_n$ occupations, $t_c$); more
+    codes than `_CODE_LIMIT` (65536) or a complex sector store full values.  `retune` of hopping values that keep the
+    amplitude order and signs recomputes only the value table.
+  - `edc.hubbard.kron.HubbardModel.corr_hop`, `pair_hop` (a sparse table over the basis, built operator by operator).
+  - CLI: `model hubbard t= U= tp= tn= tnp= V= Vud= tc=` (square and rect lattices; `Vud` without an equal `tc` is
+    refused).
+  - Checks: `tests/test_hubbard_tn.py` (particle-hole duality $(t,t_n)\to(t+2t_n,-t_n)$,
+    $(t',t'_n)\to(-t'-2t'_n,t'_n)$ with the constant $(U+zV_{\uparrow\downarrow}+2zV)(N-L)$; $[H,\mathbf S^2]=0$ and
+    $[H,F]=0$ for $t_c=V_{\uparrow\downarrow}$; `kron` against the blocks; term expectations), `tests/test_hubbard_stored.py`
+    (Emery, $t$-$t'$-$t_n$-$t'_n$-$t_c$, complex $k$, forced fallback, `retune`).  Results: queued.
+
 - **edc.hubbard: three-band Emery model, per-site and density terms, run-time couplings** (2026-12-10):
   - `edc.lattice.clusters`: kind `cuo2` (Cu at the cell origin, O$_x$ at $(1/2,0)$, O$_y$ at $(0,1/2)$, $C_{4v}$) and
     `LatticeCluster.is_bipartite()` (square-lattice kinds: $(-1)^{x+y}$ single valued on the torus).

@@ -2,9 +2,11 @@
 """edc.hubbard.kron — Fermi-Hubbard model, fixed N_up and N_down, no spatial symmetry.
 
 H = -sum_<ij>,sigma t_ij (c+_i,sigma c_j,sigma + h.c.) + U sum_i n_i,up n_i,down
-  [+ sum_i U_i n_i,up n_i,down + sum_i,s eps_i n_i,s + sum_<ij> V_ij n_i n_j + sum_<ij> W_ij (n_i,up n_j,dn + n_j,up n_i,dn)]
-The optional terms (HubbardModel.site_U, site_eps, density, density_ud) make a diagonal table, filled once in C; the
-plain model keeps the U popcount (the same generated source as before).
+  [+ sum_i U_i n_i,up n_i,down + sum_i,s eps_i n_i,s + sum_<ij> V_ij n_i n_j + sum_<ij> W_ij (n_i,up n_j,dn + n_j,up n_i,dn)
+   - sum_<ij>,s tn_ij (n_i,-s + n_j,-s)(c+_i,s c_j,s + h.c.) + t_c terms (edc.hubbard.sym)]
+The optional diagonal terms (HubbardModel.site_U, site_eps, density, density_ud) make a diagonal table, filled once in C;
+correlated and pair hopping (HubbardModel.corr_hop, pair_hop) a sparse table over the whole basis, built in numpy (a
+reference for small systems).  The plain model keeps the U popcount (the same generated source as before).
 
 Structure used: with all up operators ordered before all down operators (Jordan-Wigner), the up hopping does not
 see the down electrons and vice versa, so H = T_up (x) 1 + 1 (x) T_dn + U D.  Store the vector as a matrix
@@ -24,6 +26,7 @@ class HubbardModel:
     def __init__(self, n):
         self.n = n; self.hops = []; self.U = 0.0
         self.Us = np.zeros(n); self.eps = np.zeros(n); self.pairs = []      # pairs: (i, j, V all spins, W opposite spins)
+        self.tns = []; self.tcs = []
 
     def hop(self, i, j, t=1.0):
         self.hops.append((min(i, j), max(i, j), t))
@@ -42,8 +45,67 @@ class HubbardModel:
         assert i != j
         self.pairs.append((i, j, 0.0, float(W)))
 
+    def corr_hop(self, i, j, tn):
+        """-tn (n_i,-s + n_j,-s)(c+_i,s c_j,s + h.c.), both spins s (added to the plain hop t on the same bond, if any)."""
+        assert i != j
+        self.tns.append((min(i, j), max(i, j), float(tn)))
+
+    def pair_hop(self, i, j, tc):
+        """t_c (c+_i,up c_j,up c+_j,dn c_i,dn + c+_i,up c_j,up c+_i,dn c_j,dn + h.c.) (edc.hubbard.sym, Eq. (8) of
+        arXiv:2609.38150v1), written out operator by operator in extra_csr."""
+        assert i != j
+        self.tcs.append((min(i, j), max(i, j), float(tc)))
+
     def extended(self):
-        return bool(np.any(self.Us) or np.any(self.eps) or self.pairs)
+        return bool(np.any(self.Us) or np.any(self.eps) or self.pairs or self.tns or self.tcs)
+
+
+def _apply(states, op):
+    """Apply a product of fermion operators op = [(dagger, site), ...] (rightmost acts first) to the single-species
+    strings `states` (ascending site order); returns (ok, new strings, sign)."""
+    s = states.copy(); sign = np.ones(len(s)); ok = np.ones(len(s), bool)
+    for dag, a in reversed(op):
+        occ = (s >> a) & 1
+        ok &= (occ == 0) if dag else (occ == 1)
+        below = np.bitwise_count(s & ((1 << a)-1))
+        sign *= 1.0-2.0*(below & 1)
+        s = s ^ (1 << a)
+    return ok, s, sign
+
+
+def extra_csr(model, up, dn):
+    """Correlated hopping and t_c as a CSR matrix over the basis index iu * len(dn) + id (scipy.sparse), built operator by
+    operator from the definitions (independent of the bit tricks of edc.hubbard.sym)."""
+    import scipy.sparse as sps
+    du, dd = len(up), len(dn)
+    U = np.repeat(up, dd); D = np.tile(dn, du)
+    rows, cols, vals = [], [], []
+    idx = np.arange(du*dd)
+
+    def term(opu, opd, amp):
+        # the operator (up part)(down part): the down part acts first, passing the up string as an even block (the up
+        # bilinear and the down bilinear each have an even number of operators), so the signs factorise
+        oku, nu, su = _apply(U, opu) if opu else (np.ones(len(U), bool), U, np.ones(len(U)))
+        okd, nd, sd = _apply(D, opd) if opd else (np.ones(len(D), bool), D, np.ones(len(D)))
+        ok = oku & okd
+        r = np.searchsorted(up, nu[ok])*dd + np.searchsorted(dn, nd[ok])
+        rows.append(r); cols.append(idx[ok]); vals.append(amp*su[ok]*sd[ok])
+
+    for i, j, tn in model.tns:
+        for a, b in ((i, j), (j, i)):
+            for k in (i, j):                                   # -tn n_k,-s c+_a,s c_b,s
+                term([(1, a), (0, b)], [(1, k), (0, k)], -tn)  # s = up, n_k,dn
+                term([(1, k), (0, k)], [(1, a), (0, b)], -tn)  # s = dn, n_k,up
+    dag = lambda op: [(1, op[1][1]), (0, op[0][1])]        # (c+_x c_y)^dagger = c+_y c_x
+    for i, j, tc in model.tcs:
+        A = ([(1, i), (0, j)], [(1, j), (0, i)])                # c+_i,up c_j,up c+_j,dn c_i,dn
+        B = ([(1, i), (0, j)], [(1, i), (0, j)])                # c+_i,up c_j,up c+_i,dn c_j,dn
+        for opu, opd in (A, B):
+            term(opu, opd, tc)
+            term(dag(opu), dag(opd), tc)                        # h.c.: bilinears of different species commute
+    if not rows:
+        return sps.csr_matrix((du*dd, du*dd))
+    return sps.csr_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(du*dd, du*dd))
 
 
 def chain(L, t=1.0, U=8.0):
@@ -180,10 +242,14 @@ void lanczos_step(int kind, const double* restrict v, const double* restrict vp,
 '''
 
 
-SRC_EXT = (SRC.replace('UU * (double)__builtin_popcountll(su & DN[id]) * xr[id]', 'DG[iu*DD + id] * xr[id]')
-              .replace('UU * (double)__builtin_popcountll(UP[iu] & DN[id]) * x[i]', 'DG[i] * x[i]')
-              .replace('static int64_t DU, DD; static double UU;', 'static int64_t DU, DD; static double UU; static const double* DG;') + r'''
+SRC_EXT = (SRC.replace('UU * (double)__builtin_popcountll(su & DN[id]) * xr[id]', 'DG[iu*DD + id] * xr[id] + xtra(iu*DD + id, x)')
+              .replace('UU * (double)__builtin_popcountll(UP[iu] & DN[id]) * x[i]', 'DG[i] * x[i] + xtra(i, x)')
+              .replace('static int64_t DU, DD; static double UU;', 'static int64_t DU, DD; static double UU; static const double* DG;'
+                       ' static const int64_t *XP = 0, *XI = 0; static const double* XV = 0;'
+                       ' static inline double xtra(int64_t i, const double* x){ if (!XP) return 0.0; double s = 0.0;'
+                       ' for (int64_t p = XP[i]; p < XP[i+1]; p++) s += XV[p] * x[XI[p]]; return s; }') + r'''
 void bind_dg(const double* g){ DG = g; }
+void bind_x(const int64_t* p, const int64_t* i, const double* v){ XP = p; XI = i; XV = v; }
 void fill_dg(double* g, const double* us, const double* ep, int np, const int* pa, const int* pb, const double* vs, const double* vx, int L){
   #pragma omp parallel for schedule(static)
   for (int64_t i = 0; i < DU*DD; i++) {
@@ -225,6 +291,12 @@ class HubbardEngine:
             self._keep = (pa, pb, vs, vx, us, ep)
             self.lib.fill_dg(P(self.dg), P(us), P(ep), ctypes.c_int(len(model.pairs)), P(pa), P(pb), P(vs), P(vx), ctypes.c_int(L))
             self.lib.bind_dg(P(self.dg))
+            if model.tns or model.tcs:                     # correlated / pair hopping: a sparse table over the basis
+                X = extra_csr(model, self.up, self.dn); X.sum_duplicates()
+                self._x = (X.indptr.astype(np.int64), X.indices.astype(np.int64), X.data.astype(np.float64))
+                self.lib.bind_x(*(P(a) for a in self._x))
+            else:
+                self.lib.bind_x(None, None, None)
         for f in ('mv_kron', 'mv_flat'):
             getattr(self.lib, f).argtypes = [PD, PD]
         self.lib.lanczos_step.argtypes = [ctypes.c_int, PD, PD, PD, ctypes.c_double, PD]

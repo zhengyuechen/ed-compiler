@@ -116,7 +116,7 @@ COUPLINGS = ('J1', 'J2', 'J3', 'Delta')
 LATTICES = dict(square=(('a1', 'a2'), ()), rect=(('Lx', 'Ly'), ()), chain=(('L',), ()), triangular=(('a1', 'a2'), ()),
                 honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')),
                 cuo2=(('a1', 'a2'), ()))   # kind: (required, optional)
-MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
+MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
 FERMION = ('hubbard', 'emery')                                         # models of the edc.hubbard.sym path
 SCAN_OPTIONS = ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune')
 KEYS = dict(couplings=COUPLINGS, bond=('J',), sector=('Sz', 'S', 'k', 'irrep', 'flip', 'px', 'py', 'Nup', 'Ndn'), scan=COUPLINGS+SCAN_OPTIONS,
@@ -218,6 +218,12 @@ def check(spec):
         stop('lattice', f'method=dmrg needs `lattice cylinder Lx= Ly=`, not `lattice {kind}`')
     if p != 'dmrg' and kind == 'cylinder':
         stop('lattice', f'`lattice cylinder` is solved by `solve method=dmrg` only, not by {here}')
+    ext_ = [kk for kk in ('tn', 'tnp', 'V', 'Vud', 'tc') if kk in spec['model'][1]]
+    if spec['model'][0] == 'hubbard' and ext_ and kind not in ('square', 'rect'):
+        stop('model', f'`model hubbard` {", ".join(k_ + "=" for k_ in ext_)}: square and rect lattices only (bonds along x, y and the diagonals)')
+    if spec['model'][0] == 'hubbard' and float(spec['model'][1].get('Vud', 0.0)) != float(spec['model'][1].get('tc', 0.0)):
+        stop('model', '`model hubbard`: Vud= and tc= break SU(2) unless they are equal (tc=Vud; the Python API takes '
+             'allow_su2_breaking=True)')
     if (kind == 'cuo2') != (spec['model'][0] == 'emery'):
         stop('model', f'`model {spec["model"][0]}` on `lattice {kind}`: model emery goes with lattice cuo2, and only there')
     if p == 'dmrg' and spec['model'][0] != 'heisenberg':
@@ -740,13 +746,17 @@ def run(spec):
     out = dict(lattice=kind, N=cl.N, model=mname, device=device, engine=engine if mname == 'heisenberg' else 'hubbard_sym')
     import edc.hubbard.sym as hs
     if mname == 'hubbard':
-        bonds = hs.hubbard_bonds(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0)))
         U = float(mkv.get('U', 0.0)); nu, nd = int(sec['Nup']), int(sec['Ndn'])
+        ext = {kk: float(mkv[kk]) for kk in ('tn', 'tnp', 'V', 'Vud', 'tc') if kk in mkv}
+        if ext:                                                   # named terms (vector_bonds: explicit bond lists)
+            kwm = hs.hubbard_model(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0)), U=U, **ext)
+        else:
+            kwm = dict(bonds=hs.hubbard_bonds(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0))), U=U)
         def one(k, ir, fl, pops):
-            e = hs.HubbardSym(cl, bonds, U, nu, nd, k, ir, fl, device=device, point_ops=pops)
+            e = hs.HubbardSym(cl, nup=nu, ndn=nd, k=k, irrep=ir, flip=fl, device=device, point_ops=pops, **kwm)
             E, it, t = e.ground_energy(tol=tol, nev=nev) if e.dim else (None, 0, 0.0)
             return dict(dim=e.dim, E=E, iterations=it)
-        out.update(U=U, Nup=nu, Ndn=nd)
+        out.update(U=U, Nup=nu, Ndn=nd, **ext)
     elif mname == 'emery':
         import edc.hubbard.emery as em
         par = dict(tpd=1.0, tpp=0.5, tpp2=0.0, Ud=8.0, Up=3.0, Delta_pd=3.0, Vpd=0.0)

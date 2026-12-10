@@ -3,8 +3,19 @@
 
 H = sum_<ab>,sigma -t_ab (c+_a,s c_b,s + h.c.) + U sum_a n_a,up n_a,dn,   fixed N_up, N_dn;
 optional terms (HubbardSym keywords): per-site U_a and eps_a, density-density V (all spins) and V_updn (opposite spins
-only) on any pairs, correlated hopping t_n on any bonds (amplitude t + t_n (n_a,-s + n_b,-s)).  Couplings are run-time
-values (retune(), term_expectations()); edc.hubbard.emery builds the three-band Emery model on these.
+only) on any pairs, correlated hopping t_n on any bonds (amplitude t + t_n (n_a,-s + n_b,-s)), and the pair / spin-flip
+hopping t_c on any bonds (below).  Couplings are run-time values (retune(), term_expectations()); hubbard_model() builds
+the single-band model with named terms, edc.hubbard.emery the three-band Emery model.
+
+t_c (Lange, Tirpitz and Bohrdt, arXiv:2609.38150v1, Eq. (8)), one term per bond <ij>:
+    H_c = sum_<ij> t_c (c+_i,up c_j,up c+_j,dn c_i,dn + c+_i,up c_j,up c+_i,dn c_j,dn + h.c.).
+Each of the four operators is (an up bilinear)(a down bilinear) already in the operator order below (up before down;
+bilinears of different species commute), so no reordering sign arises: both species hop across the bond, each with its
+own string sign, and the matrix element is +t_c (-1)^(n_up between a and b) (-1)^(n_dn between a and b).  The four
+operators cover the four ways in which up and down each have exactly one electron on {i, j}, once each.  With
+t_c = V_updn on the bonds of V_updn (n_i,up n_j,dn + n_j,up n_i,dn), H_V + H_c = V_updn sum_<ij> [n_i n_j / 2
+- 2 S_i.S_j + (c+_i,up c+_i,dn c_j,dn c_j,up + h.c.)] commutes with S^2; HubbardSym raises when V_updn and t_c do not
+match pair by pair, unless allow_su2_breaking=True.
 
 Symmetry sector: momentum k, a 1D irrep of the little group of k (translations x point operations of an
 edc.lattice.square.Cluster), and for N_up = N_dn optionally the spin flip F (c_up <-> c_dn) with parity +1 or -1.
@@ -29,6 +40,7 @@ import numpy as np
 import edc
 import edc.lattice.square as el
 
+_CODE_LIMIT = 65536     # stored coefficient codes: at most this many values (uint16); above it the values are stored
 _BOUND = {}     # library or module key -> id of the engine whose tables are bound there (identical sources share one
                 # compiled library, and with it the global table pointers)
 _HUB_CACHE = OrderedDict()
@@ -53,6 +65,55 @@ def hubbard_bonds(cl, t=1.0, tp=0.0):
             key = (min(s, o), max(s, o))
             h[key] = h.get(key, 0.0)+tv
     return h
+
+
+def vector_bonds(cl, vecs, value=1.0):
+    """{(a, b): value * multiplicity} for the bonds r -> r + v, v in vecs (lattice vectors, each direction once, e.g.
+    ((1, 0), (0, 1)) for nearest neighbours, ((1, 1), (1, -1)) for the diagonals), on a square Cluster
+    (edc.lattice.square) or a LatticeCluster of kind square.  Every bond counts once per vector that produces it, so on a
+    small torus where two vectors (or v and -v) reach the same pair the values add up, as in the Hamiltonian."""
+    out = {}
+    for s in range(cl.N):
+        if hasattr(cl, 'cell_of'):
+            assert cl.kind == 'square', 'vector_bonds: LatticeCluster of kind square'
+            _, x, y = cl.where(s); site = lambda xx, yy: cl.site(0, xx, yy)
+        else:
+            x, y = cl.coord[s]; site = cl.site
+        for dx, dy in vecs:
+            o = site(x+dx, y+dy)
+            if o == s:
+                raise ValueError(f'vector_bonds: ({dx}, {dy}) maps a site to itself on this cluster')
+            key = (min(s, o), max(s, o)); out[key] = out.get(key, 0.0)+float(value)
+    return out
+
+
+def hubbard_model(cl, t=1.0, tp=0.0, tn=0.0, tnp=0.0, U=0.0, V=0.0, Vud=0.0, tc=0.0, allow_su2_breaking=False):
+    """Keyword arguments of HubbardSym for the single-band model on a square cluster, with named terms
+       H = -sum_<ij>,s [t + tn (n_i,-s + n_j,-s)] (c+_i,s c_j,s + h.c.) - (the same with t', t'_n on the diagonals)
+           + U sum n_up n_dn + V sum_<ij> n_i n_j + Vud sum_<ij> (n_i,up n_j,dn + n_j,up n_i,dn) + t_c terms on <ij>
+    (term names T_t, T_t', T_tn, T_tn', U, V, V_ud, T_c).  SU(2) needs tc = Vud (HubbardSym raises otherwise, unless
+    allow_su2_breaking)."""
+    nn, dg = ((1, 0), (0, 1)), ((1, 1), (1, -1))
+    bonds = {'T_t': vector_bonds(cl, nn, t)}
+    if tp:
+        bonds["T_t'"] = vector_bonds(cl, dg, tp)
+    kw = dict(bonds=bonds, U=float(U))
+    tns = {}
+    if tn:
+        tns['T_tn'] = vector_bonds(cl, nn, tn)
+    if tnp:
+        tns["T_tn'"] = vector_bonds(cl, dg, tnp)
+    if tns:
+        kw['tn_bonds'] = tns
+    if V:
+        kw['V_pairs'] = {'V': vector_bonds(cl, nn, V)}
+    if Vud:
+        kw['Vud_pairs'] = {'V_ud': vector_bonds(cl, nn, Vud)}
+    if tc:
+        kw['tc_bonds'] = {'T_c': vector_bonds(cl, nn, tc)}
+    if allow_su2_breaking:
+        kw['allow_su2_breaking'] = True
+    return kw
 
 
 def hop_families(bonds):
@@ -110,11 +171,12 @@ def _diag_source(diag, L):
     return decl, cnt
 
 
-def source(L, nup, ndn, fams, diag, ngr, nch, flip, real, target, fs, sflip, tab=True, tn=False):
+def source(L, nup, ndn, fams, diag, ngr, nch, flip, real, target, fs, sflip, tab=True, tn=False, tcf=()):
     """Generated C (target 'c') or CUDA (target 'cuda') for one model and sector shape.  Tables are global pointers
     bound at run time, so the code depends only on the model's structure (bond topology, diagonal classes, tn or not),
     N_up, N_dn, the group size and real/complex; every coupling is read at run time (CPL: diagonal classes, HA: hopping
-    amplitude of each (family, first site) [x 3 occupations of the opposite spin with tn], HAI: their stored codes).
+    amplitude of each (family, first site) [x 3 occupations of the opposite spin with tn], then t_c of each (t_c family,
+    first site); HAI: their stored codes).  tcf: families of the t_c bonds (none: the same text as without t_c).
     tab: the product works on string ranks with a table APPR[g][rank s] = rank(g s) | sign << 31 (no bit
     permutations and no sign loops in the inner loop); otherwise group action by byte tables and sign loops."""
     LA = L//2
@@ -262,6 +324,32 @@ def source(L, nup, ndn, fams, diag, ngr, nch, flip, real, target, fs, sflip, tab
                         f'if (!((w >> (f & 63)) & 1ull)) continue; '
                         f'i64 j = (i64)RANK[f >> 6] + POPC64(w & ((1ull << (f & 63)) - 1)); '
                         f'acc += (h * SQVAL(st)) * ph * x[j]; }} }}')
+    # t_c: up and down both hop across the bond (each has exactly one electron on it); amplitude +t_c times both string signs
+    off = len(fams)*L*(3 if tn else 1)
+    for fi, f in enumerate(tcf):
+        flipm, bet = [0]*L, [0]*L
+        groups = {}
+        for a, (b, tv) in f.items():
+            flipm[a] = (1 << a) | (1 << b)
+            lo, hi = min(a, b), max(a, b)
+            bet[a] = ((1 << hi)-1) & ~((1 << (lo+1))-1)
+            groups[b-a] = groups.get(b-a, 0) | (1 << a)
+        o.append(f'GLOB const st_t FLC{fi}[NS] = {{{", ".join(_hex(v) for v in flipm)}}};')
+        o.append(f'GLOB const st_t BTC{fi}[NS] = {{{", ".join(_hex(v) for v in bet)}}};')
+        ix = f'{off} + {fi}*NS + a'
+        hidx.append(ix)
+        exs = ['(' + ' | '.join(f'(({sp} ^ ({sp} >> {dd})) & {_hex(m)})' for dd, m in sorted(groups.items())) + ')' for sp in ('u', 'd')]
+        if tab:
+            find = (f'int rq, st; long long rb; vt ph; rep_t(ranku(u ^ FLC{fi}[a]), rankd(d ^ FLC{fi}[a]), &rq, &rb, &st, &ph); '
+                    f'u64 f = (u64)rq * (u64)DD + (u64)rb; u64 w = BITS[f >> 6]; ')
+        else:
+            find = (f'st_t ru, rd; int st; vt ph; rep_of(u ^ FLC{fi}[a], d ^ FLC{fi}[a], &ru, &rd, &st, &ph); '
+                    f'u64 f = (u64)REPU[ranku(ru)] * (u64)DD + (u64)rankd(rd); u64 w = BITS[f >> 6]; ')
+        body.append(f'{{ st_t z = {exs[0]} & {exs[1]}; while (z) {{ int a = FFS(z) - 1; z &= z - 1; '
+                    f'double h = HA[{ix}] * (((POPC(u & BTC{fi}[a]) + POPC(d & BTC{fi}[a])) & 1) ? -1.0 : 1.0); ' + find +
+                    f'if (!((w >> (f & 63)) & 1ull)) continue; '
+                    f'i64 j = (i64)RANK[f >> 6] + POPC64(w & ((1ull << (f & 63)) - 1)); '
+                    f'acc += (h * SQVAL(st)) * ph * x[j]; }} }}')
     o.append('DEV vt row(i64 i, const vt* x) { st_t u = STU[i], d = STD[i]; vt acc = 0.0;'
              + (' long long iuu = ranku(u), idd = rankd(d);' if tab else ''))
     o += ['  '+b for b in body]
@@ -394,15 +482,33 @@ def _pairs(d, L, what):
     return out
 
 
-def _model(L, bonds, U, U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None, tn_bonds=None):
+def _model(L, bonds, U, U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None, tn_bonds=None, tc_bonds=None,
+           allow_su2_breaking=False):
     """Named terms of the model.  hops / tns: {name: {(a, b): t}} (H = -sum t (c+_a c_b + h.c.); with tn the amplitude of
-    a hop of spin s on (a, b) is t + tn (n_a,-s + n_b,-s)); diag: classes (name, kind, value, structure) as in
-    _diag_source, one per distinct value of a named term; topo: all hopping pairs."""
+    a hop of spin s on (a, b) is t + tn (n_a,-s + n_b,-s)); tcs: {name: {(a, b): t_c}} (+t_c, module docstring); diag:
+    classes (name, kind, value, structure) as in _diag_source, one per distinct value of a named term; topo: all hopping
+    pairs; tctopo: the t_c pairs.  V_updn and t_c have to agree pair by pair (SU(2)) unless allow_su2_breaking."""
     full = (1 << L)-1
     hops = {n: _pairs(d, L, 'bonds') for n, d in _named(bonds, 'T').items()}
     tns = {n: _pairs(d, L, 'tn_bonds') for n, d in _named(tn_bonds, 'T_n').items()}
     tns = {n: d for n, d in tns.items() if d}
     topo = sorted({pr for d in list(hops.values())+list(tns.values()) for pr in d})
+    tcs = {n: _pairs(d, L, 'tc_bonds') for n, d in _named(tc_bonds, 'T_c').items()}
+    tcs = {n: d for n, d in tcs.items() if d}
+    tctopo = sorted({pr for d in tcs.values() for pr in d if d[pr] != 0.0})
+    if not allow_su2_breaking:
+        vud, tcv = {}, {}
+        for d in _named(Vud_pairs, 'Vud').values():
+            for pr, v in _pairs(d, L, 'Vud_pairs').items():
+                vud[pr] = vud.get(pr, 0.0)+v
+        for d in tcs.values():
+            for pr, v in d.items():
+                tcv[pr] = tcv.get(pr, 0.0)+v
+        bad = [pr for pr in sorted(set(vud) | set(tcv)) if abs(vud.get(pr, 0.0)-tcv.get(pr, 0.0)) > 1e-14*max(1.0, abs(vud.get(pr, 0.0)))]
+        if bad:
+            pr = bad[0]
+            raise ValueError(f'V_updn and t_c break SU(2) on {len(bad)} pairs (e.g. {pr}: V_updn {vud.get(pr, 0.0)}, t_c '
+                             f'{tcv.get(pr, 0.0)}); SU(2) needs tc_bonds = Vud_pairs pair by pair, or pass allow_su2_breaking=True')
     diag = []
     if U_site is None or U:
         diag.append(('U', 'U', float(U or 0.0), full))
@@ -434,13 +540,15 @@ def _model(L, bonds, U, U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None
         pairs(n, d, ('S', 'X'))
     for n, d in _named(Vud_pairs, 'Vud').items():
         pairs(n, d, ('X',))
-    return dict(hops=hops, tns=tns, diag=diag, topo=topo)
+    return dict(hops=hops, tns=tns, tcs=tcs, diag=diag, topo=topo, tctopo=tctopo)
 
 
-def _hop_tables(L, fams, model, only=None):
-    """HA: amplitude per slot, -(t + occ tn) (H's sign); only: one named term (the others read as 0)."""
+def _hop_tables(L, fams, model, only=None, tcf=()):
+    """HA: amplitude per slot, -(t + occ tn) (H's sign), then +t_c per t_c slot; only: one named term (the others read
+    as 0)."""
     tn = bool(model['tns']); w = 3 if tn else 1
-    HA = np.zeros(max(len(fams)*L*w, 1))
+    off = len(fams)*L*w
+    HA = np.zeros(max(off+len(tcf)*L, 1))
     for fi, f in enumerate(fams):
         for a, (b, _) in f.items():
             pr = (min(a, b), max(a, b))
@@ -449,12 +557,17 @@ def _hop_tables(L, fams, model, only=None):
             s = (fi*L+a)*w
             for oc in range(w):
                 HA[s+oc] = -(t+oc*n_)
+    for fi, f in enumerate(tcf):
+        for a, (b, _) in f.items():
+            pr = (min(a, b), max(a, b))
+            HA[off+fi*L+a] = sum(d.get(pr, 0.0) for n, d in model['tcs'].items() if only is None or n == only)
     return HA
 
 
-def _slots(L, fams, tn):
-    w = 3 if tn else 1
-    return [(fi*L+a)*w+oc for fi, f in enumerate(fams) for a in f for oc in range(w)]
+def _slots(L, fams, tn, tcf=()):
+    w = 3 if tn else 1; off = len(fams)*L*w
+    return [(fi*L+a)*w+oc for fi, f in enumerate(fams) for a in f for oc in range(w)] + \
+        [off+fi*L+a for fi, f in enumerate(tcf) for a in f]
 
 
 # ------------------------------------------------------------------ engine
@@ -463,12 +576,14 @@ class HubbardSym:
     device: 'cpu' (generated C + OpenMP) or 'gpu' (generated CUDA via CuPy)."""
 
     def __init__(self, cl, bonds, U, nup, ndn, k=(0.0, 0.0), irrep='A1', flip=0, device='cpu', point_ops=None, tab=None,
-                 block=256, stored='auto', U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None, tn_bonds=None):
+                 block=256, stored='auto', U_site=None, eps_site=None, V_pairs=None, Vud_pairs=None, tn_bonds=None,
+                 tc_bonds=None, allow_su2_breaking=False):
         """bonds {(a, b): t} (H = -sum t (c+_a c_b + h.c.)), U uniform.  Further terms (each a dict of named terms or one
         unnamed term; names label term_expectations): U_site (per-site U: L values or (sites, value)), eps_site (on-site
         energies eps_a n_a), V_pairs {(a, b): V} (V n_a n_b, n = n_up + n_dn), Vud_pairs {(a, b): V} (V (n_a,up n_b,dn +
         n_b,up n_a,dn)), tn_bonds {(a, b): tn} (correlated hopping: the hop of spin s on (a, b) has amplitude
-        t + tn (n_a,-s + n_b,-s), any bond list).  Couplings are run-time values (retune)."""
+        t + tn (n_a,-s + n_b,-s), any bond list), tc_bonds {(a, b): t_c} (pair and spin-flip hopping, module docstring;
+        has to equal Vud_pairs unless allow_su2_breaking).  Couplings are run-time values (retune)."""
         t0 = time.perf_counter()
         L = cl.N
         if L > 32:
@@ -565,7 +680,8 @@ class HubbardSym:
             self.host['CHR'] = chars.real.copy()
             self.host['CHI_'] = chars.imag.copy()
         nch = (L+7)//8
-        self._spec = dict(bonds=bonds, U=U, U_site=U_site, eps_site=eps_site, V_pairs=V_pairs, Vud_pairs=Vud_pairs, tn_bonds=tn_bonds)
+        self._spec = dict(bonds=bonds, U=U, U_site=U_site, eps_site=eps_site, V_pairs=V_pairs, Vud_pairs=Vud_pairs, tn_bonds=tn_bonds,
+                          tc_bonds=tc_bonds, allow_su2_breaking=allow_su2_breaking)
         self.model = _model(L, **self._spec)
         self._ngr, self._nch, self._fs, self._sflip = ngr, nch, (float(flip) if flip else 1.0), (nup*ndn) & 1
         self._nstc = 2*ngr + 1
@@ -588,15 +704,16 @@ class HubbardSym:
     def _make_source(self):
         m = self.model
         self._fams = hop_families({pr: 0.0 for pr in m['topo']})
+        self._tcf = hop_families({pr: 0.0 for pr in m['tctopo']})
         self.has_tn = bool(m['tns'])
-        self._struct = (tuple(m['topo']), self.has_tn, tuple((n, kd, st) for n, kd, _, st in m['diag']))
+        self._struct = (tuple(m['topo']), self.has_tn, tuple(m['tctopo']), tuple((n, kd, st) for n, kd, _, st in m['diag']))
         return source(self.L, self.nup, self.ndn, self._fams, m['diag'], self._ngr, self._nch, self.flip != 0, self.real,
-                      'cuda' if self.device == 'gpu' else 'c', self._fs, self._sflip, self.tab, tn=self.has_tn)
+                      'cuda' if self.device == 'gpu' else 'c', self._fs, self._sflip, self.tab, tn=self.has_tn, tcf=self._tcf)
 
     def _coupling_tables(self):
         """CPL, HA, HAI for the current model; also the distinct |amplitudes| of the stored codes (zero included)."""
-        HA = _hop_tables(self.L, self._fams, self.model)
-        sl = _slots(self.L, self._fams, self.has_tn)
+        HA = _hop_tables(self.L, self._fams, self.model, tcf=self._tcf)
+        sl = _slots(self.L, self._fams, self.has_tn, self._tcf)
         self._amps = sorted({abs(float(HA[s])) for s in sl})
         HAI = np.zeros(len(HA), np.uint16)
         for s in sl:
@@ -606,20 +723,22 @@ class HubbardSym:
 
     def terms(self):
         """Names of the model's terms (hopping first, then diagonal), as returned by term_expectations."""
-        m = self.model; names = list(m['hops'])+list(m['tns'])
+        m = self.model; names = list(m['hops'])+list(m['tns'])+list(m['tcs'])
         for n, _, _, _ in m['diag']:
             if n not in names:
                 names.append(n)
         return names
 
     def retune(self, **kw):
-        """New coupling values (keywords of the constructor: bonds, U, U_site, eps_site, V_pairs, Vud_pairs, tn_bonds) on
-        the same basis.  If the structure (bond pairs, diagonal classes, tn or not) is unchanged only the run-time tables
-        change; otherwise the product is generated and compiled again.  Stored connections are rebuilt when the hopping
-        changed.  Returns True when a new product was compiled."""
+        """New coupling values (keywords of the constructor: bonds, U, U_site, eps_site, V_pairs, Vud_pairs, tn_bonds,
+        tc_bonds, allow_su2_breaking) on the same basis.  If the structure (bond pairs, diagonal classes, tn or not, t_c
+        pairs) is unchanged only the run-time tables change; otherwise the product is generated and compiled again.
+        Stored connections: kept when the hopping did not change; with coefficient codes, only the small value table VT
+        is recomputed when every slot keeps its amplitude index and sign; otherwise rebuilt.  Returns True when a new
+        product was compiled."""
         bad = set(kw)-set(self._spec)
         assert not bad, f'retune: unknown {bad}'
-        old_struct, old_ha = self._struct, self.host['HA'].copy()
+        old_struct, old_ha, old_hai = self._struct, self.host['HA'].copy(), self.host['HAI'].copy()
         self._spec.update(kw)
         self.model = _model(self.L, **self._spec)
         src = self._make_source()
@@ -640,7 +759,12 @@ class HubbardSym:
         else:
             self._set_tables(tabs)
         if self._st is not None and (new or not np.array_equal(old_ha, self.host['HA'])):
-            self._st = None; self.build_stored(budget=1e30)
+            ha, hai = self.host['HA'], self.host['HAI']
+            if (not new and len(self._st) == 4 and self._codes_ok() and np.array_equal(old_hai, hai)
+                    and np.array_equal(np.signbit(old_ha), np.signbit(ha)) and np.array_equal(old_ha == 0.0, ha == 0.0)):
+                self._st = self._st[:3]+(self._code_table(),); self.stored_vt_only = True
+            else:
+                self._st = None; self.build_stored(budget=1e30); self.stored_vt_only = False
         return new
 
     def _set_tables(self, tabs):
@@ -800,7 +924,7 @@ class HubbardSym:
         +-|t| sqrt(stabiliser size)) and the codes fit in 16 bits."""
         chr_ = np.asarray(self.host['CHR'])
         return (self.real and bool(np.all((chr_ == 1.0) | (chr_ == -1.0))) and hasattr(self.lib, 'smv16')
-                and 2*len(self._amps)*self._nstc <= 65536)
+                and 2*len(self._amps)*self._nstc <= _CODE_LIMIT)
 
     def _code_table(self):
         """VT[code] for code = ((|t| index * NSTC + st) << 1) | sign: the same double the on-the-fly product forms,
@@ -870,10 +994,11 @@ def term_expectations(eng, psi):
     keep = {nm: eng.host[nm].copy() for nm in ('CPL', 'HA', 'HAI')}
     y = xp.empty_like(psi)
     try:
-        for n in list(eng.model['hops'])+list(eng.model['tns']):
+        m = eng.model
+        for n in list(m['hops'])+list(m['tns'])+list(m['tcs']):
             tabs = dict(keep); tabs['CPL'] = np.zeros_like(keep['CPL'])
-            tabs['HA'] = _hop_tables(eng.L, eng._fams, dict(eng.model, hops={k: (d if k == n else {}) for k, d in eng.model['hops'].items()},
-                                                        tns={k: (d if k == n else {}) for k, d in eng.model['tns'].items()}))
+            one = {kd: {k: (d if k == n else {}) for k, d in m[kd].items()} for kd in ('hops', 'tns', 'tcs')}
+            tabs['HA'] = _hop_tables(eng.L, eng._fams, dict(m, **one), tcf=eng._tcf)
             eng._set_tables(tabs); eng._mv_fly(psi, y)
             out[n] += dot(psi, y)/nrm
     finally:

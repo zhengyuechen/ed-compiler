@@ -275,7 +275,7 @@ for nup, ndn in ((1, 1), (2, 1), (2, 2)):
 # single band, 8 sites, every new diagonal term (U split between U and U_site, uniform eps, V, V_updn)
 cs = el.Cluster((2, 2), (-2, 2)); bs = hs.hubbard_bonds(cs, 1.0, -0.25); nn = hs.hubbard_bonds(cs, 1.0)
 kw8 = dict(bonds=bs, U=5.0, U_site=np.full(8, 3.0), eps_site={'mu': (range(8), -0.7)}, V_pairs={pr: 0.5 for pr in nn},
-           Vud_pairs={pr: 0.09 for pr in nn})
+           Vud_pairs={pr: 0.09 for pr in nn}, allow_su2_breaking=True)     # V_updn alone (t_c: tests/test_hubbard_tn.py)
 m8 = hk.HubbardModel(8)
 for (a, b), t in bs.items():
     m8.hop(a, b, t)
