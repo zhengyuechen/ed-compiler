@@ -737,14 +737,18 @@ def gate_var(name, model, nu, nd, q, M, idx=None, val=None, penalty=0.0, seed=4)
     return d1, d2, var
 
 
-def gate_seed2(name, model, nu, nd, q):
+def gate_seed2(name, model, nu, nd, q, nf_max=None):
     """Seed 2 of bench/dmrg/qcdmrg/probe64.py: every configuration spin-adapted to S = S_z, so <S^2> = S (S + 1) of the
     MPS; and its <H> against the dense sector."""
     import importlib.util
     spec = importlib.util.spec_from_file_location('probe64', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..',
                                                                           'bench', 'dmrg', 'qcdmrg', 'probe64.py'))
     pr = importlib.util.module_from_spec(spec); spec.loader.exec_module(pr)
-    dets, coefs, info = pr.seed2(model, nu, nd, q, n=12, window=model.K, nf_min=0)
+    dets, coefs, info = pr.seed2(model, nu, nd, q, n=12, window=model.K, nf_min=0, nf_max=nf_max)
+    if nf_max is not None:
+        name = f'{name} nf_max {nf_max}'
+        check(f'{name}: Seed 2 configurations with more than nf_max f electrons',
+              0.0 if not dets or info['nf_configs'][1] <= nf_max else 1.0, 0.5)
     if not dets:
         print(f'Gate seed2: {name}: no configuration', flush=True)
         return
@@ -971,6 +975,7 @@ def main():
         for fn in files[:4]:
             model, sector, z = load_npz(fn)
             gate_seed2(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'])
+            gate_seed2(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], nf_max=2)
     if a.gate in ('2b0', 'all'):
         for i, (name, model, order) in enumerate(syn[:2]):
             gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)

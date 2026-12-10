@@ -32,7 +32,8 @@ to [0, 0.92]) is below max(--eps-stage, 0.05 |E(M_k) - E(M_{k-1})|) and the one-
 --closing sweeps); the pulse gets the run's own slope kappa = clip((E(M_{k-1}) - E(M_k)) / max(disc_sum(M_{k-1}) -
 disc_sum(M_k), 0.2 disc_sum(M_{k-1})), 10, 1e4) (50 at the first stage) and logs dn_f, d<S^2> and the three-way verdict;
 every stage end logs Delta_1 and Delta_2 (QCDMRG.variance) with disc_sum.  --start S2: section E Seed 2 (seed2 below), the
-spin-adapted configurations of lowest one-body energy with at least --seed2-nf-min f electrons.
+spin-adapted configurations of lowest one-body energy with at least --seed2-nf-min (at most --seed2-nf-max) f electrons;
+the start's <H>, <S^2> and n_f (unless --no-nf) go into the header.
 """
 import argparse
 import itertools
@@ -160,9 +161,10 @@ def spin_square(dets):
     return Sp.T @ Sp + sz*(sz + 1.0)*np.eye(n)
 
 
-def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05):
+def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05, nf_max=None):
     """Section E Seed 2: the n spatial configurations of lowest one-body energy sum eps in the `window` lowest orbitals
-    with total momentum q and at least nf_min electrons in the f-like orbitals (f_p^2 > 0.5), each spin-adapted to
+    with total momentum q and at least nf_min (at most nf_max, if given) electrons in the f-like orbitals (f_p^2 > 0.5),
+    each spin-adapted to
     S = S_z (the eigenvectors of S^2 with S (S + 1) on its determinants), weighted (E_I - E_min + shift)^{-1}.  Returns
     the determinants, their coefficients and a summary."""
     o = np.argsort(model.eps, kind='stable')[:window].tolist()
@@ -181,18 +183,19 @@ def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05):
                 kD = mom.add[kD, mom.add[model.kp[p], model.kp[p]]]
             eD = 2.0*sum(model.eps[p] for p in D); fD = 2*sum(1 for p in D if p in fl)
             for O in itertools.combinations(rest, ns):
-                if fD + sum(1 for p in O if p in fl) < nf_min:
+                nfI = fD + sum(1 for p in O if p in fl)
+                if nfI < nf_min or (nf_max is not None and nfI > nf_max):
                     continue
                 k = kD
                 for p in O:
                     k = mom.add[k, model.kp[p]]
                 if k != q:
                     continue
-                cands.append((eD + sum(model.eps[p] for p in O), D, O))
+                cands.append((eD + sum(model.eps[p] for p in O), D, O, nfI))
     cands.sort(key=lambda c: c[0])
     dets, coefs, confs = [], [], []
     Emin = cands[0][0] if cands else 0.0
-    for E, D, O in cands:
+    for E, D, O, nfI in cands:
         if len(confs) >= n:
             break
         ups = [tuple(sorted(D + U)) for U in itertools.combinations(O, nu - len(D))]
@@ -204,9 +207,11 @@ def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05):
         wt = 1.0/(E - Emin + shift)
         for v in V[:, sel].T:
             dets += [(list(u), list(d)) for u, d in cd]; coefs += list(wt*v/np.sqrt(sel.sum()))
-        confs.append(dict(E=float(E), double=list(D), open=list(O), csf=int(sel.sum())))
-    return dets, np.array(coefs), dict(configs=len(confs), dets=len(dets), window=window, nf_min=nf_min,
-                                       E_min=float(Emin), E_max=confs[-1]['E'] if confs else None, first=confs[:5])
+        confs.append(dict(E=float(E), double=list(D), open=list(O), csf=int(sel.sum()), nf=int(nfI)))
+    return dets, np.array(coefs), dict(configs=len(confs), dets=len(dets), window=window, nf_min=nf_min, nf_max=nf_max,
+                                       E_min=float(Emin), E_max=confs[-1]['E'] if confs else None,
+                                       nf_configs=[min(c['nf'] for c in confs), max(c['nf'] for c in confs)] if confs else None,
+                                       first=confs[:5])
 
 
 def main():
@@ -220,6 +225,7 @@ def main():
     ap.add_argument('--seed2-n', type=int, default=48, help='Seed 2: spatial configurations')
     ap.add_argument('--seed2-window', type=int, default=20, help='Seed 2: lowest orbitals by eps')
     ap.add_argument('--seed2-nf-min', type=int, default=6, help='Seed 2: least electrons in f-like orbitals')
+    ap.add_argument('--seed2-nf-max', type=int, default=None, help='Seed 2: most electrons in f-like orbitals')
     ap.add_argument('--eps-stage', type=float, default=1e-6, help='ladder b2: the closing target of the tail estimate')
     ap.add_argument('--sci', default=None, help='selected-CI vector for --start SCI')
     ap.add_argument('--m0', type=int, default=500, help='bond dimension of the compressed selected-CI start')
@@ -317,15 +323,17 @@ def main():
                      **info)
     elif a.start == 'S2':
         t1 = time.time()
-        dets, coefs, info = seed2(model, nu, nd, q, a.seed2_n, a.seed2_window, a.seed2_nf_min)
+        dets, coefs, info = seed2(model, nu, nd, q, a.seed2_n, a.seed2_window, a.seed2_nf_min, nf_max=a.seed2_nf_max)
         if not dets:
             raise SystemExit('Seed 2: no configuration in the window satisfies the constraints')
         eng.init_determinants(dets, coefs)
         Eh0, s20 = eng.energy(), eng.s2()
+        nf0 = None if a.no_nf else [x.tolist() for x in eng.rdm1()[1]]
         print(f"Seed 2: {info['configs']} configurations, {info['dets']} determinants, one-body energies "
-              f"{info['E_min']:.4f} .. {info['E_max']:.4f}; <H> {Eh0:.10f}, <S^2> {s20:.3e}, bond "
-              f"{int(max(b.dims.sum() for b in eng.bonds))} ({time.time() - t1:.0f} s)", flush=True)
-        start = dict(kind='S2', H=Eh0, S2=s20, **info)
+              f"{info['E_min']:.4f} .. {info['E_max']:.4f}, f electrons per configuration {info['nf_configs']}; <H> "
+              f"{Eh0:.10f}, <S^2> {s20:.3e}" + (f", n_f {sum(map(sum, nf0)):.4f}" if nf0 is not None else '') +
+              f", bond {int(max(b.dims.sum() for b in eng.bonds))} ({time.time() - t1:.0f} s)", flush=True)
+        start = dict(kind='S2', H=Eh0, S2=s20, nf=nf0, **info)
     else:
         eng.init_random(M=1)
         start = dict(kind='B')
