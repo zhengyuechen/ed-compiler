@@ -17,6 +17,10 @@ walked depth first so that one environment per level is held), so a row <c+_i c_
 matrix O(K^2).  The environments of the identity are built once per call; the result is divided by <psi|psi>, so any
 gauge works and the MPS and the engine's environments are not changed.  The cost of a step is that of one channel of
 QCDMRG.grow_left.
+
+With the GPU engine (edc.qcdmrg.gpu.QCDMRGGPU) the steps run on the device (QCDMRGGPU.ggrow_left / ggrow_right with the
+one-channel pieces, the site tensors uploaded once per call, the closing products as device dot products); device=False
+in norm_envs keeps them on the host.  The values agree with the host contraction to rounding.
 """
 import numpy as np
 
@@ -56,20 +60,81 @@ _IDENT = _Step(_I4, (0, 0), (0, 0), False)
 _PASS_ODD = {}
 
 
-def _norm_envs(eng):
-    """Left and right environments of the identity at every cut, and <psi|psi>."""
+class _Host:
+    """The contraction steps on the host (QCDMRG.grow_left / grow_right)."""
+
+    def __init__(self, eng):
+        self.eng = eng
+
+    def left(self, env, p, step):
+        return self.eng.grow_left(env, p, step)
+
+    def right(self, env, p, step):
+        return self.eng.grow_right(env, p, step)
+
+    def ident(self, c, left):
+        lay = EnvLayout(self.eng.bonds[c], _ZERO); d = np.zeros(lay.size); d[lay.off[lay.off >= 0]] = 1.0
+        return Env(lay, d)
+
+    def close(self, Lenv, c, R):
+        return _close(Lenv, R[c])
+
+    def finish(self):
+        pass
+
+
+class _Device:
+    """The same steps on the device (edc.qcdmrg.gpu.QCDMRGGPU): ggrow_left / ggrow_right with the one-channel pieces,
+    each site tensor uploaded once, the right environments turned into ket stacks once per cut for the closing dot."""
+
+    def __init__(self, eng):
+        self.eng, self.cache, self.kets = eng, {}, {}
+
+    def left(self, env, p, step):
+        return self.eng.ggrow_left(env, p, step, Td=self.eng.site_dev(p, self.cache))
+
+    def right(self, env, p, step):
+        return self.eng.ggrow_right(env, p, step, Td=self.eng.site_dev(p, self.cache))
+
+    def ident(self, c, left):
+        return self.eng._gleft0(_ZERO) if left else self.eng._grightK(_ZERO) if c == self.eng.K else None
+
+    def close(self, Lenv, c, R):
+        if c not in self.kets:
+            self.kets[c] = self.eng._ket_copy(R[c])
+        Rk = self.kets[c]
+        assert np.array_equal(Lenv.lay.off, Rk.lay.off) and Lenv.data.size == Rk.data.size
+        return float(Lenv.data @ Rk.data)
+
+    def finish(self):
+        self.eng._check_dev()                                         # the structural checks of the device kernels
+
+
+def _backend(eng, device=None):
+    try:
+        from .gpu import QCDMRGGPU
+    except ImportError:                                                   # no cupy
+        QCDMRGGPU = None
+    gpu = QCDMRGGPU is not None and isinstance(eng, QCDMRGGPU)
+    if device and not gpu:
+        raise ValueError('device=True needs the GPU engine (edc.qcdmrg.gpu.QCDMRGGPU)')
+    return _Device(eng) if (gpu if device is None else device) else _Host(eng)
+
+
+def _norm_envs(eng, device=None):
+    """Left and right environments of the identity at every cut, <psi|psi>, and the backend (host or device)."""
     K = eng.K
+    be = _backend(eng, device)
     L = [None]*(K+1); R = [None]*(K+1)
-    lay = EnvLayout(eng.bonds[0], _ZERO); d = np.zeros(lay.size); d[lay.off[lay.off >= 0]] = 1.0
-    L[0] = Env(lay, d)
+    L[0] = be.ident(0, True)
     for p in range(K):
-        L[p+1] = eng.grow_left(L[p], p, _IDENT.at(p))
-    lay = EnvLayout(eng.bonds[K], _ZERO); d = np.zeros(lay.size); d[lay.off[lay.off >= 0]] = 1.0
-    R[K] = Env(lay, d)
+        L[p+1] = be.left(L[p], p, _IDENT.at(p))
+    R[K] = be.ident(K, False)
     for p in range(K-1, -1, -1):
-        R[p] = eng.grow_right(R[p+1], p, _IDENT.at(p))
-    nrm = _close(L[K], R[K])
-    return L, R, nrm
+        R[p] = be.right(R[p+1], p, _IDENT.at(p))
+    nrm = be.close(L[K], K, R)
+    be.finish()
+    return L, R, nrm, be
 
 
 def _close(Lenv, Renv):
@@ -94,7 +159,7 @@ def _strings(eng, items):
 def evaluate(eng, items, envs=None):
     """<prod(ops)> for every (coef, ops) of items (coef included), ops single-mode operators (site, spin, dagger) in
     written order.  envs: the result of _norm_envs (reused across calls on the same MPS)."""
-    L, R, nrm = envs if envs is not None else _norm_envs(eng)
+    L, R, nrm, be = envs if envs is not None else _norm_envs(eng)
     strings = _strings(eng, items)
     res = np.zeros(len(strings))
     root = {}
@@ -112,13 +177,13 @@ def evaluate(eng, items, envs=None):
     def walk(kids, env, cut, q, odd):
         for (p, key), child in sorted(kids.items(), key=lambda kv: kv[0][0]):
             while cut < p:                                            # the sites between: I or P
-                env = eng.grow_left(env, cut, _passer(q, odd).at(cut))
+                env = be.left(env, cut, _passer(q, odd).at(cut))
                 cut += 1
             du, dd, o = local_charge(child['y'])
             q2, odd2 = (q[0] + du, q[1] + dd), odd != o
-            new = eng.grow_left(env, p, _Step(child['y'], q, q2, odd2).at(p))
+            new = be.left(env, p, _Step(child['y'], q, q2, odd2).at(p))
             if q2 == (0, 0):
-                v = _close(new, R[p+1])
+                v = be.close(new, p+1, R)
                 for idx, coef in child['ends']:
                     res[idx] += coef*v
             if child['kids']:
@@ -126,6 +191,7 @@ def evaluate(eng, items, envs=None):
 
     for (p, key), child in sorted(root.items(), key=lambda kv: kv[0][0]):
         walk({(p, key): child}, L[p], p, (0, 0), False)
+    be.finish()
     return res/nrm
 
 
@@ -229,6 +295,7 @@ def pair_corr(eng, a, b, envs=None):
     return np.bincount(owner, weights=v, minlength=len(a)*len(b)).reshape(len(a), len(b))
 
 
-def norm_envs(eng):
-    """The identity environments and <psi|psi> of the current MPS, to share between calls (envs=)."""
-    return _norm_envs(eng)
+def norm_envs(eng, device=None):
+    """The identity environments, <psi|psi> and the backend of the current MPS, to share between calls (envs=).
+    device: None = on the device for the GPU engine, on the host otherwise; False = on the host; True = the device."""
+    return _norm_envs(eng, device)

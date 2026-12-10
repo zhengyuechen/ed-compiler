@@ -4,6 +4,25 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: lattice models on the GPU engine, production driver (M2)** (2026-12-10):
+  - `QCDMRGGPU._fold_table` reads `MPO.adj`, `MPO.eta` when the MPO has them (lattice models), so the GPU engine folds
+    the lattice L and R channels; without them (active space) the tables come from the channel names as before.
+  - `QCDMRGGPU.expect` (and so `energy()`, `s2()`) runs on the device for models with their own MPO (`device_expect`,
+    default on for lattice models, off for the active-space models, which stay bit for bit the CPU contraction);
+    `ggrow_left` / `ggrow_right` take another MPO; `edc.qcdmrg.obs` runs its contractions on the device with the GPU
+    engine (`norm_envs(eng, device=False)` keeps them on the host).
+  - `bench/dmrg/qcdmrg/run_cylinder.py`: the production driver of the single-band lattice models (presets L5, L7, N5,
+    N7 on the electron side e or the particle-hole side h, every term overridable; open x or `pbc_x`, $\theta_y$, chain
+    order, sector, M ladder `b2` / `ramp` / `smoke`, penalty, seed); Néel start with holes; per sweep and per stage end
+    one JSON line (energy, discarded weight, $\Delta_1,\Delta_2$, $\langle\hat S^2\rangle$, $n(x)$, pulse verdict, wall
+    time, device memory, timers, git SHA and the driver's sha256); h runs on open cylinders get the edge potential
+    $\delta\epsilon=V_{\uparrow\downarrow}+2V$ and record the electron-side energy $E_e(2L-N)$.
+  - `bench/dmrg/qcdmrg/extrapolate.py`: lattice stage ends carry `nx`; a window is invalid when $n(x)$ moves by more
+    than `--max-dnx` (default 0.05) at one rung between neighbouring stages; stage ends without `nx` are read as before.
+  - `tests/test_qcdmrg_lattice_gpu.py` (c0: 4x4 torus free fermions with $t''$, g2: GPU against CPU sweep by sweep,
+    g3: folding, g5: device measurements, driver); `tests/test_qcdmrg_tiny.py --gate extrap`: two $n(x)$ cases.
+  - Checks: queued.
+
 - **edc.qcdmrg: real-space lattice models (cylinders, CPU)** (2026-12-10):
   - `edc.qcdmrg.lattice`: `RealSpaceHubbardModel` ($t,t',t'',t_n,t_n',t_n'',U,V,V_{\uparrow\downarrow},t_c$, the
     parameter names and image convention of `edc.hubbard.sym`; open x or `pbc_x`, periodic y with $\theta_y\in\{0,\pi\}$,

@@ -11,10 +11,14 @@ variational upper bound of E(S) at every M; S is --target-s (default S_z of the 
 
 The window must lie on one branch: it is invalid (valid false, the reasons listed, no E_inf) if a stage in it has the pulse
 verdict BRANCH_JUMP, or <S^2> or n_f (the total f occupation) changes by more than --max-ds2 / --max-dnf (default 0.5)
-between neighbouring stages of the window.
+between neighbouring stages of the window.  Lattice runs (bench/dmrg/qcdmrg/run_cylinder.py) write the rung density n(x)
+(`nx`) instead of n_f: the window is also invalid if max_x |n_x - n_x(previous stage)| exceeds --max-dnx (default 0.05,
+per rung so that it does not grow with L_x; a shifted stripe moves most rungs by about 0.1); the output then also lists
+dnx_max and dnx_sum = sum_x |n_x - n_x(previous stage)| (None for the first stage of the window).  Stage ends without
+`nx` (the active-space runs) are read as before.
 
     python bench/dmrg/qcdmrg/extrapolate.py RUN_DIR [RUN_DIR ...] [--window 3] [--energy H|pen] [--target-s S]
-        [--max-ds2 0.5] [--max-dnf 0.5] [--json OUT]
+        [--max-ds2 0.5] [--max-dnf 0.5] [--max-dnx 0.05] [--json OUT]
 """
 import argparse
 import json
@@ -51,7 +55,15 @@ def nf_total(r):
     return float(np.sum(r['nf'])) if 'nf' in r else None
 
 
-def window_reasons(rows, max_ds2=0.5, max_dnf=0.5):
+def dnx(p, r):
+    """(max_x, sum_x) of |n_x(r) - n_x(p)| between two stage ends with the rung density, None if one has none."""
+    if 'nx' not in p or 'nx' not in r:
+        return None
+    d = np.abs(np.asarray(r['nx'], dtype=np.float64) - np.asarray(p['nx'], dtype=np.float64))
+    return float(d.max()), float(d.sum())
+
+
+def window_reasons(rows, max_ds2=0.5, max_dnf=0.5, max_dnx=0.05):
     """Why a window of stage ends is not on one branch (empty if it is)."""
     why = []
     for r in rows:
@@ -64,10 +76,13 @@ def window_reasons(rows, max_ds2=0.5, max_dnf=0.5):
         n0, n1 = nf_total(p), nf_total(r)
         if n0 is not None and n1 is not None and abs(n1 - n0) > max_dnf:
             why.append(f"n_f changes by {n1 - n0:+.3f} from M = {p['stage_end']} to {r['stage_end']}")
+        dx = dnx(p, r)
+        if dx is not None and dx[0] > max_dnx:
+            why.append(f"n(x) changes by {dx[0]:.3f} at one rung (sum {dx[1]:.3f}) from M = {p['stage_end']} to {r['stage_end']}")
     return why
 
 
-def extrapolate(rows, last=3, energy='H', target_s=None, sz=None, max_ds2=0.5, max_dnf=0.5):
+def extrapolate(rows, last=3, energy='H', target_s=None, sz=None, max_ds2=0.5, max_dnf=0.5, max_dnx=0.05):
     rows = rows[-last:]
     M = [r['stage_end'] for r in rows]
     if energy == 'pen':
@@ -83,7 +98,10 @@ def extrapolate(rows, last=3, energy='H', target_s=None, sz=None, max_ds2=0.5, m
     out = dict(M=M, energy=energy, target_s=S, E=E, H=[r['H'] for r in rows], penalty=[r.get('penalty', 0.0) for r in rows],
                var1=[r['var1'] for r in rows], var2=v2, disc_sum=ws, S2=[r['S2'] for r in rows], nf=[nf_total(r) for r in rows],
                verdict3=[r.get('pulse', {}).get('verdict3') for r in rows])
-    why = window_reasons(rows, max_ds2, max_dnf)
+    if any('nx' in r for r in rows):
+        d = [None] + [dnx(p, r) for p, r in zip(rows, rows[1:])]
+        out.update(dnx_max=[x[0] if x else None for x in d], dnx_sum=[x[1] if x else None for x in d])
+    why = window_reasons(rows, max_ds2, max_dnf, max_dnx)
     if len(rows) < 2:
         why.append('fewer than two stages')
     if why:
@@ -104,6 +122,7 @@ def main():
     ap.add_argument('--target-s', type=float, default=None)
     ap.add_argument('--max-ds2', type=float, default=0.5)
     ap.add_argument('--max-dnf', type=float, default=0.5)
+    ap.add_argument('--max-dnx', type=float, default=0.05, help='lattice runs: largest change of n(x) at one rung')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     if a.window < 2:
@@ -113,14 +132,17 @@ def main():
         header, rows = read(os.path.join(d, 'sweeps.jsonl') if os.path.isdir(d) else d)
         sec = header.get('sector')
         sz = 0.5*(sec[0] - sec[1]) if sec else None
-        r = extrapolate(rows, a.window, a.energy, a.target_s, sz, a.max_ds2, a.max_dnf)
+        r = extrapolate(rows, a.window, a.energy, a.target_s, sz, a.max_ds2, a.max_dnf, a.max_dnx)
         res[d] = r
         print(d)
         lab = '<H>' if a.energy == 'H' else f'E_pen - lambda S(S+1) (S = {r["target_s"]:g})'
         for i, M in enumerate(r['M']):
             nf = f"{r['nf'][i]:.4f}" if r['nf'][i] is not None else '-'
+            dx = ''
+            if 'dnx_max' in r:
+                dx = f"  dn(x) max {r['dnx_max'][i]:.2e}" if r['dnx_max'][i] is not None else '  dn(x) max -'
             print(f"  M {M}: {lab} {r['E'][i]:.10f}  Delta_1 {r['var1'][i]:.3e}  Delta_2 {r['var2'][i]:.3e}  disc_sum "
-                  f"{r['disc_sum'][i]:.3e}  <S^2> {r['S2'][i]:.3e}  n_f {nf}  pulse {r['verdict3'][i]}")
+                  f"{r['disc_sum'][i]:.3e}  <S^2> {r['S2'][i]:.3e}  n_f {nf}{dx}  pulse {r['verdict3'][i]}")
         if not r['valid']:
             print('  INVALID window: ' + '; '.join(r['reasons']))
         elif r['err'] is None:

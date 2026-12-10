@@ -775,19 +775,24 @@ def bench_module(name):
 
 def gate_extrap():
     """bench/dmrg/qcdmrg/extrapolate.py and the kappa calibration of probe64.py on synthetic stage ends: an exact line is
-    reproduced; a window across a branch change (a BRANCH_JUMP, <S^2> or n_f moving by more than the threshold) is
-    invalid and gives no E_inf; a 2-stage window gives no error bar; --energy pen uses E_Davidson - lambda S (S + 1); a
+    reproduced; a window across a branch change (a BRANCH_JUMP, <S^2> or n_f moving by more than the threshold, the rung
+    density n(x) of a lattice run moving by more than max_dnx at one rung: a stripe shifted by one rung) is invalid and
+    gives no E_inf, a uniform 1e-3 drift of n(x) is not; a 2-stage window gives no error bar; --energy pen uses E_Davidson - lambda S (S + 1); a
     kappa pair across a branch change falls back to the last valid kappa (50 if none)."""
     ex, pr = bench_module('extrapolate'), bench_module('probe64')
     E0, lam = -10.0, 0.01
 
-    def rows(S2=(2.0, 2.0, 2.0), nf=(3.0, 3.0, 3.0), v3=('CONVERGED',)*3, pen=(0.0, 0.0, 0.0)):
+    def rows(S2=(2.0, 2.0, 2.0), nf=(3.0, 3.0, 3.0), v3=('CONVERGED',)*3, pen=(0.0, 0.0, 0.0), nx=None):
         out = []
         for i, M in enumerate((1000, 2000, 4000)):
             v2 = 4e-6/2**(2*i)
             H = E0 + 30.0*v2
             out.append(dict(stage_end=M, H=H, E_dav=H + pen[i]*S2[i], penalty=pen[i], var1=0.03*v2, var2=v2,
-                            disc_sum=0.5*v2, S2=S2[i], nf=[[nf[i]/2], [nf[i]/2]], pulse=dict(verdict3=v3[i])))
+                            disc_sum=0.5*v2, S2=S2[i], pulse=dict(verdict3=v3[i])))
+            if nx is None:
+                out[-1]['nf'] = [[nf[i]/2], [nf[i]/2]]
+            else:                                                       # a lattice run: the rung density, no n_f
+                out[-1]['nx'] = list(nx[i])
         return out
     r = ex.extrapolate(rows())
     check('extrap: exact line, valid', 0.0 if r['valid'] else 1.0, 0.5)
@@ -801,6 +806,16 @@ def gate_extrap():
     check('extrap: n_f +0.3 (below the threshold 0.5): valid', 0.0 if r['valid'] else 1.0, 0.5)
     r = ex.extrapolate(rows(nf=(3.0, 3.0, 3.3)), max_dnf=0.2)
     check('extrap: n_f +0.3 with max_dnf 0.2: invalid', 0.0 if not r['valid'] else 1.0, 0.5)
+    stripe = 0.875 + 0.1*np.cos(np.pi*np.arange(16)/4)                 # a period-8 hole stripe on L_x = 16
+    r = ex.extrapolate(rows(nx=(stripe, stripe, np.roll(stripe, 1))))
+    check('extrap: n(x) stripe shifted by one rung: invalid without E_inf',
+          0.0 if not r['valid'] and 'E_inf' not in r and r['reasons'] else 1.0, 0.5)
+    r = ex.extrapolate(rows(nx=(stripe, stripe + 1e-3, stripe + 2e-3)))
+    check('extrap: n(x) uniform 1e-3 per stage: valid, |E_inf - E0|', abs(r['E_inf'] - E0) if r['valid'] else 1.0, 1e-12)
+    check('extrap: n(x) uniform 1e-3: dnx_max, dnx_sum', abs(r['dnx_max'][1] - 1e-3) + abs(r['dnx_sum'][2] - 16e-3)
+          + (0.0 if r['dnx_max'][0] is None else 1.0), 1e-12)
+    r = ex.extrapolate(rows(nx=(stripe, stripe + 1e-3, stripe + 2e-3)), max_dnx=5e-4)
+    check('extrap: n(x) uniform 1e-3 with max_dnx 5e-4: invalid', 0.0 if not r['valid'] else 1.0, 0.5)
     r = ex.extrapolate(rows(), last=2)
     check('extrap: window 2: |E_inf - E0|, no error bar', abs(r['E_inf'] - E0) + (0.0 if r['err'] is None else 1.0), 1e-12)
     r = ex.extrapolate(rows(pen=(lam, 0.0, 0.0)), energy='pen', sz=1.0)

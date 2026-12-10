@@ -520,11 +520,15 @@ class QCDMRGGPU(QCDMRG):
     """QCDMRG with the sweep on the device.  buckets: the number G of left-label buckets of the matvec (None: from the
     work space bound ws_gib); pert_gib: the bound of the P buffer of White's correction (channels in chunks)."""
 
-    def __init__(self, *args, buckets=None, ws_gib=8.0, pert_gib=1.0, fold=True, **kw):
+    def __init__(self, *args, buckets=None, ws_gib=8.0, pert_gib=1.0, fold=True, device_expect=None, **kw):
         """fold: grow only one channel of every adjoint pair (and the self-adjoint ones) and fill its partner by the
-        Hermitian folding law L[adj(a)] = eta_a L[a]^T (eta = -1 for the odd channels), the same for R."""
+        Hermitian folding law L[adj(a)] = eta_a L[a]^T (eta = -1 for the odd channels), the same for R; the tables come
+        from the MPO (mpo.adj, mpo.eta) when it has them (edc.qcdmrg.lattice), else from the channel names.
+        device_expect: expect() (energy, s2) on the device; None: on for models with their own MPO (lattice), off for
+        the active-space models."""
         self.fold = bool(fold)
         super().__init__(*args, **kw)
+        self.device_expect = self._own_mpo if device_expect is None else bool(device_expect)
         self.buckets, self.ws_gib, self.pert_gib = buckets, float(ws_gib), float(pert_gib)
         self._dheff = {}
         self._dW = {}
@@ -538,6 +542,12 @@ class QCDMRGGPU(QCDMRG):
     def _fold_table(self, c):
         """Channels of cut c: computed (one of every adjoint pair, the self-adjoint and the unpaired ones), the index of
         the adjoint (-1 if not at this cut) and eta."""
+        if c not in self._folds and getattr(self.mpo, 'adj', None) is not None:
+            # the MPO gives the tables (edc.qcdmrg.lattice): its channel names are not those of `adjoint`
+            adj = np.asarray(self.mpo.adj[c], dtype=np.int64)
+            eta = np.asarray(self.mpo.eta[c], dtype=np.float64)
+            comp = (adj < 0) | (adj >= np.arange(len(adj)))
+            self._folds[c] = (comp, adj, eta)
         if c not in self._folds:
             keys = self.mpo.keys[c]; index = {k: i for i, k in enumerate(keys)}
             adj = np.full(len(keys), -1, dtype=np.int64)
@@ -593,13 +603,25 @@ class QCDMRGGPU(QCDMRG):
             self._dheff[('gof', p)] = (_d(gof), np.int32(nb))
         return self._dheff[('gof', p)]
 
-    def _w_dev(self, p, which):
-        key = (p, which)
-        if key not in self._dW:
-            W = self.mpo.W[p]
-            ptr, (c, so, si, v) = (W.dst_ptr, W.dst) if which == 'dst' else (W.src_ptr, W.src)
-            self._dW[key] = [_d(ptr, np.int64), _d(c, np.int32), _d(so, np.int32), _d(si, np.int32), _d(v, np.float64)]
-        return self._dW[key]
+    def _w_dev(self, p, which, mpo=None):
+        """Site tensor p of the engine's MPO (or of `mpo`) on the device, grouped for left ('dst') or right ('src')
+        growth.  The engine's MPO and full MPOs (with keys: those of energy(), s2(), expect()) are cached; the one-channel
+        pieces of edc.qcdmrg.obs are uploaded at every call (a few entries, one upload)."""
+        own = mpo is None or mpo is self.mpo
+        if own:
+            mpo = self.mpo
+        key = (p, which) if own else (id(mpo), p, which)
+        if key in self._dW:
+            return self._dW[key][0] if not own else self._dW[key]
+        W = mpo.W[p]
+        ptr, (c, so, si, v) = (W.dst_ptr, W.dst) if which == 'dst' else (W.src_ptr, W.src)
+        dev = list(_slab((ptr, np.int64), (c, np.int32), (so, np.int32), (si, np.int32), (v, np.float64))) if not own else \
+            [_d(ptr, np.int64), _d(c, np.int32), _d(so, np.int32), _d(si, np.int32), _d(v, np.float64)]
+        if own:
+            self._dW[key] = dev
+        elif hasattr(mpo, 'keys'):
+            self._dW[key] = (dev, mpo)                                  # the MPO is held so that its id stays unique
+        return dev
 
     # ---------------------------------------------------------------- site tensors in row / column layouts
     def _site_row(self, p, Td):
@@ -629,24 +651,65 @@ class QCDMRGGPU(QCDMRG):
         return out, base, nrow, row, blk, r, rowin
 
     # ---------------------------------------------------------------- environments
-    def _gleft0(self):
-        lay = EnvLayout(self.bonds[0], self.mpo.q[0]); st = ket_stack(lay)
+    def _gleft0(self, q=None):
+        """The left boundary (cut 0) on the device, for the channels of the engine's MPO or the charges q."""
+        lay = EnvLayout(self.bonds[0], self.mpo.q[0] if q is None else q); st = ket_stack(lay)
         d = cp.zeros(max(st['size'], 1)); d[cp.asarray(st['goff'][st['blk']])] = 1.0
         return GEnv(lay, st, d, 'L')
 
-    def _grightK(self):
-        lay = EnvLayout(self.bonds[self.K], self.mpo.q[self.K]); st = bra_stack(lay)
+    def _grightK(self, q=None):
+        lay = EnvLayout(self.bonds[self.K], self.mpo.q[self.K] if q is None else q); st = bra_stack(lay)
         d = cp.zeros(max(st['size'], 1)); d[cp.asarray(st['goff'][st['blk']])] = 1.0
         return GEnv(lay, st, d, 'R')
 
+    # ---------------------------------------------------------------- measurements on the device
+    def site_dev(self, p, cache=None):
+        """Site tensor p on the device; with a dict `cache` (one measurement pass) uploaded once per tensor."""
+        if cache is None:
+            return cp.asarray(self.T[p])
+        hit = cache.get(p)
+        if hit is None or hit[0] is not self.T[p]:
+            hit = cache[p] = (self.T[p], cp.asarray(self.T[p]))
+        return hit[1]
+
+    def expect(self, mpo, device=None):
+        """QCDMRG.expect on the device (a full left contraction with ggrow_left, no folding): <psi| O |psi> / <psi|psi>
+        for every output channel of the MPO, and so energy(), s2() (and rdm1()).  device None: self.device_expect (the
+        constructor's choice: on for models with their own MPO, edc.qcdmrg.lattice; off for the active-space models, whose
+        measurements stay the CPU contraction of QCDMRG bit for bit); False: the CPU contraction."""
+        if not (self.device_expect if device is None else device):
+            keep, self.device_expect = self.device_expect, False     # the norm inside QCDMRG.expect on the host as well
+            try:
+                return super().expect(mpo)
+            finally:
+                self.device_expect = keep
+        env = self._gleft0(mpo.q[0])
+        for p in range(self.K):
+            env = self.ggrow_left(env, p, mpo)
+        goff = env.st['goff'].reshape(len(mpo.outputs), -1)[:, 0]
+        h = cp.asnumpy(env.data)
+        val = np.where(goff >= 0, h[np.maximum(goff, 0)], 0.0)
+        if not hasattr(self, '_norm_mpo'):
+            self._norm_mpo = self._build_mpo(norm=True)
+        self._check_dev()
+        if mpo is self._norm_mpo:
+            return val
+        nrm = self.expect(self._norm_mpo, device=True)[0]
+        return val / nrm
+
     @_timed('env')
-    def ggrow_left(self, L, p):
-        """L at cut p (device) -> L at cut p+1, through site p."""
+    def ggrow_left(self, L, p, mpo=None, Td=None):
+        """L at cut p (device) -> L at cut p+1, through site p, with the engine's MPO or `mpo` (then no folding; an
+        object with W[p] and q[p], q[p+1] as QCDMRG.grow_left takes).  Td: site tensor p already on the device."""
+        own = mpo is None or mpo is self.mpo
+        mpo = self.mpo if own else mpo
+        fold = self.fold and own
         bl, br = self.bonds[p], self.bonds[p+1]
         lay = self.lays[p]
-        N = EnvLayout(br, self.mpo.q[p+1]); st = ket_stack(N)
+        N = EnvLayout(br, mpo.q[p+1]); st = ket_stack(N)
         out = cp.zeros(max(st['size'], 1))
-        Td = cp.asarray(self.T[p])                                     # one upload for both layouts
+        if Td is None:
+            Td = cp.asarray(self.T[p])                                 # one upload for both layouts
         Arow, abase, acols, acol = self._site_row(p, Td)
         Acol, cbase, crows, crow, cblk, cr, crowin = self._site_col(p, Td)
         Ls = L.st
@@ -655,7 +718,7 @@ class QCDMRGGPU(QCDMRG):
         T = cp.zeros(max(tsize, 1))
         gemm(0, 0, Ls['srows'], acols, bl.dims, L.data, Ls['base'], bl.dims, Arow, abase, acols, T, toff, acols)
         # U_r': rows = the blocks (l', so) -> r' (as Acol_r'), columns = the new blocks (b, ket r) with bra r'
-        nblk = block_order(N, 1, self._fold_table(p+1)[0] if self.fold else None)
+        nblk = block_order(N, 1, self._fold_table(p+1)[0] if fold else None)
         nb_b, nb_r = nblk // br.n, nblk % br.n
         nb_rp = N.bra[nblk].astype(np.int64)
         ucol, ncolU = group_offsets(nb_rp, br.dims[nb_r], br.n)
@@ -664,7 +727,7 @@ class QCDMRGGPU(QCDMRG):
         U = cp.zeros(max(usize, 1))
         if usize:
             rptr = np.searchsorted(cr, np.arange(br.n+1)); cptr = np.searchsorted(nb_rp, np.arange(br.n+1))
-            eptr, ea, eso, esi, ew = self._w_dev(p, 'dst')
+            eptr, ea, eso, esi, ew = self._w_dev(p, 'dst', mpo)
             t = _slab((uoff, np.int64), (ncolU[act], np.int64), (rptr[act], np.int64), (rptr[act+1], np.int64),
                       (cblk // 4, np.int32), (cblk % 4, np.int32), (crowin, np.int64), (cptr[act], np.int64),
                       (cptr[act+1], np.int64), (nb_b, np.int32), (nb_r, np.int32), (ucol, np.int64), (lay.left, np.int32),
@@ -683,18 +746,22 @@ class QCDMRGGPU(QCDMRG):
         ok = pos[nb_rp] >= 0
         BlockCopy(tmoff[pos[nb_rp[ok]]] + ucol[ok], ncolU[nb_rp[ok]], st['goff'][nblk[ok]], br.dims[nb_r[ok]],
                   br.dims[nb_rp[ok]], br.dims[nb_r[ok]])(tmp, out)
-        if self.fold:
+        if fold:
             self._fill_adjoint(N, st, out, p+1, 'L')
         return GEnv(N, st, out, 'L')
 
     @_timed('env')
-    def ggrow_right(self, R, p):
-        """R at cut p+1 (device) -> R at cut p, through site p."""
+    def ggrow_right(self, R, p, mpo=None, Td=None):
+        """R at cut p+1 (device) -> R at cut p, through site p (mpo, Td: as ggrow_left)."""
+        own = mpo is None or mpo is self.mpo
+        mpo = self.mpo if own else mpo
+        fold = self.fold and own
         bl, br = self.bonds[p], self.bonds[p+1]
         lay = self.lays[p]
-        N = EnvLayout(bl, self.mpo.q[p]); st = bra_stack(N)
+        N = EnvLayout(bl, mpo.q[p]); st = bra_stack(N)
         out = cp.zeros(max(st['size'], 1))
-        Td = cp.asarray(self.T[p])                                     # one upload for both layouts
+        if Td is None:
+            Td = cp.asarray(self.T[p])                                 # one upload for both layouts
         Brow, bbase, bcols, bcol_l = self._site_row(p, Td)
         Bcol, cbase, crows, crow, cblk, cr, crowin = self._site_col(p, Td)
         Rs = R.st
@@ -703,7 +770,7 @@ class QCDMRGGPU(QCDMRG):
         Tp = cp.zeros(max(tpsize, 1))
         gemm(0, 1, Rs['srows'], crows, br.dims, R.data, Rs['base'], br.dims, Bcol, cbase, br.dims, Tp, tpoff, crows)
         # Z_l: rows = the new blocks (a, ket l) sorted by a, columns = Brow_l
-        nblk = block_order(N, 2, self._fold_table(p)[0] if self.fold else None)
+        nblk = block_order(N, 2, self._fold_table(p)[0] if fold else None)
         na_, nl_ = nblk // bl.n, nblk % bl.n
         nlp = N.bra[nblk].astype(np.int64)
         zrow, zrows = group_offsets(nl_, bl.dims[nlp], bl.n)
@@ -712,7 +779,7 @@ class QCDMRGGPU(QCDMRG):
         Z = cp.zeros(max(zsize, 1))
         if zsize:
             rptr = np.searchsorted(nl_, np.arange(bl.n+1))
-            eptr, eb, eso, esi, ew = self._w_dev(p, 'src')
+            eptr, eb, eso, esi, ew = self._w_dev(p, 'src', mpo)
             t = _slab((zoff, np.int64), (bcols[act], np.int64), (act, np.int32), (rptr[act], np.int64),
                       (rptr[act+1], np.int64), (na_, np.int32), (nlp, np.int32), (zrow, np.int64), (bcol_l, np.int64),
                       (lay.right, np.int32), (tpoff, np.int64), (crows, np.int64), (crow, np.int64))
@@ -728,7 +795,7 @@ class QCDMRGGPU(QCDMRG):
         ok = pos[nl_] >= 0
         BlockCopy(ooff[pos[nl_[ok]]] + zrow[ok]*bl.dims[nl_[ok]], bl.dims[nl_[ok]], st['goff'][nblk[ok]], bl.dims[nlp[ok]],
                   bl.dims[nlp[ok]], bl.dims[nl_[ok]], trans=True)(Out, out)
-        if self.fold:
+        if fold:
             self._fill_adjoint(N, st, out, p, 'R')
         return GEnv(N, st, out, 'R')                                  # self._bad is checked once per sweep
 
