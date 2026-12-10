@@ -4,6 +4,40 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: GPU sweep overheads, two-site variance, three-way pulse verdict, Seed 2 starts** (2026-12-10):
+  - GPU engine (`QCDMRGGPU`): GemmPlan argument tables built once per operator; counting sorts in C for the environment
+    growth; incremental projected matrix in the device Davidson; White's $\Delta\rho$ built from $\Phi$ cut to the
+    singular values above `phi_cut` $=10^{-4}$ of the largest ($\rho'$ keeps the whole $\Phi$); Hermitian folding of the
+    environment growth (`fold=True`: one channel of each adjoint pair is grown, its partner filled by
+    $L[\bar a]=\eta_aL[a]^T$); the environment index tables (`EnvLayout`, `group_offsets`, the block orders of the stacks
+    and of the folded growth, the adjoint pairs) in C; stage 2 of the matvec as `w2_rows` (one thread block per row of
+    $XU$, threads along its columns, host-built term lists; 887 to 492 ms per sweep at $M=2000$, 623 GB/s); the site
+    tensor uploaded once per growth.  On the 64-cell export, $(6,2)$, `eps_asc`, one H100, $M=2000$ from the same
+    checkpoint: a sweep with $\alpha=0$ 11.6 s before, 6.2 s after; with $\alpha=10^{-5}$ 20.5 s before, 13.3 s after
+    (jobs 4928983, 4932268).  Each step against the one before: bit for bit equal, or within $4.2\times10^{-14}$
+    (incremental projection, folding), except the $\Delta\rho$ cut (64/8 energies within $6.6\times10^{-10}$, below
+    the discarded weight; the GPU references regenerated).
+  - `QCDMRG.variance()`: the one- and two-site variances $\Delta_E^{1\perp}$, $\Delta_E^{2\perp}$ of Hubig, Haegeman
+    and Schollwoeck (PRB 97, 045125) in one left-to-right pass on a copy of the MPS (one two-site matvec per bond,
+    projections per middle label by batched GEMMs; the center moves by splits that keep exactly the bond dimension of
+    each label); the GPU engine uses its device matvec and environments.  The MPS and environments of the engine are
+    unchanged.
+  - `QCDMRG.pulse(kappa=, measure=)`: $\langle\hat{\mathbf S}^2\rangle$ and $n_f(k)$ before and after, and a three-way
+    verdict against $\epsilon=\kappa\,\delta w_{\rm sum}$: BRANCH_JUMP ($\Delta n_f\ge0.05$,
+    $|\Delta\langle\hat{\mathbf S}^2\rangle|\ge0.1$ or drop $>10\epsilon$), CONVERGED (drop $\le2\epsilon$), SLOW_BASIS
+    otherwise; the old verdict is kept.
+  - `bench/dmrg/qcdmrg/probe64.py`: `--ladder b2` (3-4 $\alpha$ sweeps per $M$ up to 4000; closing sweeps stop when the
+    geometric tail $|dE|\,r/(1-r)$ is below $\max(\epsilon_{\rm stage},0.05|\Delta E_{\rm stage}|)$ and
+    $\Delta_1\le0.1\Delta_2$; $\hat\kappa$ calibrated per run from the stage ends; $\Delta_1$, $\Delta_2$,
+    $\delta w_{\rm sum}$ logged at every stage end); `--start S2` (Seed 2: spin-adapted configurations of lowest one-body
+    energy, each the $\hat{\mathbf S}^2$ eigenvector with $S=S_z$ in its spatial configuration);
+    `bench/dmrg/qcdmrg/extrapolate.py` ($E$ against $\Delta_2$ and against $\delta w_{\rm sum}$ over the last stage ends,
+    $E_\infty$ with the error bar $\max(|E_\infty^{\Delta_2}-E_\infty^{\delta w}|,\,|E(M_{\max})-E_\infty|/2)$).
+  - Checks: `tests/test_qcdmrg_tiny.py --gate tables` (the C tables against the numpy ones), `--gate var` ($\Delta_1$,
+    $\Delta_2$ against dense projector formulas on truncated MPS, $<10^{-12}$; the first run, job 4932355, found the
+    center moved by splits that kept rounding-level singular values, fixed), `--gate seed2`
+    ($\langle\hat{\mathbf S}^2\rangle=S(S+1)$ of the Seed 2 MPS, $\langle H\rangle$ against the dense vector);
+    `tests/test_qcdmrg_gpu.py` G4 compares $\Delta_1$, $\Delta_2$ of the GPU engine with the CPU engine.
 - **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
   - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
     $\phi=K_x\psi_0$, $K_x=-i\,\partial H/\partial A$ (real antisymmetric), $\tau_{xx}=\partial^2H/\partial A^2$, for
