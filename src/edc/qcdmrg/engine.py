@@ -163,6 +163,18 @@ class Heff2:
         self.nterms = len(u)
 
 
+def pulse_verdict3(drop, eps_kappa, etol, dnf=0.0, dS2=0.0, branch_tol=0.05):
+    """The three-way verdict of QCDMRG.pulse: eps = max(eps_kappa, etol) (eps_kappa = kappa disc_sum, etol the closing
+    tolerance of the pulse); BRANCH_JUMP if dnf >= branch_tol or |dS2| >= 0.1 or drop > 10 eps, CONVERGED if drop <= 2 eps,
+    SLOW_BASIS otherwise.  Returns (verdict, eps)."""
+    eps = max(float(eps_kappa), float(etol))
+    if dnf >= branch_tol or abs(dS2) >= 0.1 or drop > 10.0*eps:
+        return 'BRANCH_JUMP', eps
+    if drop <= 2.0*eps:
+        return 'CONVERGED', eps
+    return 'SLOW_BASIS', eps
+
+
 class QCDMRG:
     def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=False, multiplet=1e-8,
                  white_floor=1e-11, svd_floor=1e-11, phi_cut=1e-4):
@@ -958,8 +970,9 @@ class QCDMRG:
         and the verdict.
         measure: also <S^2> and n_f(k) before and after, dnf = sum_{k, s} |n_f,after - n_f,before| and dS2 (a model with
         branch_obs, e.g. edc.qcdmrg.lattice: its observable in place of n_f(k), the rung density n(x)).  kappa (the
-        run's own slope E / disc_sum): the three-way verdict3 with eps = kappa disc_sum (disc_sum of the last sweep
-        before): BRANCH_JUMP if dnf >= tol or |dS2| >= 0.1 or drop > 10 eps (needs measure for dnf, dS2; tol = the
+        run's own slope E / disc_sum): the three-way verdict3 (pulse_verdict3) with eps = max(kappa disc_sum, etol)
+        (disc_sum of the last sweep before; the floor etol, the closing tolerance, because a drop below it is not
+        resolved, and at exact rank disc_sum = 0 would make any rounding-level drop a jump): BRANCH_JUMP if dnf >= tol or |dS2| >= 0.1 or drop > 10 eps (needs measure for dnf, dS2; tol = the
         model's branch_tol, 0.05 for n_f(k)), CONVERGED if drop <= 2 eps, SLOW_BASIS otherwise (the same branch, the
         basis of this M not relaxed)."""
         assert len(self.log) >= 2 and self.log[-1]['alpha'] == 0.0, 'the pulse test needs two alpha = 0 sweeps before it'
@@ -975,15 +988,9 @@ class QCDMRG:
             s21, nf1 = self.s2(), self._branch_obs()
             extra.update(S2_before=s20, S2_after=s21, dS2=s21 - s20, dnf=float(np.sum(np.abs(nf1 - nf0))))
         if kappa is not None:
-            eps = float(kappa)*dsum0
-            dnf, dS2 = extra.get('dnf', 0.0), abs(extra.get('dS2', 0.0))
-            if dnf >= self._branch_tol or dS2 >= 0.1 or drop > 10.0*eps:
-                v3 = 'BRANCH_JUMP'
-            elif drop <= 2.0*eps:
-                v3 = 'CONVERGED'
-            else:
-                v3 = 'SLOW_BASIS'
-            extra.update(kappa=float(kappa), disc_sum=dsum0, eps_trunc=eps, verdict3=v3)
+            eps_k = float(kappa)*dsum0
+            v3, eps = pulse_verdict3(drop, eps_k, etol, extra.get('dnf', 0.0), extra.get('dS2', 0.0), self._branch_tol)
+            extra.update(kappa=float(kappa), disc_sum=dsum0, eps_kappa=eps_k, eps_trunc=eps, verdict3=v3)
         if not converged:
             verdict = 'UNCONVERGED'
         elif drop > max(10.0*dE0, c*disc0, 1e-15):

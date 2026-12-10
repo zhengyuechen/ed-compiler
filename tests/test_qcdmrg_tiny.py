@@ -820,6 +820,29 @@ def gate_extrap():
         check(f'kappa: {name}, no valid kappa yet: 50', abs(k - 50.0) + (0.0 if kv is None else 1.0), 1e-12)
 
 
+def gate_pulse_eps():
+    """The eps floor of the pulse's three-way verdict (edc.qcdmrg.engine.pulse_verdict3, eps = max(kappa disc_sum, etol)):
+    rounding-level drops at exact rank (disc_sum = 0) are CONVERGED, not BRANCH_JUMP; a real drop, dnf or dS2 still makes a
+    BRANCH_JUMP; and the pulse of an exact-rank tiny run (M = 256, disc_sum = 0) gives CONVERGED."""
+    from edc.qcdmrg.engine import pulse_verdict3
+    for name, args, want in (('drop 3.2e-14, eps_kappa 0, etol 1e-12', (3.2e-14, 0.0, 1e-12), 'CONVERGED'),
+                             ('drop 3.5e-11, eps_kappa 1e-30, etol 1e-10', (3.5e-11, 1e-30, 1e-10), 'CONVERGED'),
+                             ('drop 5.8e-2, eps_kappa 1e-30, etol 1e-10', (5.8e-2, 1e-30, 1e-10), 'BRANCH_JUMP'),
+                             ('drop 1e-14, dnf 0.1', (1e-14, 0.0, 1e-12, 0.1, 0.0), 'BRANCH_JUMP'),
+                             ('drop 1e-14, dS2 -0.2', (1e-14, 0.0, 1e-12, 0.0, -0.2), 'BRANCH_JUMP'),
+                             ('drop 5e-6, eps_kappa 1e-6 above etol', (5e-6, 1e-6, 1e-10), 'SLOW_BASIS')):
+        v3, eps = pulse_verdict3(*args)
+        check(f'pulse eps floor: {name}: {v3} (expected {want})', 0.0 if v3 == want else 1.0, 0.5)
+    model = synthetic(11, (2, 2, 1), 6)
+    eng = QCDMRG(model, 2, 2, any_sector(model, 2, 2, 0), seed=1)
+    eng.init_random(M=4)
+    eng.run(SCHEDULE, etol=1e-13)
+    r = eng.pulse(256, alpha=1e-4, etol=1e-12, measure=True, kappa=50.0)
+    print(f"Gate pulse eps: synthetic 2x2x1 (2,2) M 256: drop {r['drop']:+.2e}, disc_sum {r['disc_sum']:.1e}, eps_kappa "
+          f"{r['eps_kappa']:.1e}, eps {r['eps_trunc']:.1e}, dnf {r['dnf']:.1e}, dS2 {r['dS2']:+.1e}: {r['verdict3']}", flush=True)
+    check('pulse eps floor: exact-rank tiny pulse is CONVERGED', 0.0 if r['verdict3'] == 'CONVERGED' else 1.0, 0.5)
+
+
 def gate_2b0_keep(name, model, nu, nd, q, order=None):
     """(R): kept right environments against rebuilt ones."""
     t0 = time.time()
@@ -1030,6 +1053,7 @@ def main():
             gate_seed2(os.path.basename(fn)[:-4], model, sector['n_up'], sector['n_down'], sector['q'], nf_max=2)
     if a.gate in ('extrap', 'all'):
         gate_extrap()
+        gate_pulse_eps()
     if a.gate in ('2b0', 'all'):
         for i, (name, model, order) in enumerate(syn[:2]):
             gate_2b0_keep(name, model, 2, 2, any_sector(model, 2, 2, i), order=order)

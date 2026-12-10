@@ -37,7 +37,7 @@ True) raises NotImplementedError.
 Gate branch, the pulse branch observable: pulse(measure=True) on 2x4 (4,4) (--big: 3x4 (3,3)) at two truncated M and at
 the exact rank; dnf
 = sum_x |n(x) after - n(x) before| (rung density) is reported for the calibration of model.branch_tol; at the exact rank
-it has to be < 1e-8.
+it has to be < 1e-8, and verdict3 CONVERGED (eps is floored at the closing tolerance).
 
     python tests/test_qcdmrg_lattice.py [--gate r0|r1|r2|r3|r4|r5|r6|fold|branch|all] [--big] [--json FILE]
 """
@@ -630,6 +630,7 @@ def gate_branch(big):
              branch_tol=m.branch_tol)
         if M == 4096:
             check('branch exact rank: dnf (rung density) after a pulse', r['dnf'], 1e-8)
+            check('branch exact rank: verdict3 CONVERGED (eps floor etol)', 0.0 if r['verdict3'] == 'CONVERGED' else 1.0, 0.5)
 
 
 GATES = dict(r0=gate_r0, r1=gate_r1, r2=gate_r2, r3=gate_r3, r4=gate_r4, r5=gate_r5, r6=gate_r6, fold=gate_fold,
