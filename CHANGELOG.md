@@ -15,6 +15,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - $K_x$ and $\tau_{xx}$: generated C/CUDA kernels appended to the ground-state engine's source, compiled as a library of
     their own and bound to that engine's tables before every call; `edc.hubbard.sym` is unchanged.  $\Lambda$: Lanczos
     from $\phi/|\phi|$ in the current sector, $[(T_m-E_0)^{-1}]_{00}$ as a continued fraction after every step.
+  - $D_0$ is the ground-state Drude weight only when $\psi_0$ is the ground state of the whole system (`Kohn` works in
+    one sector).  `drude()` returns `below` (lowest Ritz value of the current sector minus $E_0$) and issues a
+    `RuntimeWarning` when it is negative; a positive value does not exclude a lower level elsewhere.  The table order of
+    the generated `bind()` is checked against the copy in `kohn.py`, and every bond family has $a<b$.
   - Checks: `tests/test_hubbard_kohn.py` ($D_0$ against the sum over states of the full basis, with $H(A)$ built
     operator by operator from every image of every bond; 12 ground states on $\sqrt8$ with $t$-$t'$, Lange's terms with
     and without $t'_n$, and a mixed model at $N=6,8,10$, one on $\sqrt{10}$ with $C_2$ only; finite-difference
@@ -22,7 +26,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     products of the engines bit-equal before and after $K_x$, $\tau_{xx}$).  Results: $D_0$ to $3.5\times10^{-13}$,
     $\langle\tau_{xx}\rangle$ to $5.1\times10^{-13}$, $|K_x\psi|^2$ against $\langle J_x^2\rangle$ to $3.7\times10^{-12}$;
     finite difference (Richardson on $h=0.02$–$0.005$) $2.0\times10^{-8}$; continued fraction against dense
-    $1.6\times10^{-14}$; $U=0$: $\Lambda=0$, $D_0=6$ exactly; particle-hole $4.4\times10^{-15}$.  GPU (H100) against CPU:
+    $1.6\times10^{-14}$; $U=0$: $\Lambda=0$, $D_0=6$ exactly; particle-hole $4.4\times10^{-15}$; `tab=False` gives the
+    same bits as the rank tables; a sector that is not the ground state ($\sqrt8$, $N=8$, $B_y$) gives
+    `below` $=-10.04$ and the warning.  GPU (H100) against CPU:
     the same $\psi$ gives the same $K_x\psi$ (difference 0); $4\times4$, $N=14$, whole run $D_0$ to $9.6\times10^{-11}$.
     $\sqrt{20}$, $N=18$ ($C_2$ only, $3.5\times10^8$ states) on one H100: ground state 620 s, $\tau_{xx}$ and $K_x$ 1.6 s
     each, continued fraction 61 steps in 116 s.  `edc.hubbard.sym`, `kron`, `emery` and `gpu` are unchanged (the
