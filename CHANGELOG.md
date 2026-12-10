@@ -29,7 +29,14 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     K5 and K9 with $t''$, $t''_n$, and W5 of `tests/test_hubbard_twist.py` with them.
   - Checks: `tests/test_hubbard_tpp.py`, `tests/test_hubbard_twist.py`, `tests/test_cli_hubbard.py`, twist cases in
     `tests/test_cli_errors.py`; $t''$ also against an independent code's $\sqrt8$ archive ($E_{\rm gs}$, $E_{\rm ls}$,
-    $N=6$–$10$).  Results: queued.
+    $N=6$–$10$).  Results: all pass on CPU and on an H100 (GPU products of 43 complex blocks equal the CPU ones to
+    $2.2\times10^{-16}$); twist $(0,0)$ and no twist: generated sources, products and sector lists identical to the
+    previous release, CLI values unchanged; $\sqrt8$ archive $E_{\rm gs}$, $E_{\rm ls}$ to $7.1\times10^{-14}$; Kohn $D_0$ with
+    $t''$, $t''_n$ against the twisted engine's $\partial^2E_0/\partial A_x^2$ to $2.2\times10^{-9}$.
+  - Cost of a complex block: stored entries 20.1 B (6.1 B with real coefficient codes; 4x4, $N=10$, 95M entries,
+    stored product 0.101 s vs 0.030 s on 4 cores); on the fly on an H100 (20 sites, $N=19$, $k=0$, translations only,
+    $1.55\times10^9$ states) 4.38 s per product vs 3.81 s at $\mathbf A=0$ (+15%), device memory 70.7 GiB vs 47.5 GiB
+    (two complex vectors of 23.1 GiB).
 
 - **edc.qcdmrg: GPU sweep overheads, two-site variance, three-way pulse verdict, Seed 2 starts** (2026-12-10):
   - GPU engine (`QCDMRGGPU`): GemmPlan argument tables built once per operator; counting sorts in C for the environment
