@@ -87,22 +87,28 @@ def vector_bonds(cl, vecs, value=1.0):
     return out
 
 
-def hubbard_model(cl, t=1.0, tp=0.0, tn=0.0, tnp=0.0, U=0.0, V=0.0, Vud=0.0, tc=0.0, allow_su2_breaking=False):
+def hubbard_model(cl, t=1.0, tp=0.0, tn=0.0, tnp=0.0, U=0.0, V=0.0, Vud=0.0, tc=0.0, allow_su2_breaking=False, tpp=0.0, tnpp=0.0):
     """Keyword arguments of HubbardSym for the single-band model on a square cluster, with named terms
        H = -sum_<ij>,s [t + tn (n_i,-s + n_j,-s)] (c+_i,s c_j,s + h.c.) - (the same with t', t'_n on the diagonals)
+           - (the same with t'', t''_n on the third neighbours, vectors (2, 0) and (0, 2))
            + U sum n_up n_dn + V sum_<ij> n_i n_j + Vud sum_<ij> (n_i,up n_j,dn + n_j,up n_i,dn) + t_c terms on <ij>
-    (term names T_t, T_t', T_tn, T_tn', U, V, V_ud, T_c).  SU(2) needs tc = Vud (HubbardSym raises otherwise, unless
-    allow_su2_breaking)."""
-    nn, dg = ((1, 0), (0, 1)), ((1, 1), (1, -1))
+    (term names T_t, T_t', T_t'', T_tn, T_tn', T_tn'', U, V, V_ud, T_c).  SU(2) needs tc = Vud (HubbardSym raises
+    otherwise, unless allow_su2_breaking).  Every shell is a sum over images (vector_bonds): on sqrt8 the four third
+    neighbours of a site are one site, so each such pair carries 4 t''."""
+    nn, dg, th = ((1, 0), (0, 1)), ((1, 1), (1, -1)), ((2, 0), (0, 2))
     bonds = {'T_t': vector_bonds(cl, nn, t)}
     if tp:
         bonds["T_t'"] = vector_bonds(cl, dg, tp)
+    if tpp:
+        bonds["T_t''"] = vector_bonds(cl, th, tpp)
     kw = dict(bonds=bonds, U=float(U))
     tns = {}
     if tn:
         tns['T_tn'] = vector_bonds(cl, nn, tn)
     if tnp:
         tns["T_tn'"] = vector_bonds(cl, dg, tnp)
+    if tnpp:
+        tns["T_tn''"] = vector_bonds(cl, th, tnpp)
     if tns:
         kw['tn_bonds'] = tns
     if V:

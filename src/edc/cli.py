@@ -81,6 +81,8 @@
     # Fermi-Hubbard on a kagome cluster, every symmetry sector, ground state
     lattice kagome a1=2,0 a2=0,2
     model hubbard t=1 U=6 tp=0
+                                         # square, rect: tn= tnp= V= Vud= tc= tpp= tnpp= (edc.hubbard.sym.hubbard_model;
+                                         # tpp, tnpp: t'', t''_n on (2, 0), (0, 2), images summed)
     sector Nup=6 Ndn=6 all               # or: k=.. irrep=.. flip=..
     solve device=cpu
 
@@ -116,7 +118,7 @@ COUPLINGS = ('J1', 'J2', 'J3', 'Delta')
 LATTICES = dict(square=(('a1', 'a2'), ()), rect=(('Lx', 'Ly'), ()), chain=(('L',), ()), triangular=(('a1', 'a2'), ()),
                 honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')),
                 cuo2=(('a1', 'a2'), ()))   # kind: (required, optional)
-MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
+MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
 FERMION = ('hubbard', 'emery')                                         # models of the edc.hubbard.sym path
 SCAN_OPTIONS = ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune')
 KEYS = dict(couplings=COUPLINGS, bond=('J',), sector=('Sz', 'S', 'k', 'irrep', 'flip', 'px', 'py', 'Nup', 'Ndn'), scan=COUPLINGS+SCAN_OPTIONS,
@@ -218,9 +220,9 @@ def check(spec):
         stop('lattice', f'method=dmrg needs `lattice cylinder Lx= Ly=`, not `lattice {kind}`')
     if p != 'dmrg' and kind == 'cylinder':
         stop('lattice', f'`lattice cylinder` is solved by `solve method=dmrg` only, not by {here}')
-    ext_ = [kk for kk in ('tn', 'tnp', 'V', 'Vud', 'tc') if kk in spec['model'][1]]
+    ext_ = [kk for kk in ('tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp') if kk in spec['model'][1]]
     if spec['model'][0] == 'hubbard' and ext_ and kind not in ('square', 'rect'):
-        stop('model', f'`model hubbard` {", ".join(k_ + "=" for k_ in ext_)}: square and rect lattices only (bonds along x, y and the diagonals)')
+        stop('model', f'`model hubbard` {", ".join(k_ + "=" for k_ in ext_)}: square and rect lattices only (bonds along x, y, the diagonals and (2, 0), (0, 2))')
     if spec['model'][0] == 'hubbard' and float(spec['model'][1].get('Vud', 0.0)) != float(spec['model'][1].get('tc', 0.0)):
         stop('model', '`model hubbard`: Vud= and tc= break SU(2) unless they are equal (tc=Vud; the Python API takes '
              'allow_su2_breaking=True)')
@@ -747,7 +749,7 @@ def run(spec):
     import edc.hubbard.sym as hs
     if mname == 'hubbard':
         U = float(mkv.get('U', 0.0)); nu, nd = int(sec['Nup']), int(sec['Ndn'])
-        ext = {kk: float(mkv[kk]) for kk in ('tn', 'tnp', 'V', 'Vud', 'tc') if kk in mkv}
+        ext = {kk: float(mkv[kk]) for kk in ('tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp') if kk in mkv}
         if ext:                                                   # named terms (vector_bonds: explicit bond lists)
             kwm = hs.hubbard_model(cl, float(mkv.get('t', 1.0)), float(mkv.get('tp', 0.0)), U=U, **ext)
         else:
