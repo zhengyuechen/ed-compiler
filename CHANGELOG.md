@@ -89,6 +89,15 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     the same seed as before), and the start's $n_f$ is printed and stored in the header.  With `--seed2-nf-min 0` alone
     the 48 lowest one-body configurations of the 64/8 Q36 sectors still carry $n_f\approx6$; `--seed2-nf-max 4` gives a
     start with $n_f\approx2.6$–$2.8$ (job 4943831).  `test_qcdmrg_tiny.py --gate seed2` covers `nf_max`.
+  - Later addition (`a16a41f`, `99078b8`): `extrapolate.py` refuses a window that is not on one branch (a BRANCH_JUMP
+    verdict, or $\langle\hat{\mathbf S}^2\rangle$ or $n_f$ changing by more than `--max-ds2` / `--max-dnf`, default 0.5,
+    between neighbouring stages): `valid: false` with the reasons and no $E_\infty$.  `--window 2` gives a 2-point value
+    without error bar; `--energy pen` extrapolates $E_{\rm Dav}-\lambda S(S+1)$ (`--target-s`, default $S_z$).  `probe64.py`
+    does not calibrate the pulse slope $\hat\kappa$ across a branch change (`kappa_calib`; last valid $\hat\kappa$, else 50;
+    `kappa_fallback` in the pulse record).  Checks (jobs 4945569, 4945846): `--gate extrap` 18/18; the valid Q16 and Q36
+    runs reproduce their $E_\infty$ exactly ($\langle H\rangle$) and to $1.1\times10^{-13}$ (`--energy pen`); the Q36 runs
+    S0lo, T53lo and T62hi (an $n_f$ jump of $-0.89$ inside a sweep that the pulse did not see) are invalid; tiny runs
+    of the old and new `probe64.py` agree bit for bit except the `kappa` of fallback stages.
 - **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
   - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
     $\phi=K_x\psi_0$, $K_x=-i\,\partial H/\partial A$ (real antisymmetric), $\tau_{xx}=\partial^2H/\partial A^2$, for
