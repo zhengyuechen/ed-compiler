@@ -146,15 +146,16 @@ def spin_square(dets):
     """S^2 on determinants (up orbitals, down orbitals) of one spatial configuration in the interleaved convention of
     QCDMRG.init_determinants (moving an electron between the up and down mode of one orbital has sign +1 there):
     S^2 = S_- S_+ + S_z (S_z + 1)."""
-    key = {(tuple(sorted(u)), tuple(sorted(d))): i for i, (u, d) in enumerate(dets)}
+    key = {}                                                    # the determinants of S_z + 1 that S_+ reaches
     n = len(dets)
-    Sp = np.zeros((n, n))
+    rows, cols = [], []
     for j, (u, d) in enumerate(dets):
         for o in d:
             if o not in u:
-                i = key.get((tuple(sorted(list(u) + [o])), tuple(x for x in sorted(d) if x != o)))
-                if i is not None:
-                    Sp[i, j] += 1.0
+                t = (tuple(sorted(list(u) + [o])), tuple(x for x in sorted(d) if x != o))
+                rows.append(key.setdefault(t, len(key))); cols.append(j)
+    Sp = np.zeros((len(key), n))
+    np.add.at(Sp, (np.array(rows, dtype=np.int64), np.array(cols, dtype=np.int64)), 1.0)
     sz = 0.5*(len(dets[0][0]) - len(dets[0][1]))
     return Sp.T @ Sp + sz*(sz + 1.0)*np.eye(n)
 
