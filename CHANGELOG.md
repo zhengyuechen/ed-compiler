@@ -122,6 +122,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     runs reproduce their $E_\infty$ exactly ($\langle H\rangle$) and to $1.1\times10^{-13}$ (`--energy pen`); the Q36 runs
     S0lo, T53lo and T62hi (an $n_f$ jump of $-0.89$ inside a sweep that the pulse did not see) are invalid; tiny runs
     of the old and new `probe64.py` agree bit for bit except the `kappa` of fallback stages.
+  - Later fix (`ec621ef`, `5b8fa44`): the three-way pulse verdict uses $\epsilon=\max(\hat\kappa\,\delta w_{\rm sum},\
+    {\rm etol})$ (`pulse_verdict3`; etol the pulse's closing tolerance, `eps_kappa` logs the unfloored value).  At exact
+    rank $\delta w_{\rm sum}=0$ made $\epsilon=0$ and any rounding-level drop a BRANCH_JUMP (lattice 3x4 at $M=4096$, drop
+    $3\times10^{-14}$; Q36 T53hi at $M=250$, drop $3.5\times10^{-11}$).  `kappa_calib` does not calibrate against a
+    previous stage at exact rank ($\delta w_{\rm sum}\le10^{-14}$; $\hat\kappa$ would only hit a clip bound).  Checks
+    (jobs 4947460, 4947933): energies, states and every other field of the tiny and ute2 runs unchanged bit for bit;
+    of the 51 Q16 and Q36 production stages recomputed offline only T53hi $M=250$ changes its verdict (to CONVERGED).
 - **edc.hubbard.kohn: Kohn Drude weight $D_0$ in real arithmetic** (2026-12-10):
   - $D_0=\partial^2E_0/\partial A_x^2|_{A=0}=\langle\tau_{xx}\rangle-2\langle\phi|(H-E_0)^{-1}|\phi\rangle$ with
     $\phi=K_x\psi_0$, $K_x=-i\,\partial H/\partial A$ (real antisymmetric), $\tau_{xx}=\partial^2H/\partial A^2$, for
