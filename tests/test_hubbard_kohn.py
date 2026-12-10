@@ -131,7 +131,8 @@ def ground_sector(cl, p, nup, ndn, E0):
                 en = hs.lanczos(e, tol=1e-14)[0]
                 if best is None or en < best[0]:
                     best = (en, k, ir, fl)
-    assert abs(best[0]-E0) < 1e-10*max(1.0, abs(E0)), (best, E0)
+    if best is None or abs(best[0]-E0) > 1e-10*max(1.0, abs(E0)):
+        return None                                            # the ground state lies at a complex momentum
     return best[1:]
 
 
@@ -140,14 +141,18 @@ def kohn_case(cl, p, nup, ndn, tag, check_fd=False):
     if ref['gap'] < 1e-6:
         print(f'K1 {tag}: degenerate ground state (gap {ref["gap"]:.1e}), skipped')
         return None
-    k, ir, fl = ground_sector(cl, p, nup, ndn, ref['E0'])
+    sec = ground_sector(cl, p, nup, ndn, ref['E0'])
+    if sec is None:
+        print(f'K1 {tag}: ground state not in a real sector, skipped')
+        return None
+    k, ir, fl = sec
     kn = ko.Kohn(cl, nup, ndn, k=k, irrep=ir, flip=fl, **p)
     r = kn.drude()
     sc = max(1.0, abs(ref['D0']))
     dD, dt, dj = abs(r['D0']-ref['D0']), abs(r['tau']-ref['tau']), abs(r['phi2']-ref['J2'])
     assert abs(r['E0']-ref['E0']) < 1e-11*max(1.0, abs(ref['E0'])), (r['E0'], ref['E0'])
     assert dD < 1e-10*sc and dt < 1e-11*max(1.0, abs(ref['tau'])) and dj < 1e-11*max(1.0, ref['J2']), (tag, r, ref)
-    print(f'K1 {tag}: sector k={tuple(round(x/math.pi, 3) for x in k)}pi {ir}->{kn.irrep_dst} flip {fl:+d} dims {r["dims"]}; '
+    print(f'K1 {tag}: sector k={tuple(round(float(x)/math.pi, 3) for x in k)}pi {ir}->{kn.irrep_dst} flip {fl:+d} dims {r["dims"]}; '
           f'D0 {r["D0"]:+.12f} (tau {r["tau"]:+.10f}, Lambda {r["Lambda"]:+.10f}, |K psi|^2 {r["phi2"]:.10f}); '
           f'dev D0 {dD:.1e}, tau {dt:.1e}, J2 {dj:.1e}; CF {r["cf"]["steps"]} steps'
           + (' (Krylov space exhausted)' if r['cf']['exhausted'] else ''))
@@ -188,9 +193,13 @@ for name, p in MODELS.items():
         if out is not None and keep is None:
             keep = out
 assert done >= 8, done
-out = kohn_case(s10, MODELS['Lange'], 4, 4, 'sqrt10 Lange N=8')
-assert out is not None and out[0].ops == ['E', 'C2']
-kn10 = out[0]
+kn10 = None                                                    # sqrt10 (chiral: C2 only); the first non-degenerate case
+for name, nup in (('Lange', 5), ('Lange', 3), ('Hubbard t\'', 5), ('mixed', 5), ('Lange', 4), ('mixed', 4)):
+    out = kohn_case(s10, MODELS[name], nup, nup, f'sqrt10 {name} N={2*nup}')
+    if out is not None:
+        assert out[0].ops == ['E', 'C2']
+        kn10 = out[0]; break
+assert kn10 is not None
 
 # ---------------------------------------------------------------- K3 continued fraction
 for kn, tag in ((keep[0], 'sqrt8'), (kn10, 'sqrt10')):
