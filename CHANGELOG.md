@@ -4,6 +4,23 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: real-space lattice models (cylinders, CPU)** (2026-12-10):
+  - `edc.qcdmrg.lattice`: `RealSpaceHubbardModel` ($t,t',t'',t_n,t_n',t_n'',U,V,V_{\uparrow\downarrow},t_c$, the
+    parameter names and image convention of `edc.hubbard.sym`; open x or `pbc_x`, periodic y with $\theta_y\in\{0,\pi\}$,
+    extra on-site `eps`) and `EmeryCylinderModel` (three-band, uniform gauge).  The model is a list of fermion terms;
+    `assemble` turns it into a $U(1)\times U(1)$ MPO (Jordan-Wigner along the chain order `col` or `snake`, one
+    minimum vertex cover per cut and charge class, mirrored under the adjoint) that always carries the folding tables
+    `adj`, `eta`.  `build_mpo(rdm=True)` raises: the one-body density matrix is `edc.qcdmrg.obs.green`.
+  - `edc.qcdmrg.obs`: expectation values of products of single-mode operators by contracting the MPS (no MPO with
+    $O(K^2)$ outputs): density, rung density $n(x)$, Green function, $\langle\mathbf S_i\cdot\mathbf S_j\rangle$,
+    $\langle n_in_j\rangle$, singlet pair-pair correlations.
+  - `QCDMRG` takes the chain orders, the MPO and the pulse branch observable from the model when it has them
+    (`orbital_order`, `build_mpo`, `branch_obs`, `branch_tol`; lattice models: $n(x)$); `MPO` gets optional `adj`,
+    `eta`.  The active-space path is unchanged (bit for bit).
+  - `tests/test_qcdmrg_lattice.py`: free fermions, the MPO against `edc.hubbard.kron` and `edc.hubbard.emery`, DMRG
+    against ED (energy and correlations), tori against `edc.hubbard.sym` and the momentum-space model, the
+    particle-hole identity with its edge potential, $\langle\hat S^2\rangle$, the folding law (`--big`: larger cases).
+
 - **edc.hubbard.sym: complex twist for twist averaging; third-neighbour $t''$, $t''_n$; CLI records every Hubbard
   parameter** (2026-12-10):
   - `hubbard_model(..., twist=(theta1, theta2))` (radians; $\theta_\mu=\mathbf A\cdot\mathbf T_\mu$): uniform gauge, every

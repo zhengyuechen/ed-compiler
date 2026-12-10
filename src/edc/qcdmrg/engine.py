@@ -187,8 +187,13 @@ class QCDMRG:
         below M, when they and not M end the selection.  Every split
         logs the relative gap (w_last kept - w_first dropped) / w_last kept at the M boundary."""
         self.model = model
+        # a model may bring its own chain orders, MPO and branch observable (edc.qcdmrg.lattice); decided once here
+        self._own_order = hasattr(model, 'orbital_order')
+        self._own_mpo = hasattr(model, 'build_mpo')
+        self._own_branch = hasattr(model, 'branch_obs')
+        self._branch_tol = float(getattr(model, 'branch_tol', 0.05))
         if isinstance(order, str):
-            order = orbital_order(model, order)
+            order = model.orbital_order(order) if self._own_order else orbital_order(model, order)
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
         self.K = K = model.K
         self.kp_site = model.kp[self.order]
@@ -208,10 +213,24 @@ class QCDMRG:
         self._steps = []
         self.R = None
 
+    def _build_mpo(self, **kw):
+        """The MPO of the model on this chain: the model's own build_mpo(order, **kw) if it has one, else
+        edc.qcdmrg.model.build_mpo(model, order, **kw)."""
+        if self._own_mpo:
+            return self.model.build_mpo(self.order, **kw)
+        return build_mpo(self.model, self.order, **kw)
+
+    def _branch_obs(self):
+        """The observable of the pulse test's branch check: the model's branch_obs(eng) (lattice models: a coarse-grained
+        density) if it has one, else n_f(k) from rdm1()."""
+        if self._own_branch:
+            return np.asarray(self.model.branch_obs(self), dtype=np.float64)
+        return self.rdm1()[1]
+
     def set_penalty(self, penalty):
         """The MPO of H + penalty S^2 (penalty (T- T+ + S_z (S_z + 1))); drops everything built from the previous MPO."""
         self.penalty = float(penalty)
-        self.mpo = build_mpo(self.model, self.order, h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
+        self.mpo = self._build_mpo(h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
         self._heff = {}
         self._chw = {}
         self.R = None
@@ -937,26 +956,28 @@ class QCDMRG:
         (the fixed point at this M can still improve); OK otherwise; UNCONVERGED if the state before was not converged
         (converged=False).  Returns (and appends to self.pulses) E before and after, the drop, dE_last, disc, drop / disc
         and the verdict.
-        measure: also <S^2> and n_f(k) before and after, dnf = sum_{k, s} |n_f,after - n_f,before| and dS2.  kappa (the
+        measure: also <S^2> and n_f(k) before and after, dnf = sum_{k, s} |n_f,after - n_f,before| and dS2 (a model with
+        branch_obs, e.g. edc.qcdmrg.lattice: its observable in place of n_f(k), the rung density n(x)).  kappa (the
         run's own slope E / disc_sum): the three-way verdict3 with eps = kappa disc_sum (disc_sum of the last sweep
-        before): BRANCH_JUMP if dnf >= 0.05 or |dS2| >= 0.1 or drop > 10 eps (needs measure for dnf, dS2), CONVERGED if
-        drop <= 2 eps, SLOW_BASIS otherwise (the same branch, the basis of this M not relaxed)."""
+        before): BRANCH_JUMP if dnf >= tol or |dS2| >= 0.1 or drop > 10 eps (needs measure for dnf, dS2; tol = the
+        model's branch_tol, 0.05 for n_f(k)), CONVERGED if drop <= 2 eps, SLOW_BASIS otherwise (the same branch, the
+        basis of this M not relaxed)."""
         assert len(self.log) >= 2 and self.log[-1]['alpha'] == 0.0, 'the pulse test needs two alpha = 0 sweeps before it'
         E0, dE0, disc0 = self.log[-1]['E'], abs(self.log[-1]['E'] - self.log[-2]['E']), self.log[-1]['disc']
         dsum0 = self.log[-1].get('disc_sum', disc0)
         if measure:
-            s20, nf0 = self.s2(), self.rdm1()[1]
+            s20, nf0 = self.s2(), self._branch_obs()
         self.run([(M, 1, alpha)], cut=cut, tol=tol, maxit=maxit)
         E1 = self.run([(M, closing, 0.0)], etol=etol, cut=cut, tol=tol, maxit=maxit)
         drop = E0 - E1
         extra = {}
         if measure:
-            s21, nf1 = self.s2(), self.rdm1()[1]
+            s21, nf1 = self.s2(), self._branch_obs()
             extra.update(S2_before=s20, S2_after=s21, dS2=s21 - s20, dnf=float(np.sum(np.abs(nf1 - nf0))))
         if kappa is not None:
             eps = float(kappa)*dsum0
             dnf, dS2 = extra.get('dnf', 0.0), abs(extra.get('dS2', 0.0))
-            if dnf >= 0.05 or dS2 >= 0.1 or drop > 10.0*eps:
+            if dnf >= self._branch_tol or dS2 >= 0.1 or drop > 10.0*eps:
                 v3 = 'BRANCH_JUMP'
             elif drop <= 2.0*eps:
                 v3 = 'CONVERGED'
@@ -1051,7 +1072,7 @@ class QCDMRG:
         out = env.lay.off.reshape(len(mpo.outputs), -1)[:, 0]
         val = np.where(out >= 0, env.data[np.maximum(out, 0)], 0.0)
         if not hasattr(self, '_norm_mpo'):
-            self._norm_mpo = build_mpo(self.model, self.order, norm=True)
+            self._norm_mpo = self._build_mpo(norm=True)
         if mpo is self._norm_mpo:
             return val
         nrm = self.expect(self._norm_mpo)[0]
@@ -1059,18 +1080,20 @@ class QCDMRG:
 
     def energy(self):
         if not hasattr(self, '_h_mpo'):
-            self._h_mpo = build_mpo(self.model, self.order, h=1.0)
+            self._h_mpo = self._build_mpo(h=1.0)
         return float(self.expect(self._h_mpo)[0])
 
     def s2(self):
         if not hasattr(self, '_s2_mpo'):
-            self._s2_mpo = build_mpo(self.model, self.order, h=0.0, s2=1.0, s2_const=self.sz*(self.sz+1))
+            self._s2_mpo = self._build_mpo(h=0.0, s2=1.0, s2_const=self.sz*(self.sz+1))
         return float(self.expect(self._s2_mpo)[0])
 
     def rdm1(self):
-        """gamma[s][p, q] = <c+_{p s} c_{q s}> (orbital indices) for k_p = k_q, and n_f[s][k] = <F+_{k s} F_{k s}>."""
+        """gamma[s][p, q] = <c+_{p s} c_{q s}> (orbital indices) for k_p = k_q, and n_f[s][k] = <F+_{k s} F_{k s}>.
+        Active-space models only: a lattice model raises NotImplementedError in its build_mpo(rdm=True) (its one-body
+        density matrix is edc.qcdmrg.obs.green, by contraction of the MPS)."""
         if not hasattr(self, '_rdm_mpo'):
-            self._rdm_mpo = build_mpo(self.model, self.order, rdm=True)
+            self._rdm_mpo = self._build_mpo(rdm=True)
         mpo = self._rdm_mpo
         val = self.expect(mpo)
         K = self.K

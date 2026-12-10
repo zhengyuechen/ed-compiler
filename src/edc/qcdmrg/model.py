@@ -195,10 +195,15 @@ class SiteW:
 
 
 class MPO:
-    """Channels of every cut (keys, charges) and the sparse site tensors; `outputs` are the channels of the last cut."""
+    """Channels of every cut (keys, charges) and the sparse site tensors; `outputs` are the channels of the last cut.
+    adj, eta (optional, one array per cut): the index of the adjoint of every channel at the same cut (-1 if absent) and
+    its sign in the Hermitian folding law L[adj(a)] = eta_a L[a]^T (-1 for odd channels).  None (the active-space MPO of
+    build_mpo): the tables follow from the channel names (`adjoint`, ODD).  A model with its own build_mpo (e.g.
+    edc.qcdmrg.lattice) always gives them."""
 
-    def __init__(self, keys, charges, sites, outputs):
+    def __init__(self, keys, charges, sites, outputs, adj=None, eta=None):
         self.keys, self.q, self.W, self.outputs = keys, charges, sites, outputs
+        self.adj, self.eta = adj, eta
         self.K = len(sites)
 
     @property
