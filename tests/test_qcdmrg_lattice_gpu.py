@@ -240,6 +240,9 @@ def gate_driver():
             st = res['stages'][-1]
             need = ('stage_end', 'H', 'E_dav', 'S2', 'var1', 'var2', 'disc_sum', 'nx', 'penalty')
             check(f'driver {model}: stage fields {need}', float(sum(k not in st for k in need)), 0.5)
+            check(f'driver {model}: every stage has tail and tail_kind (geometric or oscillation)',
+                  float(sum(('tail' not in s_) + (s_.get('tail_kind') not in ('geometric', 'oscillation')) for s_ in res['stages'])),
+                  0.5, tails=[(s_['stage_end'], s_.get('tail'), s_.get('tail_kind'), s_.get('converged')) for s_ in res['stages']])
             hd = res['header']
             check(f'driver {model}: header has git SHA field and driver sha256',
                   0.0 if ('sha' in hd['edc_git'] and len(hd['driver_sha256']) == 64) else 1.0, 0.5)

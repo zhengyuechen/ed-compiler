@@ -18,7 +18,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     time, device memory, timers, git SHA and the driver's sha256); h runs on open cylinders get the edge potential
     $\delta\epsilon=V_{\uparrow\downarrow}+2V$ and record the electron-side energy $E_e(2L-N)$.  Its `kappa_calib` has
     the exact-rank fallback of `probe64.kappa_calib` (a previous stage with $\delta w_{\rm sum}\le10^{-14}$ does not
-    calibrate $\hat\kappa$).
+    calibrate $\hat\kappa$).  Closing sweeps: when the last two energy differences $d_{t-1},d_t$ are not both
+    positive (an oscillating energy), the remainder estimate is the amplitude $\max(|d_{t-1}|,|d_t|)$ instead of 0;
+    stage ends record `tail` and `tail_kind` (`geometric` or `oscillation`).  `probe64.py` keeps the old rule (zero
+    remainder when not monotone), so the ute2 production runs stay reproducible.
   - `bench/dmrg/qcdmrg/extrapolate.py`: lattice stage ends carry `nx`; a window is invalid when $n(x)$ moves by more
     than `--max-dnx` (default 0.01) at one rung between neighbouring stages; stage ends without `nx` are read as before.
     The default (also of `run_cylinder.py --max-dnx` for the $\hat\kappa$ pairs) is calibrated on the 4x4 torus L7 runs

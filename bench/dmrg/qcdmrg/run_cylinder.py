@@ -28,12 +28,15 @@ Start: QCDMRG.init_determinants of the model's Neel determinant with holes (or d
 Ladders (M, alphas, Davidson tol of the alpha sweeps, maxit, Davidson tol of the closing sweeps): 'b2' (probe64's 2b-1
 schedule, M = 250 .. 4000, plus M = 8000 with alphas 1e-5, 3e-6 and tol 1e-7); 'ramp' (one alpha sweep per M, for timing
 and memory probes: M = 250, 500, 1000, 2000, 4000, 8000); 'smoke' (M = 64, 256, tol 1e-10, for tests).  --mmin / --mmax
-cut the ladder.  Closing (alpha = 0) sweeps stop when the geometric tail |dE_t| r_t / (1 - r_t) (r_t = dE_t / dE_{t-1}
-clipped to [0, 0.92]) is below max(--eps-stage, 0.05 |E(M_k) - E(M_{k-1})|) and Delta_1 <= 0.1 Delta_2 (at most
---closing sweeps; --no-variance: the tail alone).  The pulse (alpha 1e-4, QCDMRG.pulse(measure=True)) gets kappa =
-clip((E_prev - E_now) / max(w_prev - w_now, 0.2 w_prev), 10, 1e4) from the previous stage end (w = disc_sum; 50 at the
-first stage; a pair across a branch change, the previous pulse a BRANCH_JUMP or <S^2> moved by more than 0.5 or n(x) by
-more than --max-dnx (default 0.01, as in extrapolate.py) at one rung, keeps the last valid kappa, and so does a previous stage at exact rank, disc_sum <= 1e-14,
+cut the ladder.  Closing (alpha = 0) sweeps stop when the remainder estimate (the tail) is below max(--eps-stage, 0.05
+|E(M_k) - E(M_{k-1})|) and Delta_1 <= 0.1 Delta_2 (at most --closing sweeps; --no-variance: the tail alone).  With the
+last two differences d_{t-1} = E_{t-2} - E_{t-1}, d_t = E_{t-1} - E_t the tail is the geometric |d_t| r_t / (1 - r_t)
+(r_t = d_t / d_{t-1} clipped to [0, 0.92]) if both are positive, else (a non-monotone, oscillating energy) the
+oscillation amplitude max(|d_{t-1}|, |d_t|); probe64.py keeps the old rule (r = 0, so a zero tail, when the energy is not
+monotone).  The pulse (alpha 1e-4, QCDMRG.pulse(measure=True)) gets kappa = clip((E_prev - E_now) / max(w_prev - w_now,
+0.2 w_prev), 10, 1e4) from the previous stage end (w = disc_sum; 50 at the first stage; a pair across a branch change,
+the previous pulse a BRANCH_JUMP or <S^2> moved by more than 0.5 or n(x) by more than --max-dnx (default 0.01, as in
+extrapolate.py) at one rung, keeps the last valid kappa, and so does a previous stage at exact rank, disc_sum <= 1e-14,
 as in probe64.kappa_calib).  --probe-last N: at the last stage of the ladder only N
 alpha sweeps, then stop (no closing, no measurements; for the memory probe of a large M).
 
@@ -47,8 +50,9 @@ transfer and the rest of Davidson; split and inside it pert (White's correction 
 rebuild).  Per stage end (stage_end = M): E_dav (the last Davidson energy, of H + penalty S^2), H = <H>, S2, H_minus_dav,
 nx (the rung density n(x)), var1, var2 (Delta_1, Delta_2 of the MPO H + penalty S^2; Delta_2 is the two-site estimate of
 <H^2> - <H>^2, the full variance needs an MPO with D_W^2 channels and is not computed), disc, disc_sum, converged, the
-pulse record (E before and after, drop, dnf = sum_x |dn(x)|, dS2, kappa, verdict3), dnx_max (max_x |n_x - n_x(previous
-stage)|), E_e_equiv (h side), timings and the pool peak.
+pulse record (E before and after, drop, dnf = sum_x |dn(x)|, dS2, kappa, verdict3), tail and tail_kind (the last
+closing remainder estimate and 'geometric' or 'oscillation'; None with fewer than three closing sweeps), dnx_max
+(max_x |n_x - n_x(previous stage)|), E_e_equiv (h side), timings and the pool peak.
 
 Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than max(1e-5, disc |E|) (disc: the
 largest discarded weight of that sweep; truncated two-site sweeps on a 4x4 torus at M = 250-500 rise by 6e-5 to 4e-4
@@ -338,7 +342,7 @@ def main(argv=None):
                                         seconds=time.time() - tst)))
             log.write(json.dumps(stages[-1]) + '\n'); log.flush()
             break
-        Ec, converged, var = [], False, None
+        Ec, converged, var, rem, kind = [], False, None, None, None
         for i in range(a.closing if not stop else 0):
             row = sweep(M, 0.0, tolc, maxit)
             Ec.append(row['E'])
@@ -350,8 +354,11 @@ def main(argv=None):
                 break
             if len(Ec) >= 3:
                 d1_, d0_ = Ec[-2] - Ec[-1], Ec[-3] - Ec[-2]
-                r_ = min(max(d1_/d0_, 0.0), 0.92) if d0_ > 0 and d1_ > 0 else 0.0
-                rem = abs(d1_)*r_/(1.0 - r_)
+                if d0_ > 0 and d1_ > 0:
+                    r_ = min(d1_/d0_, 0.92)
+                    rem, kind = abs(d1_)*r_/(1.0 - r_), 'geometric'
+                else:                                                   # not monotone: the oscillation amplitude
+                    rem, kind = max(abs(d0_), abs(d1_)), 'oscillation'
                 thr = max(a.eps_stage, 0.05*abs(hist[-1][0] - row['E'])) if hist else a.eps_stage
                 if rem < thr:
                     if a.no_variance:
@@ -359,12 +366,12 @@ def main(argv=None):
                         break
                     t1 = time.time()
                     var = eng.variance()
-                    print(f"  closing: tail {rem:.1e} < {thr:.1e}, Delta_1 {var[0]:.3e}, Delta_2 {var[1]:.3e} "
+                    print(f"  closing: tail ({kind}) {rem:.1e} < {thr:.1e}, Delta_1 {var[0]:.3e}, Delta_2 {var[1]:.3e} "
                           f"({time.time() - t1:.1f} s)", flush=True)
                     if var[0] <= 0.1*var[1]:
                         converged = True
                         break
-        stage = dict(stage_end=M, penalty=eng.penalty, converged=converged, closing_sweeps=len(Ec))
+        stage = dict(stage_end=M, penalty=eng.penalty, converged=converged, closing_sweeps=len(Ec), tail=rem, tail_kind=kind)
         if not stop and not a.no_pulse and len(eng.log) >= 2 and eng.log[-1]['alpha'] == 0.0 and eng.log[-2]['alpha'] == 0.0:
             t1 = time.time()
             kappa, kskip = 50.0, None
