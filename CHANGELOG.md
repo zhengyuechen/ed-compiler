@@ -26,8 +26,12 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     (every block also reports its physical labels).
   - Checks: `tests/test_emery.py` (physical-gauge dense reference with lobe-signed symmetry operations on $2\times2$
     CuO$_2$, $N_h=2,3,4$; one-body limit; $3\times3$ with the twist; `kron` against the blocks; term expectations;
-    `retune` and stored codes).  Results, the existing `tests/test_hubbard*.py`, unchanged `sectors()` /
-    `sectors_named()` and products against the previous code, and the timing comparison: queued.
+    `retune` and stored codes; T5 fixes the sign of $t'_{pp}$: $E(\pi,0)-E(\pi/2,\pi/2)$ of the lowest hole band is
+    0.1472, 0.2010, 0.2499 at $t'_{pp}=-0.15,0,+0.15$) passes, deviations $\le 4.5\times10^{-13}$.  Against the previous
+    code on a 64-core node: the 34 `sectors()` / `sectors_named()` lists are identical; products, accumulate and stored
+    products of 8 Hubbard cases are bit-equal and the energies equal; `tests/test_hubbard.py`, `test_hubbard_sym.py cpu`,
+    `test_hubbard_lattices.py cpu`, `test_hubbard_stored.py` pass.  18 sites, $\Gamma$ $A_1$, stored: Lanczos step
+    0.04285 / 0.04348 s before, 0.04272 / 0.04310 s after (alternating runs).  GPU timing: queued.
 
 - **edc.qcdmrg: sweep overheads, orbital orders, selected-CI starts** (2026-12-09):
   - `QCDMRG(eta=False)` by default: White's correction is computed only for $\alpha>0$ (at $\alpha=0$ it was computed at
