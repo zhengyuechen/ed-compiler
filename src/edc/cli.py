@@ -218,6 +218,8 @@ def check(spec):
         stop('lattice', f'method=dmrg needs `lattice cylinder Lx= Ly=`, not `lattice {kind}`')
     if p != 'dmrg' and kind == 'cylinder':
         stop('lattice', f'`lattice cylinder` is solved by `solve method=dmrg` only, not by {here}')
+    if (kind == 'cuo2') != (spec['model'][0] == 'emery'):
+        stop('model', f'`model {spec["model"][0]}` on `lattice {kind}`: model emery goes with lattice cuo2, and only there')
     if p == 'dmrg' and spec['model'][0] != 'heisenberg':
         stop('model', f'`model {spec["model"][0]}` is not used by method=dmrg (spin models: couplings J1, J2, Delta)')
     stated = dict(couplings=bool(spec['couplings']), bond=bool(spec['bonds']), scan=sc is not None, measure=bool(spec['measure']))
@@ -734,7 +736,6 @@ def run(spec):
     nev = int(sol.get('levels', 1)); tol = float(sol.get('tol', 1e-12)); device = sol.get('device', 'cpu')
     engine = sol.get('engine', 'sub'); devices = [int(v) for v in sol['devices'].split(',')] if 'devices' in sol else None
     assert not (spec['measure'] and mname in FERMION), 'measurements: spin models only'
-    assert (kind == 'cuo2') == (mname == 'emery'), 'model emery goes with lattice cuo2 (and only there)'
     t0 = time.perf_counter()
     out = dict(lattice=kind, N=cl.N, model=mname, device=device, engine=engine if mname == 'heisenberg' else 'hubbard_sym')
     import edc.hubbard.sym as hs

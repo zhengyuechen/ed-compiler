@@ -79,7 +79,7 @@ def emery_bonds(cl, tpd=1.0, tpp=0.5, tpp2=0.0, gauge='uniform', twist=(0.0, 0.0
             s = None
     elif gauge != 'physical':
         raise ValueError(f'gauge: uniform or physical, not {gauge}')
-    A = np.linalg.inv(cl.M.astype(float)).T @ th
+    A = np.linalg.inv(cl.cart @ cl.M.astype(float)).T @ th   # A . (Cartesian A_i) = theta_i
     terms = {'T_pd': {}, 'T_pp': {}, 'T_pp2': {}}
     uni = {'pd': -tpd, 'pp': -tpp, 'pp2': +tpp2}
     for a, b, h, kind in physical_hoppings(cl, tpd, tpp, tpp2):

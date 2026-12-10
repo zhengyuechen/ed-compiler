@@ -81,6 +81,8 @@ path_cases = ((dict(solve='solve device=cpu D=512'), ('line 4', 'not used by eng
               (dict(couplings=None, solve='solve device=cpu\nmodel hubbard U=6'), ('line 2', 'Sz=0', 'not used by model hubbard')),
               (dict(couplings=None, sector='sector k=0,0', solve='solve device=cpu\nmodel hubbard U=6'), ('needs `sector Nup= Ndn=`',)),
               (dict(couplings=None, sector='sector Nup=3 Ndn=3', solve='solve engine=layout\nmodel hubbard U=6'), ('line 3', 'engine=layout', 'model hubbard')),
+              (dict(couplings=None, sector='sector Nup=1 Ndn=1', solve='solve device=cpu\nmodel emery tpd=1'), ('line 4', 'model emery goes with lattice cuo2')),
+              (dict(lattice='lattice cuo2 a1=2,0 a2=0,2', couplings=None, sector='sector Nup=1 Ndn=1', solve='solve device=cpu\nmodel hubbard U=6'), ('line 4', 'model emery goes with lattice cuo2')),
               (dict(solve='solve method=dmrg D=64'), ('line 1', 'needs `lattice cylinder')),
               (dict(lattice='lattice cylinder Lx=4 Ly=4', couplings='couplings J1=1'), ('line 1', '`solve method=dmrg` only')),
               (dict(DMRG, solve='solve method=dmrg D=64 levels=2'), ('line 4', 'levels=2', 'not used by method=dmrg')),
