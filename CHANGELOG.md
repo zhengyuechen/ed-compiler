@@ -15,7 +15,18 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - $K_x$ and $\tau_{xx}$: generated C/CUDA kernels appended to the ground-state engine's source, compiled as a library of
     their own and bound to that engine's tables before every call; `edc.hubbard.sym` is unchanged.  $\Lambda$: Lanczos
     from $\phi/|\phi|$ in the current sector, $[(T_m-E_0)^{-1}]_{00}$ as a continued fraction after every step.
-  - Checks: `tests/test_hubbard_kohn.py`.
+  - Checks: `tests/test_hubbard_kohn.py` ($D_0$ against the sum over states of the full basis, with $H(A)$ built
+    operator by operator from every image of every bond; 12 ground states on $\sqrt8$ with $t$-$t'$, Lange's terms with
+    and without $t'_n$, and a mixed model at $N=6,8,10$, one on $\sqrt{10}$ with $C_2$ only; finite-difference
+    $\partial^2E_0/\partial A^2$; continued fraction against a dense solve; $U=0$ closed shell; particle-hole duality;
+    products of the engines bit-equal before and after $K_x$, $\tau_{xx}$).  Results: $D_0$ to $3.5\times10^{-13}$,
+    $\langle\tau_{xx}\rangle$ to $5.1\times10^{-13}$, $|K_x\psi|^2$ against $\langle J_x^2\rangle$ to $3.7\times10^{-12}$;
+    finite difference (Richardson on $h=0.02$–$0.005$) $2.0\times10^{-8}$; continued fraction against dense
+    $1.6\times10^{-14}$; $U=0$: $\Lambda=0$, $D_0=6$ exactly; particle-hole $4.4\times10^{-15}$.  GPU (H100) against CPU:
+    the same $\psi$ gives the same $K_x\psi$ (difference 0); $4\times4$, $N=14$, whole run $D_0$ to $9.6\times10^{-11}$.
+    $\sqrt{20}$, $N=18$ ($C_2$ only, $3.5\times10^8$ states) on one H100: ground state 620 s, $\tau_{xx}$ and $K_x$ 1.6 s
+    each, continued fraction 61 steps in 116 s.  `edc.hubbard.sym`, `kron`, `emery` and `gpu` are unchanged (the
+    generated sources are the same text); the existing Hubbard, Emery and CLI tests pass.
 - **edc.hubbard: correlated hopping $t_n$ and pair hopping $t_c$ in the single-band model** (2026-12-10):
   - `edc.hubbard.sym.HubbardSym`: `tn_bonds` (any bond list: the hop of spin $\sigma$ on $(i,j)$ has amplitude
     $t+t_n(n_{i\bar\sigma}+n_{j\bar\sigma})$, read from a three-entry table per bond) and `tc_bonds`, the term
