@@ -4,6 +4,30 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.hubbard.sym: complex twist for twist averaging; third-neighbour $t''$, $t''_n$; CLI records every Hubbard
+  parameter** (2026-12-10):
+  - `hubbard_model(..., twist=(theta1, theta2))` (radians; $\theta_\mu=\mathbf A\cdot\mathbf T_\mu$): uniform gauge, every
+    image of a bond carries $e^{iq\mathbf A\cdot\mathbf d}$ ($q=1$ for $t,t',t'',t_n,t'_n,t''_n$, the whole amplitude;
+    $q=2$ for the pair part of $t_c$, new keyword `tc_pair_bonds`; $q=0$ for its spin-flip part; diagonal terms none).
+    `bonds` and `tn_bonds` take complex amplitudes of $c^\dagger_ac_b$ ($a<b$); the generated product takes the conjugate by
+    direction and splits the $t_c$ slot into its two parts.  This code (tables `HAM`, `TPR`, `TPI`) is generated only for a
+    complex model; without twist, or with twist $(0,0)$, keywords, generated sources and products are unchanged.
+  - `HubbardSym(twist=)` keeps the point operations with $g\mathbf A\equiv\mathbf A$ modulo $2\pi\mathbb Z^2$
+    (`twist_stabilizer`; operations that need the gauge transformation $U_{\mathbf G}$ are left out), records `ops`, `A`
+    and $\mathbf K_{\rm phys}=\mathbf k-N\mathbf A$ (with this engine's characters $e^{-i\mathbf k\cdot\mathbf R}$ a plane
+    wave $c^\dagger_{\mathbf p}$ has $\mathbf k=\mathbf p$ and energy $\epsilon(\mathbf p-\mathbf A)$).  Complex models make
+    every sector complex (stored entries 16 B + 4 B).  Complex hopping that the group does not keep raises; square
+    `Cluster` only (Emery and `LatticeCluster` raise `NotImplementedError` as before); `Kohn` stays real.
+    `sectors(..., twist=)`; CLI `model hubbard twist=θ1,θ2` (units of $\pi$), each block reports `point_ops` and
+    `K_phys_over_pi`.
+  - `hubbard_model(..., tpp=, tnpp=)`: $-[t''+t''_n(n_{a\bar s}+n_{b\bar s})]$ on the vectors $(2,0)$, $(0,2)$, images
+    summed (on $\sqrt8$ the four third neighbours are one site: each pair carries $4t''$); terms `T_t''`, `T_tn''`; CLI
+    `tpp=`, `tnpp=`.
+  - CLI `model hubbard`: the JSON holds every parameter (`t tp tn tnp tpp tnpp V Vud tc U twist`, defaults included).
+  - Checks: `tests/test_hubbard_tpp.py`, `tests/test_hubbard_twist.py`, `tests/test_cli_hubbard.py`, twist cases in
+    `tests/test_cli_errors.py`; $t''$ also against an independent code's $\sqrt8$ archive ($E_{\rm gs}$, $E_{\rm ls}$,
+    $N=6$–$10$).  Results: queued.
+
 - **edc.qcdmrg: GPU sweep overheads, two-site variance, three-way pulse verdict, Seed 2 starts** (2026-12-10):
   - GPU engine (`QCDMRGGPU`): GemmPlan argument tables built once per operator; counting sorts in C for the environment
     growth; incremental projected matrix in the device Davidson; White's $\Delta\rho$ built from $\Phi$ cut to the
