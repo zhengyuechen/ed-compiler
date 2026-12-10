@@ -818,6 +818,12 @@ def gate_extrap():
         check(f'kappa: {name}: falls back to the last valid kappa', abs(k - 120.0) + abs(kv - 120.0) + (1.0 if why is None else 0.0), 1e-12)
         k, kv, why = pr.kappa_calib(p_, dict(n_, E=-1.01), None)
         check(f'kappa: {name}, no valid kappa yet: 50', abs(k - 50.0) + (0.0 if kv is None else 1.0), 1e-12)
+    for w in (0.0, 1e-30):
+        k, kv, why = pr.kappa_calib(dict(prev, disc_sum=w), dict(now, disc_sum=0.0), 120.0)
+        check(f'kappa: previous stage at exact rank (disc_sum {w:g}): falls back to the last valid kappa',
+              abs(k - 120.0) + (0.0 if why and 'exact rank' in why else 1.0), 1e-12)
+    k, kv, why = pr.kappa_calib(dict(prev, disc_sum=0.0), dict(now, disc_sum=0.0), None)
+    check('kappa: previous stage at exact rank, no valid kappa yet: 50', abs(k - 50.0) + (0.0 if kv is None else 1.0), 1e-12)
 
 
 def gate_pulse_eps():

@@ -216,12 +216,13 @@ def seed2(model, nu, nd, q, n=48, window=20, nf_min=6, shift=0.05, nf_max=None):
                                        first=confs[:5])
 
 
-def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnf=0.5):
+def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnf=0.5, w_min=1e-14):
     """Ladder b2, section B.3: the pulse slope kappa = clip((E_prev - E_now) / max(w_prev - w_now, 0.2 w_prev), 10, 1e4) from
     the previous stage end prev and the state before the pulse now (dicts with E, disc_sum, S2 and nf, the total f
     occupation or None; prev also verdict3).  A pair across a branch change does not calibrate: if the previous stage's
     pulse was a BRANCH_JUMP, or <S^2> or n_f moved by more than max_ds2 / max_dnf in between, kappa falls back to the last
-    valid one (50 if there is none).  Returns (kappa, the last valid kappa, the reason of a fallback or None)."""
+    valid one (50 if there is none).  Neither does a previous stage at exact rank (disc_sum <= w_min): the denominator
+    vanishes and kappa would only hit a clip bound.  Returns (kappa, the last valid kappa, the reason of a fallback or None)."""
     why = []
     if prev.get('verdict3') == 'BRANCH_JUMP':
         why.append('previous stage BRANCH_JUMP')
@@ -229,6 +230,8 @@ def kappa_calib(prev, now, last_valid=None, max_ds2=0.5, max_dnf=0.5):
         why.append(f"<S^2> moved by {now['S2'] - prev['S2']:+.3f}")
     if prev.get('nf') is not None and now.get('nf') is not None and abs(now['nf'] - prev['nf']) > max_dnf:
         why.append(f"n_f moved by {now['nf'] - prev['nf']:+.3f}")
+    if prev['disc_sum'] <= w_min:
+        why.append(f"previous stage at exact rank (disc_sum {prev['disc_sum']:.1e})")
     if why:
         return (last_valid if last_valid is not None else 50.0), last_valid, '; '.join(why)
     k = float(np.clip((prev['E'] - now['E'])/max(prev['disc_sum'] - now['disc_sum'], 0.2*prev['disc_sum'], 1e-300), 10.0, 1e4))
