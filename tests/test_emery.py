@@ -187,7 +187,7 @@ Ht = full_h(27, directed([(a, b, -t) for (a, b), t in bt.items()]), diag3, su, s
 d3 = float(np.max(np.abs(np.linalg.eigvalsh(Hp)-np.linalg.eigvalsh(Ht))))
 assert d3 < TOL, d3
 try:
-    hs.HubbardSym(cl3, bt, 0.0, 1, 1); raise AssertionError('complex bonds accepted')
+    hs.HubbardSym(cl3, bt, 0.0, 1, 1, irrep='X0'); raise AssertionError('complex bonds accepted')
 except NotImplementedError:
     pass
 try:
