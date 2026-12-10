@@ -31,7 +31,11 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     code on a 64-core node: the 34 `sectors()` / `sectors_named()` lists are identical; products, accumulate and stored
     products of 8 Hubbard cases are bit-equal and the energies equal; `tests/test_hubbard.py`, `test_hubbard_sym.py cpu`,
     `test_hubbard_lattices.py cpu`, `test_hubbard_stored.py` pass.  18 sites, $\Gamma$ $A_1$, stored: Lanczos step
-    0.04285 / 0.04348 s before, 0.04272 / 0.04310 s after (alternating runs).  GPU timing: queued.
+    0.04285 / 0.04348 s before, 0.04272 / 0.04310 s after (alternating runs).  GPU (one H100 80GB, old and new
+    alternating on the same card): on-the-fly product 20 sites $A_1$ / $B_1$ ($2.1\times10^8$) 0.2889 / 0.2899 s before,
+    0.2891 / 0.2901 s after; 18 sites $A_1$ 0.0089 s both; Lanczos steps within 0.8 %; products bit-equal.  Emery blocks
+    on the GPU against the CPU: energies equal, term expectation values within $7\times10^{-15}$;
+    `test_hubbard_sym.py gpu`, `test_hubbard_lattices.py gpu` pass.
 
 - **edc.qcdmrg: sweep overheads, orbital orders, selected-CI starts** (2026-12-09):
   - `QCDMRG(eta=False)` by default: White's correction is computed only for $\alpha>0$ (at $\alpha=0$ it was computed at
