@@ -210,7 +210,9 @@ class EDObs:
 
 
 def ed_ground(H, k=2):
-    w, V = spla.eigsh(H, k=k, which='SA', tol=0, ncv=max(20, 2*k+1)) if H.shape[0] > 400 else np.linalg.eigh(H.toarray())
+    # a fixed start vector: ARPACK's random one makes the reference differ at 1e-14 from run to run
+    v0 = np.random.default_rng(0).standard_normal(H.shape[0])
+    w, V = spla.eigsh(H, k=k, which='SA', tol=0, ncv=max(20, 2*k+1), v0=v0) if H.shape[0] > 400 else np.linalg.eigh(H.toarray())
     o = np.argsort(w)
     return w[o], V[:, o]
 
