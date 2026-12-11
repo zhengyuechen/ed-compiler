@@ -4,6 +4,11 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: `set_penalty` drops the cached $H$ and 1-RDM MPOs** (2026-12-11): `energy()` and `rdm1()` cache
+  their MPOs on first use; after a change of the model (e.g. `eps_col` at a pin release) followed by `set_penalty`,
+  `energy()` used to return $\langle H\rangle$ of the old model. `set_penalty` now drops both caches (the GPU engine
+  already dropped its device copies). The driver's own drop at a pin release is kept and is now redundant.
+  Test: `tests/test_qcdmrg_hybrid.py` (`test_free_particle_and_pinning`).
 - **bench/dmrg/qcdmrg/run_cylinder.py: hybrid basis** (2026-12-11, H2): `--basis hybrid` runs
   `HybridHubbardCylinder` (t, t', t'', U; `--model custom` only) in the total $k_y$ sector `--ky` with `--ky-order`;
   `--theta-y` takes any value (`0.37pi`, `3pi/4`, radians) in the hybrid basis and still 0 or pi in the lattice basis.
