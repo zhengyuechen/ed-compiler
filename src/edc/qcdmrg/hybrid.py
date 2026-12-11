@@ -336,7 +336,8 @@ class HybridHubbardCylinder:
         if not (0 <= nu <= self.K and 0 <= nd <= self.K):
             raise ValueError('invalid particle count')
         k = (2*np.pi*np.arange(self.Ly)-self.theta_y)/self.Ly
-        eps = self.eps_col[:, None] - 2*self.t*np.cos(k) - 2*self.tpp*np.cos(2*k)
+        column_eps = np.zeros(self.Lx) if self.eps_col is None else np.asarray(self.eps_col)
+        eps = column_eps[:, None] - 2*self.t*np.cos(k) - 2*self.tpp*np.cos(2*k)
         states = {(0, 0, 0): (0.0, (), ())}
         for orbital in range(self.K):
             m, e = orbital % self.Ly, float(eps.flat[orbital])

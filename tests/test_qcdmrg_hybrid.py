@@ -283,7 +283,8 @@ def test_free_particle_and_pinning():
                                 terms.append((1.0, (((a+transfer) % ly, s, True), (a, s, False),
                                                     (ly+(b-transfer) % ly, t, True), (ly+b, t, False))))
                 assert abs(corr[0, 1, transfer]-sum(obs.evaluate(eng, terms))) < 1e-10
-    model.eps_col[:] = 0.0
+    model.eps_col = None
+    assert model.neel(1, 0, ly-1)
     eng.set_penalty(eng.penalty)
     fresh = model.build_mpo(eng.order)
     for a, b in zip(eng.mpo.W, fresh.W):
