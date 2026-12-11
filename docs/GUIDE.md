@@ -71,6 +71,8 @@ Davidson and the density-matrix alpha correction preserve spin symmetry. In a co
 has lost a singlet direction at a cut, the existing `noise` perturbation can restore access to it; this applies to
 both hybrid and lattice paths. Production schedules should use noise in the early stages and finish with both noise
 and alpha set to zero. A new initialization or a spin penalty is another way to change the search.
+`HybridHubbardCylinder.neel` returns a single determinant, not an equal sum with its spin-flipped partner; open-shell
+initial states therefore do not impose a fixed spin-flip parity. This does not by itself guarantee the ground state.
 
 ### Infinite Cylinders (VUMPS & Excitations)
 
