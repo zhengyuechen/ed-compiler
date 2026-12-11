@@ -347,6 +347,31 @@ def gate_driver():
             check(f'driver {model}: extrapolate.py --window 2 valid', 0.0 if r['valid'] else 1.0, 0.5, reasons=r.get('reasons'))
             note(f'driver {model}', H=st['H'], S2=st['S2'], var2=st['var2'], seconds=round(time.time() - t0, 1),
                  E_e_equiv=st.get('E_e_equiv'))
+        # a sweep that raises: the driver writes an error row (pool_now() and the device fields) and exits nonzero
+        d = os.path.join(tmp, 'fail')
+        wrap = ('import runpy, sys\n'
+                'import edc.qcdmrg.gpu as g\n'
+                'orig, n = g.QCDMRGGPU.sweep, [0]\n'
+                'def sweep(self, *a, **k):\n'
+                '    n[0] += 1\n'
+                '    if n[0] == 2:\n'
+                '        raise RuntimeError("injected")\n'
+                '    return orig(self, *a, **k)\n'
+                'g.QCDMRGGPU.sweep = sweep\n'
+                'sys.argv = sys.argv[1:]\n'
+                'runpy.run_path(sys.argv[0], run_name="__main__")\n')
+        cmd = [sys.executable, '-c', wrap, drv, '--model', 'L7e', '--Lx', '2', '--Ly', '4', '--nup', '5', '--ndn', '5',
+               '--ladder', 'smoke', '--mmax', '256', '--no-pulse', '--engine', 'gpu', '--out', d]
+        p = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, PYTHONPATH=os.pathsep.join(
+            [os.path.join(ROOT, 'src')] + ([os.environ['PYTHONPATH']] if os.environ.get('PYTHONPATH') else []))))
+        sw = [json.loads(l) for l in open(os.path.join(d, 'sweeps.jsonl'))] if os.path.exists(os.path.join(d, 'sweeps.jsonl')) else []
+        er = [r for r in sw if 'error' in r]
+        ek = ('i', 'M', 'alpha', 'error', 'seconds', 'where', 'dev_used_hw_gib', 'dev_last_gib', 'dev_total_gib', 'maxsub',
+              'pool_used_gib', 'pool_total_gib', 'pool_total_hw_gib')
+        check('driver: a sweep that raises exits nonzero', 0.0 if p.returncode else 1.0, 0.5)
+        check(f'driver: a sweep that raises writes one error row with {ek}',
+              0.0 if (len(er) == 1 and all(k in er[0] for k in ek) and 'RuntimeError: injected' in er[0]['error']) else 1.0,
+              0.5, rows=er, stderr=p.stderr[-2000:] if not er else None)
         e, h = out['L7e']['stages'][-1], out['L7h']['stages'][-1]
         check('driver: particle-hole |E_e_equiv(L7h, N=6) - <H>(L7e, N=10)| (2x4 open, edge eps)', abs(h['E_e_equiv'] - e['H']),
               1e-9, ph=out['L7h']['header']['ph'])

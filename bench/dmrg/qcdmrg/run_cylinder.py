@@ -345,7 +345,7 @@ def main(argv=None):
             err = dict(i=nsweep[0], M=M, alpha=alpha, error=f'{type(e).__name__}: {e}'[:1000], seconds=time.time() - t1,
                        elapsed=time.time() - t0)
             if gpu:
-                err.update(where=eng.where, dev_used_hw_gib=eng.dev_used_hw/2**30, dev_last_gib=eng.dev_last/2**30,
+                err.update(where=eng.where, dev_last_gib=eng.dev_last/2**30,
                            dev_total_gib=eng.dev_total/2**30, maxsub=eng.maxsub, **pool_now())
             log.write(json.dumps(jsonable(err)) + '\n'); log.flush()
             print(f"sweep {nsweep[0]} failed: M {M} alpha {alpha:.0e} " + json.dumps(jsonable(err)), flush=True)
