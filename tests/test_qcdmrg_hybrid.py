@@ -160,21 +160,23 @@ def test_pair_column_sum():
     ly = 3
     model = HybridHubbardCylinder(4, ly, U=2.0)
     eng = QCDMRG(model, 1, 1, 0, order='col')
-    eng.init_determinants([([0], [ly]), ([2*ly], [3*ly])])
-    bonds = [(0, 'x'), (2, 'x')]
+    eng.init_determinants([([0], [ly]), ([2*ly], [3*ly]), ([0], [0]), ([3*ly], [3*ly])])
+    bonds = [(0, 'x'), (2, 'x'), (0, 'y'), (3, 'y')]
     got = obs.hybrid_pair_matrix(eng, bonds)
-    for i, (x, _) in enumerate(bonds):
-        for j, (z, _) in enumerate(bonds):
+    def expanded(x, direction, q):
+        if direction == 'x':
+            return [(sign/np.sqrt(2*ly), ((x*ly+m, s, True), ((x+1)*ly+(q-m)%ly, 1-s, True)))
+                    for m in range(ly) for s, sign in ((0, 1), (1, -1))]
+        return [(np.sqrt(2/ly)*np.cos(np.pi*(2*m-q)/ly),
+                 ((x*ly+m, 0, True), (x*ly+(q-m)%ly, 1, True))) for m in range(ly)]
+
+    for i, (x, da) in enumerate(bonds):
+        for j, (z, db) in enumerate(bonds):
             for q in range(ly):
-                terms = []
-                for a in range(ly):
-                    for b in range(ly):
-                        for s, sign1 in ((0, 1), (1, -1)):
-                            for t, sign2 in ((0, 1), (1, -1)):
-                                left = ((x*ly+a, s, True), ((x+1)*ly+(q-a)%ly, 1-s, True))
-                                right = ((z*ly+b, t, True), ((z+1)*ly+(q-b)%ly, 1-t, True))
-                                terms.append((sign1*sign2/(2*ly), left+tuple((p, sp, not d) for p, sp, d in reversed(right))))
-                expected = sum(obs.evaluate(eng, terms))
+                terms = [(ca*cb, left+tuple((p, s, not d) for p, s, d in reversed(right)))
+                         for ca, left in expanded(x, da, q) for cb, right in expanded(z, db, q)]
+                phase = np.exp(-1j*np.pi*q/ly*((da == 'y')-(db == 'y')))
+                expected = phase*sum(obs.evaluate(eng, terms))
                 assert abs(got[i, j, q]-expected) < 1e-10, (i, j, q, got[i, j, q], expected)
 
 
