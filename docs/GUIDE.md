@@ -67,6 +67,11 @@ For interacting hybrid calculations too, a single start can converge to an excit
 weight. Compare independent starts or an exact reference where available; a small discarded weight alone does not
 establish the lowest energy in the sector.
 
+Davidson and the density-matrix alpha correction preserve spin symmetry. In a continuing sweep whose retained basis
+has lost a singlet direction at a cut, the existing `noise` perturbation can restore access to it; this applies to
+both hybrid and lattice paths. Production schedules should use noise in the early stages and finish with both noise
+and alpha set to zero. A new initialization or a spin penalty is another way to change the search.
+
 ### Infinite Cylinders (VUMPS & Excitations)
 
 | Module (in `src/`, package `edc`) | What |

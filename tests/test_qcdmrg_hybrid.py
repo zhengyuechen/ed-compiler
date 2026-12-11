@@ -54,6 +54,13 @@ def test_determinants_geometries():
                 eng.init_determinants(dets)
 
 
+def test_neel_single_open_shell():
+    model = HybridHubbardCylinder(2, 4, U=6.0, theta_y=0.37*np.pi)
+    dets = model.neel(1, 1, 1)
+    assert len(dets) == 1, ('open-shell neel must return one determinant', dets)
+    assert dets[0][0] != dets[0][1]
+
+
 def test_host_axpy():
     lay = SimpleNamespace(off=np.array([0, 2], dtype=np.int64))
     a = SimpleNamespace(lay=lay, data=np.array([1.0, 2.0, 3.0]))
@@ -344,6 +351,67 @@ def diagnose_g5_spin_trajectory():
                     print('sweep', group, seed, step, 'alpha', alpha, 'energy', energy,
                           'S2', eng.s2(), 'disc', disc, 'residual', eng._res, flush=True)
                     step += 1
+
+
+def diagnose_g5_noise(references):
+    """Compare noise-assisted sweeps against independent ED singlet energies."""
+    cases = (('2x6_base', 2, 6, 0.37*np.pi, 4),
+             ('2x4_base', 2, 4, 0.37*np.pi, 2),
+             ('2x4_reflect', 2, 4, -0.37*np.pi, 2))
+    failures = []
+    for label, lx, ly, theta, q in cases:
+        model = HybridHubbardCylinder(lx, ly, t=1.0, tp=-0.25, tpp=0.1, U=6.0,
+                                       theta_y=theta, eps_col=[-0.07, 0.08])
+        dets = [((u,), (d,)) for u in range(model.K) for d in range(model.K)
+                if (int(model.kp[u])+int(model.kp[d])) % ly == q]
+        for seed in (101, 103, 107):
+            eng = QCDMRG(model, 1, 1, q, order='col', seed=seed, svd_floor=1e-13)
+            coeffs = np.random.default_rng(seed).standard_normal(len(dets))
+            eng.init_determinants(dets, coeffs=coeffs)
+            print('initial', label, seed, 'E', eng.energy(), 'S2', eng.s2(), flush=True)
+            step = 0
+            for count, alpha, noise in ((4, 1e-4, 1e-4), (4, 1e-5, 1e-6), (20, 0.0, 0.0)):
+                for _ in range(count):
+                    energy, disc, _ = eng.sweep(128, alpha=alpha, noise=noise, tol=1e-13)
+                    print('sweep', label, seed, step, 'alpha', alpha, 'noise', noise, 'E', energy,
+                          'S2', eng.s2(), 'disc', disc, flush=True)
+                    step += 1
+            energy, spin = eng.energy(), eng.s2()
+            error = abs(energy-references[label])
+            ok = error <= 1e-10 and spin <= 1e-8
+            print('RESULT', label, seed, 'E', energy, 'ED', references[label], 'error', error,
+                  'S2', spin, 'PASS' if ok else 'FAIL', flush=True)
+            if not ok:
+                failures.append((label, seed, error, spin))
+    assert not failures, failures
+
+
+def diagnose_neel_noise(reference):
+    """Exercise the single open-shell neel determinant with noise-assisted sweeps."""
+    model = HybridHubbardCylinder(2, 4, t=1.0, tp=-0.25, tpp=0.1, U=6.0,
+                                   theta_y=0.37*np.pi, eps_col=[-0.07, 0.08])
+    dets = model.neel(1, 1, 1)
+    assert len(dets) == 1 and dets[0][0] != dets[0][1]
+    failures = []
+    for seed in (101, 103, 107):
+        eng = QCDMRG(model, 1, 1, 1, order='col', seed=seed, svd_floor=1e-13)
+        eng.init_determinants(dets)
+        print('neel initial', seed, 'dets', dets, 'E', eng.energy(), 'S2', eng.s2(), flush=True)
+        step = 0
+        for count, alpha, noise in ((4, 1e-4, 1e-4), (4, 1e-5, 1e-6), (20, 0.0, 0.0)):
+            for _ in range(count):
+                energy, disc, _ = eng.sweep(128, alpha=alpha, noise=noise, tol=1e-13)
+                print('neel sweep', seed, step, 'alpha', alpha, 'noise', noise,
+                      'E', energy, 'S2', eng.s2(), 'disc', disc, flush=True)
+                step += 1
+        energy, spin = eng.energy(), eng.s2()
+        error = abs(energy-reference)
+        ok = error <= 1e-10 and spin <= 1e-8
+        print('NEEL RESULT', seed, 'E', energy, 'ED', reference, 'error', error,
+              'S2', spin, 'PASS' if ok else 'FAIL', flush=True)
+        if not ok:
+            failures.append((seed, error, spin))
+    assert not failures, failures
 
 
 if __name__ == '__main__':

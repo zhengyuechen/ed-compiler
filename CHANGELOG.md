@@ -6,7 +6,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 - **edc.qcdmrg hybrid cylinder prototype**: adds a momentum-labelled cylinder MPO and hybrid observable helpers.
   CPU correctness checks are in progress; GPU observable paths are not validated. `tests/test_qcdmrg_hybrid.py`
-  contains initial CPU checks, not the complete acceptance matrix.
+  contains initial CPU checks, not the complete acceptance matrix. The hybrid `neel` initializer returns one
+  determinant instead of a spin-flip eigenstate, so it does not impose a fixed spin-flip parity on open-shell seeds.
 
 - **edc.qcdmrg: device memory of the GPU sweep (lattice M3a)** (2026-12-10):
   - `QCDMRGGPU.sweep` drops every environment once the sweep has used it: `R[p+2]` after the solve of the
