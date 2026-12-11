@@ -240,9 +240,13 @@ class QCDMRG:
         return self.rdm1()[1]
 
     def set_penalty(self, penalty):
-        """The MPO of H + penalty S^2 (penalty (T- T+ + S_z (S_z + 1))); drops everything built from the previous MPO."""
+        """The MPO of H + penalty S^2 (penalty (T- T+ + S_z (S_z + 1))), rebuilt from the model as it is now (e.g. after a
+        change of eps_col); drops everything built from the previous MPO, including the H and 1-RDM MPOs that energy() and
+        rdm1() cache."""
         self.penalty = float(penalty)
         self.mpo = self._build_mpo(h=1.0, s2=self.penalty, s2_const=self.penalty*self.sz*(self.sz+1))
+        self.__dict__.pop('_h_mpo', None)
+        self.__dict__.pop('_rdm_mpo', None)
         self._heff = {}
         self._chw = {}
         self.R = None

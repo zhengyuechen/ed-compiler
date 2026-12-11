@@ -310,9 +310,13 @@ def test_free_particle_and_pinning():
                                 terms.append((1.0, (((a+transfer) % ly, s, True), (a, s, False),
                                                     (ly+(b-transfer) % ly, t, True), (ly+b, t, False))))
                 assert abs(corr[0, 1, transfer]-sum(obs.evaluate(eng, terms))) < 1e-10
+    pinned = eng.energy()                                      # caches the H MPO of the pinned model
     model.eps_col = None
     assert model.neel(1, 0, ly-1)
     eng.set_penalty(eng.penalty)
+    unpinned = float(eng.expect(eng._build_mpo(h=1.0))[0])
+    assert abs(unpinned-pinned) > 1e-3                         # the field energy of this state is not small
+    assert abs(eng.energy()-unpinned) < 1e-12                  # set_penalty dropped the cached H MPO
     fresh = model.build_mpo(eng.order)
     for a, b in zip(eng.mpo.W, fresh.W):
         for name in ('a', 'b', 'so', 'si', 'val'):
