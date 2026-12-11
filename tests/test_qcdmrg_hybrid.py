@@ -447,6 +447,7 @@ def diagnose_g5_penalty(reference):
 if __name__ == '__main__':
     test_determinants()
     test_determinants_geometries()
+    test_neel_single_open_shell()
     test_host_axpy()
     test_bulk_channels()
     test_small_sector_spectra()
