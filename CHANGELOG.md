@@ -32,6 +32,11 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     of the device solver, $2\,\text{maxsub}$ vectors of $\theta$'s size.
   - `run_cylinder.py --ladder ramp` has an $M=6000$ stage (alpha $10^{-5}$) between 4000 and 8000, for the memory
     probes.
+  - Measured on one H100 80 GB (4-leg open cylinder of length 16, L7e, $N=62$, snake, ramp ladder, `--closing 1`):
+    $M=4000$ now fits (it ran out of memory before); device high water 78.6 GiB in the first $M=4000$ sweep, then
+    72.7-74.3 GiB, 290-400 s per sweep, split 32-46 %; $E=-41.7552557275$, discarded weight $2.9\times10^{-5}$.
+    $M=6000$ runs out of memory in the Davidson subspace (`davidson_dev`, $\theta$ of $1.8\times10^{7}$ entries) at
+    maxsub 24.
 
 - **edc.qcdmrg: lattice models on the GPU engine, production driver (M2)** (2026-12-10):
   - `QCDMRGGPU._fold_table` reads `MPO.adj`, `MPO.eta` when the MPO has them (lattice models), so the GPU engine folds
