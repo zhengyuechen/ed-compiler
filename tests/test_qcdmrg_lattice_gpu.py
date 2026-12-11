@@ -22,10 +22,13 @@ nearest-neighbour bonds) with norm_envs(device=True) against norm_envs(device=Fa
 on the device against the host contraction: < 1e-10.
 Gate abort, a sweep that raises (QCDMRGGPU.sweep drops each environment once used, so an aborted sweep leaves the
 right environments half released): 3x4 open snake, the g2 schedule, against a run without the exception.  (a) _split
-raises at the first step (after the solve released R[2]): the engine has R = None, the next sweeps rebuild R and give
-every sweep energy, discarded weight, disc_sum and bond bit for bit as the run without it.  (b) _split raises in the
-middle of the right-to-left half: the next sweeps run and R[2..K] are all there afterwards (the MPS differs from the run
-without it and its center is not at site 0, so the energies are only reported).
+raises at the first step (after the solve released R[2], before any split changed the MPS): R = None, center 0, the
+next sweeps rebuild R and give every sweep energy, discarded weight, disc_sum, bond and step bit for bit as the run
+without it.  (b) _split raises in the middle of the right-to-left half, (c) in the middle of the left-to-right half
+(the MPS is mixed canonical): R = None, center None; the next sweep canonicalizes first (one note); its first Davidson
+energy is at most <H> of the interrupted state + 1e-9 (variational: that state is in the space of the first step);
+the schedule runs, R[2..K] are there, and the final energy is within max(1e-6, 10 |last change of the reference|) of
+the run without the exception.
 Gate driver, bench/dmrg/qcdmrg/run_cylinder.py on 2x4 open (smoke ladder, M = 64, 256 (exact rank), no pulse): L7e at N
 = 10 (5, 5) and its particle-hole image L7h at N = 6 (3, 3) with the edge potential: |E_e_equiv(h) - <H>(e)| < 1e-9; the
 records have the fields extrapolate.py reads, and extrapolate.py --window 2 on the run gives a valid window; result.json
@@ -198,7 +201,11 @@ def gate_abort():
     ref = fresh()
     ref.run(SCHED, etol=0.0, tol=1e-12)
     K = ref.K
-    for tag, at, (st0, *rest) in (('(a) first split', 0, SCHED), ('(b) right-to-left half', (K-1) + (K-1)//2, SCHED)):
+    dref = abs(ref.log[-1]['E'] - ref.log[-2]['E'])
+    tolE = max(1e-6, 10*dref)
+    for tag, at in (('(a) first split', 0), ('(b) right-to-left half', (K-1) + (K-1)//2),
+                    ('(c) left-to-right half', (K-1)//2)):
+        st0 = SCHED[0]
         g = fresh()
         orig, calls = g._split, [0]
 
@@ -214,11 +221,14 @@ def gate_abort():
         except _Abort:
             raised = True
         del g._split
-        check(f'abort {tag}: the sweep raised and left R = None', 0.0 if (raised and g.R is None and g.center == 0) else 1.0, 0.5)
+        want = 0 if at == 0 else None
+        check(f'abort {tag}: the sweep raised, R = None, center {want}',
+              0.0 if (raised and g.R is None and g.center == want) else 1.0, 0.5, center=g.center)
+        E_int = g.energy() if at else None
         try:
             g.run(SCHED, etol=0.0, tol=1e-12)
             err = None
-        except Exception as e:                                       # the defect: None in R after a half-released sweep
+        except Exception as e:
             err = repr(e)
         check(f'abort {tag}: the next sweeps run', 0.0 if err is None else 1.0, 0.5, error=err)
         if err is not None:
@@ -229,9 +239,15 @@ def gate_abort():
             same = rows(g.log) == rows(ref.log) and [x['steps'] for x in g.log] == [x['steps'] for x in ref.log]
             check(f'abort {tag}: every sweep (energy, discarded weight, disc_sum, bond, steps) bit for bit as without '
                   'the exception', 0.0 if same else 1.0, 0.5, E=[r['E'] for r in g.log], E_ref=[r['E'] for r in ref.log])
+            check(f'abort {tag}: no canonicalize note', float(len(getattr(g, 'notes', []))), 0.5)
         else:
-            check(f'abort {tag}: final energy finite', 0.0 if np.isfinite(g.log[-1]['E']) else 1.0, 0.5)
-            note(f'abort {tag}: final energy', E=g.log[-1]['E'], E_ref=ref.log[-1]['E'], dE=g.log[-1]['E'] - ref.log[-1]['E'])
+            check(f'abort {tag}: one canonicalize note', 0.0 if len(getattr(g, 'notes', [])) == 1 else 1.0, 0.5)
+            E1 = g.log[0]['steps'][0][1]
+            check(f'abort {tag}: first Davidson energy after it - <H> of the interrupted state', max(E1 - E_int, 0.0), 1e-9,
+                  E_first=E1, H_interrupted=E_int)
+            dE = abs(g.log[-1]['E'] - ref.log[-1]['E'])
+            check(f'abort {tag}: final |E - E(without the exception)|', dE, tolE, E=g.log[-1]['E'], E_ref=ref.log[-1]['E'],
+                  ref_last_change=dref)
 
 
 # ------------------------------------------------------------------ g5

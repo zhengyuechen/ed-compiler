@@ -57,7 +57,9 @@ with its cached blocks plus the CUDA context and the cuBLAS / cuSOLVER work spac
 QCDMRGGPU.mem_sample after every solve and split and at every timer update; hw_sample_seconds is the time the
 sampling took), and the GPU time split (eng.timers: solve and inside it theta, layout, matvec,
 transfer and the rest of Davidson; split and inside it pert (White's correction on the device) and split_host; env;
-rebuild).  Per stage end (stage_end = M): E_dav (the last Davidson energy, of H + penalty S^2), H = <H>, S2, H_minus_dav,
+rebuild).  A sweep that raises (out of device memory, say) writes one line with error, and on the GPU where (the
+step: half, p, solve / split / env), dev_used_hw_gib, dev_last_gib (the last mem_sample before the error), dev_total_gib,
+maxsub and the pool fields, then the exception ends the run.  Per stage end (stage_end = M): E_dav (the last Davidson energy, of H + penalty S^2), H = <H>, S2, H_minus_dav,
 nx (the rung density n(x)), var1, var2 (Delta_1, Delta_2 of the MPO H + penalty S^2; Delta_2 is the two-site estimate of
 <H^2> - <H>^2, the full variance needs an MPO with D_W^2 channels and is not computed), disc, disc_sum, converged, the
 pulse record (E before and after, drop, dnf = sum_x |dn(x)|, dS2, kappa, verdict3), tail and tail_kind (the last
@@ -337,7 +339,17 @@ def main(argv=None):
         tm0 = dict(eng.timers) if gpu else {}
         if gpu:
             hw[0], hw[1], hw[2] = float(pool.used_bytes()), 0.0, float(pool.total_bytes())
-        eng.run([(M, 1, alpha)], tol=tol, maxit=maxit)
+        try:
+            eng.run([(M, 1, alpha)], tol=tol, maxit=maxit)
+        except BaseException as e:                                     # recorded, then raised again (the run ends)
+            err = dict(i=nsweep[0], M=M, alpha=alpha, error=f'{type(e).__name__}: {e}'[:1000], seconds=time.time() - t1,
+                       elapsed=time.time() - t0)
+            if gpu:
+                err.update(where=eng.where, dev_used_hw_gib=eng.dev_used_hw/2**30, dev_last_gib=eng.dev_last/2**30,
+                           dev_total_gib=eng.dev_total/2**30, maxsub=eng.maxsub, **pool_now())
+            log.write(json.dumps(jsonable(err)) + '\n'); log.flush()
+            print(f"sweep {nsweep[0]} failed: M {M} alpha {alpha:.0e} " + json.dumps(jsonable(err)), flush=True)
+            raise
         r = eng.log[-1]
         row = dict(i=nsweep[0], M=M, alpha=alpha, penalty=eng.penalty, E=r['E'], disc=r['disc'], disc_sum=r['disc_sum'], D=r['D'],
                    maxdim=r['maxdim'], res=r['res'], its=r['its'], tol=tol, maxit=maxit, multiplet_extra=r['multiplet_extra'],

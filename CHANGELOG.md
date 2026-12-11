@@ -13,7 +13,15 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     (`QCDMRGGPU.release_pool`: default stream synchronized, then `free_all_blocks`); `run_cylinder.py` also does it at
     the start of every stage.  So the sweep-end `pool_total_gib` is now close to `pool_used_gib`.
   - A sweep that raises (an aborted `_gbuild_right` too) leaves `R = None`, so the next sweep rebuilds the right
-    environments instead of failing on a half-released list (`tests/test_qcdmrg_lattice_gpu.py --gate abort`).
+    environments instead of failing on a half-released list.  If a split of that sweep had already changed the MPS
+    (mixed canonical, center somewhere in the chain), it also leaves `center = None`, and the next sweep calls
+    `canonicalize()` first (a printed note, `eng.notes`); before, the next sweep built its environments as if sites
+    1..K-1 were right canonical.  `_split` writes bonds, layouts and tensors together at its end, so an exception never
+    leaves them half updated.  `eng.where` names the step that was running (half, p, solve / split / env);
+    `run_cylinder.py` writes one record with the error, `where`, the device high water and the last sample before it,
+    then exits as before.  `tests/test_qcdmrg_lattice_gpu.py --gate abort`: an exception before any split leaves the
+    next sweeps bit for bit; in the middle of either half the next sweep canonicalizes once, starts at or below the
+    interrupted state's energy and ends at the energy of the uninterrupted run.
   - Device memory high water: `QCDMRGGPU.mem_sample` (cudaMemGetInfo total - free) after every solve and split,
     `eng.dev_used_hw` per sweep; `run_cylinder.py` records it per sweep as `dev_used_hw_gib` (also sampled at every
     timer update) and `pool_total_hw_gib`, and `--max-vram-gib` now stops on `dev_used_hw_gib` (it was the sweep-end

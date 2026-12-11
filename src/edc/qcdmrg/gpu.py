@@ -536,14 +536,16 @@ class QCDMRGGPU(QCDMRG):
         self._bad = cp.zeros(1, dtype=cp.int32)
         self.timers, self.timing, self._rebuilding = collections.defaultdict(float), True, False
         self.maxsub = int(maxsub)
-        self.dev_used_hw = 0                                           # bytes; see mem_sample
+        self.dev_used_hw = self.dev_last = self.dev_total = 0          # bytes; see mem_sample
+        self.where = None                                              # (half, p, section) of the sweep step running
 
     def mem_sample(self):
         """Device memory in use (cudaMemGetInfo total - free: cupy pool blocks, used or cached, plus the CUDA context and
         the cuBLAS / cuSOLVER work spaces) into its high water self.dev_used_hw; sweep() resets it at its start and
         samples after every solve and every split."""
         free, total = cp.cuda.runtime.memGetInfo()
-        self.dev_used_hw = max(self.dev_used_hw, int(total - free))
+        self.dev_last, self.dev_total = int(total - free), int(total)
+        self.dev_used_hw = max(self.dev_used_hw, self.dev_last)
         return self.dev_used_hw
 
     @staticmethod
@@ -981,14 +983,23 @@ class QCDMRGGPU(QCDMRG):
         """QCDMRG.sweep on the device.  Every environment is dropped once the sweep has used it (R[p+2] after the solve
         of the left-to-right half, L[p] at the end of a step of the right-to-left half; L[K-1] is not built), so at most
         one environment per cut is alive; at the end the cached free blocks of cupy's pool go back to the device
-        (release_pool).  On an exception the right environments are dropped (rebuilt by the next sweep)."""
+        (release_pool).  On an exception the right environments are dropped (rebuilt by the next sweep); if a split of
+        the sweep had already changed the MPS, its center is somewhere in the chain (mixed canonical), so center = None
+        and the next sweep first calls canonicalize() (printed, and kept in self.notes).  _split writes bonds, lays and
+        T together at its end, so an exception never leaves them half updated."""
         K = self.K
+        if self.center is None:
+            note = 'QCDMRGGPU.sweep: the last sweep was interrupted after a split; canonicalize() before this one'
+            print(note, flush=True)
+            self.notes = getattr(self, 'notes', []) + [note]
+            self.canonicalize()
         assert self.center == 0
         self.dev_used_hw = 0
         if self.R is None or not isinstance(self.R[K], GEnv):
             self._gbuild_right()
         self._check_right()
         self.mem_sample()
+        nsplit = 0
         try:
             L = [None]*(K+1); L[0] = self._gleft0()
             Es, disc = [], 0.0
@@ -997,27 +1008,39 @@ class QCDMRGGPU(QCDMRG):
             self._diag = []
             self._discs = []
             for p in range(K-1):
+                self.where = ('right', p, 'solve')
                 th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
                 self.R[p+2] = None
                 self.mem_sample()
+                self.where = ('right', p, 'split')
                 disc = max(disc, self._split(p, th, v, M, cut, True, noise, alpha, L[p]))
+                nsplit += 1
                 self.mem_sample()
                 if p < K-2:
+                    self.where = ('right', p, 'env')
                     L[p+1] = self.ggrow_left(L[p], p)
                 Es.append(E)
             self.R = [None]*(K+1); self.R[K] = self._grightK()
             for p in range(K-2, -1, -1):
+                self.where = ('left', p, 'solve')
                 th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
                 self.mem_sample()
+                self.where = ('left', p, 'split')
                 disc = max(disc, self._split(p, th, v, M, cut, False, noise, alpha, self.R[p+2]))
+                nsplit += 1
                 self.mem_sample()
+                self.where = ('left', p, 'env')
                 self.R[p+1] = self.ggrow_right(self.R[p+2], p+1)
                 L[p] = None
                 Es.append(E)
+            self.where = ('end', K, 'check')
             self._check_dev()                                         # the environment kernels of the sweep
         except BaseException:
             self.R = None
+            if nsplit:
+                self.center = None                                    # mixed canonical: canonicalize() before reuse
             raise
+        self.where = None
         self.mem_sample()
         del L, th, v
         self.release_pool()
