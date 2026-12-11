@@ -1,0 +1,81 @@
+"""CPU checks for the hybrid-space cylinder. Run on the CPU test host."""
+import itertools
+from types import SimpleNamespace
+
+import numpy as np
+
+from edc.qcdmrg.engine import QCDMRG
+from edc.qcdmrg.hybrid import HybridHubbardCylinder
+from edc.qcdmrg import obs
+
+
+def test_determinants():
+    model = HybridHubbardCylinder(2, 3, U=1.0)
+    for nu in range(model.K+1):
+        for nd in range(model.K+1):
+            reachable = {(sum(u)+sum(d)) % model.Ly
+                         for u in itertools.combinations(model.kp, nu)
+                         for d in itertools.combinations(model.kp, nd)}
+            for q in range(model.Ly):
+                if q not in reachable:
+                    try:
+                        model.neel(nu, nd, q)
+                    except ValueError:
+                        continue
+                    raise AssertionError(('empty sector accepted', nu, nd, q))
+                for up, down in model.neel(nu, nd, q):
+                    assert len(up) == nu and len(down) == nd
+                    assert len(set(up)) == nu and len(set(down)) == nd
+                    assert int(sum(model.kp[up])+sum(model.kp[down])) % model.Ly == q
+
+
+def test_host_axpy():
+    lay = SimpleNamespace(off=np.array([0, 2], dtype=np.int64))
+    a = SimpleNamespace(lay=lay, data=np.array([1.0, 2.0, 3.0]))
+    b = SimpleNamespace(lay=lay, data=np.array([4.0, 5.0, 6.0]))
+    obs._Host(None).axpy(a, b, 0.5)
+    assert np.array_equal(a.data, np.array([3.0, 4.5, 6.0]))
+
+
+def test_free_particle_and_pinning():
+    theta, ly = 0.37*np.pi, 4
+    model = HybridHubbardCylinder(2, ly, t=1.0, tp=-0.2, U=0.0,
+                                   theta_y=theta, eps_col=[0.1, -0.2])
+    for q in range(ly):
+        eng = QCDMRG(model, 1, 0, q, order='col', seed=3)
+        eng.init_determinants(model.neel(1, 0, q), mix=0.001, M=4)
+        energy = eng.run([(16, 4, 0.0)], etol=1e-13, tol=1e-13)
+        k = (2*np.pi*q-theta)/ly
+        eps = -2*np.cos(k)
+        hop = -(1.0-0.4*np.cos(k))
+        expected = np.linalg.eigvalsh([[eps+0.1, hop], [hop, eps-0.2]])[0]
+        assert abs(energy-expected) < 1e-10
+        density = obs.density(eng)
+        assert abs(density.sum()-1.0) < 1e-10
+        green = obs.hybrid_green(eng)
+        assert np.allclose(green[:, :, :, np.arange(ly) != q], 0, atol=1e-12)
+        assert np.allclose(obs.hybrid_green_real(eng, green).diagonal(axis1=1, axis2=2).sum(), 1.0, atol=1e-10)
+        def free_energy(th):
+            wave = (2*np.pi*q-th)/ly
+            ep = -2*np.cos(wave)
+            v = -(1.0-0.4*np.cos(wave))
+            return np.linalg.eigvalsh([[ep+0.1, v], [v, ep-0.2]])[0]
+        delta = 1e-5
+        _, current = obs.hybrid_kinetic_current(eng, green)
+        assert abs(current-(free_energy(theta+delta)-free_energy(theta-delta))/(2*delta)) < 1e-7
+        if q == 0:
+            pair = obs.hybrid_pair_matrix(eng, [(0, 'x'), (0, 'y')])
+            assert np.max(np.abs(pair)) < 1e-12
+    model.eps_col[:] = 0.0
+    eng.set_penalty(eng.penalty)
+    fresh = model.build_mpo(eng.order)
+    for a, b in zip(eng.mpo.W, fresh.W):
+        for name in ('a', 'b', 'so', 'si', 'val'):
+            assert np.array_equal(getattr(a, name), getattr(b, name))
+
+
+if __name__ == '__main__':
+    test_determinants()
+    test_host_axpy()
+    test_free_particle_and_pinning()
+    print('hybrid partial CPU checks: PASS')

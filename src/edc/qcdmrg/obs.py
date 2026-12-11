@@ -49,14 +49,14 @@ class _Step:
         so, si = np.nonzero(y)
         z = np.zeros(len(so), dtype=np.int32)
         self.W = SiteW(z, z, so, si, y[so, si], 1, 1)
-        self.qa = np.array([[qa[0], qa[1], 0]], dtype=np.int64)
-        self.qb = np.array([[qb[0], qb[1], 0]], dtype=np.int64)
+        self.qa = np.array([qa], dtype=np.int64)
+        self.qb = np.array([qb], dtype=np.int64)
 
     def at(self, p):
         return _View(p, self.W, self.qa, self.qb)
 
 
-_IDENT = _Step(_I4, (0, 0), (0, 0), False)
+_IDENT = _Step(_I4, (0, 0, 0), (0, 0, 0), False)
 _PASS_ODD = {}
 
 
@@ -78,6 +78,11 @@ class _Host:
 
     def close(self, Lenv, c, R):
         return _close(Lenv, R[c])
+
+    def axpy(self, dst, src, alpha=1.0):
+        if not np.array_equal(dst.lay.off, src.lay.off):
+            raise ValueError('environment layouts differ')
+        dst.data += alpha*src.data
 
     def finish(self):
         pass
@@ -105,6 +110,11 @@ class _Device:
         Rk = self.kets[c]
         assert np.array_equal(Lenv.lay.off, Rk.lay.off) and Lenv.data.size == Rk.data.size
         return float(Lenv.data @ Rk.data)
+
+    def axpy(self, dst, src, alpha=1.0):
+        if not np.array_equal(dst.lay.off, src.lay.off):
+            raise ValueError('environment layouts differ')
+        dst.data += alpha*src.data
 
     def finish(self):
         self.eng._check_dev()                                         # the structural checks of the device kernels
@@ -180,9 +190,14 @@ def evaluate(eng, items, envs=None):
                 env = be.left(env, cut, _passer(q, odd).at(cut))
                 cut += 1
             du, dd, o = local_charge(child['y'])
-            q2, odd2 = (q[0] + du, q[1] + dd), odd != o
+            mom, kap = eng.model.mom, int(eng.kp_site[p])
+            dn = du + dd
+            dk = 0
+            for _ in range(abs(dn)):
+                dk = int(mom.add[dk, kap if dn > 0 else mom.neg[kap]])
+            q2, odd2 = (q[0] + du, q[1] + dd, int(mom.add[q[2], dk])), odd != o
             new = be.left(env, p, _Step(child['y'], q, q2, odd2).at(p))
-            if q2 == (0, 0):
+            if q2 == (0, 0, 0):
                 v = be.close(new, p+1, R)
                 for idx, coef in child['ends']:
                     res[idx] += coef*v
@@ -190,7 +205,7 @@ def evaluate(eng, items, envs=None):
                 walk(child['kids'], new, p+1, q2, odd2)
 
     for (p, key), child in sorted(root.items(), key=lambda kv: kv[0][0]):
-        walk({(p, key): child}, L[p], p, (0, 0), False)
+        walk({(p, key): child}, L[p], p, (0, 0, 0), False)
     be.finish()
     return res/nrm
 
@@ -235,6 +250,147 @@ def green(eng, ref=None, envs=None):
     K, ref = eng.K, _rows(ref, eng.K)
     items = [(1.0, ((i, s, True), (j, s, False))) for s in (0, 1) for i in ref for j in range(K)]
     return evaluate(eng, items, envs).reshape(2, len(ref), K)
+
+
+def hybrid_green(eng, envs=None):
+    """Momentum-diagonal 1-RDM, indexed by spin, two columns and momentum."""
+    model = eng.model
+    lx, ly = model.Lx, model.Ly
+    items = [(1.0, ((x*ly+m, s, True), (z*ly+m, s, False)))
+             for s in (0, 1) for x in range(lx) for z in range(lx) for m in range(ly)]
+    return evaluate(eng, items, envs).reshape(2, lx, lx, ly)
+
+
+def hybrid_green_real(eng, g=None, gauge='uniform', envs=None):
+    """Fourier transform the hybrid 1-RDM to uniform or seam gauge."""
+    model = eng.model
+    if gauge not in ('uniform', 'seam'):
+        raise ValueError('gauge must be uniform or seam')
+    g = hybrid_green(eng, envs) if g is None else np.asarray(g)
+    ly = model.Ly
+    y = np.arange(ly)
+    phase = np.exp(-2j*np.pi*np.arange(ly)[:, None, None]*(y[:, None]-y[None, :])/ly)
+    out = np.einsum('sxzm,mab->sxazb', g, phase)/ly
+    if gauge == 'seam':
+        out *= np.exp(1j*model.theta_y*(y[:, None]-y[None, :])/ly)[None, None, :, None, :]
+    return out.reshape(2, model.K, model.K)
+
+
+def hybrid_kinetic_current(eng, g=None, envs=None):
+    """Return diagonal hopping density k-prime and dE/dtheta_y."""
+    m = eng.model
+    g = hybrid_green(eng, envs) if g is None else np.asarray(g)
+    k = (2*np.pi*np.arange(m.Ly)-m.theta_y)/m.Ly
+    density = sum(g[:, x, x, :].sum(axis=0) for x in range(m.Lx))
+    current = -np.dot(2*m.t*np.sin(k)+4*m.tpp*np.sin(2*k), density)/m.Ly
+    kprime = 0.0
+    for x in range(m.Lx):
+        z = x+1
+        if z >= m.Lx:
+            if not m.pbc_x:
+                continue
+            z %= m.Lx
+        bond = (g[:, x, z, :]+g[:, z, x, :]).sum(axis=0)
+        kprime -= np.dot(2*np.cos(k), bond)/(m.Lx*m.Ly)
+        current -= 2*m.tp*np.dot(np.sin(k), bond)/m.Ly
+    return float(kprime), float(current)
+
+
+def hybrid_column_corr(eng, envs=None):
+    """Return q-resolved column density and spin correlations, shape (Lx,Lx,Ly)."""
+    lx, ly = eng.model.Lx, eng.model.Ly
+    envs = _norm_envs(eng) if envs is None else envs
+    density = np.zeros((lx, lx, ly))
+    spin = np.zeros_like(density)
+
+    def bilinears(x, q, kind):
+        if kind == 'density':
+            spins = ((0, 0, 1.0), (1, 1, 1.0))
+        elif kind == 'z':
+            spins = ((0, 0, 0.5), (1, 1, -0.5))
+        elif kind == '+':
+            spins = ((0, 1, 1.0),)
+        else:
+            spins = ((1, 0, 1.0),)
+        return [(coef, ((x*ly+(k+q)%ly, a, True), (x*ly+k, b, False)))
+                for k in range(ly) for a, b, coef in spins]
+
+    def product(a, b):
+        terms = [(ca*cb, oa+ob) for ca, oa in a for cb, ob in b]
+        return float(np.sum(evaluate(eng, terms, envs)))
+
+    for x in range(lx):
+        for z in range(lx):
+            for q in range(ly):
+                nq = (-q) % ly
+                density[x, z, q] = product(bilinears(x, q, 'density'), bilinears(z, nq, 'density'))
+                spin[x, z, q] = (product(bilinears(x, q, 'z'), bilinears(z, nq, 'z'))
+                                  + 0.5*product(bilinears(x, q, '+'), bilinears(z, nq, '-'))
+                                  + 0.5*product(bilinears(x, q, '-'), bilinears(z, nq, '+')))
+    return density, spin
+
+
+def hybrid_corr_real(eng, corr):
+    """Transform q-resolved column correlations to site pairs."""
+    ly = eng.model.Ly
+    y = np.arange(ly)
+    phase = np.exp(-2j*np.pi*np.arange(ly)[:, None, None]*(y[:, None]-y[None, :])/ly)
+    return (np.einsum('xzq,qab->xazb', corr, phase)/ly**2).reshape(eng.K, eng.K)
+
+
+def hybrid_pair_matrix(eng, bonds, envs=None):
+    """Momentum-resolved singlet matrix for bonds (column, 'x' or 'y').
+
+    Returns P[a, b, q] in the uniform gauge, including the y-bond phase.
+    """
+    model, ly = eng.model, eng.model.Ly
+    envs = _norm_envs(eng) if envs is None else envs
+
+    def pair_ops(x, direction, q):
+        if not 0 <= x < model.Lx or direction not in ('x', 'y'):
+            raise ValueError('invalid bond')
+        if direction == 'x':
+            z = x+1
+            if z == model.Lx:
+                if not model.pbc_x:
+                    raise ValueError('x bond crosses an open boundary')
+                z = 0
+            scale = 1/np.sqrt(2*ly)
+            return [(scale*sign, ((x*ly+k, spin, True), (z*ly+(q-k)%ly, 1-spin, True)))
+                    for k in range(ly) for spin, sign in ((0, 1), (1, -1))]
+        return [(np.sqrt(2/ly)*np.cos(np.pi*(2*k-q)/ly),
+                 ((x*ly+k, 0, True), (x*ly+(q-k)%ly, 1, True))) for k in range(ly)]
+
+    out = np.zeros((len(bonds), len(bonds), ly), dtype=np.complex128)
+    for q in range(ly):
+        ops = [pair_ops(x, d, q) for x, d in bonds]
+        for i, left in enumerate(ops):
+            for j, right in enumerate(ops):
+                items, weights = [], []
+                for ca, oa in left:
+                    for cb, ob in right:
+                        items.append((1.0, oa+tuple((p, s, not dagger) for p, s, dagger in reversed(ob))))
+                        weights.append(ca*cb)
+                value = np.dot(weights, evaluate(eng, items, envs))
+                phase = np.exp(-1j*np.pi*q/ly*((bonds[i][1] == 'y')-(bonds[j][1] == 'y')))
+                out[i, j, q] = value*phase
+    return out
+
+
+def hybrid_pair_real(eng, bonds, matrix=None, gauge='uniform', envs=None):
+    """Reconstruct all transverse anchors of hybrid_pair_matrix in either gauge."""
+    if gauge not in ('uniform', 'seam'):
+        raise ValueError('gauge must be uniform or seam')
+    ly = eng.model.Ly
+    matrix = hybrid_pair_matrix(eng, bonds, envs) if matrix is None else np.asarray(matrix)
+    y = np.arange(ly)
+    phase = np.exp(-2j*np.pi*np.arange(ly)[:, None, None]*(y[:, None]-y[None, :])/ly)
+    result = np.einsum('ijq,qab->iajb', matrix, phase)/ly
+    if gauge == 'seam':
+        endpoints = np.array([2*y if d == 'x' else y+(y+1)%ly for _, d in bonds])
+        factor = np.exp(1j*eng.model.theta_y*(endpoints[:, :, None, None]-endpoints[None, None, :, :])/ly)
+        result *= factor
+    return result
 
 
 def _pair_items(A, B, i, j, scale=1.0):
