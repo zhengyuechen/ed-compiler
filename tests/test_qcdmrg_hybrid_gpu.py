@@ -81,7 +81,12 @@ def model_g8(pbc_x, theta):
 
 
 def maxdiff(a, b):
-    return float(np.max(np.abs(np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64))))
+    """Largest |a - b| of two real or complex arrays (complex ones are compared in full: the pair matrix carries the
+    y-bond phase, and an entry with phase +-i has a zero real part on both sides)."""
+    a, b = np.asarray(a), np.asarray(b)
+    if a.shape != b.shape:
+        return float('inf')
+    return float(np.max(np.abs(a - b))) if a.size else 0.0
 
 
 class CheckedDevice(obs._Device):
