@@ -29,8 +29,8 @@ Start: QCDMRG.init_determinants of the model's Neel determinant with holes (or d
 
 Ladders (M, alphas, Davidson tol of the alpha sweeps, maxit, Davidson tol of the closing sweeps): 'b2' (probe64's 2b-1
 schedule, M = 250 .. 4000, plus M = 8000 with alphas 1e-5, 3e-6 and tol 1e-7); 'ramp' (one alpha sweep per M, for timing
-and memory probes: M = 250, 500, 1000, 2000, 4000, 8000); 'smoke' (M = 64, 256, tol 1e-10, for tests).  --mmin / --mmax
-cut the ladder.  Closing (alpha = 0) sweeps stop when the remainder estimate (the tail) is below max(--eps-stage, 0.05
+and memory probes: M = 250, 500, 1000, 2000, 4000, 6000, 8000; 6000 with alpha 1e-5); 'smoke' (M = 64, 256, tol 1e-10,
+for tests).  --mmin / --mmax cut the ladder.  Closing (alpha = 0) sweeps stop when the remainder estimate (the tail) is below max(--eps-stage, 0.05
 |E(M_k) - E(M_{k-1})|) and Delta_1 <= 0.1 Delta_2 (at most --closing sweeps; --no-variance: the tail alone).  With the
 last two differences d_{t-1} = E_{t-2} - E_{t-1}, d_t = E_{t-1} - E_t the tail is the geometric |d_t| r_t / (1 - r_t)
 (r_t = d_t / d_{t-1} clipped to [0, 0.92]) if both are positive, else (a non-monotone, oscillating energy) the
@@ -103,7 +103,8 @@ B2 = [(250, [1e-3, 1e-3, 3e-4, 1e-4], 1e-5, 24, 1e-5), (500, [3e-4, 1e-4, 3e-5],
       (1000, [1e-4, 3e-5, 1e-5], 1e-6, 36, 1e-6), (2000, [1e-4, 3e-5, 1e-5, 3e-6], 1e-6, 40, 1e-7),
       (4000, [3e-5, 1e-5, 3e-6], 1e-7, 40, 1e-7), (8000, [1e-5, 3e-6], 1e-7, 40, 1e-7)]
 RAMP = [(250, [1e-3], 1e-5, 24, 1e-5), (500, [1e-4], 1e-5, 30, 1e-6), (1000, [1e-4], 1e-6, 36, 1e-6),
-        (2000, [3e-5], 1e-6, 40, 1e-7), (4000, [1e-5], 1e-7, 40, 1e-7), (8000, [3e-6], 1e-7, 40, 1e-7)]
+        (2000, [3e-5], 1e-6, 40, 1e-7), (4000, [1e-5], 1e-7, 40, 1e-7), (6000, [1e-5], 1e-7, 40, 1e-7),
+        (8000, [3e-6], 1e-7, 40, 1e-7)]
 SMOKE = [(64, [1e-3, 1e-5], 1e-10, 400, 1e-10), (256, [1e-5], 1e-10, 400, 1e-10)]
 LADDERS = dict(b2=B2, ramp=RAMP, smoke=SMOKE)
 TIMERS = ('solve', 'theta', 'layout', 'matvec', 'transfer', 'split', 'pert', 'env', 'rebuild')

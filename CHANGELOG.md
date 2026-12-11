@@ -21,6 +21,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     above the pool numbers, and the pool's cached free blocks.
   - `QCDMRGGPU(maxsub=24)` and `run_cylinder.py --maxsub` (default 24, as before; in the header): the Davidson subspace
     of the device solver, $2\,\text{maxsub}$ vectors of $\theta$'s size.
+  - `run_cylinder.py --ladder ramp` has an $M=6000$ stage (alpha $10^{-5}$) between 4000 and 8000, for the memory
+    probes.
 
 - **edc.qcdmrg: lattice models on the GPU engine, production driver (M2)** (2026-12-10):
   - `QCDMRGGPU._fold_table` reads `MPO.adj`, `MPO.eta` when the MPO has them (lattice models), so the GPU engine folds
