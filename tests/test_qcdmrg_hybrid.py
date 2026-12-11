@@ -8,7 +8,8 @@ from edc.qcdmrg.engine import QCDMRG
 from edc.qcdmrg.hybrid import HybridHubbardCylinder
 from edc.qcdmrg import obs
 from edc.qcdmrg.lattice import RealSpaceHubbardModel
-from test_qcdmrg_lattice import kron_model, kron_sparse, mpo_sparse
+from test_qcdmrg_lattice import kron_model, kron_sparse, mpo_sparse, kron_to_chain_sign
+from test_qcdmrg_tiny import Fock, spin_terms
 
 
 def test_determinants():
@@ -69,12 +70,82 @@ def test_small_sector_spectra():
     for q in range(ly):
         assert np.allclose(ref[q], flow[(q+nu+nd) % ly], atol=1e-10, rtol=0)
         assert np.allclose(ref[q], reflect[(-q) % ly], atol=1e-10, rtol=0)
+        model = HybridHubbardCylinder(lx, ly, theta_y=theta, **params)
+        eng = QCDMRG(model, nu, nd, q, order='col', seed=3, svd_floor=1e-13)
+        eng.init_determinants(model.neel(nu, nd, q), mix=1e-2, M=8)
+        energy = eng.run([(32, 8, 0.0)], etol=1e-13, tol=1e-13)
+        assert abs(energy-ref[q][0]) < 1e-10
     for angle in (0.0, np.pi):
         real = RealSpaceHubbardModel(lx, ly, t=params['t'], tp=params['tp'], U=params['U'],
                                      theta_y=angle, eps=np.repeat(params['eps_col'], ly))
         H, _, _ = kron_sparse(kron_model(real), nu, nd)
         exact = np.linalg.eigvalsh(H.toarray())[0]
         assert abs(min(s[0] for s in spectra(angle))-exact) < 1e-10
+
+
+def test_s2_mpo():
+    model = HybridHubbardCylinder(2, 3, t=1.0, tp=-0.21, U=3.0, theta_y=0.37*np.pi)
+    order = model.orbital_order('snake')
+    up = np.array([1 << i for i in range(model.K)], dtype=np.int64)
+    dn = up.copy()
+    H = mpo_sparse(model.build_mpo(order), order, up, dn, model.K).toarray()
+    Hs = mpo_sparse(model.build_mpo(order, s2=0.3), order, up, dn, model.K).toarray()
+    U, D = np.repeat(up, len(dn)), np.tile(dn, len(up))
+    bits = np.zeros(len(U), dtype=np.int64)
+    for i in range(model.K):
+        bits |= ((U >> i) & 1) << (2*i)
+        bits |= ((D >> i) & 1) << (2*i+1)
+    ref = Fock(bits).op(spin_terms(model.K)).toarray()
+    signs = kron_to_chain_sign(U, D, np.arange(model.K), model.K)
+    ref *= signs[:, None]*signs[None, :]
+    assert np.max(np.abs(Hs-H-0.3*ref)) < 1e-12
+
+
+def test_pair_reconstruction_determinant():
+    """Independent Fourier expansion of real-space pairs in a product state."""
+    lx, ly = 2, 3
+    model = HybridHubbardCylinder(lx, ly, U=2.0, theta_y=0.37*np.pi)
+    eng = QCDMRG(model, 1, 1, 0, order='col')
+    eng.init_determinants([([0], [ly])])
+    bonds = [(0, 'x'), (0, 'y')]
+    got = obs.hybrid_pair_real(eng, bonds, gauge='uniform')
+    bits = np.array([(1 << (2*u)) | (1 << (2*d+1)) for u in range(model.K) for d in range(model.K)], dtype=np.int64)
+    fock = Fock(bits)
+    state = (1 << 0) | (1 << (2*ly+1))
+    idx = int(fock.index(np.array([state]))[0])
+
+    def creation(bond, y):
+        x, direction = bond
+        z = x+1 if direction == 'x' else x
+        yy = y if direction == 'x' else (y+1) % ly
+        terms = []
+        for m in range(ly):
+            for n in range(ly):
+                phase = np.exp(-2j*np.pi*(m*y+n*yy)/ly)/(ly*np.sqrt(2))
+                for spin, sign in ((0, 1), (1, -1)):
+                    terms.append((phase*sign, [(2*(x*ly+m)+spin, True),
+                                               (2*(z*ly+n)+1-spin, True)]))
+        return terms
+
+    for i, a in enumerate(bonds):
+        for ya in range(ly):
+            left = creation(a, ya)
+            for j, b in enumerate(bonds):
+                for yb in range(ly):
+                    right = creation(b, yb)
+                    terms = [(ca*cb.conjugate(), oa+[(m, not d) for m, d in reversed(ob)])
+                             for ca, oa in left for cb, ob in right]
+                    expected = fock.op(terms)[idx, idx]
+                    assert abs(got[i, ya, j, yb]-expected) < 1e-10
+    seam = obs.hybrid_pair_real(eng, bonds, gauge='seam')
+    for i, (_, a) in enumerate(bonds):
+        for ya in range(ly):
+            for j, (_, b) in enumerate(bonds):
+                for yb in range(ly):
+                    suma = 2*ya if a == 'x' else ya+(ya+1) % ly
+                    sumb = 2*yb if b == 'x' else yb+(yb+1) % ly
+                    phase = np.exp(1j*model.theta_y*(suma-sumb)/ly)
+                    assert abs(seam[i, ya, j, yb]-phase*got[i, ya, j, yb]) < 1e-12
 
 
 def test_free_two_particle():
@@ -159,6 +230,8 @@ if __name__ == '__main__':
     test_host_axpy()
     test_bulk_channels()
     test_small_sector_spectra()
+    test_s2_mpo()
+    test_pair_reconstruction_determinant()
     test_free_two_particle()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')
