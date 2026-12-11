@@ -77,6 +77,28 @@ def test_small_sector_spectra():
         assert abs(min(s[0] for s in spectra(angle))-exact) < 1e-10
 
 
+def test_free_two_particle():
+    """Compare two-particle sector minima with independent one-particle levels."""
+    for lx, ly in ((4, 4), (3, 6)):
+        for theta in (0.0, 0.37*np.pi):
+            model = HybridHubbardCylinder(lx, ly, t=1.0, tp=-0.25, tpp=0.08, U=0.0, theta_y=theta)
+            levels = []
+            for m in range(ly):
+                k = (2*np.pi*m-theta)/ly
+                H = np.eye(lx)*(-2*np.cos(k)-0.16*np.cos(2*k))
+                for x in range(lx-1):
+                    H[x, x+1] = H[x+1, x] = -(1.0-0.5*np.cos(k))
+                for x in range(lx-2):
+                    H[x, x+2] = H[x+2, x] = -0.08
+                levels.append(np.linalg.eigvalsh(H))
+            for q in range(ly):
+                expected = min(levels[m][0]+levels[(q-m) % ly][0] for m in range(ly))
+                eng = QCDMRG(model, 1, 1, q, order='col', seed=3, svd_floor=1e-13)
+                eng.init_determinants(model.neel(1, 1, q), mix=1e-2, M=8)
+                energy = eng.run([(32, 8, 0.0)], etol=1e-13, tol=1e-13)
+                assert abs(energy-expected) < 1e-10, (lx, ly, theta, q, energy, expected)
+
+
 def test_free_particle_and_pinning():
     theta, ly = 0.37*np.pi, 4
     model = HybridHubbardCylinder(2, ly, t=1.0, tp=-0.2, U=0.0,
@@ -137,5 +159,6 @@ if __name__ == '__main__':
     test_host_axpy()
     test_bulk_channels()
     test_small_sector_spectra()
+    test_free_two_particle()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')
