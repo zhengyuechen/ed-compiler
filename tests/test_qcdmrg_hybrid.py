@@ -320,6 +320,32 @@ def test_free_particle_and_pinning():
     assert abs(e1-e2) < 1e-10
 
 
+def diagnose_g5_spin_trajectory():
+    """Record the three requested starts and spin-resolved sweep trajectories."""
+    lx, ly, nu, nd, q = 2, 6, 1, 1, 4
+    model = HybridHubbardCylinder(lx, ly, t=1.0, tp=-0.25, tpp=0.1, U=6.0,
+                                   theta_y=0.37*np.pi, eps_col=[-0.07, 0.08])
+    dets = [(a, b) for a in itertools.combinations(range(model.K), nu)
+            for b in itertools.combinations(range(model.K), nd)
+            if (sum(model.kp[list(a)])+sum(model.kp[list(b)])) % ly == q]
+    controls = (('mix', 0.1, ((3, 1e-4), (20, 0.0))),
+                ('alpha', 0.0, ((10, 1e-3), (10, 1e-4), (20, 0.0))),
+                ('both', 0.1, ((10, 1e-3), (10, 1e-4), (20, 0.0))))
+    for group, mix, schedule in controls:
+        for seed in (101, 103, 107):
+            eng = QCDMRG(model, nu, nd, q, order='col', seed=seed, svd_floor=1e-13)
+            coeff = np.random.default_rng(seed).standard_normal(len(dets))
+            eng.init_determinants(dets, coeffs=coeff, mix=mix, M=4)
+            print('initial', group, seed, 'energy', eng.energy(), 'S2', eng.s2(), flush=True)
+            step = 0
+            for count, alpha in schedule:
+                for _ in range(count):
+                    energy, disc, _ = eng.sweep(128, alpha=alpha, tol=1e-13)
+                    print('sweep', group, seed, step, 'alpha', alpha, 'energy', energy,
+                          'S2', eng.s2(), 'disc', disc, 'residual', eng._res, flush=True)
+                    step += 1
+
+
 if __name__ == '__main__':
     test_determinants()
     test_determinants_geometries()
