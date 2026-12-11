@@ -156,6 +156,28 @@ def test_pair_reconstruction_determinant():
                     assert abs(seam[i, ya, j, yb]-phase*got[i, ya, j, yb]) < 1e-12
 
 
+def test_pair_column_sum():
+    ly = 3
+    model = HybridHubbardCylinder(4, ly, U=2.0)
+    eng = QCDMRG(model, 1, 1, 0, order='col')
+    eng.init_determinants([([0], [ly]), ([2*ly], [3*ly])])
+    bonds = [(0, 'x'), (2, 'x')]
+    got = obs.hybrid_pair_matrix(eng, bonds)
+    for i, (x, _) in enumerate(bonds):
+        for j, (z, _) in enumerate(bonds):
+            for q in range(ly):
+                terms = []
+                for a in range(ly):
+                    for b in range(ly):
+                        for s, sign1 in ((0, 1), (1, -1)):
+                            for t, sign2 in ((0, 1), (1, -1)):
+                                left = ((x*ly+a, s, True), ((x+1)*ly+(q-a)%ly, 1-s, True))
+                                right = ((z*ly+b, t, True), ((z+1)*ly+(q-b)%ly, 1-t, True))
+                                terms.append((sign1*sign2/(2*ly), left+tuple((p, sp, not d) for p, sp, d in reversed(right))))
+                expected = sum(obs.evaluate(eng, terms))
+                assert abs(got[i, j, q]-expected) < 1e-10, (i, j, q, got[i, j, q], expected)
+
+
 def test_free_two_particle():
     """Compare two-particle sector minima with independent one-particle levels."""
     for lx, ly in ((4, 4), (3, 6)):
@@ -240,6 +262,7 @@ if __name__ == '__main__':
     test_small_sector_spectra()
     test_s2_mpo()
     test_pair_reconstruction_determinant()
+    test_pair_column_sum()
     test_free_two_particle()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')

@@ -391,6 +391,58 @@ def hybrid_corr_real(eng, corr):
     return (np.einsum('xzq,qab->xazb', corr, phase)/ly**2).reshape(eng.K, eng.K)
 
 
+def _hybrid_sum_product(eng, left, right, start, stop, rstart, rstop, envs):
+    """Contract two disjoint even operator sums using one merged left environment."""
+    L, R, nrm, be = envs
+
+    def advance(env, cut, q, odd, groups, end):
+        for p, _, y in groups:
+            while cut < p:
+                env = be.left(env, cut, _passer(q, odd).at(cut)); cut += 1
+            du, dd, parity = local_charge(y)
+            mom, kap = eng.model.mom, int(eng.kp_site[p])
+            dn, dk = du+dd, 0
+            for _ in range(abs(dn)):
+                dk = int(mom.add[dk, kap if dn > 0 else mom.neg[kap]])
+            q2 = (q[0]+du, q[1]+dd, int(mom.add[q[2], dk]))
+            odd2 = odd != parity
+            env = be.left(env, p, _Step(y, q, q2, odd2).at(p))
+            q, odd, cut = q2, odd2, p+1
+        while cut < end:
+            env = be.left(env, cut, _passer(q, odd).at(cut)); cut += 1
+        return env, q, odd
+
+    merged, charge = None, None
+    for item in left:
+        string = _strings(eng, [item])[0]
+        if string is None:
+            continue
+        coef, groups = string
+        env, q, odd = advance(L[start], start, (0, 0, 0), False, groups, stop)
+        if merged is None:
+            merged, charge = env, (q, odd)
+            if coef != 1.0:
+                be.axpy(merged, merged, coef-1.0)
+        else:
+            if (q, odd) != charge:
+                raise ValueError('cannot combine unequal column charges')
+            be.axpy(merged, env, coef)
+    if merged is None:
+        return 0.0
+    env, q, odd = advance(merged, stop, *charge, (), rstart)
+    value = 0.0
+    for item in right:
+        string = _strings(eng, [item])[0]
+        if string is None:
+            continue
+        coef, groups = string
+        end, q2, odd2 = advance(env, rstart, q, odd, groups, rstop)
+        if q2 == (0, 0, 0) and not odd2:
+            value += coef*be.close(end, rstop, R)
+    be.finish()
+    return value/nrm
+
+
 def hybrid_pair_matrix(eng, bonds, envs=None):
     """Momentum-resolved singlet matrix for bonds (column, 'x' or 'y').
 
@@ -419,6 +471,23 @@ def hybrid_pair_matrix(eng, bonds, envs=None):
         ops = [pair_ops(x, d, q) for x, d in bonds]
         for i, left in enumerate(ops):
             for j, right in enumerate(ops):
+                left_x, left_dir = bonds[i]
+                right_x, right_dir = bonds[j]
+                left_end = left_x + (2 if left_dir == 'x' else 1)
+                right_end = right_x + (2 if right_dir == 'x' else 1)
+                annihilators = [(c, tuple((p, s, not d) for p, s, d in reversed(o))) for c, o in right]
+                if left_end <= right_x and right_end <= model.Lx:
+                    value = _hybrid_sum_product(eng, left, annihilators, left_x*ly, left_end*ly,
+                                                right_x*ly, right_end*ly, envs)
+                    phase = np.exp(-1j*np.pi*q/ly*((left_dir == 'y')-(right_dir == 'y')))
+                    out[i, j, q] = value*phase
+                    continue
+                if right_end <= left_x and left_end <= model.Lx:
+                    value = _hybrid_sum_product(eng, annihilators, left, right_x*ly, right_end*ly,
+                                                left_x*ly, left_end*ly, envs)
+                    phase = np.exp(-1j*np.pi*q/ly*((left_dir == 'y')-(right_dir == 'y')))
+                    out[i, j, q] = value*phase
+                    continue
                 items, weights = [], []
                 for ca, oa in left:
                     for cb, ob in right:
