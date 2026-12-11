@@ -34,6 +34,26 @@ def test_determinants():
                 eng.init_determinants(model.neel(nu, nd, q))
 
 
+def test_determinants_geometries():
+    for lx, ly in ((2, 4), (2, 6), (3, 4)):
+        model = HybridHubbardCylinder(lx, ly, U=2.0)
+        for nu, nd in ((0, 0), (model.K, model.K), (1, 0), (1, 1),
+                       (model.K-1, model.K-1), (model.K, model.K-1)):
+            up_q = {sum(c) % ly for c in itertools.combinations(model.kp, nu)}
+            dn_q = {sum(c) % ly for c in itertools.combinations(model.kp, nd)}
+            reachable = {(a+b) % ly for a in up_q for b in dn_q}
+            for q in range(ly):
+                if q not in reachable:
+                    try:
+                        model.neel(nu, nd, q)
+                    except ValueError:
+                        continue
+                    raise AssertionError(('empty sector accepted', lx, ly, nu, nd, q))
+                dets = model.neel(nu, nd, q)
+                eng = QCDMRG(model, nu, nd, q, order='snake')
+                eng.init_determinants(dets)
+
+
 def test_host_axpy():
     lay = SimpleNamespace(off=np.array([0, 2], dtype=np.int64))
     a = SimpleNamespace(lay=lay, data=np.array([1.0, 2.0, 3.0]))
@@ -302,6 +322,7 @@ def test_free_particle_and_pinning():
 
 if __name__ == '__main__':
     test_determinants()
+    test_determinants_geometries()
     test_host_axpy()
     test_bulk_channels()
     test_small_sector_spectra()
