@@ -26,7 +26,8 @@ def values(e, count):
         assert np.max(np.abs(h-h.conj().T)) < 1e-12
         return np.linalg.eigvalsh(h)[:count]
     def mv(x):
-        return e.matvec(np.asarray(x, dtype=complex).reshape(-1), np.empty(e.dim, complex))
+        # LOBPCG passes strided matrix columns; the generated C kernel reads contiguous vectors.
+        return e.matvec(np.ascontiguousarray(np.asarray(x, dtype=complex).reshape(-1)), np.empty(e.dim, complex))
     op = LinearOperator((e.dim, e.dim), matvec=mv, dtype=np.complex128)
     rng = np.random.default_rng(42)
     width = min(count+4, e.dim)
