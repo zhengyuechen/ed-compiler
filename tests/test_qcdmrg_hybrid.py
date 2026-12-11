@@ -30,6 +30,8 @@ def test_determinants():
                     assert len(up) == nu and len(down) == nd
                     assert len(set(up)) == nu and len(set(down)) == nd
                     assert int(sum(model.kp[up])+sum(model.kp[down])) % model.Ly == q
+                eng = QCDMRG(model, nu, nd, q, order='snake')
+                eng.init_determinants(model.neel(nu, nd, q))
 
 
 def test_host_axpy():
@@ -49,6 +51,12 @@ def test_bulk_channels():
             assert bulk == [n+(4*ly if tpp else 0) for n in expected], (ly, tpp, bulk)
             for c in range(1, model.K):
                 assert np.all(mpo.adj[c] >= 0)
+    try:
+        model.build_mpo(rdm=True)
+    except NotImplementedError:
+        pass
+    else:
+        raise AssertionError('rdm=True must be unsupported')
 
 
 def test_small_sector_spectra():
@@ -166,7 +174,7 @@ def test_free_two_particle():
                 expected = min(levels[m][0]+levels[(q-m) % ly][0] for m in range(ly))
                 eng = QCDMRG(model, 1, 1, q, order='col', seed=3, svd_floor=1e-13)
                 eng.init_determinants(model.neel(1, 1, q), mix=1e-2, M=8)
-                energy = eng.run([(32, 8, 0.0)], etol=1e-13, tol=1e-13)
+                energy = eng.run([(64, 3, 1e-4), (64, 16, 0.0)], etol=1e-13, tol=1e-13)
                 assert abs(energy-expected) < 1e-10, (lx, ly, theta, q, energy, expected)
 
 
