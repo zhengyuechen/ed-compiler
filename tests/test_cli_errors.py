@@ -110,7 +110,8 @@ twist_cases = ((dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=0.3')
                (dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=nan,0'), ('line 4', 'two numbers')),
                (dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist='), ('line 4',)),
                (dict(HUB, lattice='lattice kagome a1=2,0 a2=0,2'), ('line 4', 'square and rect lattices only')),
-               (dict(HUB, lattice='lattice cuo2 a1=2,0 a2=0,2', solve='solve device=cpu\nmodel emery twist=0.3,0.1'), ('line 4', "'twist'")))
+               (dict(HUB, lattice='lattice cuo2 a1=2,0 a2=0,2', solve='solve device=cpu\nmodel emery twist=0.3,0.1'),
+                ('line 4', "'twist'", 'not supported by the CLI', 'Python API')))
 for change, parts in twist_cases:
     refused(text(**change), *parts)
 cli.parse(text(**HUB)); cli.parse(text(**dict(HUB, solve='solve device=cpu\nmodel hubbard U=6 twist=0,0')))

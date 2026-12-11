@@ -7,7 +7,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 - **edc.hubbard: twisted Emery hopping** (2026-12-11): `HubbardSym` accepts complex hopping on `cuo2` clusters;
   `emery_model` forwards the boundary twist, and bond phases use the displacement of each constructed bond image.
   Its point operations are restricted to those preserving the hopping amplitudes, and `K_phys` includes the Emery
-  gauge shift. The CPU and GPU tests in `tests/test_emery_twist*.py` are queued for validation.
+  gauge shift on bipartite clusters. `sectors` uses a conservative cuo2 stabilizer; retunes check it even for real-phase
+  twists. The CLI explicitly rejects Emery twists; use the Python API. The CPU and GPU tests in
+  `tests/test_emery_twist*.py` are queued for validation.
 
 - **edc.qcdmrg: device memory of the GPU sweep (lattice M3a)** (2026-12-10):
   - `QCDMRGGPU.sweep` drops every environment once the sweep has used it: `R[p+2]` after the solve of the

@@ -106,13 +106,38 @@ for k in cl.momenta():
         assert err <= 1e-12, (k, k0, nu, nd, err)
 print('T4 stabilizer and gauge equivalence pass', e.A, old, e.ops, flush=True)
 
+real_tw = (4*math.pi, 4*math.pi)
+real_model = em.emery_model(cl, twist=real_tw, **PAR)
+real_twisted = hs.HubbardSym(cl, nup=1, ndn=0, irrep='X0', stored=False, **real_model)
+assert not real_twisted._cplx and real_twisted.twist is not None
+assert len(real_twisted.ops) < len(cl.point_ops()), (real_twisted.A, real_twisted.ops)
+bad_bonds = {name: dict(bonds) for name, bonds in real_model['bonds'].items()}
+pair = next(iter(bad_bonds['T_pd']))
+bad_bonds['T_pd'][pair] *= 2
+try:
+    real_twisted.retune(bonds=bad_bonds)
+    raise AssertionError('retune accepted non-invariant real hopping')
+except ValueError:
+    pass
+print('T4 real-phase twist and retune invariant pass', real_twisted.A, real_twisted.ops, flush=True)
+
+for tw in [(0.37*math.pi, 0.37*math.pi), TW]:
+    m = em.emery_model(cl, twist=tw, **PAR)
+    dim = 0
+    for k, ir, fl, pops, mult in hs.sectors(cl, 2, 1, twist=tw):
+        e = hs.HubbardSym(cl, nup=2, ndn=1, k=k, irrep=ir, flip=fl, point_ops=pops, stored=False, **m)
+        dim += mult*e.dim
+    assert dim == math.comb(cl.N, 2)*cl.N, (tw, dim)
+    print('T4 sectors dimension pass', tw, dim, flush=True)
+
 interacting = dict(PAR, Ud=8.0, Up=3.0, Vpd=0.2)
-eng = engine(cl, cl.momenta()[0], 2, 2, TW, **interacting)
-rng = np.random.default_rng(17)
-psi = rng.normal(size=eng.dim)+1j*rng.normal(size=eng.dim)
-terms = eng.term_expectations(psi)
-assert abs(terms['sum']-terms['H']) <= 1e-12*max(1, abs(terms['H'])), terms
-print('T6 complex term sum pass', terms, flush=True)
+for tp2 in (0.0, 0.15):
+    eng = engine(cl, cl.momenta()[0], 2, 2, TW, **dict(interacting, tpp2=tp2))
+    rng = np.random.default_rng(17)
+    psi = rng.normal(size=eng.dim)+1j*rng.normal(size=eng.dim)
+    terms = eng.term_expectations(psi)
+    assert abs(terms['sum']-terms['H']) <= 1e-12*max(1, abs(terms['H'])), terms
+    print('T6 complex term sum pass', tp2, terms, flush=True)
 
 k = cl.momenta()[0]
 spin32 = engine(cl, k, 3, 0, TW, **interacting)

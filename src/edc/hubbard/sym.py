@@ -90,17 +90,28 @@ def vector_bonds(cl, vecs, value=1.0):
 def twist_vector(cl, twist):
     """The uniform vector potential A of the boundary twists theta = (theta_1, theta_2) of a square Cluster: theta_mu =
     A . T_mu for the periodic vectors T_mu (the columns of cl.M), so A = M^-T theta."""
-    return np.linalg.solve(cl.M.T.astype(float), np.array(twist, float))
+    M = cl.cart @ cl.M.astype(float) if hasattr(cl, 'cart') else cl.M.astype(float)
+    return np.linalg.solve(M.T, np.array(twist, float))
 
 
 def twist_stabilizer(cl, A):
     """Point operations g of the cluster with g A = A modulo 2 pi Z^2.  Uniform gauge: every hop carries
     exp(i q A . d) with d a lattice vector, so H(A) depends on A only modulo 2 pi Z^2 and U(g) H(A) U(g)^-1 = H(g A);
     these g commute with H(A) as they are.  (An operation with g A = A + G, G a reciprocal vector of the cluster but not
-    of Z^2, would need the gauge transformation U_G in its action; it is left out.)"""
+    of Z^2, would need the gauge transformation U_G in its action; it is left out.)  On cuo2 the half-cell bond
+    displacements require a 4 pi period; this is a conservative subgroup for model-independent sector enumeration.
+    HubbardSym checks its actual bond amplitudes and may retain additional operations."""
     out = []
     for name in cl.point_ops():
-        n = (np.array(el.D4[name], float) @ A - A)/(2*math.pi)
+        if hasattr(cl, 'cart'):
+            if getattr(cl, 'kind', None) != 'cuo2':
+                raise NotImplementedError('twist stabilizer: square Cluster or cuo2 LatticeCluster only')
+            R = cl.cart @ cl.ops[name] @ np.linalg.inv(cl.cart)
+            period = 4*math.pi
+        else:
+            R = np.array(el.D4[name], float)
+            period = 2*math.pi
+        n = (R @ A - A)/period
         if np.allclose(n, np.round(n), atol=1e-9):
             out.append(name)
     return out
@@ -715,8 +726,9 @@ class HubbardSym:
         part of t_c, charge 2); twist = (theta_1, theta_2) keeps the point operations preserving the model and records A,
         the operations used (ops) and the physical momentum of the block,
         K_phys = k - (N_up + N_dn) A (the momentum of the boundary-gauge Hamiltonian; with this engine's characters
-        chi = exp(-i k . R) a plane wave c+_p has k = p and energy eps(p - A)).  For cuo2 the staggered Emery gauge adds
-        (N mod 2)(pi, pi) to K_phys; irrep characters map as in emery.map_emery_qnum.  A complex model makes the sector complex.
+        chi = exp(-i k . R) a plane wave c+_p has k = p and energy eps(p - A)).  For bipartite cuo2 the staggered Emery gauge
+        adds (N mod 2)(pi, pi) to K_phys; irrep characters map as in emery.map_emery_qnum.  For non-bipartite cuo2 this
+        shift does not apply. A complex model makes the sector complex.
         twist None or (0, 0): as before."""
         t0 = time.perf_counter()
         L = cl.N
@@ -734,7 +746,7 @@ class HubbardSym:
                 raise NotImplementedError('twist: square Cluster or cuo2 LatticeCluster only')
             self.twist = (float(twist[0]), float(twist[1]))
             if is_emery:
-                self.A = np.linalg.solve((cl.cart @ cl.M.astype(float)).T, self.twist)
+                self.A = twist_vector(cl, self.twist)
                 stab = []
                 for op in cl.point_ops():
                     try:
@@ -749,7 +761,7 @@ class HubbardSym:
         if is_emery or self.A is not None:
             # Boundary gauge and Emery's staggered orbital gauge give K = k - N A + (N mod 2)(pi, pi).
             A = self.A if self.A is not None else (0.0, 0.0)
-            shift = math.pi*((nup+ndn) % 2) if is_emery else 0.0
+            shift = math.pi*((nup+ndn) % 2) if is_emery and cl.is_bipartite() else 0.0
             self.K_phys = tuple(float((kk-(nup+ndn)*aa+shift) % (2*math.pi)) for kk, aa in zip(k, A))
         if hasattr(cl, 'irrep_table'):                     # edc.lattice.clusters: irreps of the (restricted) little group
             perms, chars, ops = cl.group(k, irrep, allowed=point_ops)
@@ -763,7 +775,7 @@ class HubbardSym:
         self._cplx = self.model['cplx']
         if self._cplx and not isinstance(cl, el.Cluster) and not is_emery:
             raise NotImplementedError('complex hopping: square Cluster or cuo2 LatticeCluster only')
-        if self._cplx:
+        if self._cplx or self.twist is not None:
             _check_invariant(L, perms, self.model); self._perms = perms
         self.real = bool(np.all(np.abs(chars.imag) < 1e-12)) and not self._cplx
         self.group_order = ngr*(2 if flip else 1)
@@ -877,7 +889,7 @@ class HubbardSym:
 
     def _hop_tabs(self, model):
         """The run-time hopping tables of a model with this engine's structure: HA (real), or HA, HAM, TPR, TPI (complex)."""
-        if self._cplx:
+        if self._cplx or self.twist is not None:
             return _hop_tables_c(self.L, self._fams, model, tcf=self._tcf)
         return dict(HA=_hop_tables(self.L, self._fams, model, tcf=self._tcf))
 
@@ -1658,9 +1670,10 @@ def sectors(cl, nup, ndn, spin_flip=True, twist=None):
     twist (theta_1, theta_2), not zero: the point group is the twist's stabiliser (twist_stabilizer); point_ops is then
     that stabiliser where the little group is abelian, so pass the same twist to HubbardSym."""
     if hasattr(cl, 'irrep_table'):
+        stab = None
         if twist is not None and any(float(x) != 0.0 for x in twist):
-            raise NotImplementedError('twist: square clusters (edc.lattice.square.Cluster) only')
-        return _sectors_lattices(cl, nup, ndn, spin_flip)
+            stab = twist_stabilizer(cl, twist_vector(cl, twist))
+        return _sectors_lattices(cl, nup, ndn, spin_flip, stab)
     G = 2*math.pi*np.linalg.inv(cl.M.astype(float)).T
     ops = cl.point_ops()
     stab = None
@@ -1773,10 +1786,10 @@ def conjugate_partners(cl, secs):
     return partner
 
 
-def _sectors_lattices(cl, nup, ndn, spin_flip=True):
+def _sectors_lattices(cl, nup, ndn, spin_flip=True, allowed_ops=None):
     """sectors() for edc.lattice.clusters clusters: momentum orbits under the point group, all 1D irreps of the little group,
     restricted to its rotation subgroup where the little group is not abelian."""
-    ops = cl.point_ops()
+    ops = [o for o in cl.point_ops() if allowed_ops is None or o in allowed_ops]
     def key(k):
         return tuple(round((float(v) % (2*math.pi))/(2*math.pi)*4*cl.Nc) % (4*cl.Nc) for v in k)
     seen, out = set(), []
@@ -1785,9 +1798,9 @@ def _sectors_lattices(cl, nup, ndn, spin_flip=True):
             continue
         orbit = {key(cl.act_k(o, k)) for o in ops}
         seen |= orbit
-        lg = cl.little_group(k)
+        lg = [o for o in cl.little_group(k) if o in ops]
         abelian = all(cl._mul(a, b) == cl._mul(b, a) for a in lg for b in lg)
-        allowed = None if abelian else cl.rotations()
+        allowed = (None if allowed_ops is None else ops) if abelian else [o for o in cl.rotations() if o in ops]
         for ir in cl.irrep_table(k, allowed):
             for fl in ((1, -1) if (spin_flip and nup == ndn) else (0,)):
                 out.append((tuple(float(x) for x in k), ir, fl, allowed, len(orbit)))

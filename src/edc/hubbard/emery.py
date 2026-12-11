@@ -133,7 +133,8 @@ def emery_vpd_pairs(cl, Vpd=1.0):
 def emery_model(cl, tpd=1.0, tpp=0.5, tpp2=0.0, Ud=8.0, Up=3.0, Delta_pd=3.0, Vpd=0.0, twist=(0.0, 0.0)):
     """Keyword arguments of HubbardSym for the Emery model in the uniform gauge, with named terms
     (T_pd, T_pp, T_pp2, U_d, U_p, Delta_pd, V_pd) for term_expectations:
-        e = HubbardSym(cl, nup=.., ndn=.., k=.., irrep=.., flip=.., **emery_model(cl, ...))."""
+        e = HubbardSym(cl, nup=.., ndn=.., k=.., irrep=.., flip=.., **emery_model(cl, ...)).
+    Nonzero twist is forwarded to the engine. When passing these keywords to retune, omit the twist key."""
     Nc = cl.Nc
     cu, ox = list(range(Nc)), list(range(Nc, 3*Nc))
     m = dict(bonds=emery_bonds(cl, tpd, tpp, tpp2, 'uniform', twist, split=True), U=0.0,
