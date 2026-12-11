@@ -414,6 +414,36 @@ def diagnose_neel_noise(reference):
     assert not failures, failures
 
 
+def diagnose_g5_penalty(reference):
+    """Diagnose the failed 2x6 noise gate with a fixed S² penalty."""
+    lx, ly, q = 2, 6, 4
+    model = HybridHubbardCylinder(lx, ly, t=1.0, tp=-0.25, tpp=0.1, U=6.0,
+                                   theta_y=0.37*np.pi, eps_col=[-0.07, 0.08])
+    dets = [((u,), (d,)) for u in range(model.K) for d in range(model.K)
+            if (int(model.kp[u])+int(model.kp[d])) % ly == q]
+    failures = []
+    for seed in (101, 103, 107):
+        eng = QCDMRG(model, 1, 1, q, order='col', seed=seed, svd_floor=1e-13)
+        eng.init_determinants(dets, coeffs=np.random.default_rng(seed).standard_normal(len(dets)))
+        eng.set_penalty(0.1)
+        print('penalty initial', seed, 'H', eng.energy(), 'S2', eng.s2(), flush=True)
+        step = 0
+        for count, alpha in ((4, 1e-4), (4, 1e-5), (20, 0.0)):
+            for _ in range(count):
+                epen, disc, _ = eng.sweep(128, alpha=alpha, noise=0.0, tol=1e-13)
+                print('penalty sweep', seed, step, 'alpha', alpha, 'Epen', epen,
+                      'H', eng.energy(), 'S2', eng.s2(), 'disc', disc, flush=True)
+                step += 1
+        energy, spin = eng.energy(), eng.s2()
+        error = abs(energy-reference)
+        ok = error <= 1e-10 and spin <= 1e-8
+        print('PENALTY RESULT', seed, 'H', energy, 'ED', reference, 'error', error,
+              'S2', spin, 'PASS' if ok else 'FAIL', flush=True)
+        if not ok:
+            failures.append((seed, error, spin))
+    assert not failures, failures
+
+
 if __name__ == '__main__':
     test_determinants()
     test_determinants_geometries()
