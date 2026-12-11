@@ -26,7 +26,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
     `eng.dev_used_hw` per sweep; `run_cylinder.py` records it per sweep as `dev_used_hw_gib` (also sampled at every
     timer update) and `pool_total_hw_gib`, and `--max-vram-gib` now stops on `dev_used_hw_gib` (it was the sweep-end
     pool total).  The device value includes the CUDA context and the cuBLAS / cuSOLVER work spaces, about 0.5-1 GiB
-    above the pool numbers, and the pool's cached free blocks.
+    above the pool numbers, and the pool's cached free blocks.  The device total of an 80 GB H100 is about 79.2 GiB,
+    so `--max-vram-gib 80` never stops a sweep there (the default 75 does); the limit is not tied to the device yet.
   - `QCDMRGGPU(maxsub=24)` and `run_cylinder.py --maxsub` (default 24, as before; in the header): the Davidson subspace
     of the device solver, $2\,\text{maxsub}$ vectors of $\theta$'s size.
   - `run_cylinder.py --ladder ramp` has an $M=6000$ stage (alpha $10^{-5}$) between 4000 and 8000, for the memory

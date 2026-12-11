@@ -255,7 +255,9 @@ def main(argv=None):
     ap.add_argument('--no-checkpoint', action='store_true')
     ap.add_argument('--probe-last', type=int, default=None)
     ap.add_argument('--max-sweep-s', default='250:600,500:600,1000:900,2000:1800,4000:3600,8000:7200')
-    ap.add_argument('--max-vram-gib', type=float, default=75.0, help='stop after a sweep with dev_used_hw_gib above this')
+    ap.add_argument('--max-vram-gib', type=float, default=75.0,
+                    help='stop after a sweep with dev_used_hw_gib above this (an 80 GB H100 has about 79.2 GiB in all, '
+                         'so 80 never stops a sweep there)')
     ap.add_argument('--maxsub', type=int, default=24, help='Davidson subspace of the GPU engine')
     ap.add_argument('--out', default='cyl_out')
     a = ap.parse_args(argv)
