@@ -14,7 +14,13 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   $S^2$ penalty off for the last stage; `--measure-full` writes $\langle k'\rangle$, $I_y$, the column correlations and
   the pair matrix at the end.  New ladders `b2x`, `ramp16k` ($M=12000$, $16000$ added; `b2`, `ramp` unchanged).  The
   header records basis, theta_y (string and radians), ky, ky_order, DW_avg and the pinning.  Also fixed: `--model
-  custom --t ...` raised (duplicate keyword).  The lattice path runs as before.
+  custom --t ...` raised (duplicate keyword).  The lattice path runs as before (2x4 L7e and L7h, smoke ladder, CPU:
+  every field of sweeps.jsonl equal to the cfb5c70 driver bit for bit except the new `--max-sweep-s` default).
+  - Tests: `tests/test_run_cylinder_hybrid.py` (CPU: theta parsing, ladders, refused combinations, the pin release
+    on the same engine against a fresh one, hybrid against lattice at theta 0 and pi, the driver with pinning, penalty
+    release and `--measure-full`); `tests/test_qcdmrg_hybrid_gpu.py` (GPU: g8, QCDMRGGPU fold on and off against
+    QCDMRG sweep by sweep on 3x4 open and pbc_x at theta_y 0, 0.37 pi, pi, the device observables and `_Device.axpy`
+    against the host; the driver on the GPU against the CPU).
 - **edc.hubbard: twisted Emery hopping** (2026-12-11): `HubbardSym` accepts complex hopping on `cuo2` clusters;
   `emery_model` forwards the boundary twist, and bond phases use the displacement of each constructed bond image.
   Its point operations are restricted to those preserving the hopping amplitudes, and `K_phys` includes the Emery
