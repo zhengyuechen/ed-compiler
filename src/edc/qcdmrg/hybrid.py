@@ -355,9 +355,6 @@ class HybridHubbardCylinder:
         if state is None:
             raise ValueError('empty momentum sector')
         _, up, down = state
-        out = [(list(up), list(down))]
-        if nu == nd and up != down:
-            out.append((list(down), list(up)))
-        return out
+        return [(list(up), list(down))]
 
 
