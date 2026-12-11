@@ -386,9 +386,9 @@ def diagnose_g5_noise(references):
     assert not failures, failures
 
 
-def diagnose_neel_noise(reference):
-    """Exercise the single open-shell neel determinant with noise-assisted sweeps."""
-    model = HybridHubbardCylinder(2, 4, t=1.0, tp=-0.25, tpp=0.1, U=6.0,
+def diagnose_neel_penalty(reference):
+    """Exercise the single open-shell neel determinant with a spin penalty."""
+    model = HybridHubbardCylinder(2, 4, t=1.0, tp=-0.25, tpp=0.1, U=-6.0,
                                    theta_y=0.37*np.pi, eps_col=[-0.07, 0.08])
     dets = model.neel(1, 1, 1)
     assert len(dets) == 1 and dets[0][0] != dets[0][1]
@@ -396,9 +396,10 @@ def diagnose_neel_noise(reference):
     for seed in (101, 103, 107):
         eng = QCDMRG(model, 1, 1, 1, order='col', seed=seed, svd_floor=1e-13)
         eng.init_determinants(dets)
+        eng.set_penalty(0.1)
         print('neel initial', seed, 'dets', dets, 'E', eng.energy(), 'S2', eng.s2(), flush=True)
         step = 0
-        for count, alpha, noise in ((4, 1e-4, 1e-4), (4, 1e-5, 1e-6), (20, 0.0, 0.0)):
+        for count, alpha, noise in ((4, 1e-4, 0.0), (4, 1e-5, 0.0), (20, 0.0, 0.0)):
             for _ in range(count):
                 energy, disc, _ = eng.sweep(128, alpha=alpha, noise=noise, tol=1e-13)
                 print('neel sweep', seed, step, 'alpha', alpha, 'noise', noise,

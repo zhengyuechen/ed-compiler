@@ -67,10 +67,14 @@ For interacting hybrid calculations too, a single start can converge to an excit
 weight. Compare independent starts or an exact reference where available; a small discarded weight alone does not
 establish the lowest energy in the sector.
 
-Davidson and the density-matrix alpha correction preserve spin symmetry. In a continuing sweep whose retained basis
-has lost a singlet direction at a cut, the existing `noise` perturbation can restore access to it; this applies to
-both hybrid and lattice paths. Production schedules should use noise in the early stages and finish with both noise
-and alpha set to zero. A new initialization or a spin penalty is another way to change the search.
+Davidson and the density-matrix alpha correction preserve spin symmetry. If a retained basis loses a singlet
+direction at a cut, early-stage `noise` may restore it, but this is not guaranteed; this applies to both hybrid and
+lattice paths. Production schedules should use noise in the early stages and finish with both noise and alpha set
+to zero. In CPU job 4963799 noise resolved the 2x4 example but not the 2x6, (1,1), Ky=4 example; in job 4963913
+an S² penalty found its singlet. A penalty targets the lowest singlet only when its strength lambda exceeds the
+possible value of (E(S=0) - E(S=1))/2; check the final <S²> and convergence rather than assuming success. If the
+ground state of the full sector could have S >= 1, also run the (N_up+1, N_down-1) sector when it exists and take
+the lower energy. This comparison and the penalty must be interpreted with the model's spin symmetry.
 `HybridHubbardCylinder.neel` returns a single determinant, not an equal sum with its spin-flipped partner; open-shell
 initial states therefore do not impose a fixed spin-flip parity. This does not by itself guarantee the ground state.
 
