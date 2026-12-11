@@ -190,6 +190,25 @@ def test_real_space_correlations_determinant():
     assert np.max(np.abs(real_spin[:ly, ly:]+1/(4*ly**2))) < 1e-10
 
 
+def test_real_space_ground_energy():
+    lx, ly, nu, nd = 2, 4, 2, 1
+    K = lx*ly
+    up = np.array(sorted(sum(1 << i for i in c) for c in itertools.combinations(range(K), nu)), dtype=np.int64)
+    down = np.array([1 << i for i in range(K)], dtype=np.int64)
+    labels = np.array([sum((i % ly)*(((int(u) >> i) & 1)+((int(d) >> i) & 1))
+                           for i in range(K)) % ly for u in up for d in down])
+    for theta in (0.0, np.pi):
+        params = dict(t=1.0, tp=-0.25, tpp=0.1, U=6.0)
+        real = RealSpaceHubbardModel(lx, ly, theta_y=theta, eps=np.repeat([0.07, -0.05], ly), **params)
+        real_h, _, _ = kron_sparse(kron_model(real), nu, nd)
+        target = np.linalg.eigvalsh(real_h.toarray())[0]
+        model = HybridHubbardCylinder(lx, ly, theta_y=theta, eps_col=[0.07, -0.05], **params)
+        order = model.orbital_order('col')
+        h = mpo_sparse(model.build_mpo(order), order, up, down, K).toarray()
+        energies = [np.linalg.eigvalsh(h[np.ix_(labels == q, labels == q)])[0] for q in range(ly)]
+        assert abs(min(energies)-target) < 1e-10
+
+
 def test_free_two_particle():
     """Compare two-particle sector minima with independent one-particle levels."""
     for lx, ly in ((4, 4), (3, 6)):
@@ -276,6 +295,7 @@ if __name__ == '__main__':
     test_pair_reconstruction_determinant()
     test_pair_column_sum()
     test_real_space_correlations_determinant()
+    test_real_space_ground_energy()
     test_free_two_particle()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')
