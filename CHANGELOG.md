@@ -4,10 +4,18 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
-- **edc.qcdmrg hybrid cylinder prototype**: adds a momentum-labelled cylinder MPO and hybrid observable helpers.
-  CPU correctness checks are in progress; GPU observable paths are not validated. `tests/test_qcdmrg_hybrid.py`
-  contains initial CPU checks, not the complete acceptance matrix. The hybrid `neel` initializer returns one
-  determinant instead of a spin-flip eigenstate, so it does not impose a fixed spin-flip parity on open-shell seeds.
+- **edc.qcdmrg: hybrid real-x / momentum-y Hubbard cylinder (H1, CPU)** (2026-12-11): `HybridHubbardCylinder`
+  with continuous twist $\theta_y$ and `build_hybrid_mpo`, built from the composite recurrences shared with the
+  lattice MPO (`u_recurrence_step`, `u_close_step`, `s2_step` in `model.py`); the lattice MPO is bitwise unchanged.
+  Hybrid observables: Green function and its real-space transform, column correlations, pair matrix, kinetic
+  current and $k'$. `obs.evaluate` now carries the momentum label; lattice observables are bitwise unchanged.
+  CPU checks (`tests/test_qcdmrg_hybrid.py`): full spectra against ED agree to $\le 2.1\times10^{-14}$; lattice
+  and hybrid observables on the same cluster agree to $2.19\times10^{-14}$; singlet targeting on open-shell
+  sectors uses the $S^2$ penalty (`set_penalty`; the accepted run has $\lambda\langle S^2\rangle<10^{-10}$); a $U=-6$
+  open-shell control recovers the triplet gap. The hybrid `neel` initializer returns one determinant, so it does
+  not fix the spin-flip parity of an open-shell seed. Known limitation: the `noise` stage alone does not restore
+  the singlet on 2×6, $(1,1)$, $K_y=4$ (see `docs/GUIDE.md`). GPU paths of the hybrid
+  MPO and observables are not validated yet (H2).
 
 - **edc.qcdmrg: device memory of the GPU sweep (lattice M3a)** (2026-12-10):
   - `QCDMRGGPU.sweep` drops every environment once the sweep has used it: `R[p+2]` after the solve of the
