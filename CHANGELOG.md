@@ -4,6 +4,24 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: device memory of the GPU sweep (lattice M3a)** (2026-12-10):
+  - `QCDMRGGPU.sweep` drops every environment once the sweep has used it: `R[p+2]` after the solve of the
+    left-to-right half, `L[p]` at the end of a step of the right-to-left half, and `L[K-1]` (never used) is not built.
+    The sweep held up to three environments per cut before (the previous sweep's L in `self.L`, which nothing read and
+    is gone, and the used ones); now at most one.  Energies, discarded weights and bonds are unchanged bit for bit.
+  - At the end of every sweep the engine returns the cached free blocks of cupy's pool to the device
+    (`QCDMRGGPU.release_pool`: default stream synchronized, then `free_all_blocks`); `run_cylinder.py` also does it at
+    the start of every stage.  So the sweep-end `pool_total_gib` is now close to `pool_used_gib`.
+  - A sweep that raises (an aborted `_gbuild_right` too) leaves `R = None`, so the next sweep rebuilds the right
+    environments instead of failing on a half-released list (`tests/test_qcdmrg_lattice_gpu.py --gate abort`).
+  - Device memory high water: `QCDMRGGPU.mem_sample` (cudaMemGetInfo total - free) after every solve and split,
+    `eng.dev_used_hw` per sweep; `run_cylinder.py` records it per sweep as `dev_used_hw_gib` (also sampled at every
+    timer update) and `pool_total_hw_gib`, and `--max-vram-gib` now stops on `dev_used_hw_gib` (it was the sweep-end
+    pool total).  The device value includes the CUDA context and the cuBLAS / cuSOLVER work spaces, about 0.5-1 GiB
+    above the pool numbers, and the pool's cached free blocks.
+  - `QCDMRGGPU(maxsub=24)` and `run_cylinder.py --maxsub` (default 24, as before; in the header): the Davidson subspace
+    of the device solver, $2\,\text{maxsub}$ vectors of $\theta$'s size.
+
 - **edc.qcdmrg: lattice models on the GPU engine, production driver (M2)** (2026-12-10):
   - `QCDMRGGPU._fold_table` reads `MPO.adj`, `MPO.eta` when the MPO has them (lattice models), so the GPU engine folds
     the lattice L and R channels; without them (active space) the tables come from the channel names as before.

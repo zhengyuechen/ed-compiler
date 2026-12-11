@@ -49,9 +49,13 @@ package's repository, with a dirty flag) and the sha256 of this file.  Per sweep
 the bond, Davidson residual and iterations, wall time, the pool peak of device memory (cupy's pool high water, an upper
 bound of the device memory in use; peak_vram_gib, the running maximum over the run) and per sweep pool_used_gib
 (cupy pool used_bytes at the end of the sweep: the arrays still referenced), pool_total_gib (total_bytes at the same
-moment, used plus cached free blocks) and pool_used_hw_gib (the high water of used_bytes inside the sweep, sampled at
-the end of every timed GPU section, eng.timers, so a transient between two samples is missed; hw_sample_seconds is the
-time the sampling took), and the GPU time split (eng.timers: solve and inside it theta, layout, matvec,
+moment; the engine returns the cached free blocks to the device at the end of every sweep, so total is then close to
+used), pool_used_hw_gib (the high water of used_bytes inside the sweep, sampled at the end of every timed GPU section,
+eng.timers, so a transient between two samples is missed), pool_total_hw_gib (the same for total_bytes),
+dev_used_hw_gib (the high water inside the sweep of the device memory in use, cudaMemGetInfo total - free: the pool
+with its cached blocks plus the CUDA context and the cuBLAS / cuSOLVER work spaces, about 0.5-1 GiB above the pool;
+QCDMRGGPU.mem_sample after every solve and split and at every timer update; hw_sample_seconds is the time the
+sampling took), and the GPU time split (eng.timers: solve and inside it theta, layout, matvec,
 transfer and the rest of Davidson; split and inside it pert (White's correction on the device) and split_host; env;
 rebuild).  Per stage end (stage_end = M): E_dav (the last Davidson energy, of H + penalty S^2), H = <H>, S2, H_minus_dav,
 nx (the rung density n(x)), var1, var2 (Delta_1, Delta_2 of the MPO H + penalty S^2; Delta_2 is the two-site estimate of
@@ -63,7 +67,9 @@ closing remainder estimate and 'geometric' or 'oscillation'; None with fewer tha
 Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than max(1e-5, disc |E|) (disc: the
 largest discarded weight of that sweep; truncated two-site sweeps on a 4x4 torus at M = 250-500 rise by 6e-5 to 4e-4
 with disc ~ 1e-3, the alpha = 0 sweeps of an exact-rank run do not rise), a stage end with |<H> + penalty
-<S^2> - E_Davidson| > 1e-7, a sweep slower than --max-sweep-s for its M, or a pool peak above --max-vram-gib.  Exit code
+<S^2> - E_Davidson| > 1e-7, a sweep slower than --max-sweep-s for its M, or a sweep with dev_used_hw_gib above
+--max-vram-gib.  --maxsub: the Davidson subspace of the GPU engine (default 24; 2 maxsub vectors of theta's size on the
+device), in the header.  The cached free blocks of cupy's pool also go back to the device at the start of every stage.  Exit code
 1 if it stopped, 0 if the ladder completed.
 """
 import argparse
@@ -246,7 +252,8 @@ def main(argv=None):
     ap.add_argument('--no-checkpoint', action='store_true')
     ap.add_argument('--probe-last', type=int, default=None)
     ap.add_argument('--max-sweep-s', default='250:600,500:600,1000:900,2000:1800,4000:3600,8000:7200')
-    ap.add_argument('--max-vram-gib', type=float, default=75.0)
+    ap.add_argument('--max-vram-gib', type=float, default=75.0, help='stop after a sweep with dev_used_hw_gib above this')
+    ap.add_argument('--maxsub', type=int, default=24, help='Davidson subspace of the GPU engine')
     ap.add_argument('--out', default='cyl_out')
     a = ap.parse_args(argv)
     gpu = a.engine == 'gpu'
@@ -271,7 +278,7 @@ def main(argv=None):
         raise SystemExit('the ladder is empty between --mmin and --mmax')
     limits = {int(k): float(v) for k, v in (x.split(':') for x in a.max_sweep_s.split(','))}
     Cls = QCDMRGGPU if gpu else QCDMRG
-    eng = Cls(model, nu, nd, 0, order=a.order, penalty=a.penalty, seed=a.seed)
+    eng = Cls(model, nu, nd, 0, order=a.order, penalty=a.penalty, seed=a.seed, **(dict(maxsub=a.maxsub) if gpu else {}))
     pool = cp.get_default_memory_pool() if gpu else None
     t0 = time.time()
     if a.resume:
@@ -290,6 +297,7 @@ def main(argv=None):
                 Lx=a.Lx, Ly=a.Ly, bc=a.bc, pbc_x=pbc_x, pbc_y=True, theta_y=a.theta_y, order=a.order, sector=[nu, nd, 0],
                 N=N, L=L, K=model.K, ladder=a.ladder, stages=[list(s[:1]) + [list(s[1])] + list(s[2:]) for s in ladder],
                 penalty=a.penalty, seed=a.seed, start=start, engine=a.engine, DW_max=max(eng.mpo.DW), ph=ph,
+                maxsub=eng.maxsub if gpu else None,
                 device=cp.cuda.runtime.getDeviceProperties(0)['name'].decode() if gpu else None,
                 edc_git=git_sha(), driver_sha256=sha256(os.path.abspath(__file__)), argv=vars(a))
     head = jsonable(head)
@@ -298,13 +306,15 @@ def main(argv=None):
     print(json.dumps(head), flush=True)
     peak = [0.0]
     nsweep = [0]
-    hw = [0.0, 0.0]                                                     # used_bytes high water in the sweep, sampling time
+    hw = [0.0, 0.0, 0.0]                              # used_bytes high water in the sweep, sampling time, total_bytes h.w.
     if gpu:
-        class HWTimers(collections.defaultdict):                       # every eng.timers update samples pool.used_bytes()
+        class HWTimers(collections.defaultdict):                       # every eng.timers update samples the pool and device
             def __setitem__(self, k, v):
                 super().__setitem__(k, v)
                 t = time.perf_counter()
                 hw[0] = max(hw[0], float(pool.used_bytes()))
+                hw[2] = max(hw[2], float(pool.total_bytes()))
+                eng.mem_sample()
                 hw[1] += time.perf_counter() - t
         eng.timers = HWTimers(float, eng.timers)
 
@@ -316,15 +326,16 @@ def main(argv=None):
     def pool_now():
         if not gpu:
             return {}
-        used = float(pool.used_bytes())
-        return dict(pool_used_gib=used/2**30, pool_total_gib=float(pool.total_bytes())/2**30,
-                    pool_used_hw_gib=max(hw[0], used)/2**30, hw_sample_seconds=hw[1])
+        used, total = float(pool.used_bytes()), float(pool.total_bytes())
+        return dict(pool_used_gib=used/2**30, pool_total_gib=total/2**30, pool_used_hw_gib=max(hw[0], used)/2**30,
+                    pool_total_hw_gib=max(hw[2], total)/2**30, dev_used_hw_gib=eng.dev_used_hw/2**30,
+                    hw_sample_seconds=hw[1])
 
     def sweep(M, alpha, tol, maxit):
         t1 = time.time()
         tm0 = dict(eng.timers) if gpu else {}
         if gpu:
-            hw[0], hw[1] = float(pool.used_bytes()), 0.0
+            hw[0], hw[1], hw[2] = float(pool.used_bytes()), 0.0, float(pool.total_bytes())
         eng.run([(M, 1, alpha)], tol=tol, maxit=maxit)
         r = eng.log[-1]
         row = dict(i=nsweep[0], M=M, alpha=alpha, penalty=eng.penalty, E=r['E'], disc=r['disc'], disc_sum=r['disc_sum'], D=r['D'],
@@ -341,7 +352,8 @@ def main(argv=None):
         print(f"sweep {row['i']}: M {M} alpha {alpha:.0e} E {row['E']:.12f} disc {row['disc']:.1e} D {row['D']} res {row['res']:.1e} "
               f"its {row['its']} {row['seconds']:.1f} s, pool peak {row['peak_vram_gib']:.1f} GiB" +
               (f" (used {row['pool_used_gib']:.1f}, total {row['pool_total_gib']:.1f}, used high water "
-               f"{row['pool_used_hw_gib']:.1f} GiB)" if gpu else ''), flush=True)
+               f"{row['pool_used_hw_gib']:.1f}, total high water {row['pool_total_hw_gib']:.1f}, device high water "
+               f"{row['dev_used_hw_gib']:.1f} GiB)" if gpu else ''), flush=True)
         if gpu:
             print('    time: ' + ', '.join(f'{k} {v:.2f}' for k, v in row['t'].items()), flush=True)
         return row
@@ -351,14 +363,16 @@ def main(argv=None):
             return 'NaN energy'
         if row['seconds'] > limits.get(M, 1e9):
             return f'sweep {row["seconds"]:.0f} s > {limits[M]:.0f} s at M = {M}'
-        if row['peak_vram_gib'] > a.max_vram_gib:
-            return f'pool peak {row["peak_vram_gib"]:.1f} GiB'
+        if row.get('dev_used_hw_gib', 0.0) > a.max_vram_gib:
+            return f'device memory high water {row["dev_used_hw_gib"]:.1f} GiB'
         return None
 
     stop, hist, stages = None, [], []
     prevst, kappa_valid = None, None
     for istage, (M, alphas, tol, maxit, tolc) in enumerate(ladder):
         last = istage == len(ladder) - 1
+        if gpu:
+            eng.release_pool()                                         # the cached blocks of the last stage's measurements
         tst = time.time()
         for al in alphas[:a.probe_last] if (last and a.probe_last) else alphas:
             row = sweep(M, al, tol, maxit)

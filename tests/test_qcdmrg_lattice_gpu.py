@@ -20,12 +20,18 @@ Gate g5, device measurements against the host ones on the same MPS (3x4 pbc_x sn
 schedule): obs.density, rung_density, green (all i, j), spin_corr, dens_corr, pair_corr (two reference bonds against all
 nearest-neighbour bonds) with norm_envs(device=True) against norm_envs(device=False), and QCDMRGGPU.expect of H and S^2
 on the device against the host contraction: < 1e-10.
+Gate abort, a sweep that raises (QCDMRGGPU.sweep drops each environment once used, so an aborted sweep leaves the
+right environments half released): 3x4 open snake, the g2 schedule, against a run without the exception.  (a) _split
+raises at the first step (after the solve released R[2]): the engine has R = None, the next sweeps rebuild R and give
+every sweep energy, discarded weight, disc_sum and bond bit for bit as the run without it.  (b) _split raises in the
+middle of the right-to-left half: the next sweeps run, R[2..K] are all there afterwards, the final energy within 1e-6
+of the run without it (the MPS differs).
 Gate driver, bench/dmrg/qcdmrg/run_cylinder.py on 2x4 open (smoke ladder, M = 64, 256 (exact rank), no pulse): L7e at N
 = 10 (5, 5) and its particle-hole image L7h at N = 6 (3, 3) with the edge potential: |E_e_equiv(h) - <H>(e)| < 1e-9; the
 records have the fields extrapolate.py reads, and extrapolate.py --window 2 on the run gives a valid window; result.json
 has the git SHA field and the driver's sha256.
 
-    python tests/test_qcdmrg_lattice_gpu.py [--gate c0|g2|g3|g5|driver|all] [--json FILE]
+    python tests/test_qcdmrg_lattice_gpu.py [--gate c0|g2|g3|g5|abort|driver|all] [--json FILE]
 
 All gates together take a few minutes on one H100 (the 3x4 sweeps of the CPU engine dominate).
 """
@@ -170,6 +176,64 @@ def gate_g3():
         check(f'g3 {tag}: every sweep |E(fold) - E(no fold)|', d, 1e-12)
 
 
+# ------------------------------------------------------------------ abort
+class _Abort(Exception):
+    pass
+
+
+def gate_abort():
+    G = gpu_engine()
+    m = lattice_case(False, 'snake')
+
+    def fresh():
+        c = QCDMRG(m, 6, 5, 0, order='snake', seed=5)
+        c.init_determinants(m.neel(6, 5), mix=1e-2, M=4)
+        g = G(m, 6, 5, 0, order='snake', seed=5)
+        copy_state(c, g)
+        return g
+
+    def rows(log):
+        return [(r['E'], r['disc'], r['disc_sum'], r['D'], r['n_act']) for r in log]
+
+    ref = fresh()
+    ref.run(SCHED, etol=0.0, tol=1e-12)
+    K = ref.K
+    for tag, at, (st0, *rest) in (('(a) first split', 0, SCHED), ('(b) right-to-left half', (K-1) + (K-1)//2, SCHED)):
+        g = fresh()
+        orig, calls = g._split, [0]
+
+        def bad(*a, **k):
+            calls[0] += 1
+            if calls[0] - 1 == at:
+                raise _Abort()
+            return orig(*a, **k)
+        g._split = bad
+        raised = False
+        try:
+            g.sweep(st0[0], tol=1e-12, alpha=st0[2])
+        except _Abort:
+            raised = True
+        del g._split
+        check(f'abort {tag}: the sweep raised and left R = None', 0.0 if (raised and g.R is None and g.center == 0) else 1.0, 0.5)
+        try:
+            g.run(SCHED, etol=0.0, tol=1e-12)
+            err = None
+        except Exception as e:                                       # the defect: None in R after a half-released sweep
+            err = repr(e)
+        check(f'abort {tag}: the next sweeps run', 0.0 if err is None else 1.0, 0.5, error=err)
+        if err is not None:
+            continue
+        ok_R = all(isinstance(g.R[c], type(ref.R[c])) for c in range(2, K+1))
+        check(f'abort {tag}: R[2..K] present after the run', 0.0 if ok_R else 1.0, 0.5)
+        if at == 0:
+            same = rows(g.log) == rows(ref.log) and [x['steps'] for x in g.log] == [x['steps'] for x in ref.log]
+            check(f'abort {tag}: every sweep (energy, discarded weight, disc_sum, bond, steps) bit for bit as without '
+                  'the exception', 0.0 if same else 1.0, 0.5, E=[r['E'] for r in g.log], E_ref=[r['E'] for r in ref.log])
+        else:
+            check(f'abort {tag}: final |E - E(without the exception)|', abs(g.log[-1]['E'] - ref.log[-1]['E']), 1e-6,
+                  E=g.log[-1]['E'], E_ref=ref.log[-1]['E'])
+
+
 # ------------------------------------------------------------------ g5
 def nn_bonds(m):
     out = set()
@@ -245,14 +309,20 @@ def gate_driver():
                   0.5, tails=[(s_['stage_end'], s_.get('tail'), s_.get('tail_kind'), s_.get('converged')) for s_ in res['stages']])
             sw = [json.loads(l) for l in open(os.path.join(d, 'sweeps.jsonl'))]
             sw = [r for r in sw if 'i' in r and 'M' in r]
-            mk = ('pool_used_gib', 'pool_total_gib', 'pool_used_hw_gib', 'peak_vram_gib')
-            check(f'driver {model}: every sweep has {mk}, used <= used high water, used <= total <= peak',
+            mk = ('pool_used_gib', 'pool_total_gib', 'pool_used_hw_gib', 'pool_total_hw_gib', 'dev_used_hw_gib',
+                  'peak_vram_gib')
+            check(f'driver {model}: every sweep has {mk}, used <= used high water <= total high water <= device high '
+                  'water, used <= total <= peak',
                   float(sum(any(k not in r for k in mk) or not (r['pool_used_gib'] <= r['pool_used_hw_gib'] + 1e-12
+                                                               and r['pool_used_hw_gib'] <= r['pool_total_hw_gib'] + 1e-12
+                                                               and r['pool_total_hw_gib'] <= r['dev_used_hw_gib'] + 1e-12
                                                                and r['pool_used_gib'] <= r['pool_total_gib'] + 1e-12
                                                                and r['pool_total_gib'] <= r['peak_vram_gib'] + 1e-12)
                             for r in sw)) + (0.0 if sw else 1.0), 0.5,
                   pool=[(r['M'], r.get('pool_used_gib'), r.get('pool_used_hw_gib'), r.get('pool_total_gib'),
-                         r.get('hw_sample_seconds'), r.get('seconds')) for r in sw])
+                         r.get('pool_total_hw_gib'), r.get('dev_used_hw_gib'), r.get('hw_sample_seconds'), r.get('seconds'))
+                        for r in sw])
+            check(f'driver {model}: header maxsub 24', 0.0 if res['header'].get('maxsub') == 24 else 1.0, 0.5)
             hd = res['header']
             check(f'driver {model}: header has git SHA field and driver sha256',
                   0.0 if ('sha' in hd['edc_git'] and len(hd['driver_sha256']) == 64) else 1.0, 0.5)
@@ -266,7 +336,7 @@ def gate_driver():
               1e-9, ph=out['L7h']['header']['ph'])
 
 
-GATES = dict(c0=gate_c0, g2=gate_g2, g3=gate_g3, g5=gate_g5, driver=gate_driver)
+GATES = dict(c0=gate_c0, g2=gate_g2, g3=gate_g3, g5=gate_g5, abort=gate_abort, driver=gate_driver)
 
 
 def main():

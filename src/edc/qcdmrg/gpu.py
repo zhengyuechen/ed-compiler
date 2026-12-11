@@ -520,12 +520,13 @@ class QCDMRGGPU(QCDMRG):
     """QCDMRG with the sweep on the device.  buckets: the number G of left-label buckets of the matvec (None: from the
     work space bound ws_gib); pert_gib: the bound of the P buffer of White's correction (channels in chunks)."""
 
-    def __init__(self, *args, buckets=None, ws_gib=8.0, pert_gib=1.0, fold=True, device_expect=None, **kw):
+    def __init__(self, *args, buckets=None, ws_gib=8.0, pert_gib=1.0, fold=True, device_expect=None, maxsub=24, **kw):
         """fold: grow only one channel of every adjoint pair (and the self-adjoint ones) and fill its partner by the
         Hermitian folding law L[adj(a)] = eta_a L[a]^T (eta = -1 for the odd channels), the same for R; the tables come
         from the MPO (mpo.adj, mpo.eta) when it has them (edc.qcdmrg.lattice), else from the channel names.
         device_expect: expect() (energy, s2) on the device; None: on for models with their own MPO (lattice), off for
-        the active-space models."""
+        the active-space models.  maxsub: the Davidson subspace (davidson_dev; 2 maxsub vectors of theta's size on the
+        device)."""
         self.fold = bool(fold)
         super().__init__(*args, **kw)
         self.device_expect = self._own_mpo if device_expect is None else bool(device_expect)
@@ -534,6 +535,22 @@ class QCDMRGGPU(QCDMRG):
         self._dW = {}
         self._bad = cp.zeros(1, dtype=cp.int32)
         self.timers, self.timing, self._rebuilding = collections.defaultdict(float), True, False
+        self.maxsub = int(maxsub)
+        self.dev_used_hw = 0                                           # bytes; see mem_sample
+
+    def mem_sample(self):
+        """Device memory in use (cudaMemGetInfo total - free: cupy pool blocks, used or cached, plus the CUDA context and
+        the cuBLAS / cuSOLVER work spaces) into its high water self.dev_used_hw; sweep() resets it at its start and
+        samples after every solve and every split."""
+        free, total = cp.cuda.runtime.memGetInfo()
+        self.dev_used_hw = max(self.dev_used_hw, int(total - free))
+        return self.dev_used_hw
+
+    @staticmethod
+    def release_pool():
+        """Return the cached free blocks of cupy's default pool to the device (after the default stream is idle)."""
+        cp.cuda.Stream.null.synchronize()
+        cp.get_default_memory_pool().free_all_blocks()
 
     def set_penalty(self, penalty):
         super().set_penalty(penalty)
@@ -804,6 +821,9 @@ class QCDMRGGPU(QCDMRG):
         self._rebuilding = True
         try:
             self._gbuild_right_()
+        except BaseException:
+            self.R = None                                             # not half built
+            raise
         finally:
             self._rebuilding = False
 
@@ -834,7 +854,7 @@ class QCDMRGGPU(QCDMRG):
             return super()._solve(p, L, R, tol, maxit)
         th, x = self._gtheta(p)
         op = self._goperator(p, th, L, R)
-        E, v, it, rn = davidson_dev(op.apply, op.diag, op.to_row(x), tol=tol, maxit=maxit)
+        E, v, it, rn = davidson_dev(op.apply, op.diag, op.to_row(x), tol=tol, maxit=maxit, maxsub=self.maxsub)
         self._check_dev()
         self._res = max(self._res, rn); self._its = max(self._its, it)
         self._steps.append((int(p), float(E), int(it), float(rn), int(self.bonds[p+1].dims.sum())))
@@ -958,31 +978,50 @@ class QCDMRGGPU(QCDMRG):
 
     # ---------------------------------------------------------------- sweep
     def sweep(self, M, cut=1e-14, tol=1e-10, maxit=400, noise=0.0, alpha=0.0):
+        """QCDMRG.sweep on the device.  Every environment is dropped once the sweep has used it (R[p+2] after the solve
+        of the left-to-right half, L[p] at the end of a step of the right-to-left half; L[K-1] is not built), so at most
+        one environment per cut is alive; at the end the cached free blocks of cupy's pool go back to the device
+        (release_pool).  On an exception the right environments are dropped (rebuilt by the next sweep)."""
         K = self.K
         assert self.center == 0
+        self.dev_used_hw = 0
         if self.R is None or not isinstance(self.R[K], GEnv):
             self._gbuild_right()
         self._check_right()
-        L = [None]*(K+1); L[0] = self._gleft0()
-        Es, disc = [], 0.0
-        self._res, self._its = 0.0, 0
-        self._steps = []
-        self._diag = []
-        self._discs = []
-        for p in range(K-1):
-            th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
-            disc = max(disc, self._split(p, th, v, M, cut, True, noise, alpha, L[p]))
-            L[p+1] = self.ggrow_left(L[p], p)
-            Es.append(E)
-        self.R = [None]*(K+1); self.R[K] = self._grightK()
-        for p in range(K-2, -1, -1):
-            th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
-            disc = max(disc, self._split(p, th, v, M, cut, False, noise, alpha, self.R[p+2]))
-            self.R[p+1] = self.ggrow_right(self.R[p+2], p+1)
-            Es.append(E)
-        self._check_dev()                                             # the environment kernels of the sweep
+        self.mem_sample()
+        try:
+            L = [None]*(K+1); L[0] = self._gleft0()
+            Es, disc = [], 0.0
+            self._res, self._its = 0.0, 0
+            self._steps = []
+            self._diag = []
+            self._discs = []
+            for p in range(K-1):
+                th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
+                self.R[p+2] = None
+                self.mem_sample()
+                disc = max(disc, self._split(p, th, v, M, cut, True, noise, alpha, L[p]))
+                self.mem_sample()
+                if p < K-2:
+                    L[p+1] = self.ggrow_left(L[p], p)
+                Es.append(E)
+            self.R = [None]*(K+1); self.R[K] = self._grightK()
+            for p in range(K-2, -1, -1):
+                th, v, E, _ = self._solve(p, L[p], self.R[p+2], tol, maxit)
+                self.mem_sample()
+                disc = max(disc, self._split(p, th, v, M, cut, False, noise, alpha, self.R[p+2]))
+                self.mem_sample()
+                self.R[p+1] = self.ggrow_right(self.R[p+2], p+1)
+                L[p] = None
+                Es.append(E)
+            self._check_dev()                                         # the environment kernels of the sweep
+        except BaseException:
+            self.R = None
+            raise
+        self.mem_sample()
+        del L, th, v
+        self.release_pool()
         self.center = 0
-        self.L = L
         self.disc_sum = float(sum(self._discs[K-1:]))
         return Es[-1], disc, Es
 
