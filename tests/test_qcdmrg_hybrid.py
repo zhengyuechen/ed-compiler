@@ -7,6 +7,8 @@ import numpy as np
 from edc.qcdmrg.engine import QCDMRG
 from edc.qcdmrg.hybrid import HybridHubbardCylinder
 from edc.qcdmrg import obs
+from edc.qcdmrg.lattice import RealSpaceHubbardModel
+from test_qcdmrg_lattice import kron_model, kron_sparse, mpo_sparse
 
 
 def test_determinants():
@@ -46,6 +48,33 @@ def test_bulk_channels():
             assert bulk == [n+(4*ly if tpp else 0) for n in expected], (ly, tpp, bulk)
             for c in range(1, model.K):
                 assert np.all(mpo.adj[c] >= 0)
+
+
+def test_small_sector_spectra():
+    """G5 and a small G6 anchor: exact sector spectra and real-space ED."""
+    lx, ly, nu, nd = 2, 3, 1, 1
+    up = np.array([1 << i for i in range(lx*ly)], dtype=np.int64)
+    dn = up.copy()
+    params = dict(t=1.0, tp=-0.21, U=3.0, eps_col=[0.1, -0.07])
+
+    def spectra(theta):
+        model = HybridHubbardCylinder(lx, ly, theta_y=theta, **params)
+        order = model.orbital_order('col')
+        H = mpo_sparse(model.build_mpo(order), order, up, dn, model.K).toarray()
+        labels = np.array([(i+j) % ly for i in range(model.K) for j in range(model.K)])
+        return [np.linalg.eigvalsh(H[np.ix_(labels == q, labels == q)]) for q in range(ly)]
+
+    theta = 0.37*np.pi
+    ref, flow, reflect = spectra(theta), spectra(theta+2*np.pi), spectra(-theta)
+    for q in range(ly):
+        assert np.allclose(ref[q], flow[(q+nu+nd) % ly], atol=1e-10, rtol=0)
+        assert np.allclose(ref[q], reflect[(-q) % ly], atol=1e-10, rtol=0)
+    for angle in (0.0, np.pi):
+        real = RealSpaceHubbardModel(lx, ly, t=params['t'], tp=params['tp'], U=params['U'],
+                                     theta_y=angle, eps=np.repeat(params['eps_col'], ly))
+        H, _, _ = kron_sparse(kron_model(real), nu, nd)
+        exact = np.linalg.eigvalsh(H.toarray())[0]
+        assert abs(min(s[0] for s in spectra(angle))-exact) < 1e-10
 
 
 def test_free_particle_and_pinning():
@@ -107,5 +136,6 @@ if __name__ == '__main__':
     test_determinants()
     test_host_axpy()
     test_bulk_channels()
+    test_small_sector_spectra()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')
