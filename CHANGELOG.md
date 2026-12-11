@@ -33,10 +33,17 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   - Device memory (H100 80 GB, pool peak): 4x4 torus L7 at $M=4000$ 37-72 GB depending on the sector.  The open L7e
     run with $N=62$ that gave 67 GB at $M=1000$-2000 and out of memory at $M=4000$ was `--Lx 4 --Ly 16` (length 4,
     circumference 16: a 16-leg ring, $D_W\le354$), copied from a wrong docstring example, not a 4-leg cylinder of length
-    16 (`--Lx 16 --Ly 4`); the 4-leg numbers come from a rerun.  Every cut's L and R environments stay on the device
-    ($\propto K D_W M^2$).  `run_cylinder.py` now records per sweep `pool_used_gib`, `pool_total_gib` and the in-sweep
-    high water `pool_used_hw_gib` besides the running `peak_vram_gib` (cupy pool total), and `--Lx` / `--Ly` have help
-    texts (length / circumference).
+    16 (`--Lx 16 --Ly 4`).  The 4-leg cylinder ($D_W\le90$, ramp, one sweep with noise and one without per $M$):
+    in-sweep used high water 0.5, 1.8, 6.7, 25 GB at $M$ = 250, 500, 1000, 2000 and 70 GB in the first sweep at
+    $M=4000$ (290 s; the device reads 79 GB); the second $M=4000$ sweep runs out of memory in the Davidson basis
+    allocation (2.3 GB asked, 77 GB held).  Every cut's L and R environments stay on the device
+    ($\propto K D_W M^2$); one H100 does not hold this cylinder at $M=4000$.  The pool caches freed
+    blocks: at $M=2000$ the device read 74 GB with 20 GB in use, cupy released the cache when an allocation failed and
+    the sweep went on, so the sweep-end pool total (and the running `peak_vram_gib`, the maximum of the sweep-end
+    totals) can be well below the in-sweep device peak.  `run_cylinder.py` now records per sweep `pool_used_gib`,
+    `pool_total_gib` and the in-sweep high water `pool_used_hw_gib` (sampled at each timer update, 0.01 s per sweep;
+    transients between two samples are missed) besides `peak_vram_gib`, and `--Lx` / `--Ly` have help texts
+    (length / circumference).
   - Checks (one H100): `test_qcdmrg_gpu.py` bit for bit as on main; `test_qcdmrg_lattice_gpu.py` all gates (GPU against
     CPU every sweep: $E$ 4.8e-12, discarded weight 1.4e-13, $\Delta$ 6.0e-12; folding 5.5e-13; device measurements
     6.7e-16; c0 3.2e-14); active-space $M=2000$ sweep time within 0.3% of main; `bench/regression.py --quick` 8 of 8 and
