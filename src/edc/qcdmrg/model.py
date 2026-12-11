@@ -211,6 +211,79 @@ class MPO:
         return [len(k) for k in self.keys]
 
 
+def u_recurrence_step(add, kap, f, mom, tags, *, a_scale=1.0, k_targets=None, do_u=True, open_f=True):
+    """Add the local composite-operator recurrences using caller-supplied channel names."""
+    c, cd, n, _, _ = local_ops()
+    add_k, Nc = mom.add, mom.n
+    k2 = int(add_k[kap, kap])
+    if open_f:
+        for s in (0, 1):
+            add(tags['F'](kap, s), ('I',), f, c[s], adj=True)
+    if not do_u:
+        return
+    for s in (0, 1):
+        for t in (0, 1):
+            add(tags['D'](s, t, 0), ('I',), f*f, cd[s] @ c[t])
+            for D in range(Nc):
+                add(tags['D'](s, t, D), tags['Fd'](int(add_k[kap, D]), s), f, c[t])
+                add(tags['D'](s, t, D), tags['F'](int(mom.sub(kap, D)), t), -f, cd[s])
+    for P in range(Nc):
+        kq = int(mom.sub(P, kap))
+        add(tags['Pd'](P), tags['Fd'](kq, 0), f, cd[1], adj=True)
+        add(tags['Pd'](P), tags['Fd'](kq, 1), -f, cd[0], adj=True)
+    add(tags['Pd'](k2), ('I',), f*f, cd[0] @ cd[1], adj=True)
+    for k in range(Nc) if k_targets is None else k_targets:
+        for s in (0, 1):
+            sb = 1-s; ss = 1.0 if s == 0 else -1.0; dst = tags['A'](k, s)
+            kmk = int(mom.sub(k, kap))
+            add(dst, tags['D'](sb, sb, kmk), a_scale*f, cd[s], adj=True)
+            add(dst, tags['Fd'](k, s), a_scale*(f*f), n[sb], adj=True)
+            if k == kap:
+                add(dst, ('I',), a_scale*(f**3), n[sb] @ cd[s], adj=True)
+            add(dst, tags['Pd'](int(add_k[k, kap])), a_scale*(ss*f), c[sb], adj=True)
+            add(dst, tags['D'](s, sb, kmk), a_scale*(-f), cd[sb], adj=True)
+            add(dst, tags['Fd'](k, sb), a_scale*(f*f), c[sb] @ cd[s], adj=True)
+            add(dst, tags['F'](int(mom.sub(k2, k)), sb), a_scale*(-f*f), cd[sb] @ cd[s], adj=True)
+
+
+def u_close_step(add, kap, f, e, g, h, ecore_p, mom, tags, *, a_close=None, do_u=True):
+    c, cd, n, I4, _ = local_ops()
+    H = ('H',); a = h*g; k2 = int(mom.add[kap, kap])
+    loc = e*(n[0]+n[1]) + g*f**4*(n[0] @ n[1])
+    add(H, ('I',), h, loc + (ecore_p*I4 if ecore_p is not None else 0.0))
+    if do_u:
+        add(H, tags['D'](0, 0, 0), a*f*f, n[1])
+        add(H, tags['D'](1, 1, 0), a*f*f, n[0])
+    for s in (0, 1):
+        v = a*f if a_close is None else a_close
+        add(H, tags['A'](kap, s), v, c[s])
+        add(H, tags['Ad'](kap, s), -v, cd[s])
+    if not do_u:
+        return
+    add(H, tags['Fd'](kap, 1), a*f**3, n[0] @ c[1])
+    add(H, tags['F'](kap, 1), -a*f**3, n[0] @ cd[1])
+    add(H, tags['Fd'](kap, 0), a*f**3, c[0] @ n[1])
+    add(H, tags['F'](kap, 0), -a*f**3, cd[0] @ n[1])
+    add(H, tags['Pd'](k2), -a*f*f, c[0] @ c[1])
+    add(H, tags['P'](k2), a*f*f, cd[0] @ cd[1])
+    add(H, tags['D'](0, 1, 0), a*f*f, c[0] @ cd[1])
+    add(H, tags['D'](1, 0, 0), -a*f*f, cd[0] @ c[1])
+
+
+def s2_step(add, s2):
+    c, cd, _, _, _ = local_ops()
+    tp, tm = cd[0] @ c[1], cd[1] @ c[0]
+    add(('T+',), ('I',), 1.0, tp)
+    add(('T-',), ('I',), 1.0, tm)
+    add(('H',), ('T-',), s2, tp)
+    add(('H',), ('T+',), s2, tm)
+    add(('H',), ('I',), s2, tm @ tp)
+
+
+_ACTIVE_TAGS = {tag: (lambda *args, tag=tag: (tag,) + args)
+                for tag in ('F', 'Fd', 'D', 'Pd', 'P', 'A', 'Ad')}
+
+
 def build_mpo(model, order=None, h=1.0, s2=0.0, s2_const=0.0, rdm=False, norm=False):
     """The MPO of h H + s2 (T- T+) + s2_const on the chain `order` (site p holds orbital order[p]; or a name of
     `orbital_order`).
@@ -246,55 +319,11 @@ def build_mpo(model, order=None, h=1.0, s2=0.0, s2_const=0.0, rdm=False, norm=Fa
         for key in prev:                                              # every channel of L passes the site
             add(key, key, 1.0, I4)
         if not (rdm or norm):
-            for s in (0, 1):                                          # F_{kappa,s} += f c_s
-                add(('F', kap, s), ('I',), f, c[s], adj=True)
-            for s in (0, 1):
-                for t in (0, 1):                                      # D_{st}(D)
-                    add(('D', s, t, 0), ('I',), f*f, cd[s] @ c[t])
-                    for D in range(Nc):
-                        add(('D', s, t, D), ('Fd', int(add_k[kap, D]), s), f, c[t])
-                        add(('D', s, t, D), ('F', int(mom.sub(kap, D)), t), -f, cd[s])
-            for P in range(Nc):                                       # Pd(P)
-                kq = int(mom.sub(P, kap))
-                add(('Pd', P), ('Fd', kq, 0), f, cd[1], adj=True)
-                add(('Pd', P), ('Fd', kq, 1), -f, cd[0], adj=True)
-            add(('Pd', k2), ('I',), f*f, cd[0] @ cd[1], adj=True)
-            for k in range(Nc):                                       # A_{k,s} = sum_D rho_{-s}(D) F+_{k-D,s}
-                for s in (0, 1):
-                    sb = 1-s; ss = 1.0 if s == 0 else -1.0; dst = ('A', k, s)
-                    kmk = int(mom.sub(k, kap))
-                    add(dst, ('D', sb, sb, kmk), f, cd[s], adj=True)
-                    add(dst, ('Fd', k, s), f*f, n[sb], adj=True)
-                    if k == kap:
-                        add(dst, ('I',), f**3, n[sb] @ cd[s], adj=True)
-                    add(dst, ('Pd', int(add_k[k, kap])), ss*f, c[sb], adj=True)
-                    add(dst, ('D', s, sb, kmk), -f, cd[sb], adj=True)
-                    add(dst, ('Fd', k, sb), f*f, c[sb] @ cd[s], adj=True)
-                    add(dst, ('F', int(mom.sub(k2, k)), sb), -f*f, cd[sb] @ cd[s], adj=True)
+            u_recurrence_step(add, kap, f, mom, _ACTIVE_TAGS)
         if use_h:
-            H = ('H',); a = h*g
-            loc = e*(n[0]+n[1]) + g*f**4*(n[0] @ n[1])
-            add(H, ('I',), h, loc + (model.ecore*I4 if p == 0 else 0.0))
-            add(H, ('D', 0, 0, 0), a*f*f, n[1])
-            add(H, ('D', 1, 1, 0), a*f*f, n[0])
-            for s in (0, 1):
-                add(H, ('A', kap, s), a*f, c[s])
-                add(H, ('Ad', kap, s), -a*f, cd[s])
-            add(H, ('Fd', kap, 1), a*f**3, n[0] @ c[1])
-            add(H, ('F', kap, 1), -a*f**3, n[0] @ cd[1])
-            add(H, ('Fd', kap, 0), a*f**3, c[0] @ n[1])
-            add(H, ('F', kap, 0), -a*f**3, cd[0] @ n[1])
-            add(H, ('Pd', k2), -a*f*f, c[0] @ c[1])
-            add(H, ('P', k2), a*f*f, cd[0] @ cd[1])
-            add(H, ('D', 0, 1, 0), a*f*f, c[0] @ cd[1])
-            add(H, ('D', 1, 0, 0), -a*f*f, cd[0] @ c[1])
-        if use_s2:                                                    # T- T+ = (T-_L + t-)(T+_L + t+)
-            tp, tm = cd[0] @ c[1], cd[1] @ c[0]
-            add(('T+',), ('I',), 1.0, tp)
-            add(('T-',), ('I',), 1.0, tm)
-            add(('H',), ('T-',), s2, tp)
-            add(('H',), ('T+',), s2, tm)
-            add(('H',), ('I',), s2, tm @ tp)
+            u_close_step(add, kap, f, e, g, h, model.ecore if p == 0 else None, mom, _ACTIVE_TAGS)
+        if use_s2:
+            s2_step(add, s2)
         if (use_h or use_s2) and p == 0 and s2_const != 0.0:
             add(('H',), ('I',), s2_const, I4)
         if rdm:
