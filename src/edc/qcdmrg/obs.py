@@ -315,7 +315,60 @@ def hybrid_column_corr(eng, envs=None):
         return [(coef, ((x*ly+(k+q)%ly, a, True), (x*ly+k, b, False)))
                 for k in range(ly) for a, b, coef in spins]
 
-    def product(a, b):
+    def product(a, b, x, z):
+        if x > z:
+            return product(b, a, z, x)
+        if x < z:
+            L, R, nrm, be = envs
+
+            def advance(env, cut, q, odd, groups, stop):
+                for p, _, y in groups:
+                    while cut < p:
+                        env = be.left(env, cut, _passer(q, odd).at(cut)); cut += 1
+                    du, dd, parity = local_charge(y)
+                    mom, kap = eng.model.mom, int(eng.kp_site[p])
+                    dn, dk = du+dd, 0
+                    for _ in range(abs(dn)):
+                        dk = int(mom.add[dk, kap if dn > 0 else mom.neg[kap]])
+                    q2 = (q[0]+du, q[1]+dd, int(mom.add[q[2], dk]))
+                    odd2 = odd != parity
+                    env = be.left(env, p, _Step(y, q, q2, odd2).at(p))
+                    q, odd, cut = q2, odd2, p+1
+                while cut < stop:
+                    env = be.left(env, cut, _passer(q, odd).at(cut)); cut += 1
+                return env, q, odd
+
+            merged = None
+            charge = None
+            for item in a:
+                item_string = _strings(eng, [item])[0]
+                if item_string is None:
+                    continue
+                coef, groups = item_string
+                env, q, odd = advance(L[x*ly], x*ly, (0, 0, 0), False, groups, (x+1)*ly)
+                if merged is None:
+                    merged = env
+                    if coef != 1.0:
+                        be.axpy(merged, merged, coef-1.0)
+                    charge = (q, odd)
+                else:
+                    if (q, odd) != charge:
+                        raise ValueError('cannot combine unequal column charges')
+                    be.axpy(merged, env, coef)
+            if merged is None:
+                return 0.0
+            q, odd = charge
+            merged, q, odd = advance(merged, (x+1)*ly, q, odd, (), z*ly)
+            value = 0.0
+            for item in b:
+                item_string = _strings(eng, [item])[0]
+                if item_string is None:
+                    continue
+                coef, groups = item_string
+                end, q2, odd2 = advance(merged, z*ly, q, odd, groups, (z+1)*ly)
+                if q2 == (0, 0, 0) and not odd2:
+                    value += coef*be.close(end, (z+1)*ly, R)
+            return value/nrm
         terms = [(ca*cb, oa+ob) for ca, oa in a for cb, ob in b]
         return float(np.sum(evaluate(eng, terms, envs)))
 
@@ -323,10 +376,10 @@ def hybrid_column_corr(eng, envs=None):
         for z in range(lx):
             for q in range(ly):
                 nq = (-q) % ly
-                density[x, z, q] = product(bilinears(x, q, 'density'), bilinears(z, nq, 'density'))
-                spin[x, z, q] = (product(bilinears(x, q, 'z'), bilinears(z, nq, 'z'))
-                                  + 0.5*product(bilinears(x, q, '+'), bilinears(z, nq, '-'))
-                                  + 0.5*product(bilinears(x, q, '-'), bilinears(z, nq, '+')))
+                density[x, z, q] = product(bilinears(x, q, 'density'), bilinears(z, nq, 'density'), x, z)
+                spin[x, z, q] = (product(bilinears(x, q, 'z'), bilinears(z, nq, 'z'), x, z)
+                                  + 0.5*product(bilinears(x, q, '+'), bilinears(z, nq, '-'), x, z)
+                                  + 0.5*product(bilinears(x, q, '-'), bilinears(z, nq, '+'), x, z))
     return density, spin
 
 

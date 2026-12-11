@@ -66,6 +66,16 @@ def test_free_particle_and_pinning():
         if q == 0:
             pair = obs.hybrid_pair_matrix(eng, [(0, 'x'), (0, 'y')])
             assert np.max(np.abs(pair)) < 1e-12
+            corr, _ = obs.hybrid_column_corr(eng)
+            for transfer in range(ly):
+                terms = []
+                for a in range(ly):
+                    for b in range(ly):
+                        for s in (0, 1):
+                            for t in (0, 1):
+                                terms.append((1.0, (((a+transfer) % ly, s, True), (a, s, False),
+                                                    (ly+(b-transfer) % ly, t, True), (ly+b, t, False))))
+                assert abs(corr[0, 1, transfer]-sum(obs.evaluate(eng, terms))) < 1e-10
     model.eps_col[:] = 0.0
     eng.set_penalty(eng.penalty)
     fresh = model.build_mpo(eng.order)
