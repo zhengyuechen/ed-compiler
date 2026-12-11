@@ -699,7 +699,7 @@ def _slots(L, fams, tn, tcf=()):
 
 # ------------------------------------------------------------------ engine
 class HubbardSym:
-    """Lowest levels of one symmetry sector of the Hubbard model on an edc.lattice.square.Cluster.
+    """Lowest levels of one symmetry sector on a square Cluster or lattice LatticeCluster.
     device: 'cpu' (generated C + OpenMP) or 'gpu' (generated CUDA via CuPy)."""
 
     def __init__(self, cl, bonds, U, nup, ndn, k=(0.0, 0.0), irrep='A1', flip=0, device='cpu', point_ops=None, tab=None,
@@ -712,10 +712,11 @@ class HubbardSym:
         t + tn (n_a,-s + n_b,-s), any bond list), tc_bonds {(a, b): t_c} (pair and spin-flip hopping, module docstring;
         has to equal Vud_pairs unless allow_su2_breaking).  Couplings are run-time values (retune).
         Twist (hubbard_model(..., twist=)): bonds / tn_bonds with complex amplitudes of c+_a c_b and tc_pair_bonds (the pair
-        part of t_c, charge 2); twist = (theta_1, theta_2) keeps only the point operations with g A = A (twist_stabilizer,
-        also within point_ops) and records A, the operations used (ops) and the physical momentum of the block,
+        part of t_c, charge 2); twist = (theta_1, theta_2) keeps the point operations preserving the model and records A,
+        the operations used (ops) and the physical momentum of the block,
         K_phys = k - (N_up + N_dn) A (the momentum of the boundary-gauge Hamiltonian; with this engine's characters
-        chi = exp(-i k . R) a plane wave c+_p has k = p and energy eps(p - A)).  A complex model makes the sector complex.
+        chi = exp(-i k . R) a plane wave c+_p has k = p and energy eps(p - A)).  For cuo2 the staggered Emery gauge adds
+        (N mod 2)(pi, pi) to K_phys; irrep characters map as in emery.map_emery_qnum.  A complex model makes the sector complex.
         twist None or (0, 0): as before."""
         t0 = time.perf_counter()
         L = cl.N
@@ -724,13 +725,32 @@ class HubbardSym:
         assert flip in (0, 1, -1) and (flip == 0 or nup == ndn), 'spin flip needs N_up = N_dn'
         self.cl, self.L, self.nup, self.ndn, self.k, self.irrep, self.flip, self.device = cl, L, nup, ndn, k, irrep, flip, device
         self.twist = self.A = None; self.K_phys = tuple(float(x) for x in k)
+        self._spec = dict(bonds=bonds, U=U, U_site=U_site, eps_site=eps_site, V_pairs=V_pairs, Vud_pairs=Vud_pairs, tn_bonds=tn_bonds,
+                          tc_bonds=tc_bonds, allow_su2_breaking=allow_su2_breaking, tc_pair_bonds=tc_pair_bonds)
+        self.model = _model(L, **self._spec)
+        is_emery = getattr(cl, 'kind', None) == 'cuo2'
         if twist is not None and any(float(x) != 0.0 for x in twist):
-            if not isinstance(cl, el.Cluster):
-                raise NotImplementedError('twist: square clusters (edc.lattice.square.Cluster) only')
-            self.twist = (float(twist[0]), float(twist[1])); self.A = twist_vector(cl, self.twist)
-            stab = twist_stabilizer(cl, self.A)
+            if not isinstance(cl, el.Cluster) and not is_emery:
+                raise NotImplementedError('twist: square Cluster or cuo2 LatticeCluster only')
+            self.twist = (float(twist[0]), float(twist[1]))
+            if is_emery:
+                self.A = np.linalg.solve((cl.cart @ cl.M.astype(float)).T, self.twist)
+                stab = []
+                for op in cl.point_ops():
+                    try:
+                        _check_invariant(L, [cl.point_perm(op)], self.model)
+                    except ValueError:
+                        continue
+                    stab.append(op)
+            else:
+                self.A = twist_vector(cl, self.twist)
+                stab = twist_stabilizer(cl, self.A)
             point_ops = stab if point_ops is None else [o for o in point_ops if o in stab]
-            self.K_phys = tuple(float((kk-(nup+ndn)*aa) % (2*math.pi)) for kk, aa in zip(k, self.A))
+        if is_emery or self.A is not None:
+            # Boundary gauge and Emery's staggered orbital gauge give K = k - N A + (N mod 2)(pi, pi).
+            A = self.A if self.A is not None else (0.0, 0.0)
+            shift = math.pi*((nup+ndn) % 2) if is_emery else 0.0
+            self.K_phys = tuple(float((kk-(nup+ndn)*aa+shift) % (2*math.pi)) for kk, aa in zip(k, A))
         if hasattr(cl, 'irrep_table'):                     # edc.lattice.clusters: irreps of the (restricted) little group
             perms, chars, ops = cl.group(k, irrep, allowed=point_ops)
         else:
@@ -740,12 +760,9 @@ class HubbardSym:
         assert ngr < 65536
         self.ops = list(ops)
         chars = np.array(chars, complex)
-        self._spec = dict(bonds=bonds, U=U, U_site=U_site, eps_site=eps_site, V_pairs=V_pairs, Vud_pairs=Vud_pairs, tn_bonds=tn_bonds,
-                          tc_bonds=tc_bonds, allow_su2_breaking=allow_su2_breaking, tc_pair_bonds=tc_pair_bonds)
-        self.model = _model(L, **self._spec)
         self._cplx = self.model['cplx']
-        if self._cplx and not isinstance(cl, el.Cluster):
-            raise NotImplementedError('complex hopping (twist): square clusters (edc.lattice.square.Cluster) only')
+        if self._cplx and not isinstance(cl, el.Cluster) and not is_emery:
+            raise NotImplementedError('complex hopping: square Cluster or cuo2 LatticeCluster only')
         if self._cplx:
             _check_invariant(L, perms, self.model); self._perms = perms
         self.real = bool(np.all(np.abs(chars.imag) < 1e-12)) and not self._cplx
