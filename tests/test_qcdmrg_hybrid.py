@@ -178,6 +178,18 @@ def test_pair_column_sum():
                 assert abs(got[i, j, q]-expected) < 1e-10, (i, j, q, got[i, j, q], expected)
 
 
+def test_real_space_correlations_determinant():
+    ly = 3
+    model = HybridHubbardCylinder(2, ly, U=2.0, theta_y=0.37*np.pi)
+    eng = QCDMRG(model, 1, 1, 0, order='col')
+    eng.init_determinants([([0], [ly])])
+    density, spin = obs.hybrid_column_corr(eng)
+    real_density = obs.hybrid_corr_real(eng, density)
+    real_spin = obs.hybrid_corr_real(eng, spin)
+    assert np.max(np.abs(real_density[:ly, ly:]-1/ly**2)) < 1e-10
+    assert np.max(np.abs(real_spin[:ly, ly:]+1/(4*ly**2))) < 1e-10
+
+
 def test_free_two_particle():
     """Compare two-particle sector minima with independent one-particle levels."""
     for lx, ly in ((4, 4), (3, 6)):
@@ -263,6 +275,7 @@ if __name__ == '__main__':
     test_s2_mpo()
     test_pair_reconstruction_determinant()
     test_pair_column_sum()
+    test_real_space_correlations_determinant()
     test_free_two_particle()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')
