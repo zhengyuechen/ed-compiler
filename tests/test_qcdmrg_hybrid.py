@@ -37,6 +37,17 @@ def test_host_axpy():
     assert np.array_equal(a.data, np.array([3.0, 4.5, 6.0]))
 
 
+def test_bulk_channels():
+    for ly, expected in ((4, [18, 24, 30, 24]), (6, [26, 32, 44, 44, 44, 32])):
+        for tpp in (0.0, 0.1):
+            model = HybridHubbardCylinder(6, ly, t=1.0, tp=-0.25, tpp=tpp, U=8.0, theta_y=0.37*np.pi)
+            mpo = model.build_mpo('col')
+            bulk = mpo.DW[3*ly:4*ly]
+            assert bulk == [n+(4*ly if tpp else 0) for n in expected], (ly, tpp, bulk)
+            for c in range(1, model.K):
+                assert np.all(mpo.adj[c] >= 0)
+
+
 def test_free_particle_and_pinning():
     theta, ly = 0.37*np.pi, 4
     model = HybridHubbardCylinder(2, ly, t=1.0, tp=-0.2, U=0.0,
@@ -82,10 +93,19 @@ def test_free_particle_and_pinning():
     for a, b in zip(eng.mpo.W, fresh.W):
         for name in ('a', 'b', 'so', 'si', 'val'):
             assert np.array_equal(getattr(a, name), getattr(b, name))
+    other = QCDMRG(model, 1, 0, ly-1, order='col', seed=3)
+    other.bonds = list(eng.bonds)
+    other.lays = list(eng.lays)
+    other.T = [t.copy() for t in eng.T]
+    other.center = eng.center
+    e1, _, _ = eng.sweep(16, tol=1e-13)
+    e2, _, _ = other.sweep(16, tol=1e-13)
+    assert abs(e1-e2) < 1e-10
 
 
 if __name__ == '__main__':
     test_determinants()
     test_host_axpy()
+    test_bulk_channels()
     test_free_particle_and_pinning()
     print('hybrid partial CPU checks: PASS')
