@@ -187,15 +187,17 @@ Ht = full_h(27, directed([(a, b, -t) for (a, b), t in bt.items()]), diag3, su, s
 d3 = float(np.max(np.abs(np.linalg.eigvalsh(Hp)-np.linalg.eigvalsh(Ht))))
 assert d3 < TOL, d3
 try:
-    hs.HubbardSym(cl3, bt, 0.0, 1, 1, irrep='X0'); raise AssertionError('complex bonds accepted')
-except NotImplementedError:
+    hs.HubbardSym(cl3, bt, 0.0, 1, 1, irrep='X0'); raise AssertionError('non-invariant bonds accepted')
+except ValueError:
     pass
+e3 = hs.HubbardSym(cl3, bt, 0.0, 1, 1, irrep='X0', twist=(math.pi, math.pi), stored=False)
+assert not e3.real and e3.dim > 0
 try:
     hs.HubbardSym(LC.LatticeCluster('cuo2', (4, 0), (0, 4)), {(0, 1): 1.0}, 1.0, 1, 1); raise AssertionError('L = 48 accepted')
 except ValueError:
     pass
-print(f'T1 3x3 (non-bipartite): raises without twist; with (pi, pi) twist the N_h = 2 spectrum equals the physical one, max dev {d3:.1e}; '
-      f'complex bonds and L = 48 raise')
+print(f'T1 3x3 (non-bipartite): rejects non-invariant bonds; with (pi, pi) twist the N_h = 2 spectrum equals the physical one, '
+      f'max dev {d3:.1e}; complex engine constructs; L = 48 raises')
 
 # ---------------------------------------------------------------- T2 (+ spin-flip parity of T1)
 diag2 = emery_diag(cl2, PAR['Ud'], PAR['Up'], PAR['Delta_pd'], PAR['Vpd'])

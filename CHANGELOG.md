@@ -4,6 +4,20 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.hubbard: twisted Emery hopping** (2026-12-11): `HubbardSym` accepts complex hopping on `cuo2` clusters;
+  `emery_model` forwards the boundary twist, and bond phases use the displacement of each constructed bond image.
+  Its point operations are restricted to those preserving the hopping amplitudes, and `K_phys` includes the Emery
+  gauge shift $(N\bmod2)(\pi,\pi)$ on bipartite clusters, also at zero twist (where it used to be the uniform-gauge $k$). `sectors` uses a conservative cuo2 stabilizer; retunes check it even for real-phase
+  twists. The CLI explicitly rejects Emery twists; use the Python API.
+  - Tests (CPU, job 4963927, source identical to this commit): `tests/test_emery_twist.py` T2–T7 (zero-twist
+    real against complex kernel, free bands in every k sector of $2\times2$ and $\sqrt8$ for odd and even $N_h$,
+    $\sqrt8$ stabilizer and gauge equivalence at $\theta=(2\pi,2\pi)$, real-phase twist and retune invariant at
+    $\theta=(4\pi,4\pi)$, constructed against minimal images, term sums, SU(2) sectors), `tests/test_emery.py` and `tests/test_cli_errors.py` pass; the real path
+    writes the eight-sector output of `1dae665` bit for bit.
+  - `tests/test_emery_twist_fixture.py` (T9, CPU, job 4964061): all 244 independent fixture blocks, 152 of them
+    spin-flip blocks, match the dense fixture spectra to $10^{-10}$, with dimensions and `K_phys`.
+  - `tests/test_emery_twist_gpu.py` (T8, H100, job 4964765): twisted GPU and CPU products agree to $1.4\times10^{-16}$.
+
 - **edc.qcdmrg: hybrid real-x / momentum-y Hubbard cylinder (H1, CPU)** (2026-12-11): `HybridHubbardCylinder`
   with continuous twist $\theta_y$ and `build_hybrid_mpo`, built from the composite recurrences shared with the
   lattice MPO (`u_recurrence_step`, `u_close_step`, `s2_step` in `model.py`); the lattice MPO is bitwise unchanged.

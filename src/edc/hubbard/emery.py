@@ -25,7 +25,7 @@ axes (C4, C4^3, the diagonal mirrors).  So a block (k, chi) of the engine (unifo
 k_phys = k + (N mod 2)(pi, pi) and chi_phys(R) = (-1)^(N swap(R)) chi(R) (map_emery_qnum); for even N nothing changes.
 
 Non-bipartite clusters (e.g. 3x3) carry a pi flux through the torus that no real gauge removes; the uniform-gauge model
-there needs the (pi, pi) twist, i.e. complex hopping, which HubbardSym does not take yet (a later milestone)."""
+there needs the (pi, pi) twist.  Its physical momentum mapping requires separate verification."""
 import cmath, math
 import numpy as np
 
@@ -49,16 +49,18 @@ def gauge_signs(cl):
     return s
 
 
-def physical_hoppings(cl, tpd=1.0, tpp=0.5, tpp2=0.0):
+def physical_hoppings(cl, tpd=1.0, tpp=0.5, tpp2=0.0, _displacements=False):
     """Matrix elements of the physical gauge, one entry (a, b, h_ab, kind) per bond and Cu (h_ab for c+_a c_b, plus h.c.);
     kind in 'pd', 'pp', 'pp2'.  Repeated pairs (small clusters: two paths between the same sites) appear repeatedly."""
     out = []
     for x, y in _cells(cl):
         cu = cl.site(0, x, y); oxp, oxm = cl.site(1, x, y), cl.site(1, x-1, y); oyp, oym = cl.site(2, x, y), cl.site(2, x, y-1)
-        out += [(cu, oxp, -tpd, 'pd'), (cu, oxm, +tpd, 'pd'), (cu, oyp, +tpd, 'pd'), (cu, oym, -tpd, 'pd')]
-        out += [(oxp, oyp, +tpp, 'pp'), (oxm, oyp, -tpp, 'pp'), (oxm, oym, +tpp, 'pp'), (oxp, oym, -tpp, 'pp')]
-        out += [(oxm, oxp, -tpp2, 'pp2'), (oym, oyp, -tpp2, 'pp2')]
-    return out
+        out += [(cu, oxp, -tpd, 'pd', (-.5, 0)), (cu, oxm, +tpd, 'pd', (.5, 0)),
+                (cu, oyp, +tpd, 'pd', (0, -.5)), (cu, oym, -tpd, 'pd', (0, .5))]
+        out += [(oxp, oyp, +tpp, 'pp', (.5, -.5)), (oxm, oyp, -tpp, 'pp', (-.5, -.5)),
+                (oxm, oym, +tpp, 'pp', (-.5, .5)), (oxp, oym, -tpp, 'pp', (.5, .5))]
+        out += [(oxm, oxp, -tpp2, 'pp2', (-1, 0)), (oym, oyp, -tpp2, 'pp2', (0, -1))]
+    return out if _displacements else [row[:4] for row in out]
 
 
 def emery_bonds(cl, tpd=1.0, tpp=0.5, tpp2=0.0, gauge='uniform', twist=(0.0, 0.0), split=False):
@@ -66,7 +68,7 @@ def emery_bonds(cl, tpd=1.0, tpp=0.5, tpp2=0.0, gauge='uniform', twist=(0.0, 0.0
     gauge 'uniform' (bipartite clusters; t_ab = +tpd, +tpp, -tpp2) or 'physical' (the orbital-phase signs; not symmetric
     under the plain permutations, for references only).  Bonds that occur more than once on a small cluster are added.
     twist (theta1, theta2) along A1, A2: Peierls phases exp(i A.(r_a - r_b)) on c+_a c_b with A = M^-T theta, then the values
-    are complex (t_ab belongs to c+_a c_b with a < b; HubbardSym takes real values only for now).  A non-bipartite
+    are complex (t_ab belongs to c+_a c_b with a < b).  A non-bipartite
     cluster in the uniform gauge needs twist = (pi, pi) and raises otherwise.
     split: {'T_pd': {...}, 'T_pp': {...}, 'T_pp2': {...}} (the named terms of term_expectations) instead of one dict."""
     th = np.array(twist, float)
@@ -82,15 +84,13 @@ def emery_bonds(cl, tpd=1.0, tpp=0.5, tpp2=0.0, gauge='uniform', twist=(0.0, 0.0
     A = np.linalg.inv(cl.cart @ cl.M.astype(float)).T @ th   # A . (Cartesian A_i) = theta_i
     terms = {'T_pd': {}, 'T_pp': {}, 'T_pp2': {}}
     uni = {'pd': -tpd, 'pp': -tpp, 'pp2': +tpp2}
-    for a, b, h, kind in physical_hoppings(cl, tpd, tpp, tpp2):
+    for a, b, h, kind, displacement in physical_hoppings(cl, tpd, tpp, tpp2, _displacements=True):
         if gauge == 'uniform':
             if s is not None:
                 assert abs(s[a]*s[b]*h-uni[kind]) < 1e-15*max(1.0, abs(h))   # the gauge theorem, bond by bond
             h = uni[kind]
         if np.any(th):
-            ra, rb = cl.cartesian(a), cl.cartesian(b)
-            # displacement r_a - r_b of the bond itself (nearest image: every Emery bond is shorter than 1.5)
-            d = _min_image(cl, ra-rb)
+            d = cl.cart @ np.asarray(displacement)
             h = h*cmath.exp(1j*float(A @ d))
         t = -h                                             # H = -t (c+_a c_b + h.c.)
         if a > b:
@@ -133,13 +133,16 @@ def emery_vpd_pairs(cl, Vpd=1.0):
 def emery_model(cl, tpd=1.0, tpp=0.5, tpp2=0.0, Ud=8.0, Up=3.0, Delta_pd=3.0, Vpd=0.0, twist=(0.0, 0.0)):
     """Keyword arguments of HubbardSym for the Emery model in the uniform gauge, with named terms
     (T_pd, T_pp, T_pp2, U_d, U_p, Delta_pd, V_pd) for term_expectations:
-        e = HubbardSym(cl, nup=.., ndn=.., k=.., irrep=.., flip=.., **emery_model(cl, ...))."""
+        e = HubbardSym(cl, nup=.., ndn=.., k=.., irrep=.., flip=.., **emery_model(cl, ...)).
+    Nonzero twist is forwarded to the engine. When passing these keywords to retune, omit the twist key."""
     Nc = cl.Nc
     cu, ox = list(range(Nc)), list(range(Nc, 3*Nc))
     m = dict(bonds=emery_bonds(cl, tpd, tpp, tpp2, 'uniform', twist, split=True), U=0.0,
              U_site={'U_d': (cu, Ud), 'U_p': (ox, Up)}, eps_site={'Delta_pd': (ox, Delta_pd)})
     if Vpd:
         m['V_pairs'] = {'V_pd': emery_vpd_pairs(cl, Vpd)}
+    if twist is not None and any(float(x) != 0.0 for x in twist):
+        m['twist'] = tuple(float(x) for x in twist)
     return m
 
 

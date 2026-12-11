@@ -120,7 +120,7 @@ COUPLINGS = ('J1', 'J2', 'J3', 'Delta')
 LATTICES = dict(square=(('a1', 'a2'), ()), rect=(('Lx', 'Ly'), ()), chain=(('L',), ()), triangular=(('a1', 'a2'), ()),
                 honeycomb=(('a1', 'a2'), ()), kagome=(('a1', 'a2'), ()), cylinder=(('Lx', 'Ly'), ('cell', 'ends')),
                 cuo2=(('a1', 'a2'), ()))   # kind: (required, optional)
-MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp', 'twist'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd'))
+MODELS = dict(heisenberg=(), hubbard=('t', 'U', 'tp', 'tn', 'tnp', 'V', 'Vud', 'tc', 'tpp', 'tnpp', 'twist'), emery=('tpd', 'tpp', 'tpp2', 'Ud', 'Up', 'Delta_pd', 'Vpd', 'twist'))
 FERMION = ('hubbard', 'emery')                                         # models of the edc.hubbard.sym path
 SCAN_OPTIONS = ('method', 'tol', 'start', 'audit', 'light', 'basis', 'screen', 'screen_tol', 'prune')
 KEYS = dict(couplings=COUPLINGS, bond=('J',), sector=('Sz', 'S', 'k', 'irrep', 'flip', 'px', 'py', 'Nup', 'Ndn'), scan=COUPLINGS+SCAN_OPTIONS,
@@ -238,6 +238,8 @@ def check(spec):
             stop('model', f'`model hubbard twist={tw}`: two numbers theta1,theta2 in units of pi (boundary twists along a1, a2), e.g. twist=0.25,0')
         if kind not in ('square', 'rect'):
             stop('model', f'`model hubbard twist={tw}`: square and rect lattices only')
+    if spec['model'][0] == 'emery' and 'twist' in spec['model'][1]:
+        stop('model', "`model emery 'twist'` is not supported by the CLI; use the Python API")
     if (kind == 'cuo2') != (spec['model'][0] == 'emery'):
         stop('model', f'`model {spec["model"][0]}` on `lattice {kind}`: model emery goes with lattice cuo2, and only there')
     if p == 'dmrg' and spec['model'][0] != 'heisenberg':
@@ -826,7 +828,7 @@ def run(spec):
         stage1 = None
         # a block whose characters are the complex conjugates of an earlier block's has the same spectrum (real H):
         # it is not solved, its record is a copy marked conjugate_of (solve pairs=0 solves every block)
-        partner = hs.conjugate_partners(cl, seclist) if (int(sol.get('pairs', 1)) and named is None) else [None]*len(seclist)
+        partner = hs.conjugate_partners(cl, seclist) if (int(sol.get('pairs', 1)) and named is None and not tw) else [None]*len(seclist)
         copy = lambda r, j: dict(r, conjugate_of=j, products=0, iterations=0, seconds=0.0)
         if spec['scan'] and spec['scan'].get('screen') and spec['scan']['method'] == 'family':
             # screening: all sectors at a loose tolerance; only those within a margin of the lowest level anywhere on the scan
