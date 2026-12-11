@@ -4,6 +4,17 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **bench/dmrg/qcdmrg/run_cylinder.py: hybrid basis** (2026-12-11, H2): `--basis hybrid` runs
+  `HybridHubbardCylinder` (t, t', t'', U; `--model custom` only) in the total $k_y$ sector `--ky` with `--ky-order`;
+  `--theta-y` takes any value (`0.37pi`, `3pi/4`, radians) in the hybrid basis and still 0 or pi in the lattice basis.
+  Column pinning `--pin-lambda 4|8` (`--pin-mu`, the fs8/hfs4 field of the path-1B driver) is released before the
+  first stage with $M>$ `--pin-until` on the same engine: `eps_col` is zeroed, the cached `<H>` MPO dropped and
+  `set_penalty` rebuilds the MPO; the run checks the new MPO against a fresh unpinned one element by element and
+  $\langle H\rangle_{\rm after}=\langle H\rangle_{\rm before}-\sum_x\epsilon_x N_x$.  `--penalty-release last` turns the
+  $S^2$ penalty off for the last stage; `--measure-full` writes $\langle k'\rangle$, $I_y$, the column correlations and
+  the pair matrix at the end.  New ladders `b2x`, `ramp16k` ($M=12000$, $16000$ added; `b2`, `ramp` unchanged).  The
+  header records basis, theta_y (string and radians), ky, ky_order, DW_avg and the pinning.  Also fixed: `--model
+  custom --t ...` raised (duplicate keyword).  The lattice path runs as before.
 - **edc.hubbard: twisted Emery hopping** (2026-12-11): `HubbardSym` accepts complex hopping on `cuo2` clusters;
   `emery_model` forwards the boundary twist, and bond phases use the displacement of each constructed bond image.
   Its point operations are restricted to those preserving the hopping amplitudes, and `K_phys` includes the Emery

@@ -66,6 +66,27 @@ pulse record (E before and after, drop, dnf = sum_x |dn(x)|, dS2, kappa, verdict
 closing remainder estimate and 'geometric' or 'oscillation'; None with fewer than three closing sweeps), dnx_max
 (max_x |n_x - n_x(previous stage)|), E_e_equiv (h side), timings and the pool peak.
 
+Hybrid basis (--basis hybrid; default lattice, the real-space model above, unchanged): the Hubbard cylinder in real x
+and momentum k_y (edc.qcdmrg.hybrid.HybridHubbardCylinder), with t, t', t'' and U only (--model custom; any other term
+is refused), the total k_y sector --ky (default 0) and the order of the momenta inside a column --ky-order
+(subgroup_paired, the default; bitrev, afm_paired, asc, energy).  --theta-y takes 0, pi, 0.37pi, 3pi/4, 2*pi or a
+number in radians; the lattice basis only 0 or pi (mod 2 pi), the hybrid basis any value (the hopping stays real).
+The start is the lowest-energy determinant of the sector (HybridHubbardCylinder.neel(n_up, n_down, ky)) plus --mix.
+Column pinning (hybrid only): --pin-lambda 8 or 4 puts eps_col(x) = --pin-mu cos(2 pi (x - x0) / lambda) on every
+orbital of column x (lambda 8: x0 = 3.5, lambda 4: x0 = 1.5, the fs8 / hfs4 fields of the path-1B driver: electrons avoid
+the maxima, so the hole stripes sit at x0 + lambda m) for the stages with M <= --pin-until (default 500); before the first
+stage with a larger M the field is released on the same engine and MPS: eps_col is set to zero and
+QCDMRG.set_penalty(penalty) rebuilds the MPO (and drops the environments and, on the GPU, the device copies of the old
+MPO; QCDMRG.invalidate() would keep the old MPO).  The release writes one line (pin_release) with the check that the
+new MPO equals the MPO of a fresh unpinned model element by element; a mismatch stops the run.  --penalty-release last:
+the S^2 penalty (--penalty) is on for every stage but the last and off (set_penalty(0)) for the last; <S^2> is recorded
+at every stage end either way.  A stage after a release takes the last valid kappa for its pulse (the Hamiltonian
+changed).  --measure-full (hybrid only): at the end of the last stage, <k'> and the persistent current I_y = dE/dtheta_y
+(obs.hybrid_kinetic_current), the q-resolved column density and spin correlations (obs.hybrid_column_corr) and the
+q-resolved singlet pair matrix of every x and y bond (obs.hybrid_pair_matrix, uniform gauge) go to
+OUT/full_M<M>.npz, with <k'> and I_y in the stage record.  Ladders b2x and ramp16k are b2 and ramp with M = 12000 and
+16000 added (b2x: alphas 1e-5, 3e-6 and 3e-6; ramp16k: 3e-6 each; tol 1e-7, maxit 40); b2 and ramp are unchanged.
+
 Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than max(1e-5, disc |E|) (disc: the
 largest discarded weight of that sweep; truncated two-site sweeps on a 4x4 torus at M = 250-500 rise by 6e-5 to 4e-4
 with disc ~ 1e-3, the alpha = 0 sweeps of an exact-rank run do not rise), a stage end with |<H> + penalty
@@ -78,6 +99,7 @@ import argparse
 import collections
 import hashlib
 import json
+import math
 import os
 import subprocess
 import time
@@ -86,6 +108,7 @@ import numpy as np
 
 import edc
 from edc.qcdmrg.lattice import RealSpaceHubbardModel
+from edc.qcdmrg.hybrid import HybridHubbardCylinder
 from edc.qcdmrg.engine import QCDMRG
 from edc.qcdmrg import obs
 try:
@@ -108,8 +131,57 @@ RAMP = [(250, [1e-3], 1e-5, 24, 1e-5), (500, [1e-4], 1e-5, 30, 1e-6), (1000, [1e
         (2000, [3e-5], 1e-6, 40, 1e-7), (4000, [1e-5], 1e-7, 40, 1e-7), (6000, [1e-5], 1e-7, 40, 1e-7),
         (8000, [3e-6], 1e-7, 40, 1e-7)]
 SMOKE = [(64, [1e-3, 1e-5], 1e-10, 400, 1e-10), (256, [1e-5], 1e-10, 400, 1e-10)]
-LADDERS = dict(b2=B2, ramp=RAMP, smoke=SMOKE)
+B2X = B2 + [(12000, [1e-5, 3e-6], 1e-7, 40, 1e-7), (16000, [3e-6], 1e-7, 40, 1e-7)]
+RAMP16K = RAMP + [(12000, [3e-6], 1e-7, 40, 1e-7), (16000, [3e-6], 1e-7, 40, 1e-7)]
+LADDERS = dict(b2=B2, ramp=RAMP, smoke=SMOKE, b2x=B2X, ramp16k=RAMP16K)
 TIMERS = ('solve', 'theta', 'layout', 'matvec', 'transfer', 'split', 'pert', 'env', 'rebuild')
+KY_ORDERS = ('subgroup_paired', 'bitrev', 'afm_paired', 'asc', 'energy')
+HYBRID_TERMS = ('t', 'tp', 'tpp', 'U')
+PIN = {'8': (8, 3.5), '4': (4, 1.5)}                   # lambda, x0 (fs8, hfs4 of the path-1B driver)
+
+
+def parse_theta_y(s):
+    """Radians of --theta-y: '0', 'pi', '0.37pi', '3pi/4', '2*pi', '-pi/2' or a plain number (radians)."""
+    t = str(s).strip().replace(' ', '')
+    try:
+        if 'pi' in t:
+            num, _, den = t.partition('/')
+            if not num.endswith('pi'):
+                raise ValueError(s)
+            coef = num[:-2].rstrip('*')
+            c = 1.0 if coef in ('', '+') else (-1.0 if coef == '-' else float(coef))
+            val = c*math.pi/(float(den) if den else 1.0)
+        else:
+            val = float(t)
+    except (ValueError, ZeroDivisionError):
+        raise SystemExit(f'--theta-y: 0, pi, 0.37pi, 3pi/4, 2*pi or a number in radians, not {s!r}')
+    if not math.isfinite(val):
+        raise SystemExit(f'--theta-y: not finite ({s!r})')
+    return val
+
+
+def pin_eps_col(Lx, pin_lambda, mu):
+    """eps_col(x) = mu cos(2 pi (x - x0) / lambda) of --pin-lambda (the column field of the path-1B pinning)."""
+    lam, x0 = PIN[pin_lambda]
+    return np.array([mu*math.cos(2*math.pi*(x - x0)/lam) for x in range(Lx)], dtype=np.float64)
+
+
+def mpo_equal(a, b):
+    """Element-by-element equality of two MPOs: channels, charges, site tensors, outputs and the folding tables."""
+    if a.K != b.K or [list(k) for k in a.keys] != [list(k) for k in b.keys] or list(a.outputs) != list(b.outputs):
+        return False
+    if any(not np.array_equal(x, y) for x, y in zip(a.q, b.q)):
+        return False
+    for f in ('adj', 'eta'):
+        x, y = getattr(a, f), getattr(b, f)
+        if (x is None) != (y is None) or (x is not None and any(not np.array_equal(u, v) for u, v in zip(x, y))):
+            return False
+    for wa, wb in zip(a.W, b.W):
+        if (wa.na, wa.nb) != (wb.na, wb.nb):
+            return False
+        if any(not np.array_equal(getattr(wa, f), getattr(wb, f)) for f in ('a', 'b', 'so', 'si', 'val')):
+            return False
+    return True
 
 
 def full(P):
@@ -127,7 +199,7 @@ def ph_map(P):
 def model_params(name, over):
     """(side, e-side parameters, parameters of the run) of --model and the term overrides."""
     if name == 'custom':
-        P = full(dict(t=1.0, **over))
+        P = full({'t': 1.0, **over})                                    # --t overrides the default t = 1
         return 'e', P, P
     if len(name) != 3 or name[:2] not in E_PRESETS or name[2] not in 'eh':
         raise SystemExit(f'--model: L5e, L5h, L7e, L7h, N5e, N5h, N7e, N7h or custom, not {name}')
@@ -233,7 +305,19 @@ def main(argv=None):
                     help='length: the open direction (periodic with --bc pbc_x); a 4-leg cylinder of length 16 is --Lx 16 --Ly 4')
     ap.add_argument('--Ly', type=int, required=True, help='circumference: the periodic direction (boundary twist --theta-y)')
     ap.add_argument('--bc', choices=['open', 'pbc_x'], default='open', help='x direction (y is periodic)')
-    ap.add_argument('--theta-y', choices=['0', 'pi'], default='0')
+    ap.add_argument('--theta-y', default='0', help='0, pi, 0.37pi, 3pi/4, 2*pi or radians; lattice basis: 0 or pi only')
+    ap.add_argument('--basis', choices=['lattice', 'hybrid'], default='lattice',
+                    help='lattice: real space (edc.qcdmrg.lattice); hybrid: real x, momentum k_y (edc.qcdmrg.hybrid)')
+    ap.add_argument('--ky', type=int, default=0, help='total k_y sector (hybrid basis), in units of 2 pi / Ly')
+    ap.add_argument('--ky-order', choices=KY_ORDERS, default=None,
+                    help='order of the momenta inside a column (hybrid basis; default subgroup_paired)')
+    ap.add_argument('--pin-lambda', choices=['none', '4', '8'], default='none', help='column pinning (hybrid basis)')
+    ap.add_argument('--pin-mu', type=float, default=0.25, help='amplitude of the column pinning field')
+    ap.add_argument('--pin-until', type=int, default=500, help='pinned stages: M <= this; released before the next')
+    ap.add_argument('--penalty-release', choices=['none', 'last'], default='none',
+                    help='last: the S^2 penalty is off (set_penalty(0)) for the last stage of the ladder')
+    ap.add_argument('--measure-full', action='store_true',
+                    help="hybrid basis: <k'>, I_y, column correlations and the pair matrix at the end of the last stage")
     ap.add_argument('--order', choices=['snake', 'col'], default='snake')
     ap.add_argument('--nup', type=int, required=True)
     ap.add_argument('--ndn', type=int, required=True)
@@ -254,7 +338,7 @@ def main(argv=None):
     ap.add_argument('--no-variance', action='store_true')
     ap.add_argument('--no-checkpoint', action='store_true')
     ap.add_argument('--probe-last', type=int, default=None)
-    ap.add_argument('--max-sweep-s', default='250:600,500:600,1000:900,2000:1800,4000:3600,8000:7200')
+    ap.add_argument('--max-sweep-s', default='250:600,500:600,1000:900,2000:1800,4000:3600,8000:7200,12000:10800,16000:14400')
     ap.add_argument('--max-vram-gib', type=float, default=75.0,
                     help='stop after a sweep with dev_used_hw_gib above this (an 80 GB H100 has about 79.2 GiB in all, '
                          'so 80 never stops a sweep there)')
@@ -269,39 +353,74 @@ def main(argv=None):
     over = {k: getattr(a, k) for k in TERMS if getattr(a, k) is not None}
     side, Pe, P = model_params(a.model, over)
     pbc_x = a.bc == 'pbc_x'
-    theta = np.pi if a.theta_y == 'pi' else 0.0
+    hybrid = a.basis == 'hybrid'
+    theta_rad = parse_theta_y(a.theta_y)
     L = a.Lx*a.Ly
-    wa, wbulk, edge, C = ph_tables(a.Lx, a.Ly, P, pbc_x)
-    eps = edge if (side == 'h' and not a.no_edge and np.any(edge != 0.0)) else None
-    su2_break = P['Vud'] != P['tc']
-    model = RealSpaceHubbardModel(a.Lx, a.Ly, pbc_x=pbc_x, theta_y=theta, eps=eps, allow_su2_breaking=su2_break, **P)
+    pin = None if a.pin_lambda == 'none' else pin_eps_col(a.Lx, a.pin_lambda, a.pin_mu)
+    if hybrid:
+        bad_terms = [k for k in TERMS if k not in HYBRID_TERMS and P[k] != 0.0]
+        if a.model != 'custom' or bad_terms:
+            raise SystemExit('--basis hybrid: --model custom with t, tp, tpp, U only' +
+                             (f' (nonzero: {", ".join(bad_terms)})' if bad_terms else ''))
+        ky_order = a.ky_order or 'subgroup_paired'
+        model = HybridHubbardCylinder(a.Lx, a.Ly, t=P['t'], tp=P['tp'], tpp=P['tpp'], U=P['U'], pbc_x=pbc_x,
+                                      theta_y=theta_rad, ky_order=ky_order, eps_col=pin)
+        eps, wbulk, C = None, None, None
+    else:
+        th = theta_rad % (2*math.pi)
+        if min(th, 2*math.pi - th) <= 1e-12:
+            theta = 0.0
+        elif abs(th - math.pi) <= 1e-12:
+            theta = np.pi
+        else:
+            raise SystemExit(f'--basis lattice: --theta-y 0 or pi only, not {a.theta_y}')
+        for flag, bad in (('--ky', a.ky != 0), ('--ky-order', a.ky_order is not None), ('--pin-lambda', pin is not None),
+                          ('--measure-full', a.measure_full)):
+            if bad:
+                raise SystemExit(f'{flag}: hybrid basis only (--basis hybrid)')
+        ky_order = None
+        wa, wbulk, edge, C = ph_tables(a.Lx, a.Ly, P, pbc_x)
+        eps = edge if (side == 'h' and not a.no_edge and np.any(edge != 0.0)) else None
+        su2_break = P['Vud'] != P['tc']
+        model = RealSpaceHubbardModel(a.Lx, a.Ly, pbc_x=pbc_x, theta_y=theta, eps=eps, allow_su2_breaking=su2_break, **P)
     nu, nd = a.nup, a.ndn
     N = nu + nd
     os.makedirs(a.out, exist_ok=True)
     ladder = [s for s in LADDERS[a.ladder] if a.mmin <= s[0] <= a.mmax]
     if not ladder:
         raise SystemExit('the ladder is empty between --mmin and --mmax')
+    if pin is not None and ladder[0][0] > a.pin_until:
+        raise SystemExit('--pin-lambda: the first stage of the ladder has M > --pin-until, the field would never act')
     limits = {int(k): float(v) for k, v in (x.split(':') for x in a.max_sweep_s.split(','))}
     Cls = QCDMRGGPU if gpu else QCDMRG
-    eng = Cls(model, nu, nd, 0, order=a.order, penalty=a.penalty, seed=a.seed, **(dict(maxsub=a.maxsub) if gpu else {}))
+    ky = a.ky % a.Ly if hybrid else 0
+    eng = Cls(model, nu, nd, ky, order=a.order, penalty=a.penalty, seed=a.seed, **(dict(maxsub=a.maxsub) if gpu else {}))
     pool = cp.get_default_memory_pool() if gpu else None
     t0 = time.time()
     if a.resume:
         load(eng, a.resume)
-        start = dict(kind='resume', file=a.resume)
+        start = dict(kind='resume', file=a.resume, sha256=sha256(a.resume))
     else:
-        dets = model.neel(nu, nd)
+        dets = model.neel(nu, nd, ky) if hybrid else model.neel(nu, nd)
         eng.init_determinants(dets, mix=a.mix, M=4)
-        start = dict(kind='neel', dets=dets, mix=a.mix)
+        start = dict(kind='fermi' if hybrid else 'neel', dets=dets, mix=a.mix)
     ph = None
     if side == 'h':
         ph = dict(w_bulk=wbulk, C=C, edge_eps=None if eps is None else [float(x) for x in eps], N_e_equiv=2*L - N,
                   const=C - wbulk*N, note='E_e(2L - N) = E_h(N) + C - w_bulk N' + ('' if eps is not None or pbc_x else
                                                                                    ' (not exact: --no-edge)'))
-    head = dict(driver='run_cylinder.py', model=a.model, side=side, params_e=Pe, params=P, model_params=model.params,
-                Lx=a.Lx, Ly=a.Ly, bc=a.bc, pbc_x=pbc_x, pbc_y=True, theta_y=a.theta_y, order=a.order, sector=[nu, nd, 0],
+    head = dict(driver='run_cylinder.py', model=a.model, side=side, params_e=Pe, params=P,
+                model_params=model.params if not hybrid else dict(t=model.t, tp=model.tp, tpp=model.tpp, U=model.U,
+                                                                         pbc_x=model.pbc_x, theta_y=model.theta_y,
+                                                                         eps_col=[float(x) for x in model.eps_col]),
+                Lx=a.Lx, Ly=a.Ly, bc=a.bc, pbc_x=pbc_x, pbc_y=True, theta_y=a.theta_y, order=a.order, sector=[nu, nd, ky],
                 N=N, L=L, K=model.K, ladder=a.ladder, stages=[list(s[:1]) + [list(s[1])] + list(s[2:]) for s in ladder],
                 penalty=a.penalty, seed=a.seed, start=start, engine=a.engine, DW_max=max(eng.mpo.DW), ph=ph,
+                basis=a.basis, theta_y_str=a.theta_y, theta_y_rad=theta_rad, ky=ky,
+                ky_order=None if not hybrid else dict(name=ky_order, perm=model._ky_order()),
+                DW_avg=float(np.mean(eng.mpo.DW)), pin_lambda=a.pin_lambda, pin_mu=a.pin_mu if pin is not None else None,
+                pin_until=a.pin_until if pin is not None else None,
+                eps_col=None if pin is None else [float(x) for x in pin], penalty_release=a.penalty_release,
                 maxsub=eng.maxsub if gpu else None,
                 device=cp.cuda.runtime.getDeviceProperties(0)['name'].decode() if gpu else None,
                 edc_git=git_sha(), driver_sha256=sha256(os.path.abspath(__file__)), argv=vars(a))
@@ -384,8 +503,44 @@ def main(argv=None):
 
     stop, hist, stages = None, [], []
     prevst, kappa_valid = None, None
+    pinned = pin is not None
     for istage, (M, alphas, tol, maxit, tolc) in enumerate(ladder):
         last = istage == len(ladder) - 1
+        changed = []
+        if pinned and M > a.pin_until:                                 # release the column field on the same MPS
+            H_before, nx_before = eng.energy(), obs.rung_density(eng)
+            field = float(np.dot(model.eps_col, nx_before))*a.Ly        # <sum_x eps_col(x) N_x> of the released field
+            model.eps_col[:] = 0.0
+            for cached in ('_h_mpo', '_rdm_mpo'):                      # built from the pinned model by energy(), rdm1();
+                eng.__dict__.pop(cached, None)                         # set_penalty does not drop them
+            eng.set_penalty(eng.penalty)                               # rebuilds the MPO, drops environments and copies
+            fresh = HybridHubbardCylinder(a.Lx, a.Ly, t=P['t'], tp=P['tp'], tpp=P['tpp'], U=P['U'], pbc_x=pbc_x,
+                                          theta_y=theta_rad, ky_order=ky_order)
+            same = mpo_equal(eng.mpo, fresh.build_mpo(eng.order, h=1.0, s2=eng.penalty,
+                                                      s2_const=eng.penalty*eng.sz*(eng.sz + 1)))
+            H_after = eng.energy()
+            dH = H_after - (H_before - field)
+            rec = dict(pin_release=M, mpo_equal_fresh_unpinned=same, eps_col_max_after=float(np.max(np.abs(model.eps_col))),
+                       H_before=H_before, field_energy=field, H_after=H_after, H_after_minus_expected=dH,
+                       elapsed=time.time() - t0)
+            log.write(json.dumps(jsonable(rec)) + '\n'); log.flush()
+            print(f'pin released before M {M}: {rec}', flush=True)
+            pinned = False
+            changed.append('pin released')
+            if not same:
+                stop = 'pin release: the unpinned MPO differs from the MPO of a fresh unpinned model'
+                break
+            if abs(dH) > 1e-9*max(1.0, abs(H_before)):
+                stop = f'pin release: <H> after - (<H> before - field energy) = {dH:.1e}'
+                break
+        if a.penalty_release == 'last' and last and istage > 0 and eng.penalty != 0.0:
+            old = eng.penalty
+            eng.set_penalty(0.0)
+            rec = dict(penalty_release=M, penalty_before=old, penalty_after=0.0, H_after=eng.energy(), S2=eng.s2(),
+                       elapsed=time.time() - t0)
+            log.write(json.dumps(jsonable(rec)) + '\n'); log.flush()
+            print(f'penalty released before M {M}: {rec}', flush=True)
+            changed.append('penalty released')
         if gpu:
             eng.release_pool()                                         # the cached blocks of the last stage's measurements
         tst = time.time()
@@ -429,10 +584,15 @@ def main(argv=None):
                         converged = True
                         break
         stage = dict(stage_end=M, penalty=eng.penalty, converged=converged, closing_sweeps=len(Ec), tail=rem, tail_kind=kind)
+        if changed:
+            stage['released'] = changed
         if not stop and not a.no_pulse and len(eng.log) >= 2 and eng.log[-1]['alpha'] == 0.0 and eng.log[-2]['alpha'] == 0.0:
             t1 = time.time()
             kappa, kskip = 50.0, None
-            if prevst is not None:
+            if changed:                                                # a pair across a change of H does not calibrate
+                kappa = kappa_valid if kappa_valid is not None else 50.0
+                kskip = 'Hamiltonian changed before this stage (' + ', '.join(changed) + ')'
+            elif prevst is not None:
                 now = dict(E=eng.log[-1]['E'], disc_sum=eng.log[-1]['disc_sum'], S2=eng.s2(), nx=obs.rung_density(eng))
                 kappa, kappa_valid, kskip = kappa_calib(prevst, now, kappa_valid, 0.5, a.max_dnx)
             pr = eng.pulse(M, alpha=1e-4, closing=a.closing, etol=max(1e-10, 0.1*eng.log[-1]['disc']), tol=tolc, maxit=maxit,
@@ -458,6 +618,18 @@ def main(argv=None):
                 stage.update(dnx_max=float(d.max()), dnx_sum=float(d.sum()))
             if ph is not None:
                 stage.update(E_e_equiv=Eh + ph['const'], N_e_equiv=ph['N_e_equiv'])
+            if a.measure_full and last:
+                t1 = time.time()
+                g = obs.hybrid_green(eng)
+                kprime, current = obs.hybrid_kinetic_current(eng, g)
+                cden, cspin = obs.hybrid_column_corr(eng)
+                bonds = [(x, 'x') for x in range(a.Lx if pbc_x else a.Lx - 1)] + [(x, 'y') for x in range(a.Lx)]
+                pm = obs.hybrid_pair_matrix(eng, bonds)
+                fname = f'full_M{M}.npz'
+                np.savez(os.path.join(a.out, fname), green=g, column_density=cden, column_spin=cspin, pair=pm,
+                         bond_x=np.array([b[0] for b in bonds], dtype=np.int64), bond_dir=np.array([b[1] for b in bonds]),
+                         theta_y_rad=theta_rad, ky=ky)
+                stage.update(kprime=kprime, I_y=current, full_file=fname, full_seconds=time.time() - t1)
             hist.append((eng.log[-1]['E'], eng.log[-1]['disc_sum']))
             prevst = dict(E=hist[-1][0], disc_sum=hist[-1][1], S2=s2, nx=nx, verdict3=stage.get('pulse', {}).get('verdict3'))
             if abs(stage['H_minus_dav']) > 1e-7:
