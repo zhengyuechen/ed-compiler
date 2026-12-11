@@ -2,9 +2,10 @@
 """Compare every independent Emery fixture block, including spin-flip sectors."""
 import json
 import math
+import sys
 from pathlib import Path
 import numpy as np
-from scipy.sparse.linalg import LinearOperator, lobpcg
+from scipy.linalg import eigh
 from edc.lattice.clusters import LatticeCluster
 from edc.hubbard import emery as em, sym as hs
 
@@ -18,30 +19,20 @@ def cases(node, path=()):
 
 
 def values(e, count):
-    if e.dim <= 1000 or count >= e.dim:
-        h = np.empty((e.dim, e.dim), dtype=complex)
-        for j in range(e.dim):
-            x = np.zeros(e.dim, complex); x[j] = 1
-            h[:, j] = e.matvec(x, np.empty_like(x))
-        assert np.max(np.abs(h-h.conj().T)) < 1e-12
-        return np.linalg.eigvalsh(h)[:count]
-    def mv(x):
-        # LOBPCG passes strided matrix columns; the generated C kernel reads contiguous vectors.
-        return e.matvec(np.ascontiguousarray(np.asarray(x, dtype=complex).reshape(-1)), np.empty(e.dim, complex))
-    op = LinearOperator((e.dim, e.dim), matvec=mv, dtype=np.complex128)
-    rng = np.random.default_rng(42)
-    width = min(count+4, e.dim)
-    starts = rng.normal(size=(e.dim, width))+1j*rng.normal(size=(e.dim, width))
-    w, v = lobpcg(op, starts, largest=False, tol=1e-11, maxiter=1000)
-    order = np.argsort(w); w, v = w[order], v[:, order]
-    residuals = [np.linalg.norm(mv(v[:, j])-w[j]*v[:, j]) for j in range(count)]
-    assert max(residuals) <= 1e-9, residuals
-    return w[:count]
+    # Dense Hermitian diagonalization retains exact multiplicities even in degenerate blocks.
+    h = np.empty((e.dim, e.dim), dtype=complex)
+    for j in range(e.dim):
+        x = np.zeros(e.dim, complex); x[j] = 1
+        h[:, j] = e.matvec(x, np.empty_like(x))
+    assert np.max(np.abs(h-h.conj().T)) < 1e-12
+    return eigh(h, eigvals_only=True, subset_by_index=[0, count-1])
 
 
 fixture = json.loads((Path(__file__).parent/'data'/'m4b_fixtures.json').read_text())
 total = flips = 0
 for path, case in cases(fixture['fixtures']):
+    if len(sys.argv) > 1 and sys.argv[1] not in '/'.join(path):
+        continue
     cl = LatticeCluster('cuo2', tuple(case['T1']), tuple(case['T2']))
     twist = tuple(v*math.pi for v in case['twist_over_pi'])
     model = em.emery_model(cl, twist=twist, **case['params'])
