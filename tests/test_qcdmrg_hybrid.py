@@ -214,29 +214,34 @@ def test_real_space_ground_energy():
 def test_free_two_particle():
     """Compare two-particle sector minima with independent one-particle levels."""
     for lx, ly in ((4, 4), (3, 6)):
-        for theta in (0.0, 0.37*np.pi):
-            model = HybridHubbardCylinder(lx, ly, t=1.0, tp=-0.25, tpp=0.08, U=0.0, theta_y=theta)
-            levels = []
-            for m in range(ly):
-                k = (2*np.pi*m-theta)/ly
-                H = np.eye(lx)*(-2*np.cos(k)-0.16*np.cos(2*k))
-                for x in range(lx-1):
-                    H[x, x+1] = H[x+1, x] = -(1.0-0.5*np.cos(k))
-                for x in range(lx-2):
-                    H[x, x+2] = H[x+2, x] = -0.08
-                levels.append(np.linalg.eigvalsh(H))
-            for q in range(ly):
-                best_m = min(range(ly), key=lambda m: levels[m][0]+levels[(q-m) % ly][0])
-                other_m = (q-best_m) % ly
-                expected = levels[best_m][0]+levels[other_m][0]
-                eng = QCDMRG(model, 1, 1, q, order='col', seed=3, svd_floor=1e-13)
-                # At U=0 each spin's momentum is separately conserved; an arbitrary
-                # MPS can converge to an excited momentum-pair block. Seed the block
-                # selected by the independent one-body spectrum and span its columns.
-                dets = [([x*ly+best_m], [z*ly+other_m]) for x in range(lx) for z in range(lx)]
-                eng.init_determinants(dets)
-                energy = eng.run([(64, 3, 1e-4), (64, 16, 0.0)], etol=1e-13, tol=1e-13)
-                assert abs(energy-expected) < 1e-10, (lx, ly, theta, q, energy, expected)
+        for pbc in (False, True):
+            for theta in (0.0, 0.25*np.pi, 0.37*np.pi, np.pi):
+                model = HybridHubbardCylinder(lx, ly, t=1.0, tp=-0.25, tpp=0.08, U=0.0,
+                                               theta_y=theta, pbc_x=pbc)
+                levels = []
+                for m in range(ly):
+                    k = (2*np.pi*m-theta)/ly
+                    H = np.eye(lx)*(-2*np.cos(k)-0.16*np.cos(2*k))
+                    for x in range(lx):
+                        for distance, hop in ((1, 1.0-0.5*np.cos(k)), (2, 0.08)):
+                            z = x+distance
+                            if z >= lx and not pbc:
+                                continue
+                            z %= lx
+                            H[x, z] -= hop
+                            H[z, x] -= hop
+                    levels.append(np.linalg.eigvalsh(H))
+                for q in range(ly):
+                    best_m = min(range(ly), key=lambda m: levels[m][0]+levels[(q-m) % ly][0])
+                    other_m = (q-best_m) % ly
+                    expected = levels[best_m][0]+levels[other_m][0]
+                    eng = QCDMRG(model, 1, 1, q, order='col', seed=3, svd_floor=1e-13)
+                    # U=0 conserves each spin's momentum separately; seed the
+                    # minimum one-body block rather than an arbitrary block.
+                    dets = [([x*ly+best_m], [z*ly+other_m]) for x in range(lx) for z in range(lx)]
+                    eng.init_determinants(dets)
+                    energy = eng.run([(64, 3, 1e-4), (64, 16, 0.0)], etol=1e-13, tol=1e-13)
+                    assert abs(energy-expected) < 1e-10, (lx, ly, pbc, theta, q, energy, expected)
 
 
 def test_free_particle_and_pinning():
