@@ -4,7 +4,7 @@ import json
 import math
 from pathlib import Path
 import numpy as np
-from scipy.sparse.linalg import LinearOperator, eigsh
+from scipy.sparse.linalg import LinearOperator, lobpcg
 from edc.lattice.clusters import LatticeCluster
 from edc.hubbard import emery as em, sym as hs
 
@@ -18,7 +18,7 @@ def cases(node, path=()):
 
 
 def values(e, count):
-    if e.dim <= 400 or count >= e.dim:
+    if e.dim <= 1000 or count >= e.dim:
         h = np.empty((e.dim, e.dim), dtype=complex)
         for j in range(e.dim):
             x = np.zeros(e.dim, complex); x[j] = 1
@@ -26,10 +26,16 @@ def values(e, count):
         assert np.max(np.abs(h-h.conj().T)) < 1e-12
         return np.linalg.eigvalsh(h)[:count]
     def mv(x):
-        return e.matvec(np.asarray(x, dtype=complex), np.empty(e.dim, complex))
+        return e.matvec(np.asarray(x, dtype=complex).reshape(-1), np.empty(e.dim, complex))
     op = LinearOperator((e.dim, e.dim), matvec=mv, dtype=np.complex128)
-    return np.sort(eigsh(op, k=count, which='SA', tol=1e-13, maxiter=3000,
-                         v0=np.random.default_rng(42).normal(size=e.dim), return_eigenvectors=False))
+    rng = np.random.default_rng(42)
+    width = min(count+4, e.dim)
+    starts = rng.normal(size=(e.dim, width))+1j*rng.normal(size=(e.dim, width))
+    w, v = lobpcg(op, starts, largest=False, tol=1e-11, maxiter=1000)
+    order = np.argsort(w); w, v = w[order], v[:, order]
+    residuals = [np.linalg.norm(mv(v[:, j])-w[j]*v[:, j]) for j in range(count)]
+    assert max(residuals) <= 1e-9, residuals
+    return w[:count]
 
 
 fixture = json.loads((Path(__file__).parent/'data'/'m4b_fixtures.json').read_text())

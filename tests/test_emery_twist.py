@@ -111,6 +111,10 @@ real_model = em.emery_model(cl, twist=real_tw, **PAR)
 real_twisted = hs.HubbardSym(cl, nup=1, ndn=0, irrep='X0', stored=False, **real_model)
 assert not real_twisted._cplx and real_twisted.twist is not None
 assert len(real_twisted.ops) < len(cl.point_ops()), (real_twisted.A, real_twisted.ops)
+real_block = engine(cl, (0., 0.), 1, 0, real_tw, **PAR)
+k0 = next(q for q in cl.momenta() if same_k(q, -real_twisted.A))
+zero_block = engine(cl, k0, 1, 0, (0, 0), **PAR)
+assert np.max(np.abs(np.linalg.eigvalsh(dense(real_block))-np.linalg.eigvalsh(dense(zero_block)))) <= 1e-12
 bad_bonds = {name: dict(bonds) for name, bonds in real_model['bonds'].items()}
 pair = next(iter(bad_bonds['T_pd']))
 bad_bonds['T_pd'][pair] *= 2
@@ -124,7 +128,7 @@ print('T4 real-phase twist and retune invariant pass', real_twisted.A, real_twis
 for tw in [(0.37*math.pi, 0.37*math.pi), TW]:
     m = em.emery_model(cl, twist=tw, **PAR)
     dim = 0
-    for k, ir, fl, pops, mult in hs.sectors(cl, 2, 1, twist=tw):
+    for k, ir, fl, pops, mult in hs.sectors(cl, 2, 1, twist=tw, bonds=m['bonds']):
         e = hs.HubbardSym(cl, nup=2, ndn=1, k=k, irrep=ir, flip=fl, point_ops=pops, stored=False, **m)
         dim += mult*e.dim
     assert dim == math.comb(cl.N, 2)*cl.N, (tw, dim)

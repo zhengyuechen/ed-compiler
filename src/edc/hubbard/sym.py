@@ -889,7 +889,7 @@ class HubbardSym:
 
     def _hop_tabs(self, model):
         """The run-time hopping tables of a model with this engine's structure: HA (real), or HA, HAM, TPR, TPI (complex)."""
-        if self._cplx or self.twist is not None:
+        if self._cplx:
             return _hop_tables_c(self.L, self._fams, model, tcf=self._tcf)
         return dict(HA=_hop_tables(self.L, self._fams, model, tcf=self._tcf))
 
@@ -930,7 +930,7 @@ class HubbardSym:
         if model['cplx'] != self._cplx:
             self._spec = old_spec
             raise ValueError('retune: the model would change between real and complex hopping; build a new engine')
-        if self._cplx:
+        if self._cplx or self.twist is not None:
             try:
                 _check_invariant(self.L, self._perms, model)
             except ValueError:
@@ -1663,16 +1663,27 @@ def _distinct(w, nev, merge=1e-9):
 ROTATIONS = ('E', 'C4', 'C2', 'C4^3')
 
 
-def sectors(cl, nup, ndn, spin_flip=True, twist=None):
+def sectors(cl, nup, ndn, spin_flip=True, twist=None, bonds=None):
     """(k, irrep, flip, point_ops, multiplicity) covering the whole (N_up, N_dn) space: one momentum per point-group
     orbit (multiplicity = orbit size), all 1D irreps of the little group; where the little group is not abelian (D4
     at Gamma or M) only its rotation subgroup C4 is used, which is abelian, so every irrep is 1D and nothing is missed.
     twist (theta_1, theta_2), not zero: the point group is the twist's stabiliser (twist_stabilizer); point_ops is then
-    that stabiliser where the little group is abelian, so pass the same twist to HubbardSym."""
+    that stabiliser where the little group is abelian, so pass the same twist to HubbardSym. For cuo2, optionally pass
+    the model's bonds to use their actual amplitude stabilizer; otherwise a conservative geometric subgroup is used."""
     if hasattr(cl, 'irrep_table'):
         stab = None
         if twist is not None and any(float(x) != 0.0 for x in twist):
-            stab = twist_stabilizer(cl, twist_vector(cl, twist))
+            if getattr(cl, 'kind', None) == 'cuo2' and bonds is not None:
+                model = _model(cl.N, bonds, 0.0)
+                stab = []
+                for op in cl.point_ops():
+                    try:
+                        _check_invariant(cl.N, [cl.point_perm(op)], model)
+                    except ValueError:
+                        continue
+                    stab.append(op)
+            else:
+                stab = twist_stabilizer(cl, twist_vector(cl, twist))
         return _sectors_lattices(cl, nup, ndn, spin_flip, stab)
     G = 2*math.pi*np.linalg.inv(cl.M.astype(float)).T
     ops = cl.point_ops()
