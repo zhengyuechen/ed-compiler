@@ -4,6 +4,17 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **edc.qcdmrg: `mom_map` and the GPU memory need** (2026-12-11): `QCDMRG(..., mom_map=...)` labels the bonds by a
+  quotient $\phi: G\to\bar G$ of the momentum group (`'trivial'` drops $k$ and gives the lowest state over all
+  total momenta, `'kx'` keeps the first factor, or `(shape, phi)`); the MPO is unchanged, only its momentum labels
+  are mapped, and $\phi$ is checked to be a homomorphism. `None` (default) is the old engine bit for bit.
+  `QCDMRGGPU.need_hw` is the device memory the sweep really needed (CuPy pool in use plus memory outside the pool);
+  `dev_used_hw` (`cudaMemGetInfo`) also counts cached pool blocks, which CuPy frees and retries on a failed
+  allocation. `run_cylinder.py --max-vram-gib` now stops on `need_hw_gib` (`dev_used_hw_gib` is still logged) and
+  `probe64.py` reports `need_hw` as the peak. Observables read the momentum group of the bond space.
+  - Tests: `tests/test_qcdmrg_mommap.py` (CPU: identity map equal to `None`, trivial / kx / kx mod 2 against dense ED
+    minimised over the preimage, a non-homomorphism refused); `tests/test_qcdmrg_mommap_gpu.py` (GPU, fold on and off,
+    against the CPU engine sweep by sweep; $0<$ `need_hw` $\le$ `dev_used_hw`). Also run on DeltaAI GH200 (aarch64).
 - **edc.qcdmrg: `set_penalty` drops the cached $H$ and 1-RDM MPOs** (2026-12-11): `energy()` and `rdm1()` cache
   their MPOs on first use; after a change of the model (e.g. `eps_col` at a pin release) followed by `set_penalty`,
   `energy()` used to return $\langle H\rangle$ of the old model. `set_penalty` now drops both caches (the GPU engine
