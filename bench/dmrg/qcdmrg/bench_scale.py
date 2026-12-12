@@ -21,7 +21,7 @@ the ladder goes on with --bisect: M halfway between the last run and the failed 
 is --bisect; without --bisect the ladder stops.  --max-sweep-s stops the ladder after a slower sweep.
 
 Starts: hf = the determinant of the lowest one-body energy in the sector (in the target momentum if the bonds carry
-momentum, else over all momenta; probe64.lowest_dets) plus 1e-2 of a random MPS of one state per label; random = a
+momentum, else over all momenta; probe64.lowest_dets) plus 1e-2 of a random MPS of one state per label (with --mom-map kx: the lowest over the momenta with the same image as the target); random = a
 random MPS of one state per label.  --mom-map: QCDMRG's mom_map ('trivial': (n_up, n_down) only, the lowest state over
 all total momenta; 'kx': the first momentum factor only).  --managed (GPU): cupy's default pool on managed memory
 (cudaMallocManaged), so the device can be oversubscribed into host memory (on a GH200 over NVLink-C2C); need_hw is then
@@ -114,9 +114,13 @@ def main():
     if a.start == 'hf':
         if mm is None:
             dets = lowest_dets(model, nu, nd, q, 1)
-        else:
+        elif mm == 'trivial':
             o = np.argsort(model.eps, kind='stable')
             dets = [(sorted(o[:nu].tolist()), sorted(o[:nd].tolist()))]
+        else:                                                           # lowest over the preimage of the mapped q
+            km = eng._kmap
+            cand = [d for qq in np.nonzero(km == km[q])[0] for d in lowest_dets(model, nu, nd, int(qq), 1)]
+            dets = [min(cand, key=lambda d: (model.eps[d[0]].sum() + model.eps[d[1]].sum(), d))]
         eng.init_determinants(dets, mix=1e-2, M=1)
     else:
         dets = None

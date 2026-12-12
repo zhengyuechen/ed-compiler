@@ -12,6 +12,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
   read back and `--bisect` narrows the largest $M$ that runs. Checked on the CPU: tiny F1 with
   `--mom-map trivial` and `none` against dense ED ($|\Delta E|<2\times10^{-14}$, `<H>` of the final MPS equal to the
   Davidson energy) and the recovery and bisection path with an injected allocation failure (`--test-oom-above`).
+  Fix (2026-12-12): with `--mom-map kx` the HF start is the lowest determinant over the momenta with the same image as
+  the target (it was the lowest over all momenta, outside the sector); checked on Tier 2 against the lowest reference
+  energy of the preimage ($1.7\times10^{-8}$ at $M=1000$).
 - **edc.qcdmrg: `mom_map` and the GPU memory need** (2026-12-11): `QCDMRG(..., mom_map=...)` labels the bonds by a
   quotient $\phi: G\to\bar G$ of the momentum group (`'trivial'` drops $k$ and gives the lowest state over all
   total momenta, `'kx'` keeps the first factor, or `(shape, phi)`); the MPO is unchanged, only its momentum labels
