@@ -4,6 +4,14 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- **bench/dmrg/qcdmrg/bench_scale.py: timing and memory ladder** (2026-12-11): fixed schedules for the QC-DMRG
+  benchmark: `--stages f1` (the fair-comparison ladder $M=250,500,1000$ against block2, full round-trip sweeps) and
+  `--stages scale` (warm-up, then per $M$ one expansion sweep and `--steady` sweeps at $\alpha=0$); per sweep the time,
+  the engine timers, `need_hw` / `dev_used_hw` on the GPU and the host peak RSS; `--mom-map`, `--managed` (cupy pool on
+  managed memory). A sweep that runs out of device memory is logged with the step it was in, the last finished stage is
+  read back and `--bisect` narrows the largest $M$ that runs. Checked on the CPU: tiny F1 with
+  `--mom-map trivial` and `none` against dense ED ($|\Delta E|<2\times10^{-14}$, `<H>` of the final MPS equal to the
+  Davidson energy) and the recovery and bisection path with an injected allocation failure (`--test-oom-above`).
 - **edc.qcdmrg: `mom_map` and the GPU memory need** (2026-12-11): `QCDMRG(..., mom_map=...)` labels the bonds by a
   quotient $\phi: G\to\bar G$ of the momentum group (`'trivial'` drops $k$ and gives the lowest state over all
   total momenta, `'kx'` keeps the first factor, or `(shape, phi)`); the MPO is unchanged, only its momentum labels
