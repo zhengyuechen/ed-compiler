@@ -54,7 +54,10 @@ used), pool_used_hw_gib (the high water of used_bytes inside the sweep, sampled 
 eng.timers, so a transient between two samples is missed), pool_total_hw_gib (the same for total_bytes),
 dev_used_hw_gib (the high water inside the sweep of the device memory in use, cudaMemGetInfo total - free: the pool
 with its cached blocks plus the CUDA context and the cuBLAS / cuSOLVER work spaces, about 0.5-1 GiB above the pool;
-QCDMRGGPU.mem_sample after every solve and split and at every timer update; hw_sample_seconds is the time the
+QCDMRGGPU.mem_sample after every solve and split and at every timer update), need_hw_gib (QCDMRGGPU.need_hw: the high
+water of the pool's used bytes plus the memory outside the pool, at the same samples; the memory the sweep needs, which
+--max-vram-gib checks: the pool hands its cached blocks back when an allocation fails, so dev_used_hw_gib grows towards
+the device size even when the sweep needs far less); hw_sample_seconds is the time the
 sampling took), and the GPU time split (eng.timers: solve and inside it theta, layout, matvec,
 transfer and the rest of Davidson; split and inside it pert (White's correction on the device) and split_host; env;
 rebuild).  A sweep that raises (out of device memory, say) writes one line with error, and on the GPU where (the
@@ -90,7 +93,7 @@ OUT/full_M<M>.npz, with <k'> and I_y in the stage record.  Ladders b2x and ramp1
 Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than max(1e-5, disc |E|) (disc: the
 largest discarded weight of that sweep; truncated two-site sweeps on a 4x4 torus at M = 250-500 rise by 6e-5 to 4e-4
 with disc ~ 1e-3, the alpha = 0 sweeps of an exact-rank run do not rise), a stage end with |<H> + penalty
-<S^2> - E_Davidson| > 1e-7, a sweep slower than --max-sweep-s for its M, or a sweep with dev_used_hw_gib above
+<S^2> - E_Davidson| > 1e-7, a sweep slower than --max-sweep-s for its M, or a sweep with need_hw_gib above
 --max-vram-gib.  --maxsub: the Davidson subspace of the GPU engine (default 24; 2 maxsub vectors of theta's size on the
 device), in the header.  The cached free blocks of cupy's pool also go back to the device at the start of every stage.  Exit code
 1 if it stopped, 0 if the ladder completed.
@@ -340,8 +343,9 @@ def main(argv=None):
     ap.add_argument('--probe-last', type=int, default=None)
     ap.add_argument('--max-sweep-s', default='250:600,500:600,1000:900,2000:1800,4000:3600,8000:7200,12000:10800,16000:14400')
     ap.add_argument('--max-vram-gib', type=float, default=75.0,
-                    help='stop after a sweep with dev_used_hw_gib above this (an 80 GB H100 has about 79.2 GiB in all, '
-                         'so 80 never stops a sweep there)')
+                    help='stop after a sweep with need_hw_gib above this (an 80 GB H100 has about 79.2 GiB in all, '
+                         'so 80 never stops a sweep there); dev_used_hw_gib counts the pool\'s cached free blocks too and '
+                         'is only logged')
     ap.add_argument('--maxsub', type=int, default=24, help='Davidson subspace of the GPU engine')
     ap.add_argument('--out', default='cyl_out')
     a = ap.parse_args(argv)
@@ -453,6 +457,7 @@ def main(argv=None):
         used, total = float(pool.used_bytes()), float(pool.total_bytes())
         return dict(pool_used_gib=used/2**30, pool_total_gib=total/2**30, pool_used_hw_gib=max(hw[0], used)/2**30,
                     pool_total_hw_gib=max(hw[2], total)/2**30, dev_used_hw_gib=eng.dev_used_hw/2**30,
+                    need_hw_gib=eng.need_hw/2**30,
                     hw_sample_seconds=hw[1])
 
     def sweep(M, alpha, tol, maxit):
@@ -497,8 +502,8 @@ def main(argv=None):
             return 'NaN energy'
         if row['seconds'] > limits.get(M, 1e9):
             return f'sweep {row["seconds"]:.0f} s > {limits[M]:.0f} s at M = {M}'
-        if row.get('dev_used_hw_gib', 0.0) > a.max_vram_gib:
-            return f'device memory high water {row["dev_used_hw_gib"]:.1f} GiB'
+        if row.get('need_hw_gib', 0.0) > a.max_vram_gib:
+            return f'device memory needed {row["need_hw_gib"]:.1f} GiB (high water of the pool in use plus the memory outside it)'
         return None
 
     stop, hist, stages = None, [], []
