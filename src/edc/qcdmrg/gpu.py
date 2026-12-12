@@ -536,16 +536,21 @@ class QCDMRGGPU(QCDMRG):
         self._bad = cp.zeros(1, dtype=cp.int32)
         self.timers, self.timing, self._rebuilding = collections.defaultdict(float), True, False
         self.maxsub = int(maxsub)
-        self.dev_used_hw = self.dev_last = self.dev_total = 0          # bytes; see mem_sample
+        self.dev_used_hw = self.dev_last = self.dev_total = self.need_hw = 0   # bytes; see mem_sample
         self.where = None                                              # (half, p, section) of the sweep step running
 
     def mem_sample(self):
         """Device memory in use (cudaMemGetInfo total - free: cupy pool blocks, used or cached, plus the CUDA context and
-        the cuBLAS / cuSOLVER work spaces) into its high water self.dev_used_hw; sweep() resets it at its start and
-        samples after every solve and every split."""
+        the cuBLAS / cuSOLVER work spaces) into its high water self.dev_used_hw, and the memory the sweep needs (the pool's
+        used bytes plus what lies outside the pool: in use minus the pool's total) into self.need_hw.  The pool keeps the
+        blocks it freed until an allocation fails, then returns them and retries, so dev_used_hw grows towards the device
+        size whatever the sweep needs; need_hw is the number to compare with the device.  sweep() resets both at its
+        start and samples after every solve and every split."""
         free, total = cp.cuda.runtime.memGetInfo()
         self.dev_last, self.dev_total = int(total - free), int(total)
         self.dev_used_hw = max(self.dev_used_hw, self.dev_last)
+        pool = cp.get_default_memory_pool()
+        self.need_hw = max(self.need_hw, int(pool.used_bytes()) + max(self.dev_last - int(pool.total_bytes()), 0))
         return self.dev_used_hw
 
     @staticmethod
@@ -994,7 +999,7 @@ class QCDMRGGPU(QCDMRG):
             self.notes = getattr(self, 'notes', []) + [note]
             self.canonicalize()
         assert self.center == 0
-        self.dev_used_hw = 0
+        self.dev_used_hw = self.need_hw = 0
         if self.R is None or not isinstance(self.R[K], GEnv):
             self._gbuild_right()
         self._check_right()

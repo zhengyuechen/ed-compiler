@@ -30,7 +30,7 @@ import edc
 from edc.dmrg.layer import one_thread_blas, _threads, _blas_controller
 
 from .bond import Space, SiteLayout, ThetaLayout, EnvLayout, SplitLayout, excl, group_offsets
-from .model import orbital_order, build_mpo
+from .model import orbital_order, build_mpo, Momentum
 
 _LIB = None
 
@@ -175,10 +175,39 @@ def pulse_verdict3(drop, eps_kappa, etol, dnf=0.0, dS2=0.0, branch_tol=0.05):
     return 'SLOW_BASIS', eps
 
 
+def momentum_map(mom, spec):
+    """(phi, bar) for the mom_map of QCDMRG: phi[k] the image of every flat label of mom in the group bar (phi None and
+    bar = mom for spec None).  Checks phi(a + b) = phi(a) + phi(b) on all pairs."""
+    if spec is None:
+        return None, mom
+    if isinstance(spec, str):
+        if spec == 'trivial':
+            bar, phi = Momentum((1,)), np.zeros(mom.n, dtype=np.int64)
+        elif spec == 'kx':
+            bar = Momentum(mom.shape[:1])
+            phi = np.asarray(np.unravel_index(np.arange(mom.n), mom.shape)[0], dtype=np.int64)
+        else:
+            raise ValueError(f'mom_map {spec!r}: None, trivial, kx or (shape, phi)')
+    else:
+        shape, phi = spec
+        bar, phi = Momentum(shape), np.asarray(phi, dtype=np.int64).copy()
+    if phi.shape != (mom.n,) or phi.min() < 0 or phi.max() >= bar.n:
+        raise ValueError('mom_map: phi needs one label of the quotient group for every label of the model\'s group')
+    if not np.array_equal(phi[mom.add], bar.add[phi[:, None], phi[None, :]]):
+        raise ValueError('mom_map: phi is not a homomorphism')
+    return phi, bar
+
+
 class QCDMRG:
     def __init__(self, model, n_up, n_down, q, order=None, penalty=0.0, seed=0, floor=False, eta=False, multiplet=1e-8,
-                 white_floor=1e-11, svd_floor=1e-11, phi_cut=1e-4):
-        """phi_cut: White's correction Delta rho is built from the source factor Phi = U S (or S V^T) cut to the singular
+                 white_floor=1e-11, svd_floor=1e-11, phi_cut=1e-4, mom_map=None):
+        """mom_map: label the bonds by a quotient of the model's momentum group instead of the group itself (the MPO keeps
+        the model's momentum structure; only the charges it shows to the bonds are mapped).  None: the model's group.
+        'trivial': no momentum label, (n_up, n_down) only, and q is ignored: the state is the lowest of all total
+        momenta.  'kx': the first factor of the grid only.  (shape, phi): a group Momentum(shape) and phi[k] the image of
+        every flat label k of the model's group; phi must be a homomorphism (checked).  q is a label of the model's group
+        and is mapped by phi.
+        phi_cut: White's correction Delta rho is built from the source factor Phi = U S (or S V^T) cut to the singular
         values above phi_cut x the largest of the split (rho' = Phi Phi^T + alpha Delta rho keeps the whole Phi; Delta rho
         enters with alpha <= 1e-3, so the cut changes rho' by less than alpha phi_cut^2 relative); 0: the whole Phi.
         floor: keep one state of every label at a split while the labels fit in M (off by default; each time it acts
@@ -208,8 +237,9 @@ class QCDMRG:
             order = model.orbital_order(order) if self._own_order else orbital_order(model, order)
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
         self.K = K = model.K
-        self.kp_site = model.kp[self.order]
-        self.space = Space(model.mom, n_up, n_down, q, self.kp_site)
+        self._phi, mom = momentum_map(model.mom, mom_map)
+        self.kp_site = model.kp[self.order] if self._phi is None else self._phi[model.kp[self.order]]
+        self.space = Space(mom, n_up, n_down, q if self._phi is None else int(self._phi[q]), self.kp_site)
         self.sz = 0.5*(n_up-n_down)
         self.lib = library()
         self.set_penalty(penalty)
@@ -228,9 +258,10 @@ class QCDMRG:
     def _build_mpo(self, **kw):
         """The MPO of the model on this chain: the model's own build_mpo(order, **kw) if it has one, else
         edc.qcdmrg.model.build_mpo(model, order, **kw)."""
-        if self._own_mpo:
-            return self.model.build_mpo(self.order, **kw)
-        return build_mpo(self.model, self.order, **kw)
+        mpo = self.model.build_mpo(self.order, **kw) if self._own_mpo else build_mpo(self.model, self.order, **kw)
+        if self._phi is not None:                                       # the momentum charges as the bonds see them
+            mpo.q = [np.column_stack([q[:, :2], self._phi[q[:, 2]]]).astype(np.int64).reshape(-1, 3) for q in mpo.q]
+        return mpo
 
     def _branch_obs(self):
         """The observable of the pulse test's branch check: the model's branch_obs(eng) (lattice models: a coarse-grained

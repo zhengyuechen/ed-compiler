@@ -7,7 +7,9 @@ checkpoint of the MPS, read back into a fresh engine and its energy checked.  Wi
 the time split (eng.timers: matvec, the rest of Davidson, theta, layout tables, transfers, environment growth, the
 rebuild of the right environments, White's correction on the device, the host part of the split).  Files with exact
 references (ref_sector_E, ref_nf_k) are compared at every stage end.  Stops (after writing why) on a NaN, an alpha = 0 sweep that raises E by more than 1e-5, a stage end
-with |E_Davidson - <H>| > 1e-7, a sweep slower than --max-sweep-s for its M, or peak device memory above --max-vram-gib.
+with |E_Davidson - <H>| > 1e-7, a sweep slower than --max-sweep-s for its M, or peak device memory above --max-vram-gib (peak: the high water of
+QCDMRGGPU.need_hw, the pool in use plus the memory outside it; the pool total read after the sweep is not, since the
+engine returns the cached blocks at the end of every sweep).
 
     python bench/dmrg/qcdmrg/probe64.py --npz FILE [--engine gpu|cpu] [--start A|B|SCI] [--penalty 0] [--anneal 0.03,0.01,0]
         [--order default|kx_shift|eps_k_asc|eps_asc] [--ladder default|smoke] [--mmin M] [--mmax M] [--resume mps_M500.npz]
@@ -401,7 +403,7 @@ def main():
             prof.dump_stats(a.profile)
         r = eng.log[-1]
         if gpu:
-            peak = max(peak, pool.total_bytes(), pool_peak0)
+            peak = max(peak, eng.need_hw)                               # pool in use + outside the pool (mem_sample)
         row = dict(i=nsweep, M=M, alpha=alpha, penalty=eng.penalty, E=r['E'], disc=r['disc'], disc_sum=r['disc_sum'], D=r['D'], maxdim=r['maxdim'],
                    eta_max=r['eta_max'], eta_cut=r['eta_cut'], eta_top=r['eta_top'][:5], n_act_mid=r['n_act'][model.K//2],
                    n_act_max=max(r['n_act']), n_eff2_mid=r['n_eff2'][model.K//2], multiplet_extra=r['multiplet_extra'],

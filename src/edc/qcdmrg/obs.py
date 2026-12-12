@@ -190,7 +190,7 @@ def evaluate(eng, items, envs=None):
                 env = be.left(env, cut, _passer(q, odd).at(cut))
                 cut += 1
             du, dd, o = local_charge(child['y'])
-            mom, kap = eng.model.mom, int(eng.kp_site[p])
+            mom, kap = eng.space.mom, int(eng.kp_site[p])
             dn = du + dd
             dk = 0
             for _ in range(abs(dn)):
@@ -351,7 +351,7 @@ def _hybrid_sum_product(eng, left, right, start, stop, rstart, rstop, envs):
             while cut < p:
                 env = be.left(env, cut, _passer(q, odd).at(cut)); cut += 1
             du, dd, parity = local_charge(y)
-            mom, kap = eng.model.mom, int(eng.kp_site[p])
+            mom, kap = eng.space.mom, int(eng.kp_site[p])
             dn, dk = du+dd, 0
             for _ in range(abs(dn)):
                 dk = int(mom.add[dk, kap if dn > 0 else mom.neg[kap]])
