@@ -237,9 +237,9 @@ class QCDMRG:
             order = model.orbital_order(order) if self._own_order else orbital_order(model, order)
         self.order = np.arange(model.K) if order is None else np.asarray(order, dtype=np.int64)
         self.K = K = model.K
-        self._phi, mom = momentum_map(model.mom, mom_map)
-        self.kp_site = model.kp[self.order] if self._phi is None else self._phi[model.kp[self.order]]
-        self.space = Space(mom, n_up, n_down, q if self._phi is None else int(self._phi[q]), self.kp_site)
+        self._kmap, mom = momentum_map(model.mom, mom_map)
+        self.kp_site = model.kp[self.order] if self._kmap is None else self._kmap[model.kp[self.order]]
+        self.space = Space(mom, n_up, n_down, q if self._kmap is None else int(self._kmap[q]), self.kp_site)
         self.sz = 0.5*(n_up-n_down)
         self.lib = library()
         self.set_penalty(penalty)
@@ -259,8 +259,8 @@ class QCDMRG:
         """The MPO of the model on this chain: the model's own build_mpo(order, **kw) if it has one, else
         edc.qcdmrg.model.build_mpo(model, order, **kw)."""
         mpo = self.model.build_mpo(self.order, **kw) if self._own_mpo else build_mpo(self.model, self.order, **kw)
-        if self._phi is not None:                                       # the momentum charges as the bonds see them
-            mpo.q = [np.column_stack([q[:, :2], self._phi[q[:, 2]]]).astype(np.int64).reshape(-1, 3) for q in mpo.q]
+        if self._kmap is not None:                                       # the momentum charges as the bonds see them
+            mpo.q = [np.column_stack([q[:, :2], self._kmap[q[:, 2]]]).astype(np.int64).reshape(-1, 3) for q in mpo.q]
         return mpo
 
     def _branch_obs(self):
@@ -844,6 +844,9 @@ class QCDMRG:
         # the global cut, and a floor relative to the largest eigenvalue of the same label (dsyevd gives each block's
         # eigenvalues to about n eps times its largest; eigenvectors of eigenvalues near that are rounding noise)
         thr = np.maximum(cut*lmax, self.white_floor*lam[woff][which])
+        # at most cap states per label: the Hilbert-space bound of the label at this cut (the smaller of the two sides);
+        # rho' lives on one side only, and alpha D gives it more nonzero eigenvalues than the other side has states
+        thr[np.arange(wsize) - woff[which] >= self.space.cap[p+1][outs][which]] = np.inf
         o = np.argsort(-lam, kind='stable')
         o = o[(lam[o] > thr[o]) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
