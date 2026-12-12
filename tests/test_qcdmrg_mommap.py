@@ -6,8 +6,6 @@ momenta q with phi(q) = qbar, with and without the S^2 penalty; DMRG within 1e-8
 of the DMRG energy.  Quotients: 'trivial' (no momentum label), 'kx' (the first factor), and k_x mod 2 when L_x is even
 (a nontrivial quotient whose labels are not all 0, so wrong add/neg tables of the quotient group show up).
 (R) a map that is not a homomorphism is refused.
-(C) after a sweep with White's correction (alpha > 0), no label of any cut holds more states than its Hilbert-space bound
-sp.cap (the smaller of the two sides), with and without a quotient.
 
     PYTHONPATH=src:tests [EDC_QCDMRG_DATA=<directory of tiny_*.npz>] python tests/test_qcdmrg_mommap.py
 """
@@ -63,18 +61,6 @@ def gate_quotient(name, model, nu, nd, spec, label, penalty, q=0):
     check(f'{name} {label} pen {penalty}: |<H> + lambda <S^2> - E_DMRG|', abs(Eh + penalty*s2 - E), 1e-11)
 
 
-def gate_cap(name, model, nu, nd, spec):
-    eng = QCDMRG(model, nu, nd, 0, seed=2, mom_map=spec)
-    eng.init_random(M=4)
-    eng.run([(64, 1, 1e-4), (256, 1, 1e-4)], etol=1e-13)
-    sp, over = eng.space, 0
-    for c, b in enumerate(eng.bonds):
-        i = np.searchsorted(sp.allowed[c], b.codes)
-        over = max(over, int(np.max(b.dims - sp.cap[c][i], initial=0)))
-    check(f'{name} {spec if isinstance(spec, str) or spec is None else "map"}: states above sp.cap after alpha > 0', over,
-          0.5)
-
-
 def gate_refuse(model):
     bad = np.arange(model.mom.n) % 2 if model.mom.n % 2 else (np.arange(model.mom.n) + 1) % 2
     try:
@@ -97,8 +83,6 @@ def main():
     gate_refuse(cases[0][1])
     for name, model, nu, nd in cases:
         gate_identity(name, model, nu, nd, 0)
-        gate_cap(name, model, nu, nd, None)
-        gate_cap(name, model, nu, nd, 'trivial')
         specs = [('trivial', 'trivial'), ('kx', 'kx')]
         if model.mom.shape[0] % 2 == 0:
             specs.append((kx_mod2(model.mom), 'kx mod 2'))

@@ -844,9 +844,6 @@ class QCDMRG:
         # the global cut, and a floor relative to the largest eigenvalue of the same label (dsyevd gives each block's
         # eigenvalues to about n eps times its largest; eigenvectors of eigenvalues near that are rounding noise)
         thr = np.maximum(cut*lmax, self.white_floor*lam[woff][which])
-        # at most cap states per label: the Hilbert-space bound of the label at this cut (the smaller of the two sides);
-        # rho' lives on one side only, and alpha D gives it more nonzero eigenvalues than the other side has states
-        thr[np.arange(wsize) - woff[which] >= self.space.cap[p+1][outs][which]] = np.inf
         o = np.argsort(-lam, kind='stable')
         o = o[(lam[o] > thr[o]) & ~kept[o]][:max(M - int(kept.sum()), 0)]
         kept[o] = True
