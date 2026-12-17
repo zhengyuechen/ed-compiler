@@ -107,3 +107,44 @@ to an existing vector after the fold. The uncaptured version accumulates
 during the fold, so compare residuals and physical states across modes.
 The stored SU(2) coordinates can be redundant. Check projector leakage
 separately from the spin check on M=0 vectors.
+
+### A product check without a full spin basis
+
+Let each sublattice contain $n$ spins, with total spin $j=n/2$ in the
+initial state. Each pair of sublattices has $2n$ unit bonds and, if used,
+$2n$ distinct second-neighbor bonds of strength $g$. Check both row and
+column sums and exclude repeated bonds. In units of $J_1$, the first
+moment and variance used in `singlet_start.exact_moments` are
+
+$$
+\mu_1=-\frac{3(n+2)}4(1+g),\qquad
+\mu_2-\mu_1^2 =
+\frac{9(3n+2)(n-2)}{64(n-1)^2}
+\big[2n(1+g^2)-4(1+g)^2\big].
+$$
+
+For two sublattices with total spins $\mathbf T_A,\mathbf T_B$, the
+uniform part of the coupling matrix is $2(1+g)/n$. Their dot product has
+eigenvalue $-j(j+1)/2$ in the three-spin singlet. Subtract the uniform
+matrix. The remainder has zero row and column sums and squared Frobenius
+norm equal to the square bracket. Its action takes both parts out of the
+fully symmetric space. The three resulting pairs give orthogonal outputs.
+
+To compute one squared norm, write $P$ for the fully symmetric projector
+on one part. Within its range the one-site covariance is
+
+$$
+P S_i^\alpha(1-P) S_k^\beta P =
+\frac{n\delta_{ik}-1}{n-1}
+\left[\frac{\delta_{\alpha\beta}}4+
+\frac{i\epsilon_{\alpha\beta\gamma} T^\gamma}{2n}
+-\frac{T^\alpha T^\beta}{n^2}\right].
+$$
+
+The diagonal follows from spin-1/2 multiplication and $P S_i P=T/n$.
+Permutation invariance and a zero sum over $k$ give the off-diagonal.
+Contract the two brackets over $\alpha,\beta$ and use the dot-product
+eigenvalue above. This gives $3(3n+2)(n-2)/(64n^2)$. The two zero-sum
+contractions supply $n^2/(n-1)^2$ and summing over pairs gives the stated
+variance. This checks one input vector, with no inference of convergence.
+

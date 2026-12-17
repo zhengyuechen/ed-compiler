@@ -13,7 +13,7 @@ from edc.hubbard.sym import lanczos, ground_state_vector
 from su2ed_proto import KagomeSU2
 from su2ed_symfast import SU2SymFast
 from test_proto import full_h, coupled_states
-from singlet_start import amplitudes, coupled_start, orbit_start, moments
+from singlet_start import amplitudes, coupled_start, orbit_start, moments, exact_moments
 
 
 def check(j2, device, capture=False):
@@ -78,6 +78,7 @@ def check(j2, device, capture=False):
     out = dict(device=device, J2=j2, reference=ref, overlap=overlap, graph_error=graph_error)
     for name, engine, start in [('u', u, v), ('s', s, z)]:
         mu = moments(engine, start)
+        np.testing.assert_allclose(mu[1:], list(map(float, exact_moments(4, j2))), rtol=0., atol=1e-10)
         y = start.copy()
         engine.matvec(start, y, accumulate=True)
         expand = lift if name == 's' else lambda x: cols @ host(x)

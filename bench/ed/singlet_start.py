@@ -60,3 +60,21 @@ def moments(engine, v):
     y = xp.empty_like(v)
     engine.matvec(v, y)
     return [float(xp.linalg.norm(v)), float(xp.dot(v, y)), float(xp.dot(y, y))]
+
+
+def exact_moments(n, j2=0):
+    """Exact first two raw moments for the maximal-spin-per-part singlet.
+
+    J1=1, spin 1/2. Each included shell must give two distinct neighbors
+    on each other part per site, with no overlap between shells.
+    """
+    from fractions import Fraction
+    if n < 2 or n % 2:
+        raise ValueError('requires a positive even cell count')
+    j = Fraction(str(j2))
+    e = -Fraction(3*(n+2), 4)*(1+j)
+    squared_weights = 2*n*(1+j*j)-4*(1+j)**2
+    if squared_weights < 0 or (n < 4 and j):
+        raise ValueError('incompatible shell counts')
+    variance = Fraction(9*(3*n+2)*(n-2), 64*(n-1)**2)*squared_weights
+    return e, e*e+variance
