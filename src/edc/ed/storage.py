@@ -41,13 +41,13 @@ class Storage:
 
 
 # Weighted Burnside count. Each allowed flip emits one entry, even if several
-# flips have the same destination. The trivial character accepts every target.
+# flips have the same destination. Require every orbit to survive projection.
 # n <= 64 and group order <= 2^31 - 1. Even the unnormalized weighted sum is
 # below 2^64 * 2^11 * 2^31. No floating point arithmetic enters these counts.
 _COUNT = r"""
 #include <stdint.h>
 typedef unsigned __int128 wide;
-int count_table(int n, int up, int ng, int flip, const int *perm,
+int count_table(int n, int up, int ng, int flip, const int *perm, const unsigned char *nontrivial,
                 const unsigned char *active, uint64_t *out) {
     wide dim = 0, entries = 0;
     for (int g = 0; g < ng; g++, perm += n) {
@@ -66,6 +66,7 @@ int count_table(int n, int up, int ng, int flip, const int *perm,
         }
         // A complemented fixed state alternates around every cycle.
         wide alt = flip && even ? ((wide)1 << nc) : 0;
+        if (nontrivial[g] && (poly[up] || alt)) return 3;
         dim += poly[up] + alt;
         for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) {
             if (active[n*i+j] != active[n*perm[i]+perm[j]]) return 1;
@@ -99,10 +100,12 @@ int count_table(int n, int up, int ng, int flip, const int *perm,
 
 
 def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
-    """Exact size of SubEngine.build_stored for a trivial spatial character.
+    """Exact size of SubEngine.build_stored when all orbits survive projection.
 
     Pass a valid model and symmetry group as for SubEngine, without point_ops.
-    Spin inversion is optional and must have character +1. Costs polynomial
+    Spin inversion is optional and must have character +1. A nontrivial
+    spatial character is supported only if every stabilizer lies in its
+    kernel, checked by counting fixed configurations. Costs polynomial
     work in sites and group size, without a matrix, basis or device allocation.
     The active exchange mask must be invariant. This does not validate other
     Hamiltonian symmetries or predict construction workspace or pool rounding.
@@ -114,8 +117,11 @@ def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
         raise ValueError('invalid stored format')
     perms, chars, _ = cl.group(k, irrep)
     ng = len(perms)
-    if not 0 < ng < 2**31 or len(chars) != ng or not np.all(np.asarray(chars) == 1):
-        raise ValueError('requires the trivial spatial character')
+    chars = np.asarray(chars, dtype=np.complex128)
+    if not 0 < ng < 2**31 or chars.shape != (ng,) or not np.isfinite(chars).all():
+        raise ValueError('invalid spatial characters')
+    # Reciprocal-lattice representatives of Gamma can carry roundoff phases.
+    nontrivial = np.ascontiguousarray(abs(chars-1) > 1e-12, dtype=np.uint8)
     perm = np.asarray(perms)
     if (perm.shape != (ng, n) or perm.dtype.kind not in 'iu'
             or not np.all(np.sort(perm, axis=1) == np.arange(n))):
@@ -134,7 +140,9 @@ def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
     out = (ctypes.c_uint64 * 3)()
     lib, _, _ = edc.compile_source(_COUNT, 'orbit_count')
     status = lib.count_table(n, up, ng, flip, ctypes.c_void_p(perm.ctypes.data),
-                             ctypes.c_void_p(active.ctypes.data), out)
+                             ctypes.c_void_p(nontrivial.ctypes.data), ctypes.c_void_p(active.ctypes.data), out)
+    if status == 3:
+        raise ValueError('character excludes some orbits')
     if status:
         raise ValueError('non-invariant exchange mask or inconsistent group')
     rows, entries = out[0], out[1] + (out[2] << 64)
@@ -143,12 +151,17 @@ def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
     unavailable = Storage(rows, entries, None, None, bonds)
     if not 0 < rows < 2**32 or order >= 1024:
         return unavailable
-    # SubEngine._mroot() returns 2 for real trivial characters.
-    codes = 2*len(classes)*sum(order % d == 0 for d in range(1, order+1))
+    # Match the phase order and value type of SubEngine._stored_source().
+    real = np.all(abs(chars.imag) < 1e-12)
+    root = next((m for m in range(1, order+1) if order % m == 0 and
+                 np.max(abs(chars**m-1)) < 1e-8), None)
+    if root is None:
+        raise ValueError('inconsistent character phases')
+    codes = max(2 if real else 1, root)*len(classes)*sum(order % d == 0 for d in range(1, order+1))
     width = 5 if codes < 256 else 6 if codes < 65536 else 8
     if fmt != 'auto':
         if fmt < width:
             return unavailable
         width = fmt
-    payload = 18*rows + width*entries + 8 + (8*codes if width < 8 else 0)
+    payload = 18*rows + width*entries + 8 + ((8 if real else 16)*codes if width < 8 else 0)
     return Storage(rows, entries, width, payload, bonds)

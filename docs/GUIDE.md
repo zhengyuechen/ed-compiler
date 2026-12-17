@@ -287,14 +287,14 @@ gain with variable timings, so it is retained as an opt-in implementation rather
 
 ### Connectivity preflight
 
-For a trivial spatial character, a weighted Burnside count gives the number of
-exchange entries before building a basis. With positive or absent spin inversion
-every orbit survives, so one antiparallel active bond emits exactly one entry,
+When every orbit survives projection, a weighted Burnside count gives the number
+of exchange entries before building a basis. Each antiparallel active bond emits one entry,
 including duplicate destination columns. Count fixed configurations weighted by
 that number and divide by group order. The native routine uses permutation
 cycles and integer polynomial coefficients. A complemented fixed configuration
-alternates around each cycle. Nontrivial characters can remove destinations and
-are rejected.
+alternates around each cycle. Spin inversion must be positive or absent. A
+nontrivial spatial character is allowed if it acts trivially on every stabilizer.
+The counter rejects any other case, since some destinations would disappear.
 
 ```python
 from edc.ed.storage import full_storage

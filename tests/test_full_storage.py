@@ -58,6 +58,18 @@ def check(device):
         est = full_storage(cl.heisenberg(1., j), cl.N//2, cl, gamma, 'X0', 1)
         print(periods, est)
         assert (est.rows, est.payload_bytes) == (rows, payload)
+    # A complex momentum with a free translation action on configurations.
+    class Ring:
+        def group(self, k, irrep):
+            return [(np.arange(9)+i) % 9 for i in range(9)], np.exp(1j*k[0]*np.arange(9)), None
+    args = edc.ring(9), 4, Ring(), (2*np.pi/9, 0.), 'T'
+    est = full_storage(*args)
+    e = SubEngine(*args, top=[0, 3, 6], device=device, stored=True)
+    assert est.rows == 14 and est.payload_bytes == e.stored_bytes and est.entries == e.stored_nnz
+    cl = LatticeCluster('triangular', (5, 2), (-2, 7))
+    h = cl.heisenberg(1.)
+    for k in [(0., 0.), (3.55e-15, 2*np.pi-7.1e-15)]:
+        assert full_storage(h, 20, cl, k, 'X0').rows == 294559576
     # Check the high limb of the entry count against a closed form.
     class Identity:
         def group(self, *args):

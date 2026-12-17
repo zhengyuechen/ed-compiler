@@ -5,7 +5,7 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 ## 0.2.0 (unreleased)
 
 - Add an opt-in, basis-free [storage preflight](docs/GUIDE.md#connectivity-preflight)
-  for trivial-character single-device spin blocks. It counts emitted entries,
+  for single-device spin blocks where every orbit survives. It counts emitted entries,
   accounts for compact tables and bounds partial prefix length. Existing solver
   choices are unchanged. See tests/test_full_storage.py.
 
