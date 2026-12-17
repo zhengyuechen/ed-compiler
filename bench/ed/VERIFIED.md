@@ -72,3 +72,36 @@ The ground-match field compares to a named search domain only. On this even isot
 torus every total-spin multiplet has an M=0 representative. The all-M=0 dense minimum
 therefore identifies the ground energy. No such global identification is inferred from
 the K24 sector tests. See tests/test_verified.py for the fixed K24 early-stop regression.
+
+## Comparing symmetry representations
+
+For a real single-root Lanczos calculation, `--stop-rule target` uses the same
+energy stability condition with one hit and an additional absolute projected
+residual threshold of 0.1 times the requested residual times |J1|. The default
+policy is unchanged. Always reapply H to the reconstructed vector before
+accepting an eigenpair. Treat a limit, breakdown, or a projected estimate by
+itself as insufficient evidence.
+
+```sh
+python bench/ed/verified.py K24 sub --device gpu --storage full --stop-rule target --out target24
+python bench/ed/check_singlet.py
+python bench/ed/check_singlet.py --device gpu --capture
+```
+
+The second and third commands use a different start from the orbit-Gaussian
+comparison. Couple the three maximal sublattice spins to zero, in the trivial
+Gamma X0 block. The spin-basis coefficient for populations (a,b,c) is the
+coupled coefficient divided by the square root of the product of the three
+binomial multiplicities. An orbit coordinate gains the square root of its
+orbit size. At K12, compare against the full M=0 Hamiltonian projected to
+X0 and S=0, including a nonzero second-neighbor exchange. The X0 minimum
+can differ from the global one.
+
+Use `SU2SymFast(..., backend='gpu', profile=False)` to avoid synchronizing
+each layout conversion. `capture_product()` prepares a CUDA graph for an
+unchanged device plan, with two additional fixed-size vectors. Charge its
+setup, memory and validation to the experiment. The captured product adds
+to an existing vector after the fold. The uncaptured version accumulates
+during the fold, so compare residuals and physical states across modes.
+The stored SU(2) coordinates can be redundant. Check projector leakage
+separately from the spin check on M=0 vectors.

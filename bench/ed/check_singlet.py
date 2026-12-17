@@ -16,7 +16,7 @@ from test_proto import full_h
 from singlet_start import amplitudes, coupled_start, orbit_start, moments
 
 
-def check(j2, device):
+def check(j2, device, capture=False):
     torus = ((2, 0), (0, 2))
     h = KagomeSU2(*torus)
     cl = h.cl
@@ -35,6 +35,7 @@ def check(j2, device):
                   device=device, stored=True, store_states=True)
     s = SU2SymFast(*torus, h.part.zero, 0, 'X0', part=h.part, backend=device,
                    profile=False, J2=j2, log=lambda *a: None)
+    graph_error = s.capture_product() if capture else None
     xp = u.xp
     def host(v):
         return v if xp is np else v.get()
@@ -54,7 +55,7 @@ def check(j2, device):
     overlap = abs(float(physical @ cols @ host(v)))
     np.testing.assert_allclose(overlap, 1., atol=1e-12, rtol=0.)
     np.testing.assert_allclose(spin2 @ physical, 0., atol=1e-12)
-    out = dict(device=device, J2=j2, reference=ref, overlap=overlap)
+    out = dict(device=device, J2=j2, reference=ref, overlap=overlap, graph_error=graph_error)
     for name, engine, start in [('u', u, v), ('s', s, z)]:
         mu = moments(engine, start)
         y = start.copy()
@@ -79,5 +80,7 @@ def check(j2, device):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--device', choices=['gpu', 'cpu'], default='cpu')
+    parser.add_argument('--capture', action='store_true')
+    args = parser.parse_args()
     for coupling in (0., .05):
-        print(json.dumps(check(coupling, parser.parse_args().device)))
+        print(json.dumps(check(coupling, args.device, args.capture)))

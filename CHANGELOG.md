@@ -6,7 +6,7 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 - Add an optional absolute projected residual tolerance and iteration timing to Lanczos.
   Compare GPU and CPU kagome singlets at nonzero second-neighbor exchange with
-  [independent spin-basis checks](bench/ed/check_singlet.py).
+  [independent spin-basis checks](bench/ed/check_singlet.py). The experimental SU(2) GPU path also supports optional CUDA graph replay. See tests/test_absolute_stop.py.
 
 - Count the last row offset and compact value table in single-device SubEngine storage budgets, including partial prefixes. See tests/test_stored_payload.py.
 - Add matched physical orbit starts, separate energy and eigenpair tasks, transfer cases and device checks to the [ED benchmark](bench/ed/VERIFIED.md). Archive records now use schema version 2.

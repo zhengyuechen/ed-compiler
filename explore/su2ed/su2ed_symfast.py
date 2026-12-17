@@ -438,6 +438,41 @@ class SU2SymFast:
 
     fused = True               # expand straight into the pair layouts and fold straight from them (no w, z, relayouts)
 
+    def capture_product(self):
+        """Capture a fixed device-resident plan with two additional FP64 buffers.
+
+        Single-device, single-stream use only. Keep the plan and couplings fixed
+        for the lifetime of the graph. Validate before switching to replay.
+        """
+        if self.backend != 'gpu' or self.profile:
+            raise ValueError('capture requires backend=gpu and profile=False')
+        import cupy as cp
+        import su2ed_kernels as sk
+        if sk._is_host_staged():
+            raise ValueError('capture requires device-resident plans')
+        x = cp.zeros(self.n)
+        y = cp.empty_like(x)
+        stream = cp.cuda.Stream(non_blocking=True)
+        cp.cuda.get_current_stream().synchronize()
+        with stream:
+            self._matvec_gpu(x, y)  # compile and initialize handles before capture
+            stream.synchronize()
+            stream.begin_capture()
+            try:
+                self._matvec_gpu(x, y)
+            finally:
+                graph = stream.end_capture()
+            x[:] = cp.random.RandomState(17).standard_normal(self.n)
+            reference = self._matvec_gpu(x)
+            # Invalidate the output so missing operations cannot reuse the reference.
+            y.fill(cp.nan)
+            graph.launch(stream=stream)
+            error = float(cp.linalg.norm(y-reference)) / max(1., float(cp.linalg.norm(reference)))
+            if not error <= 1e-12:
+                raise RuntimeError(f'captured action differs by {error}')
+        self._captured = (graph, x, y, stream)
+        return error
+
     def project(self, v):
         v[:] = self.symmetric(v)
 
@@ -445,6 +480,18 @@ class SU2SymFast:
         """Apply the operator. Accumulation adds H v to an existing output."""
         if accumulate and out is None:
             raise ValueError('accumulation requires an output')
+        if hasattr(self, '_captured') and not self.profile:
+            cp = self.xp
+            graph, x, y, _ = self._captured
+            x[:] = v
+            graph.launch(stream=cp.cuda.get_current_stream())
+            if out is None:
+                return y.copy()
+            if accumulate:
+                out += y
+            else:
+                out[:] = y
+            return out
         if self.backend != 'cpu':
             return self._matvec_gpu(v, out, accumulate)
         if accumulate and not self.fused:
