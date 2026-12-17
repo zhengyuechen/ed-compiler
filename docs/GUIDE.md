@@ -294,7 +294,7 @@ that number and divide by group order. The native routine uses permutation
 cycles and integer polynomial coefficients. A complemented fixed configuration
 alternates around each cycle. Spin inversion must be positive or absent. A
 nontrivial spatial character is allowed if it acts trivially on every stabilizer.
-The counter rejects any other case, since some destinations would disappear.
+The cyclic case below also handles excluded orbits.
 
 ```python
 from edc.ed.storage import full_storage
@@ -315,3 +315,50 @@ Bounds include the 5% cutoff. They assume a successful allocation. Budget for
 the basis, count workspace, live vectors, verification, allocator and context
 separately. Run `python tests/test_full_storage.py` to compare sizes at every
 row boundary on small blocks.
+
+### Excluded momentum orbits
+
+Suppose a cyclic spatial group of order $g$ acts freely on sites and spin
+inversion is off. Configurations can still have shorter periods. For each
+divisor $s$ of $g$, count configurations fixed by the subgroup of order $s$
+and their total active antiparallel degree. Subtract the counts for all
+strict multiples of $s$ in descending order to obtain the counts $F_s,W_s$
+with stabilizer of order exactly $s$. Mark $s$ allowed if the character is
+trivial on this subgroup. Then
+
+$$
+D = g^{-1} \sum_{s\text{ allowed}} s F_s, \qquad
+P = g^{-1}\left(\sum_{s\text{ allowed}}s W_s -
+                  \sum_{s\text{ forbidden}}W_s\right).
+$$
+
+To see why the last term has no factor of $s$, index each site orbit by
+$j$ modulo $g$. In each orbit form the Fourier sum of the occupancies with
+weights $\exp(2\pi i j/g)$. Every configuration with a nonidentity stabilizer
+has zero sum on each orbit. Exchanging unlike spins changes at least one sum,
+since different indices in the same orbit have distinct weights. Thus every
+exchange into a forbidden configuration starts from a configuration of
+trivial stabilizer. Reversing these exchanges counts exactly the lost terms
+before division by $g$. For example, the six-site nearest-neighbor ring with
+three up spins at momentum $2\pi/6$ has three rows. Twelve of the 60 directed
+exchanges out of the surviving configurations end in alternating states.
+The table has $(60-12)/6=8$ entries. Other projections with forbidden orbits
+raise `ValueError`. Sublattice translations need not form a cyclic group.
+
+### Named FP64 buffers and bulk copies
+
+`size.vector_bytes` is $V=8D$ for real and $16D$ for complex vectors.
+`size.verified_krylov(steps=m, keep=k)` describes a successful scalar iterative
+stop with an explicit live input, integer retention cap, no refinement and two
+final checks. If $m\le k$, reconstruction uses retained vectors and the
+total is $m+2$ products. Otherwise the saved vectors are dropped, replay
+adds $m-1$ products and the total is $2m+1$. The named peak includes the
+out-of-place residual expression described in the method. Add the persistent
+table bytes to this count to obtain a necessary budget at that stop.
+Use the unconditional table plus $3V$ lower bound during the recurrence
+when the stop is unknown. None of these tests can certify that a run fits.
+
+`size.peer_receives(p)` gives one number per device for a single stored ring
+product or replicated bulk gather. Each card receives the other $p-1$ pieces
+once, for $(p-1)V$ bytes across the devices. A partial ring can also read
+unstored rows remotely. This count covers only explicit peer copies.

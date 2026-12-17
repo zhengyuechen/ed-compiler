@@ -4,6 +4,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- Extend the [storage preflight](docs/GUIDE.md#excluded-momentum-orbits)
+  to excluded momentum orbits for free cyclic site actions. Include named
+  FP64 Krylov memory and bulk peer-copy counts. See tests/test_full_storage.py.
+
 - Add an opt-in, basis-free [storage preflight](docs/GUIDE.md#connectivity-preflight)
   for single-device spin blocks where every orbit survives. It counts emitted entries,
   accounts for compact tables and bounds partial prefix length. Existing solver

@@ -1,4 +1,4 @@
-"""Preflight the single-device SubEngine table without constructing its basis."""
+"""Preflight spin sectors, single-device tables and explicit vector traffic."""
 import ctypes
 import operator
 from dataclasses import dataclass
@@ -10,6 +10,14 @@ import edc
 
 
 @dataclass(frozen=True)
+class Krylov:
+    """Named vector payload and product count at a given successful stop."""
+    retained: bool
+    applications: int
+    peak_vector_bytes: int
+
+
+@dataclass(frozen=True)
 class Storage:
     """Array payload only. None for an unsupported single-device representation."""
     rows: int
@@ -17,6 +25,39 @@ class Storage:
     entry_bytes: Optional[int]
     payload_bytes: Optional[int]
     active_bonds: int
+    vector_bytes: int
+
+    def verified_krylov(self, steps, keep=0):
+        """FP64 lanczos with explicit v0, capped keep and no refinement.
+
+        Assume a successful iterative stop, ground_state_vector(refine=0)
+        and one extra check computing norm(Hx - E*x) out of place. Excludes
+        engine, allocator and library workspaces. The step count is an input.
+        """
+        m = operator.index(steps)
+        cap = m if keep is True else operator.index(keep)
+        if m < 1 or cap < 0:
+            raise ValueError('invalid step count or retention cap')
+        # At reconstruction v0, v, u, psi coexist. On overflow the saved
+        # vectors were dropped before psi was formed. Verification needs
+        # v0, x, Hx, E*x and the difference at once.
+        kept = m <= cap
+        vectors = max(5, m+4 if kept else cap+3)
+        return Krylov(kept, m+2 if kept else 2*m+1, vectors*self.vector_bytes)
+
+    def peer_receives(self, devices):
+        """Explicit peer-copy bytes per card for one FP64 ring or replicated product.
+
+        Does not include local copies, remote loads of unstored rows, reductions,
+        protocol overhead or other communication. Unreplicated direct reads
+        without the ring have no bulk-copy schedule and are outside this model.
+        """
+        p = operator.index(devices)
+        if not 1 <= p <= 4:
+            raise ValueError('expected one to four devices')
+        cuts = [self.rows*i//p for i in range(p+1)]
+        item = self.vector_bytes // self.rows if self.rows else 0
+        return tuple(self.vector_bytes - (b-a)*item for a, b in zip(cuts, cuts[1:]))
 
     def prefix_bounds(self, budget_bytes):
         """Bound rows retained by build_stored(partial=True), ignoring workspace.
@@ -41,7 +82,7 @@ class Storage:
 
 
 # Weighted Burnside count. Each allowed flip emits one entry, even if several
-# flips have the same destination. Require every orbit to survive projection.
+# flips have the same destination. Rejected destinations need a correction.
 # n <= 64 and group order <= 2^31 - 1. Even the unnormalized weighted sum is
 # below 2^64 * 2^11 * 2^31. No floating point arithmetic enters these counts.
 _COUNT = r"""
@@ -50,6 +91,8 @@ typedef unsigned __int128 wide;
 int count_table(int n, int up, int ng, int flip, const int *perm, const unsigned char *nontrivial,
                 const unsigned char *active, uint64_t *out) {
     wide dim = 0, entries = 0;
+    wide fixed[65] = {0}, degree[65] = {0};
+    int bad[65] = {0}, cyclic = 0, excluded = 0;
     for (int g = 0; g < ng; g++, perm += n) {
         int id[64] = {0}, pos[64], len[65], nc = 0, even = 1;
         wide poly[65] = {1};
@@ -66,7 +109,8 @@ int count_table(int n, int up, int ng, int flip, const int *perm, const unsigned
         }
         // A complemented fixed state alternates around every cycle.
         wide alt = flip && even ? ((wide)1 << nc) : 0;
-        if (nontrivial[g] && (poly[up] || alt)) return 3;
+        if (nontrivial[g] && (poly[up] || alt)) excluded = 1;
+        wide before = entries;
         dim += poly[up] + alt;
         for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) {
             if (active[n*i+j] != active[n*perm[i]+perm[j]]) return 1;
@@ -88,8 +132,41 @@ int count_table(int n, int up, int ng, int flip, const int *perm, const unsigned
             if (up >= a) entries += q[up-a];
             if (up >= b) entries += q[up-b];
         }
+        // Under a valid group action an element consisting entirely of
+        // ng-cycles generates the group and all site stabilizers are trivial.
+        int s = len[1], uniform = 1;
+        for (int j = 2; j <= nc; j++) if (len[j] != s) uniform = 0;
+        if (uniform && s == ng) cyclic = 1;
+        // In this case every element of order s generates the unique
+        // subgroup of order s. Its fixed set and character test are identical.
+        fixed[s] = poly[up];
+        degree[s] = entries-before;
+        bad[s] = nontrivial[g];
     }
     wide order = (wide)ng*(1+flip);
+    if (excluded) {
+        if (flip || !cyclic) return 3;
+        // Invert over divisors to group states by EXACT stabilizer size.
+        // A single exchange cannot join two periodic configurations for
+        // a free cyclic site action. Thus every edge into a forbidden state
+        // starts in an orbit of full size ng. See GUIDE for the proof.
+        dim = entries = 0;
+        wide lost = 0;
+        for (int s = ng; s >= 1; s--) if (ng % s == 0) {
+            for (int t = 2*s; t <= ng; t += s) if (ng % t == 0) {
+                if (fixed[t] > fixed[s] || degree[t] > degree[s]) return 2;
+                fixed[s] -= fixed[t];
+                degree[s] -= degree[t];
+            }
+            if (bad[s]) lost += degree[s];
+            else {
+                dim += s*fixed[s];
+                entries += s*degree[s];
+            }
+        }
+        if (lost > entries) return 2;
+        entries -= lost;
+    }
     if (dim % order || entries % order) return 2;
     out[0] = (uint64_t)(dim/order);
     out[1] = (uint64_t)(entries/order);
@@ -100,12 +177,13 @@ int count_table(int n, int up, int ng, int flip, const int *perm, const unsigned
 
 
 def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
-    """Exact size of SubEngine.build_stored when all orbits survive projection.
+    """Exact size of SubEngine.build_stored for supported projections.
 
     Pass a valid model and symmetry group as for SubEngine, without point_ops.
     Spin inversion is optional and must have character +1. A nontrivial
-    spatial character is supported only if every stabilizer lies in its
-    kernel, checked by counting fixed configurations. Costs polynomial
+    spatial character is supported when every stabilizer lies in its
+    kernel, or for cyclic groups acting freely on sites without inversion.
+    The latter can have forbidden configuration orbits. Costs polynomial
     work in sites and group size, without a matrix, basis or device allocation.
     The active exchange mask must be invariant. This does not validate other
     Hamiltonian symmetries or predict construction workspace or pool rounding.
@@ -148,11 +226,12 @@ def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
     rows, entries = out[0], out[1] + (out[2] << 64)
     order = ng*(1+flip)
     bonds = int(active.sum())//2
-    unavailable = Storage(rows, entries, None, None, bonds)
+    real = np.all(abs(chars.imag) < 1e-12)
+    vector = (8 if real else 16)*rows
+    unavailable = Storage(rows, entries, None, None, bonds, vector)
     if not 0 < rows < 2**32 or order >= 1024:
         return unavailable
     # Match the phase order and value type of SubEngine._stored_source().
-    real = np.all(abs(chars.imag) < 1e-12)
     root = next((m for m in range(1, order+1) if order % m == 0 and
                  np.max(abs(chars**m-1)) < 1e-8), None)
     if root is None:
@@ -164,4 +243,4 @@ def full_storage(model, nup, cl, k, irrep, flip=0, *, fmt='auto'):
             return unavailable
         width = fmt
     payload = 18*rows + width*entries + 8 + ((8 if real else 16)*codes if width < 8 else 0)
-    return Storage(rows, entries, width, payload, bonds)
+    return Storage(rows, entries, width, payload, bonds, vector)
