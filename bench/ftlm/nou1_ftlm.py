@@ -33,6 +33,10 @@ Usage: nou1_ftlm.py A1x,A1y,A2x,A2y --alpha 0.595 [--lpp L] [--lzpm L] [--hz H] 
        nou1_ftlm.py ... --sym all --list-blocks | --bench 5 [--bench-only] | --blocks 0,3 --blocks-out part.jsonl | --dense"""
 import sys, os, json, time, math, argparse, ctypes, numpy as np
 import edc, edc.lattice.clusters as L
+if __package__:
+    from . import nou1_records as records
+else:
+    import nou1_records as records
 
 C_SRC = r'''
 #include <complex.h>
@@ -278,10 +282,16 @@ def run_blocks(a, cl, meta):
     sel = [int(x) for x in a.blocks.split(',')] if a.blocks else list(range(len(blist)))
     if a.largest:                                                # the first block of the largest multiplicity (the largest blocks)
         sel = [max(range(len(blist)), key=lambda i: (blist[i]['mult'], -i))]
-    done = {}
-    if a.blocks_out and os.path.exists(a.blocks_out):
-        for line in open(a.blocks_out):
-            rec = json.loads(line); done[(rec['block'], rec['hz'], rec['lzpm'])] = rec
+    if not combos or len(set(combos)) != len(combos) or len(sel) != len(set(sel)) or any(i < 0 or i >= len(blist) for i in sel):
+        raise ValueError('empty grid, duplicate fields or invalid blocks')
+    if a.bench_only and (not a.bench or a.blocks_out):
+        raise ValueError('--bench-only requires --bench and does not write checkpoints')
+    if min(a.R, a.NL, a.R_min) < 1:
+        raise ValueError('R, NL and R_min must be positive')
+    records.check_paths([outname(a.out, *c, many) for c in combos], a.blocks_out)
+    bonds = [(int(i), int(j), bond_direction(cl, i, j)) for i, j in cl.bonds(1)]
+    run = records.identity(a, meta, combos, bonds, len(blist), E.__file__)
+    output, done = records.checkpoint(a.blocks_out, run)
     log = lambda *m: print(*m, file=sys.stderr, flush=True)
     out = {c: dict(vectors=[], blocks=[]) for c in combos}; t0 = time.perf_counter()
     for bi in sel:
@@ -344,8 +354,7 @@ def run_blocks(a, cl, meta):
         for c in todo:
             out[c]['vectors'] += res[c]; out[c]['blocks'].append(info)
             if a.blocks_out:
-                with open(a.blocks_out, 'a') as fo:
-                    fo.write(json.dumps(dict(block=bi, hz=c[0], lzpm=c[1], info=info, vectors=res[c])) + '\n')
+                records.append(output, run, info, res[c], *c)
         del eng
         if a.device == 'gpu':
             import cupy as cp
@@ -362,7 +371,9 @@ def run_blocks(a, cl, meta):
                      vectors_data=out[c]['vectors'])
         else:
             m.update(kind='bench')
-        json.dump(m, open(outname(a.out, c[0], c[1], many), 'w'))
+        records.export(outname(a.out, *c, many), records.seal(dict(m, run=run)))
+    if output:
+        output.close()
     tot = sum(i['mult']*i['levels'] for i in out[combos[0]]['blocks'])
     log(f'done N {N} {len(sel)} blocks, sum of mult x levels {tot} (2^N = {1 << N}{", all blocks" if complete else ""}), {time.perf_counter()-t0:.1f} s')
 
@@ -386,7 +397,10 @@ def main():
     cl = L.LatticeCluster('triangular', (v[0], v[1]), (v[2], v[3])); N = cl.N
     if a.device == 'gpu' and a.sym is None:
         a.sym = 'none'
-    assert a.out or a.list_blocks, '--out'
+    if not a.out and not a.list_blocks:
+        ap.error('--out is required')
+    if a.blocks_out and a.sym is None:
+        ap.error('--blocks-out requires --sym')
     if a.sym is not None:
         assert a.lpp == 0.0 and a.hx == 0.0, '--sym: l_pp = 0 and no transverse field (the engine keeps h along z)'
         meta = dict(N=N, vectors=v, alpha=a.alpha, Jz=a.Jz, lpp=a.lpp, hx=a.hx, pairs=len(cl.bonds(1)), D=1 << N)

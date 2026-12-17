@@ -7,7 +7,8 @@ device, stored connectivity where it fits, the on-the-fly product otherwise.
   larger blocks: R random vectors, NL Lanczos steps each, K chains per pass (K = the largest of 8, 4, 2 that fits).
 R depends on M = N_up - ceil(N/2) (large sectors need few vectors): --R '0:8,1:4,2:2,9:8' means R = 8 at M = 0, 4 at M = 1,
 2 for M = 2..8, 8 from M = 9 on.
-One JSON line per block is appended to --out; blocks already in that file are skipped (restart after a time limit).
+One checksummed JSON line per block is appended to --out. Resume only with the same model and sampling settings.
+Use a separate --out for each concurrent writer. The scheduling slice and time limits can change on restart.
 Odd N: sectors N_up >= (N+1)/2; every one has a mirror image, none has spin flip.
 Recurrence per chain: u <- u + H v; alpha = <v|u>; u <- u - alpha v; beta = |u|; (v, u) <- (u/beta, -beta v).
 
@@ -28,6 +29,8 @@ Usage: thermo_run.py <kind> <A1x,A1y,A2x,A2y> <J1[,J2,..]> --out file.jsonl [--N
                      [--part i/n] [--device gpu|cpu] [--dense 2000] [--max-seconds S] [--alpha 1]
                      [--nosym] [--disorder SIGMA --draw r [--draw-seed s]]"""
 import sys, os, json, time, math, argparse
+import fcntl
+from thermo_records import encode, identity, read_records
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(_HERE))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
@@ -39,7 +42,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('kind'); ap.add_argument('vectors'); ap.add_argument('J')
 ap.add_argument('--out', required=True); ap.add_argument('--NL', type=int, default=160)
 ap.add_argument('--R', default='0:8,1:4,2:2,9:8'); ap.add_argument('--nup', default='')
-ap.add_argument('--part', default='0/1'); ap.add_argument('--device', default='gpu')
+ap.add_argument('--part', default='0/1'); ap.add_argument('--device', default='gpu', choices=['cpu', 'gpu'])
 ap.add_argument('--dense', type=int, default=2000); ap.add_argument('--max-seconds', type=float, default=1e18)
 ap.add_argument('--list', action='store_true', help='print the work list of this part and stop')
 ap.add_argument('--alpha', type=float, default=1.0)
@@ -70,10 +73,16 @@ ap.add_argument('--couplings', default='', metavar='FILE',
 ap.add_argument('--deadline-seconds', type=float, default=0.0,
                 help='skip a block that, at the slowest rate (seconds per state and chain) of the large blocks timed so far, would end later than this many seconds after the start; the first block of a run always starts (0: off)')
 args = ap.parse_args()
+if args.disorder is not None and args.bond_scale:
+    ap.error('--bond-scale cannot be combined with --disorder')
+if args.NL < 1 or args.dense < 0 or args.seed < 0 or args.draw < 0:
+    ap.error('invalid NL, dense, seed or draw')
 T_START = time.perf_counter()
 a = [int(v) for v in args.vectors.split(',')]; J = [float(v) for v in args.J.split(',')]
 NL, device = args.NL, args.device
 part, nparts = (int(v) for v in args.part.split('/'))
+if not 0 <= part < nparts:
+    ap.error('invalid --part')
 NOSYM = args.nosym or args.disorder is not None
 if args.kind == 'triangular-bilayer':                                 # two tori A1, A2 stacked AA, identity group
     assert args.nosym, 'triangular-bilayer requires --nosym'
@@ -143,9 +152,12 @@ if args.zz:
     print(f'--zz {args.zz}: {nzz} couplings added', file=sys.stderr, flush=True)
 NH = (N+1)//2                                                         # lowest computed N_up; the sectors below are mirror images
 lo, hi = (int(v) for v in args.nup.split(':')) if args.nup else (NH, N)
-assert NH <= lo <= hi <= N
+if not NH <= lo <= hi <= N:
+    ap.error('invalid --nup range')
 RSPEC = sorted((int(m), int(r)) for m, r in (p.split(':') for p in args.R.split(',')))
-assert RSPEC[0][0] == 0
+if RSPEC[0][0] != 0 or len(dict(RSPEC)) != len(RSPEC) or min(dict(RSPEC).values()) < 1:
+    ap.error('invalid or ambiguous sampling schedule')
+run_id = identity(args, model, a, J, RSPEC, NOSYM, DIS)
 
 
 def R_of(M):
@@ -342,16 +354,20 @@ for nup in range(lo, hi+1):
 tasks.sort(key=lambda t: (-t[0], t[1], t[2]))
 mine = [t for i, t in enumerate(tasks) if i % nparts == part]
 done = set(); RATE = 0.0; STARTED = 0
-if os.path.exists(args.out):
-    for line in open(args.out):
-        line = line.strip()
-        if line:
-            try:
-                r = json.loads(line); done.add((r['nup'], r['block']))
-            except (ValueError, KeyError):
-                continue                                                 # a line cut by a time limit
-            if r.get('R') and r['dim']*r['R'] >= 1e7:                    # time per state and chain of a large Lanczos block
-                RATE = max(RATE, (r.get('setup_seconds', 0.0)+r.get('lanczos_seconds', 0.0))/(r['dim']*r['R']))
+if not (args.list or args.dry_modes):
+    output = open(args.out, 'a', buffering=1)
+    try:
+        fcntl.flock(output, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        ap.error('another writer owns this --out, use a separate file per part')
+if os.path.exists(args.out) and not args.dry_modes:
+    for r, _ in read_records([args.out], expected=run_id):
+        key = (r['nup'], r['block'])
+        if key in done:
+            ap.error(f'duplicate checkpoint block {key}')
+        done.add(key)
+        if r.get('R') and r['dim']*r['R'] >= 1e7:
+            RATE = max(RATE, (r.get('setup_seconds', 0.0)+r.get('lanczos_seconds', 0.0))/(r['dim']*r['R']))
 if args.dry_modes:
     import edc.ed.glayout as edc_glayout
     free = args.dry_modes*2**30; G = 2**30
@@ -436,8 +452,9 @@ for i_task, (cost, nup, bi, (k, ir, fl, pops, mult)) in enumerate(mine):
                    stored_gib=getattr(e, 'stored_bytes', 0)/2**30, alphas=A.tolist(), betas=B.tolist())
         if D*R >= 1e7:
             RATE = max(RATE, (t2-t0)/(D*R))
-    with open(args.out, 'a') as f:
-        f.write(json.dumps(rec)+'\n')
+    output.write(encode(rec, run_id))
+    output.flush()
+    os.fsync(output.fileno())
     print(f'nup {nup} block {bi} {ir} flip {fl} dim {e.dim} R {rec.get("R", "dense")} '
           f'stored {rec.get("stored")} K {rec.get("group")} {engine} {time.perf_counter()-t0:.1f} s', file=sys.stderr, flush=True)
     del e
@@ -445,4 +462,5 @@ for i_task, (cost, nup, bi, (k, ir, fl, pops, mult)) in enumerate(mine):
         cp.get_default_memory_pool().free_all_blocks()
 # 'part finished' only when every block of the part is in --out; after --max-seconds or --deadline-seconds left blocks
 # for the next run, 'part incomplete' (exit status 0 either way)
+output.close()
 print('part finished' if not LEFT else f'part incomplete: {LEFT} blocks left for the next run', file=sys.stderr, flush=True)

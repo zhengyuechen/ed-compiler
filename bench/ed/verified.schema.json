@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SymKrylov ED attempt, version 1",
+  "type": "object",
+  "required": ["schema","revision","source_sha256","command","slurm","hardware","config","precision","case","status","failure","quality","time_s","memory","engine","device","solver","stop","returncode"],
+  "properties": {
+    "schema": {"const":"symkrylov.ed/1"},
+    "revision": {"type":"string","minLength":1},
+    "source_sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+    "command": {"type":"array","minItems":1,"items":{"type":"string"}},
+    "slurm": {"type":["string","null"]},
+    "hardware": {"type":"object","required":["host","machine","python","affinity","threads"]},
+    "precision": {"const":"fp64"},
+    "config": {
+      "type":"object",
+      "required":["case","backend","device","storage","stop_rule","seed","target","energy_atol","cache","maxit","table_bytes","pool_bytes","spike_bytes"],
+      "properties": {
+        "case":{"enum":["K12","K24"]},
+        "backend":{"enum":["sub","layout","scipy","cupy","quspin","dense","su2"]},
+        "device":{"enum":["cpu","gpu"]},
+        "target":{"enum":[0.000001,0.00000001,0.0000000001]},
+        "energy_atol":{"type":"number","minimum":0},
+        "cache":{"enum":["empty","populated"]},
+        "pool_bytes":{"$ref":"#/definitions/bytes"},
+        "table_bytes":{"$ref":"#/definitions/bytes"}
+      }
+    },
+    "case":{"type":"object","required":["periods","J","nup","irrep","dim","reference","lattice","k","flip"]},
+    "status":{"enum":["accepted","rejected"]},
+    "returncode":{"type":"integer"},
+    "failure":{"type":["string","null"]},
+    "quality":{"type":"object"},
+    "memory":{
+      "type":"object",
+      "required":["peak_allocated","peak_reserved","sampled_device_peak","host_peak_rss","samples","allocation_events","components","phase_peaks","sample_period_s"],
+      "properties":{
+        "peak_allocated":{"$ref":"#/definitions/bytes"},
+        "peak_reserved":{"$ref":"#/definitions/bytes"},
+        "sampled_device_peak":{"$ref":"#/definitions/bytes"},
+        "host_peak_rss":{"$ref":"#/definitions/bytes"},
+        "samples":{"type":"array","items":{"type":"array","minItems":3,"maxItems":3,
+          "items":[{"type":"number","minimum":0},{"type":"string"},{"type":"integer","minimum":0}]}},
+        "components":{"type":"object","additionalProperties":{"$ref":"#/definitions/bytes"}}
+      }
+    },
+    "time_s":{"type":"object","required":["process_wall"],"additionalProperties":{"type":["number","null"],"minimum":0}}
+  },
+  "definitions":{"bytes":{"type":["integer","null"],"minimum":0}},
+  "if":{"properties":{"status":{"const":"accepted"}}},
+  "then":{"properties":{
+    "returncode":{"const":0},"failure":{"type":"null"},
+    "device":{"enum":["cpu","gpu"]},"engine":{"type":"string"},"solver":{"type":"string"},"stop":{"type":"string"},
+    "quality":{"required":["sector_ok","dimension","energy","norm","rayleigh","residual","energy_error"],
+      "properties":{"sector_ok":{"const":true},"residual":{"type":"number","minimum":0},"energy_error":{"type":"number","minimum":0}}},
+    "time_s":{"required":["basis","model","warmup","matvec","solve","verification","compilation_nested","planning_nested","reconstruction","connectivity"]},
+    "memory":{"properties":{"host_peak_rss":{"type":"integer","minimum":1}}}
+  },
+  "if":{"properties":{"device":{"const":"gpu"}}},
+  "then":{"properties":{
+    "hardware":{"required":["gpu","cupy","pci","capability","cuda_runtime","cuda_driver"]},
+    "memory":{"properties":{"peak_allocated":{"type":"integer","minimum":1},"peak_reserved":{"type":"integer","minimum":1},
+      "sampled_device_peak":{"type":"integer","minimum":1},"samples":{"minItems":1},"allocation_events":{"type":"integer","minimum":1}}}
+  }}},
+  "else":{"properties":{"failure":{"type":"string","minLength":1}}}
+}

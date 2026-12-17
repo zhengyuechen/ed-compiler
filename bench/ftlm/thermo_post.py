@@ -29,22 +29,31 @@ As a module: load(files) -> Data; Data.thermo(T, h, which='all')."""
 import sys, json, math, argparse
 import numpy as np
 from scipy.linalg import eigh_tridiagonal
+if __package__:
+    from .thermo_records import read_records
+else:
+    from thermo_records import read_records
+
+
+class IncompleteTrace(ValueError):
+    """Only missing weight, never conflicting or excess weight."""
 
 
 class Data:
     def __init__(self, files, allow_missing=False, fix=False, fix_nosym=False):
         self.fix = fix; self.fix_nosym = fix_nosym; self._pairs = {}; self.fixed_levels = 0; self._fixed = {}
         recs = {}; src = {}
-        for f in files:
-            for line in open(f):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    r = json.loads(line)
-                except ValueError:
-                    continue                                             # a line cut by a time limit
-                recs[(r['nup'], r['block'])] = r; src[(r['nup'], r['block'])] = f
+        for r, f in read_records(files):
+            key = (r['nup'], r['block'])
+            if key in recs and recs[key] != r:
+                raise ValueError(f'conflicting FTLM block {key} in {src[key]} and {f}')
+            if key in recs:
+                raise ValueError(f'duplicate FTLM block {key} in {src[key]} and {f}')
+            recs[key] = r
+            src[key] = f
+        if not recs:
+            raise ValueError('no complete FTLM records')
+        self.run = next(iter(recs.values())).get('run')
         self.recs = recs
         # nosym blocks hold degenerate levels whole: --fix would count them once (see the module docstring)
         self.unfixed = sorted(k for k, r in recs.items() if fix and not fix_nosym and r.get('nosym') and 'alphas' in r)
@@ -52,13 +61,17 @@ class Data:
             print(f"note: --fix left out {len(self.unfixed)} nosym blocks (degenerate levels; --fix-nosym to fix them) in "
                   f"{', '.join(sorted({src[k] for k in self.unfixed}))}", file=sys.stderr)
         self.N = N = next(iter(recs.values()))['N']; self.J = next(iter(recs.values()))['J']
-        assert all(r['N'] == N and r['J'] == self.J for r in recs.values()), 'files of different models'
+        if any(not (N+1)//2 <= n <= N or b < 0 for n, b in recs):
+            raise ValueError('block outside the trace')
         self.missing = []
         for nup in range((N+1)//2, N+1):
             tot = sum(r['mult']*r['dim'] for (n, _), r in recs.items() if n == nup)
+            if tot > math.comb(N, nup):
+                raise ValueError(f'excess trace weight in sector {nup}')
             if tot != math.comb(N, nup):
                 self.missing.append((nup, tot, math.comb(N, nup)))
-        assert allow_missing or not self.missing, f'incomplete sectors (nup, found, expected): {self.missing}'
+        if not allow_missing and self.missing:
+            raise IncompleteTrace(f'incomplete sectors (nup, found, expected): {self.missing}')
         self._flat = {}
 
     def levels(self, which='all'):
@@ -214,7 +227,7 @@ class Data:
         Ms, Es, Ws = self.flat('all')
         lv = self.levels('all')
         W = Ws.sum(); m1 = (Ws*Es).sum()/W; m2 = (Ws*Es*Es).sum()/W
-        return dict(N=self.N, J=self.J, blocks=len(self.recs), lanczos_blocks=sum('alphas' in r for r in self.recs.values()),
+        return dict(N=self.N, J=self.J, run=self.run, blocks=len(self.recs), lanczos_blocks=sum('alphas' in r for r in self.recs.values()),
                     dense_blocks=sum('eigs' in r for r in self.recs.values()), missing=self.missing,
                     E_min_by_M={str(M): float(min(E.min() for m_, E, w in lv if m_ == M)) for M in sorted({m_ for m_, _, _ in lv})},
                     ln_total_weight_per_site=math.log(W)/self.N,           # must be ln 2
@@ -250,7 +263,9 @@ if __name__ == '__main__':
                                      **{k+'_half_diff': (0.5*np.abs(a[k]-b[k])).tolist() for k in full},
                                      **{k+'_sigma': v.tolist() for k, v in sig.items()},
                                      **{k+'_jack': v.tolist() for k, v in jk.items()})
-    json.dump(out, open(args.out, 'w'))
+    from nou1_records import check_paths, export
+    check_paths([args.out] + args.files, None)
+    export(args.out, out)
     f0 = out['fields'][str(hs_[0])]
     C = np.array(f0['C']); i = int(np.argmax(np.where(T > 0.3, C, -1)))
     print(f"N {out['N']} J {out['J']} blocks {out['blocks']} (Lanczos {out['lanczos_blocks']}, dense {out['dense_blocks']}) missing {out['missing']}")

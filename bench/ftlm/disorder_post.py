@@ -25,14 +25,32 @@ for f in glob.glob(a.prefix + '_s*_r[0-9][0-9].jsonl'):
     files.setdefault(m.group(1), {})[int(m.group(2))] = f
 sig = sorted(files, key=float) if not a.sigmas else a.sigmas.split(',')
 Q = ('E', 'C', 'S', 'chi', 'm')
+from nou1_records import check_paths, export
+if len(set(map(float, sig))) != len(sig):
+    ap.error('duplicate disorder strength')
+check_paths([a.out] + [p for group in files.values() for p in group.values()], None)
+family, pairing, provenance = None, {}, {}
 per = {}                                                            # sigma -> r -> (values, typicality errors) arrays (h, q, T)
 for s in sig:
     per[s] = {}
     for r, f in sorted(files.get(s, {}).items()):
         try:
             d = tp.load([f])
-        except AssertionError as ex:
+        except tp.IncompleteTrace as ex:
             print(f'skip {f}: {ex}', file=sys.stderr); continue
+        run = d.run
+        if not run or not run['disorder'] or run['disorder'][:2] != [float(s), r]:
+            ap.error(f'unverified or mislabeled realization in {f}')
+        fixed = {k: v for k, v in run.items() if k not in ('seed', 'operator', 'disorder', 'realization')}
+        fixed['draw_seed'] = run['disorder'][2]
+        if family is None:
+            family = fixed
+        if fixed != family:
+            ap.error(f'incompatible disorder ensembles in {f}')
+        key = [run['realization'], run['seed']]
+        if pairing.setdefault(r, key) != key:
+            ap.error(f'unpaired disorder vectors in {f}')
+        provenance[f] = run
         v = np.array([[d.thermo(T, h)[0][q] for q in Q] for h in H]); e = np.array([[d.thermo_err(T, h)[q] for q in Q] for h in H])
         per[s][r] = (v, e)
     print(f'sigma {s}: {len(per[s])} complete realizations', file=sys.stderr)
@@ -52,5 +70,8 @@ for i, s1 in enumerate(sig):
             continue
         Dv = np.array([per[s2][r][0] - per[s1][r][0] for r in common])
         out['paired'][f'{s2}-{s1}'] = dict(n=len(common), mean=Dv.mean(0).tolist(), se=(Dv.std(0, ddof=1)/np.sqrt(len(common))).tolist())
-json.dump(out, open(a.out, 'w'))
+if not provenance:
+    ap.error('no complete, authenticated realizations')
+out['runs'] = provenance
+export(a.out, out)
 print('wrote', a.out, file=sys.stderr)

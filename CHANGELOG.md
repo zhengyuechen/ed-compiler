@@ -4,6 +4,19 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- Extend checkpoint validation to field-block runs, restrict legacy full-sector reads to a single
+  file, and check paired disorder draws. Use [recovery instructions](docs/GUIDE.md) for interrupted
+  writes. See tests/test_field_restart.py and tests/test_thermo_pairing.py. The K12 validation
+  driver also lifts both symmetry representations to a common physical basis, checks the total
+  spin, translations and character projector, and distinguishes subspace rotations from missing
+  eigenvectors. The CPU reference lanes are for accuracy checks only.
+
+- FTLM restart identity and single-device ED validation (2026-12-16). The full-sector driver now checks
+  run identity and record integrity before skipping blocks. Post-processing rejects incompatible shards.
+  See `tests/test_thermo_restart.py` for CPU and GPU controls. The [ED pilot](bench/ed/VERIFIED.md)
+  records direct residuals, process times and separate memory metrics. See `tests/test_verified.py`.
+  It does not change the default production stopping rule.
+
 - **bench/dmrg/qcdmrg/bench_scale.py: timing and memory ladder** (2026-12-11): fixed schedules for the QC-DMRG
   benchmark: `--stages f1` (the fair-comparison ladder $M=250,500,1000$ against block2, full round-trip sweeps) and
   `--stages scale` (warm-up, then per $M$ one expansion sweep and `--steady` sweeps at $\alpha=0$); per sweep the time,

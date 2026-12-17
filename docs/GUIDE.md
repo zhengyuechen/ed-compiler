@@ -50,6 +50,29 @@ adds V to its J_z. The couplings must have the symmetry of the cluster (the engi
 GPU the layout engine reads the energy of zz couplings without exchange from six small tables per pair of parts instead
 of looping over them (`EDC_DIAG_LUT=0` puts them back in the bond loop).
 
+Use a separate FTLM output per independent seed and concurrent writer. Restarting checks the assembled
+Hamiltonian, periods, symmetry policy, effective seed, sampling schedule and requested engine settings.
+Changing `--nup`, `--part` or time limits is safe. Keep the same code revision and environment when resuming.
+Post-process disjoint compatible shards. A single unversioned full-sector file can still be read for
+inspection with run=null. It cannot be merged or resumed. Concatenating files bypasses provenance
+and is unsupported. New full-sector records (version 2) bind the effective couplings, input digests,
+draw, actual seed, driver and engine sources, precision, schedule and block payload. Field-block
+runs with --sym and --blocks-out use a separate field-blocks-v1 format. Keep the same field grid
+when changing --blocks. The merge function rejects unverified or overlapping field-block exports.
+Disorder comparisons check the filename, draw, stream, schedule and ensemble before pairing.
+
+For either checkpoint format, preserve a torn file and recover into a new path.
+
+```sh
+python bench/ftlm/recover_checkpoint.py old.jsonl recovered.jsonl
+```
+
+Recovery drops only an unterminated final fragment. It refuses a bad committed row, duplicate,
+incompatible identity, concurrent writer or existing destination. Resume with the original
+parameters and the recovered path. With no complete rows start a fresh file. A SHA-256 checksum
+detects accidental corruption and does not authenticate an untrusted writer. The regression
+drivers are tests/test_thermo_restart.py, tests/test_field_restart.py and tests/test_thermo_pairing.py.
+
 ### Finite-Cylinder & Torus DMRG (CPU & GPU)
 
 | Module (in `src/`, package `edc`) | What |

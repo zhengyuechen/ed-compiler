@@ -16,6 +16,8 @@ Scripts in `bench/` are organized by function while keeping the repository regre
 
 Run commands from the repository root after `pip install -e .` (or with `PYTHONPATH=src`).
 
+For the single-device accuracy, timing and memory pilot, see [Verified ED](ed/VERIFIED.md).
+
 ## Old-path to new-path mapping (for historical reports)
 
 Historical reports in `benchmarks/results/` keep the original command paths used when those runs were recorded. Use this table to map any earlier path to its current location:

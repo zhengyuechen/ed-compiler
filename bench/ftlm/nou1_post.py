@@ -72,10 +72,11 @@ def magnet(rec, T):
 
 def merge(recs):
     """one record from parts of the same run (--blocks): vectors and blocks concatenated"""
-    out = dict(recs[0]); key = 'blocks_data' if out['kind'] == 'dense' else 'vectors_data'
-    out[key] = [v for r in recs for v in r[key]]; out['blocks'] = [b for r in recs for b in r['blocks']]
-    seen = sorted(b['block'] for b in out['blocks']); out['complete'] = seen == list(range(out['nblocks']))
-    return out
+    if __package__:
+        from .nou1_records import merge as checked_merge
+    else:
+        from nou1_records import merge as checked_merge
+    return checked_merge(recs)
 
 def thermo(rec, T):
     if 'blocks_data' in rec or 'Dg' in (rec.get('vectors_data') or [{}])[0]:
