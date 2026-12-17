@@ -147,4 +147,3 @@ Contract the two brackets over $\alpha,\beta$ and use the dot-product
 eigenvalue above. This gives $3(3n+2)(n-2)/(64n^2)$. The two zero-sum
 contractions supply $n^2/(n-1)^2$ and summing over pairs gives the stated
 variance. This checks one input vector, with no inference of convergence.
-
