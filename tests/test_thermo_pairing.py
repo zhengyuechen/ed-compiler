@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as folder:
         else:
             assert not p.returncode, p.stderr
             row = json.loads(result.read_text())
-            assert len(row['runs']) == 4 and row['paired']['0.1-0.2']['n'] == 2
+            assert len(row['runs']) == 4 and row['paired']['0.2-0.1']['n'] == 2
 
     for sigma in (0.1, 0.2):
         draw(sigma, 0)
