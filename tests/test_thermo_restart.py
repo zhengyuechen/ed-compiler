@@ -11,7 +11,7 @@ FT = ROOT / 'bench' / 'ftlm'
 sys.path.insert(0, str(FT))
 import thermo_post as tp
 from recover_checkpoint import recover
-from thermo_records import digest
+from thermo_records import digest, stream_origin
 
 device = sys.argv[1] if len(sys.argv) > 1 else 'cpu'
 base = [sys.executable, str(FT / 'thermo_run.py'), 'kagome', '2,0,0,2', '1',
@@ -46,6 +46,19 @@ with tempfile.TemporaryDirectory() as tmp:
     row, = run(p)
     assert (row['dim'], row['R'], row['NL'], row['engine']) == (792, 2, 20, 'sub')
     assert row['run']['device'] == device
+    assert row['stream_start'] == (100000*7 + 10000000)*64
+    long_run = dict(row['run'], schedule=[[0, 128]])
+    assert stream_origin(long_run, 7, 1) - stream_origin(long_run, 7, 0) == 128
+    long_rows = run(d/'long', '--nup', '6:6', '--NL', '2', '--R', '0:66')
+    lo, hi = sorted(r['stream_start'] for r in long_rows)
+    assert hi - lo == 66
+    assert all(len(r['alphas']) == 66 for r in long_rows)
+    try:
+        tp.load([p])
+    except tp.IncompleteTrace as error:
+        assert isinstance(error, AssertionError)
+    else:
+        raise AssertionError('incomplete trace accepted')
     before = p.read_bytes()
     assert run(p, '--part', '0/2', '--max-seconds', '10') == [row] and p.read_bytes() == before
     for flag, val in [('--seed','2'), ('--alpha','0.8'), ('--NL','21'), ('--R','0:3'),
@@ -83,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert cut.read_bytes() == saved and fixed.read_bytes() == before
     assert run(fixed, '--nup', '7:8') == [row, json.loads(fixed.read_text().splitlines()[1])]
     assert len(fixed.read_text().splitlines()) == 2
-    for changes in [dict(R=1), dict(seed=9), dict(betas=[]), dict(nup=0)]:
+    for changes in [dict(stream_start=0), dict(R=1), dict(seed=9), dict(betas=[]), dict(nup=0)]:
         changed = dict(row, **changes)
         changed.pop('sha256')
         changed['sha256'] = digest(changed)

@@ -30,7 +30,7 @@ Usage: thermo_run.py <kind> <A1x,A1y,A2x,A2y> <J1[,J2,..]> --out file.jsonl [--N
                      [--nosym] [--disorder SIGMA --draw r [--draw-seed s]]"""
 import sys, os, json, time, math, argparse
 import fcntl
-from thermo_records import encode, identity, read_records
+from thermo_records import encode, identity, read_records, stream_origin
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.dirname(os.path.dirname(_HERE))
 sys.path.insert(0, os.path.join(_ROOT, 'src'))
@@ -272,7 +272,7 @@ def run_single(e, seed, R, nl):
     dt = np.float64 if e.real else np.complex128
     As, Bs = [], []
     for r in range(R):
-        v = hs._random_vector(xp, e.dim, e.real, seed*64+r, False)
+        v = hs._random_vector(xp, e.dim, e.real, seed+r, False)
         if getattr(e, 'antiunitary', False):
             e.project(v)                                             # real form: a start vector in the block's real space
         v *= 1.0/math.sqrt(dot(v, v).real)
@@ -312,7 +312,7 @@ def run_lanczos(e, seed, R, nl):
     for g in range(R//K):
         V = xp.empty((e.dim, K), np.float64 if e.real else np.complex128)
         for j in range(K):
-            V[:, j] = hs._random_vector(xp, e.dim, e.real, seed*64+g*K+j, False)
+            V[:, j] = hs._random_vector(xp, e.dim, e.real, seed+g*K+j, False)
         A, B = run_batched(e, V, nl); As.append(A); Bs.append(B); del V
         if xp is not np:
             cp.get_default_memory_pool().free_all_blocks()
@@ -445,7 +445,8 @@ for i_task, (cost, nup, bi, (k, ir, fl, pops, mult)) in enumerate(mine):
         rec.update(real=e.real, eigs=ev.tolist(), hermiticity=herm, setup_seconds=t1-t0, solve_seconds=time.perf_counter()-t1)
     else:
         TIMES['apply'] = 0.0
-        A, B = run_lanczos(e, 100000*nup+bi+10000000*args.seed, R, min(NL, D))
+        rec['stream_start'] = stream_origin(run_id, nup, bi)
+        A, B = run_lanczos(e, rec['stream_start'], R, min(NL, D))
         sync(); t2 = time.perf_counter()
         rec.update(real=e.real, R=R, NL=A.shape[1], group=e.group, apply_seconds=TIMES['apply'], setup_seconds=t1-t0,
                    lanczos_seconds=t2-t1, stored=getattr(e, '_st', None) is not None,

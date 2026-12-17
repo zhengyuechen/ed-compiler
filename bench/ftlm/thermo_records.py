@@ -12,6 +12,15 @@ def unique(pairs):
     return row
 
 
+def stream_origin(run, nup, block):
+    """One consecutive range per block, including schedules longer than 64 chains."""
+    stride = max(64, max(r for _, r in run['schedule']))
+    start = (100000*nup + block + 10000000*run['seed']) * stride
+    if not 0 <= block < 100000 or not 0 <= nup < 100 or not 0 <= start <= 2**64-stride:
+        raise ValueError('random stream address out of range')
+    return start
+
+
 def validate(row, run):
     """Reject valid JSON with inconsistent payload, even when a checksum was recomputed."""
     for k in ('N', 'nup', 'block', 'mult', 'dim'):
@@ -30,6 +39,8 @@ def validate(row, run):
         if len(row.get('eigs', [])) != dim or any(k in row for k in ('alphas', 'betas', 'R', 'NL')):
             raise ValueError('invalid dense spectrum')
     else:
+        if row.get('stream_start') != stream_origin(run, n, row['block']):
+            raise ValueError('wrong random stream')
         R = [r for m, r in run['schedule'] if m <= n-lower][-1]
         length = min(dim, run['NL'])
         if 'eigs' in row or row.get('R') != R or row.get('NL') != length:

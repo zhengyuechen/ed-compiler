@@ -56,7 +56,11 @@ Changing `--nup`, `--part` or time limits is safe. Keep the same code revision a
 Post-process disjoint compatible shards. A single unversioned full-sector file can still be read for
 inspection with run=null. It cannot be merged or resumed. Concatenating files bypasses provenance
 and is unsupported. New full-sector records (version 2) bind the effective couplings, input digests,
-draw, actual seed, driver and engine sources, precision, schedule and block payload. Field-block
+draw, actual seed, driver and engine sources, precision, schedule and block payload. Conserved
+runs record the first random stream per sampled block. The stride stays 64 through 64 chains
+and grows to the maximum scheduled count above that, preventing overlap with the next block.
+IncompleteTrace retains compatibility with scripts that catch AssertionError for missing sectors.
+Field-block
 runs with --sym and --blocks-out use a separate field-blocks-v1 format. Keep the same field grid
 when changing --blocks. The merge function rejects unverified or overlapping field-block exports.
 Disorder comparisons check the filename, draw, stream, schedule and ensemble before pairing.

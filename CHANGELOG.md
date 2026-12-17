@@ -5,7 +5,8 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 ## 0.2.0 (unreleased)
 
 - Extend checkpoint validation to field-block runs, restrict legacy full-sector reads to a single
-  file, and check paired disorder draws. Use [recovery instructions](docs/GUIDE.md) for interrupted
+  file, and check paired disorder draws. Separate adjacent block streams above 64 chains
+  and record the first stream in every sampled block. Use [recovery instructions](docs/GUIDE.md) for interrupted
   writes. See tests/test_field_restart.py and tests/test_thermo_pairing.py. The K12 validation
   driver also lifts both symmetry representations to a common physical basis, checks the total
   spin, translations and character projector, and distinguishes subspace rotations from missing

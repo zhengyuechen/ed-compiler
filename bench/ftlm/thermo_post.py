@@ -35,7 +35,7 @@ else:
     from thermo_records import read_records
 
 
-class IncompleteTrace(ValueError):
+class IncompleteTrace(AssertionError):
     """Only missing weight, never conflicting or excess weight."""
 
 
