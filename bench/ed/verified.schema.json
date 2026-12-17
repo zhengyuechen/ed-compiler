@@ -1,21 +1,28 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "SymKrylov ED attempt, version 1",
+  "title": "SymKrylov ED attempt, version 2",
   "type": "object",
-  "required": ["schema","revision","source_sha256","command","slurm","hardware","config","precision","case","status","failure","quality","time_s","memory","engine","device","solver","stop","returncode"],
+  "required": ["schema","scope","revision","source_sha256","command","slurm","hardware","config","precision","case","status","failure","quality","time_s","memory","engine","device","solver","stop","returncode"],
   "properties": {
-    "schema": {"const":"symkrylov.ed/1"},
+    "schema": {"const":"symkrylov.ed/2"},
     "revision": {"type":"string","minLength":1},
     "source_sha256": {"type":"string","pattern":"^[a-f0-9]{64}$"},
     "command": {"type":"array","minItems":1,"items":{"type":"string"}},
     "slurm": {"type":["string","null"]},
     "hardware": {"type":"object","required":["host","machine","python","affinity","threads"]},
     "precision": {"const":"fp64"},
+    "scope":{"enum":["package","reference","eigensolver"]},
+    "initial":{"type":"object","required":["physical_sha256","norm","overlap","moments","checked"],
+      "properties":{"physical_sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+        "norm":{"type":"number"},"overlap":{"type":"number"},"checked":{"type":"boolean"},
+        "moments":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}}},
     "config": {
       "type":"object",
-      "required":["case","backend","device","storage","stop_rule","seed","target","energy_atol","cache","maxit","table_bytes","pool_bytes","spike_bytes"],
+      "required":["case","backend","task","start","device","storage","stop_rule","seed","target","energy_atol","cache","maxit","table_bytes","pool_bytes","spike_bytes"],
       "properties": {
-        "case":{"enum":["K12","K24"]},
+        "case":{"enum":["K12","K24","K36","S24","T24"]},
+        "task":{"enum":["energy","eigenpair"]},
+        "start":{"enum":["native","matched"]},
         "backend":{"enum":["sub","layout","scipy","cupy","quspin","dense","su2"]},
         "device":{"enum":["cpu","gpu"]},
         "target":{"enum":[0.000001,0.00000001,0.0000000001]},
@@ -50,11 +57,18 @@
   "then":{"properties":{
     "returncode":{"const":0},"failure":{"type":"null"},
     "device":{"enum":["cpu","gpu"]},"engine":{"type":"string"},"solver":{"type":"string"},"stop":{"type":"string"},
-    "quality":{"required":["sector_ok","dimension","energy","norm","rayleigh","residual","energy_error"],
-      "properties":{"sector_ok":{"const":true},"residual":{"type":"number","minimum":0},"energy_error":{"type":"number","minimum":0}}},
+    "quality":{"required":["sector_ok","dimension","energy","energy_error"],
+      "properties":{"sector_ok":{"const":true},"energy":{"type":"number"},"residual":{"type":"number","minimum":0},"energy_error":{"type":"number","minimum":0}}},
     "time_s":{"required":["basis","model","warmup","matvec","solve","verification","compilation_nested","planning_nested","reconstruction","connectivity"]},
     "memory":{"properties":{"host_peak_rss":{"type":"integer","minimum":1}}}
   },
+  "allOf":[
+    {"if":{"properties":{"config":{"properties":{"task":{"const":"eigenpair"}}}}},
+     "then":{"properties":{"quality":{"required":["norm","rayleigh","residual"],"properties":{"norm":{"type":"number"},"rayleigh":{"type":"number"}}}}},
+     "else":{"properties":{"quality":{"not":{"required":["residual"]}}}}},
+    {"if":{"properties":{"config":{"properties":{"start":{"const":"matched"}}}}},
+     "then":{"required":["initial"],"properties":{"initial":{"properties":{"checked":{"const":true}}}}}}
+  ],
   "if":{"properties":{"device":{"const":"gpu"}}},
   "then":{"properties":{
     "hardware":{"required":["gpu","cupy","pci","capability","cuda_runtime","cuda_driver"]},

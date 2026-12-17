@@ -3,6 +3,8 @@
 The [README](../README.md) has the quick start. This page lists the modules and shows the less common entry points.
 Run the commands from the repository root after `python -m pip install -e .` (or with `PYTHONPATH=src`).
 
+See the [verified benchmark](../bench/ed/VERIFIED.md) for matched physical starts, energy-only and eigenpair checks, and device measurements. SciPy and CuPy reuse the internal operator.
+
 ## Modules
 
 ### Exact Diagonalization (Core, Lattices, Layout, Multi-GPU)

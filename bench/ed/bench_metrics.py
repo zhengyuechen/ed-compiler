@@ -29,6 +29,12 @@ def reject(row):
         return 'wrong_sector'
     if row['stop'] in (None, 'iteration_limit'):
         return 'incomplete'
+    if cfg.get('start') == 'matched' and not row.get('initial', {}).get('checked'):
+        return 'initial_state'
+    if cfg.get('task') == 'energy':
+        if not math.isfinite(q.get('energy', math.nan)) or not math.isfinite(q.get('energy_error', math.nan)):
+            return 'invalid_energy'
+        return None if 0 <= q['energy_error'] <= cfg['energy_atol'] else 'energy'
     for name in ('norm', 'energy', 'rayleigh', 'residual', 'energy_error'):
         if not math.isfinite(q.get(name, math.nan)):
             return 'invalid_eigenpair'

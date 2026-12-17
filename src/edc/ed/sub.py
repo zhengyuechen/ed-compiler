@@ -1125,6 +1125,9 @@ class SubEngine:
         esize = 5 if code8 else 6 if compact else 8
         mdt = np.uint8 if code8 else np.uint16 if compact else np.uint32
         n = self.dim
+        # Persistent table payload, excluding allocator rounding and construction workspace.
+        # The last uint64 row offset and the value LUT are shared by every prefix.
+        static_bytes = 8 + (self._vt_table(st=dict(M=M, divs=divs, bcls=bcls)).nbytes if compact else 0)
         vsize = 8 if self.real else 16
         t0 = time.perf_counter()
         if self.device == 'gpu':
@@ -1136,18 +1139,18 @@ class SubEngine:
             mod.get_function('scnt')(((n+blk-1)//blk,), (blk,), (cnt, np.int64(n)))
             RP = cp.zeros(n+1, cp.uint64); cp.cumsum(cnt, dtype=cp.uint64, out=RP[1:]); del cnt
             nnz = int(RP[-1])
-            need = nnz*esize + n*18
+            need = nnz*esize + n*18 + static_bytes
             free, _ = cp.cuda.runtime.memGetInfo()
             budget = budget_bytes if budget_bytes is not None else 0.85*free - float(getattr(self, 'reserve_vectors', 3))*n*vsize
             ns = n
             if need > budget:
                 if partial:                                      # rows 0..ns-1: entries, diagonal, stabiliser and row pointer fit
-                    ns = int(cp.searchsorted(RP[1:]*esize+cp.arange(1, n+1, dtype=cp.uint64)*18, cp.asarray(max(budget, 0.0)), side='right'))
+                    ns = int(cp.searchsorted(RP[1:]*esize+cp.arange(1, n+1, dtype=cp.uint64)*18, cp.asarray(max(budget - static_bytes, 0)), side='right'))
                 if ns < 0.05*n or ns == n:
                     del RP; cp.get_default_memory_pool().free_all_blocks()
                     return False
                 RP = RP[:ns+1].copy(); cp.get_default_memory_pool().free_all_blocks()
-                nnz = int(RP[-1]); need = nnz*esize + ns*18
+                nnz = int(RP[-1]); need = nnz*esize + ns*18 + static_bytes
             JJ = cp.empty(nnz, cp.uint32); MM = cp.empty(nnz, mdt)
             DG = cp.empty(ns, cp.float64); STR = cp.empty(ns, cp.uint16)
             mod.get_function('sfill')(((ns+blk-1)//blk,), (blk,), (RP, JJ, MM, DG, STR, np.int64(ns)))
@@ -1164,14 +1167,14 @@ class SubEngine:
             lib.scnt(P(cnt), ctypes.c_int64(n))
             RP = np.zeros(n+1, np.uint64); np.cumsum(cnt, dtype=np.uint64, out=RP[1:]); del cnt
             nnz = int(RP[-1])
-            need = nnz*esize + n*18
+            need = nnz*esize + n*18 + static_bytes
             ns = n
             if budget_bytes is not None and need > budget_bytes:
                 if partial:
-                    ns = int(np.searchsorted(RP[1:]*esize+np.arange(1, n+1, dtype=np.uint64)*18, max(budget_bytes, 0.0), side='right'))
+                    ns = int(np.searchsorted(RP[1:]*esize+np.arange(1, n+1, dtype=np.uint64)*18, max(budget_bytes - static_bytes, 0), side='right'))
                 if ns < 0.05*n or ns == n:
                     return False
-                RP = RP[:ns+1].copy(); nnz = int(RP[-1]); need = nnz*esize + ns*18
+                RP = RP[:ns+1].copy(); nnz = int(RP[-1]); need = nnz*esize + ns*18 + static_bytes
             JJ = np.empty(nnz, np.uint32); MM = np.empty(nnz, mdt); DG = np.empty(ns); STR = np.empty(ns, np.uint16)
             for a_ in (JJ, MM, DG, STR):
                 edc.interleave(a_)                                    # before the fill: pages spread over the NUMA nodes
@@ -1201,7 +1204,9 @@ class SubEngine:
                     lib.cb_scatter(ctypes.c_int64(ns), ctypes.c_int(P_blk), P(RP), P(JJ), P(MM), P(cuts), rp_ptrs, jj_ptrs, mm_ptrs)
                     del RP, JJ, MM
                     RP = JJ = MM = None
-                    need += extra
+                    # Replace the original row offsets with one array per block.
+                    need = static_bytes - 8 + ns*10 + sum(
+                        a.nbytes for triple in blocks for a in triple)
                     for RPq, JJq, MMq in blocks:
                         edc.advise_hugepage(RPq); edc.advise_hugepage(JJq); edc.advise_hugepage(MMq)
             if blocks is None:

@@ -4,6 +4,9 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- Count the last row offset and compact value table in single-device SubEngine storage budgets, including partial prefixes. See tests/test_stored_payload.py.
+- Add matched physical orbit starts, separate energy and eigenpair tasks, transfer cases and device checks to the [ED benchmark](bench/ed/VERIFIED.md). Archive records now use schema version 2.
+
 - Extend checkpoint validation to field-block runs, restrict legacy full-sector reads to a single
   file, and check paired disorder draws. Separate adjacent block streams above 64 chains
   and record the first stream in every sampled block. Use [recovery instructions](docs/GUIDE.md) for interrupted

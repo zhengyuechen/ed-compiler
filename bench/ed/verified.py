@@ -20,6 +20,12 @@ CASES = {
                 reference=-5.444875216971854),
     'K24': dict(periods=[[2, 2], [-2, 2]], J=[1.0, 0.05], nup=12, irrep='X0', dim=43276,
                 reference=-10.773958600854305),
+    'T24': dict(lattice='triangular', periods=[[6, 0], [0, 4]], J=[1.], nup=12, irrep='X0',
+                dim=29394, reference=-13.255980004396003),
+    'S24': dict(lattice='square', periods=[[6, 0], [0, 4]], J=[1.], nup=12, irrep='X0',
+                dim=15578, reference=-16.552513793979),
+    'K36': dict(periods=[[2, 2], [-2, 4]], J=[1.], nup=18, irrep='X0',
+                dim=31527894, reference=-15.78155511898906),
 }
 
 
@@ -29,7 +35,7 @@ def sha(path):
 
 def source():
     files = [Path(__file__), Path(__file__).with_name('bench_metrics.py')]
-    files.extend(Path(__file__).with_name(name) for name in ('reference_k12.py', 'physical_vectors.py'))
+    files.extend(Path(__file__).with_name(name) for name in ('reference_k12.py', 'physical_vectors.py', 'matched_start.py'))
     files.extend(sorted((ROOT / 'explore' / 'su2ed').glob('*.py')))
     files.extend(sorted((ROOT / 'src' / 'edc').rglob('*.py')))
     manifest = {str(p.relative_to(ROOT)): sha(p) for p in files}
@@ -43,13 +49,16 @@ def external(cl, model, c):
     from quspin.basis import spin_basis_general
     from quspin.operators import hamiltonian
     char = cl.irrep_table((0., 0.))[c['irrep']]
-    rot = 'R1' if cl.N == 12 else 'R3'
-    mirror = next(op for op in cl.point_ops() if op.startswith('S'))
+    rot = 'R1' if cl.N == 12 else 'R2' if cl.kind == 'square' else 'R3'
+    mirror = next((op for op in cl.point_ops() if op.startswith('S')), None)
     tx = np.asarray(cl.tx)
-    ty = np.asarray(cl.ty) if cl.N == 12 else tx[np.asarray(cl.ty)]
+    ty = np.asarray(cl.ty)
+    if cl.kind == 'kagome' and cl.N == 24:
+        ty = tx[ty]
     sym = dict(tx=(tx, 0), ty=(ty, 0), inversion=(-1-np.arange(cl.N), 0),
-               rotation=(cl.point_perm(rot), (3 if cl.N == 12 else 1) if char[rot].real < 0 else 0),
-               mirror=(cl.point_perm(mirror), int(char[mirror].real < 0)))
+               rotation=(cl.point_perm(rot), (3 if cl.N == 12 else 1) if char[rot].real < 0 else 0))
+    if mirror:
+        sym['mirror'] = (cl.point_perm(mirror), int(char[mirror].real < 0))
     basis = spin_basis_general(cl.N, Nup=c['nup'], pauli=0, **sym)
     # Use the same physical bond list and permutations. QuSpin builds the basis and matrix.
     bonds = [[float(z), int(i), int(j)] for (i, j), (xy, z) in model.bonds.items() if xy == z]
@@ -93,7 +102,7 @@ def run(row, met):
     if backend == 'layout':
         met.nested_timer(LayoutEngine, '_choose_mode', 'planning_nested')
     with met.phase('model'):
-        cl = LatticeCluster('kagome', *c['periods'])
+        cl = LatticeCluster(c['lattice'], *c['periods'])
         model = cl.heisenberg(*c['J'])
         args = (model, c['nup'], cl, (0., 0.), c['irrep'], 1)
     with met.phase('basis'):
@@ -134,17 +143,8 @@ def run(row, met):
                 partial = cfg['storage'] == 'partial'
                 cap = cfg['table_bytes']
                 if cap is not None:
-                    # The engine estimates (entry bytes + 18 per row). Reserve the final
-                    # row offset and the optional compact-code value table separately.
-                    plan = eng._stored_source()
-                    if plan is None:
-                        return 'storage_mismatch'
-                    _, M, divs, bcls, compact, _ = plan
-                    vt = eng._vt_table(st=dict(M=M, divs=divs, bcls=bcls)).nbytes if compact else 0
-                    row['table_overhead_bytes'] = 8 + vt
-                    cap -= row['table_overhead_bytes']
-                    if cap <= 0:
-                        return 'table_budget'
+                    # Production accounts for the final offset and compact LUT.
+                    row['budget_scope'] = 'persistent stored payload'
                 if not eng.build_stored(budget_bytes=cap, partial=partial):
                     return 'table_budget'
                 if partial != (0 < eng.stored_rows < dim):
@@ -153,10 +153,25 @@ def run(row, met):
                     return 'unsupported_colblocks'
                 fields['connectivity'] = sum(a.nbytes for a in eng._st.values() if isinstance(a, xp.ndarray))
                 row.update(stored_rows=int(eng.stored_rows), planner_table_bytes=int(eng.stored_bytes))
+                if row['planner_table_bytes'] != fields['connectivity']:
+                    return 'table_estimate'
                 if cap is not None and fields['connectivity'] > cfg['table_bytes']:
                     return 'table_budget'
+    task_energy = cfg['task'] == 'energy'
+    if cfg['start'] == 'matched':
+        from matched_start import matched
+        with met.phase('initial_state'):
+            if backend == 'quspin':
+                states, order = H.basis.states, np.arange(cl.N-1, -1, -1)
+            else:
+                states = eng.dev['ST'].get() if device == 'gpu' else eng.arrs['ST']
+                order = eng._order
+            if len(states) != dim:
+                return 'missing_representatives'
+            v, row['initial'] = matched(cl, c['irrep'], states, order, cfg['seed'], product, xp)
     with met.phase('warmup'):
-        v = _random_vector(xp, dim, True, cfg['seed'])
+        if cfg['start'] == 'native':
+            v = _random_vector(xp, dim, True, cfg['seed'])
         w = product(v)
         assert w.dtype == xp.float64
     with met.phase('matvec'):
@@ -175,18 +190,26 @@ def run(row, met):
         else:
             from scipy.sparse.linalg import eigsh, LinearOperator
         op = A if backend == 'quspin' else LinearOperator((dim, dim), matvec=product, dtype=xp.float64)
+        row['native_rng'] = 'delegated to eigsh' if cfg['start'] == 'native' else None
         row['solver'] = eigsh.__module__ + '.eigsh'
         with met.phase('solve'):
-            vals, vectors = eigsh(op, k=1, which='SA', v0=v, tol=1e-12, maxiter=cfg['maxit'])
-            E = float(vals[0])
-            psi = xp.ascontiguousarray(vectors[:, 0])
+            result = eigsh(op, k=1, which='SA',
+                           v0=v if cfg['start'] == 'matched' else None,
+                           tol=1e-12, maxiter=cfg['maxit'],
+                           return_eigenvectors=not task_energy)
+            if task_energy:
+                E = float(result[0])
+            else:
+                vals, vectors = result
+                E = float(vals[0])
+                psi = xp.ascontiguousarray(vectors[:, 0])
         row['stop'] = 'eigsh_returned'
     else:
-        del v
-        kw = dict(seed=cfg['seed'], tol=1e-12, maxit=cfg['maxit'],
+        kw = dict(seed=cfg['seed'], v0=v if cfg['start'] == 'matched' else None, tol=1e-12, maxit=cfg['maxit'],
                   rtol=None if cfg['stop_rule'] == 'energy' else 1e-12)
+        del v
         with met.phase('solve'):
-            if cfg['stop_rule'] == 'force-krylov':
+            if cfg['stop_rule'] == 'force-krylov' or cfg['start'] == 'matched':
                 E, steps, _ = lanczos(eng, small=0, **kw)
             else:
                 E, steps, _ = eng.ground_energy(**kw)
@@ -199,9 +222,14 @@ def run(row, met):
             row['solver'] = 'edc.lanczos'
             row['stop'] = ('breakdown' if eng._lanczos['B'][-1] < 1e-12 else
                            'iteration_limit' if steps >= cfg['maxit'] else cfg['stop_rule'])
-        with met.phase('reconstruction'):
-            psi, _, _ = ground_state_vector(eng, refine=0)
+        if not task_energy:
+            with met.phase('reconstruction'):
+                psi, _, _ = ground_state_vector(eng, refine=0)
     with met.phase('verification'):
+        if task_energy:
+            q.update(energy=float(E), energy_error=abs(float(E)-c['reference'])/abs(c['J'][0]),
+                     eigenpair_ok=None)
+            return
         if not isinstance(psi, xp.ndarray) or psi.dtype != xp.float64:
             return 'wrong_device'
         # Evaluate at the value being reported, not the refined Rayleigh quotient.
@@ -227,6 +255,7 @@ def worker(row):
     q, cfg = row['quality'], row['config']
     if q.get('residual') is not None:
         q['eigenpair_ok'] = bool(0 <= q['residual'] <= cfg['target'])
+    if q.get('energy_error') is not None:
         q['matches_reference'] = bool(q['energy_error'] <= cfg['energy_atol'])
     row['time_s']['communication'] = 0.0
     row.update(status='rejected' if issue else 'accepted', failure=issue)
@@ -245,6 +274,8 @@ def main():
     ap.add_argument('--device', choices=['cpu', 'gpu'], required=True)
     ap.add_argument('--storage', choices=['fly', 'full', 'partial'], default='fly')
     ap.add_argument('--stop-rule', choices=['energy', 'projected', 'force-krylov'], default='projected')
+    ap.add_argument('--start', choices=['native', 'matched'], default='native')
+    ap.add_argument('--task', choices=['energy', 'eigenpair'], default='eigenpair')
     ap.add_argument('--table-bytes', type=int)
     ap.add_argument('--pool-bytes', type=int)
     ap.add_argument('--spike-bytes', type=int, default=0)
@@ -256,7 +287,13 @@ def main():
     ap.add_argument('--cache', type=Path, required=True, help='dedicated root for compiler caches')
     ap.add_argument('--revision', required=True, help='base source revision, supplemented with a content hash')
     args = ap.parse_args()
-    if args.backend in ('su2', 'dense') and (args.case != 'K12' or args.device != 'cpu' or
+    if args.start == 'matched' and (args.backend in ('layout', 'su2', 'dense') or args.case == 'K36'):
+        ap.error('matched starts require explicit orbit representatives on a 12- or 24-site case')
+    if args.backend == 'quspin' and args.case == 'K36':
+        ap.error('independent QuSpin construction is limited to pilot cases up to 24 sites')
+    if args.energy_atol < 0 or not (args.energy_atol < float('inf')):
+        ap.error('energy tolerance must be finite and nonnegative')
+    if args.backend in ('su2', 'dense') and (args.task != 'eigenpair' or args.case != 'K12' or args.device != 'cpu' or
                                             args.storage != 'fly' or args.stop_rule != 'projected'):
         ap.error('the dense and su2 reference lanes require K12 on CPU with default options')
     if args.backend in ('quspin', 'scipy') and args.device != 'cpu' or args.backend == 'cupy' and args.device != 'gpu':
@@ -289,9 +326,11 @@ def main():
     if Path('/proc/cpuinfo').exists():
         hw['cpu'] = next((l.split(':')[-1].strip() for l in Path('/proc/cpuinfo').read_text().splitlines()
                           if l.startswith('model name')), None)
-    row = dict(schema='symkrylov.ed/1', revision=args.revision, source_sha256=source(), command=sys.argv,
+    row = dict(schema='symkrylov.ed/2', revision=args.revision, source_sha256=source(), command=sys.argv,
                slurm=env.get('SLURM_JOB_ID'), hardware=hw, config=cfg, precision='fp64',
-               case=dict(CASES[args.case], lattice='kagome', k=[0, 0], flip=1),
+               scope='eigensolver' if args.backend in ('cupy', 'scipy') else
+                     'reference' if args.backend in ('dense', 'su2') else 'package',
+               case=dict(CASES[args.case], lattice=CASES[args.case].get('lattice', 'kagome'), k=[0, 0], flip=1),
                status='started', failure=None, quality={}, time_s={}, memory=memory_record(),
                engine=None, device=None, solver=None, stop=None)
     if args.backend in ('su2', 'dense'):

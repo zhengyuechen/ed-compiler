@@ -9,7 +9,7 @@ from bench_metrics import reject
 from observable_checks import thermal, excited, spectral
 
 schema = json.loads((HERE/'verified.schema.json').read_text())
-assert schema['properties']['schema']['const'] == 'symkrylov.ed/1'
+assert schema['properties']['schema']['const'] == 'symkrylov.ed/2'
 cfg = dict(device='gpu', target=1e-8, energy_atol=1e-9)
 mem = dict(samples=[[.01,'solve',42]], allocation_events=1, peak_allocated=32, peak_reserved=40, sampled_device_peak=42)
 q = dict(energy=-10.773958600854305, energy_error=0., sector_ok=True, norm=1., rayleigh=-10.773958600854309,
@@ -36,4 +36,19 @@ with np.testing.assert_raises(ValueError):
 bad = excited(lambda v:v, [1.,1.], [[1.,1.],[0.,0.]])
 assert bad['residuals'] == [0.,0.] and bad['gram_error'] == 1.
 assert spectral(dict(weights=[1.],poles=[2.],norm2=1.,direct_first_moment=3.,broadened=[1.]), [1.])['first_error'] == 1.
+only = dict(energy=-10.773958600854305, energy_error=0., sector_ok=True)
+r0 = dict(r, quality=only, config=dict(cfg, task='energy'))
+assert reject(r0) is None
+assert reject(dict(r0, quality=dict(only, energy_error=1e-7))) == 'energy'
+assert reject(dict(r0, quality=dict(only, energy=float('nan')))) == 'invalid_energy'
+assert reject(dict(r, quality=only)) == 'invalid_eigenpair'
+assert reject(dict(r, config=dict(cfg, start='matched'))) == 'initial_state'
+from matched_start import compare_initial
+initial = dict(physical_sha256='a'*64, norm=1., overlap=1., moments=[0., 1.], checked=True)
+a = dict(case={'N':12}, config={'start':'matched'}, initial=initial)
+assert compare_initial(a, a) == [0., 0.]
+for bad in (dict(norm=2.), dict(overlap=0.), dict(moments=[0., 2.]),
+            dict(physical_sha256='b'*64), dict(moments=[0., float('nan')])):
+    with np.testing.assert_raises(ValueError):
+        compare_initial(a, dict(a, initial=dict(initial, **bad)))
 print('test_verified: ok')
