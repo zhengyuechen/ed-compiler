@@ -83,7 +83,7 @@ accepting an eigenpair. Treat a limit, breakdown, or a projected estimate by
 itself as insufficient evidence.
 
 ```sh
-python bench/ed/verified.py K24 sub --device gpu --storage full --stop-rule target --out target24
+python bench/ed/verified.py K24 sub --device gpu --storage full --stop-rule target --out target24 --cache target-cache --revision "$(git rev-parse HEAD)"
 python bench/ed/check_singlet.py
 python bench/ed/check_singlet.py --device gpu --capture
 ```
@@ -94,7 +94,9 @@ Gamma X0 block. The spin-basis coefficient for populations (a,b,c) is the
 coupled coefficient divided by the square root of the product of the three
 binomial multiplicities. An orbit coordinate gains the square root of its
 orbit size. At K12, compare against the full M=0 Hamiltonian projected to
-X0 and S=0, including a nonzero second-neighbor exchange. The X0 minimum
+X0 and S=0, including a nonzero second-neighbor exchange. Both starts,
+their accumulated products and the two final states are lifted to the
+924-component spin basis for direct checks. The X0 minimum
 can differ from the global one.
 
 Use `SU2SymFast(..., backend='gpu', profile=False)` to avoid synchronizing

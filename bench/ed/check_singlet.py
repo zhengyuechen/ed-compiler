@@ -12,7 +12,7 @@ from edc.ed.sub import SubEngine
 from edc.hubbard.sym import lanczos, ground_state_vector
 from su2ed_proto import KagomeSU2
 from su2ed_symfast import SU2SymFast
-from test_proto import full_h
+from test_proto import full_h, coupled_states
 from singlet_start import amplitudes, coupled_start, orbit_start, moments
 
 
@@ -52,7 +52,27 @@ def check(j2, device, capture=False):
     ref = np.linalg.eigvalsh(Q.T @ H @ Q)[0]
     physical = amplitudes(4)[tuple(bits.reshape(-1, 3, 4).sum(axis=2).T)]
     v, z = orbit_start(u, 4), coupled_start(s, 4)
-    overlap = abs(float(physical @ cols @ host(v)))
+    # Undo the three adapted part bases. expand writes only representatives
+    # with weights sqrt(orbit size)/|G|. Summing their little-group images
+    # restores the physical vector, since cols @ cols.T is the X0 projector.
+    phi = coupled_states(h, states, ix)
+    for lab, shape, off in h.blocks:
+        rotation = np.ones((1, 1))
+        for part, (twice_spin, k) in enumerate(lab[:3]):
+            sl = h.part.kslice[twice_spin][k]
+            rotation = np.kron(rotation, s.AB.W[part][twice_spin][sl, sl])
+        block = slice(off, off+int(np.prod(shape)))
+        phi[:, block] = phi[:, block] @ rotation
+
+    def lift(x):
+        w = np.zeros(h.dim)
+        s.B.expand(np.ascontiguousarray(host(x)), w)
+        return len(s.little) * (cols @ (cols.T @ (phi @ w)))
+
+    su_start = lift(z)
+    overlap = float(abs(np.vdot(su_start, cols @ host(v))))
+    np.testing.assert_allclose(abs(physical @ cols @ host(v)), 1., atol=1e-12, rtol=0.)
+    np.testing.assert_allclose(np.linalg.norm(su_start), 1., atol=1e-12, rtol=0.)
     np.testing.assert_allclose(overlap, 1., atol=1e-12, rtol=0.)
     np.testing.assert_allclose(spin2 @ physical, 0., atol=1e-12)
     out = dict(device=device, J2=j2, reference=ref, overlap=overlap, graph_error=graph_error)
@@ -60,8 +80,8 @@ def check(j2, device, capture=False):
         mu = moments(engine, start)
         y = start.copy()
         engine.matvec(start, y, accumulate=True)
-        np.testing.assert_allclose(host(y-start), host(engine.matvec(start, xp.empty_like(y))) if name == 's'
-                                   else cols.T @ H @ physical, rtol=0., atol=1e-11)
+        expand = lift if name == 's' else lambda x: cols @ host(x)
+        np.testing.assert_allclose(expand(y-start), H @ expand(start), rtol=0., atol=1e-11)
         np.testing.assert_allclose(mu, [1., physical @ H @ physical, np.linalg.norm(H @ physical)**2],
                                    rtol=0., atol=1e-10)
         trace = []
@@ -72,7 +92,12 @@ def check(j2, device, capture=False):
         residual = float(xp.linalg.norm(y-E*x))
         leak = (np.linalg.norm(spin2 @ cols @ host(x)) if name == 'u'
                 else float(xp.linalg.norm(engine.symmetric(x)-x)))
-        out[name] = dict(E=E, steps=k, moments=mu, residual=residual, leakage=leak)
+        state = expand(x)
+        spin_error = float(np.linalg.norm(spin2 @ state))
+        full_residual = float(np.linalg.norm(H @ state-E*state))
+        assert abs(np.linalg.norm(state)-1.) < 1e-10 and max(spin_error, full_residual) <= 1e-8
+        out[name] = dict(E=E, steps=k, moments=mu, residual=residual, leakage=leak,
+                         physical_residual=full_residual, spin_error=spin_error)
         assert k == len(trace) and residual <= 1e-8 and leak <= 1e-8 and abs(E-ref) <= 1e-9, out
     return out
 
