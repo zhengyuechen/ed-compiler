@@ -352,7 +352,7 @@ class Part:
 class KagomeSU2:
     """Singlet sector of momentum K (index into part.ks) of the kagome Heisenberg model on a torus."""
 
-    def __init__(self, A1, A2, K=None, J=1.0, xp=np, real=True, Stot=0, part=None, Apart=None):
+    def __init__(self, A1, A2, K=None, J=1.0, xp=np, real=True, Stot=0, part=None, Apart=None, J2=0.0):
         """Apart: per-part reduced matrices (list of three dicts like Part.A) when the parts use different multiplet bases
         (su2ed_adapt); default: the shared basis of the Part for all three."""
         cl = L.LatticeCluster('kagome', A1, A2)
@@ -372,13 +372,14 @@ class KagomeSU2:
         self.xp = xp
         # bonds -> (pair, cell_i, cell_j); coefficient c_ab(q) = sum J w_q(c_i) conj(w_q(c_j))
         self.coef = {}
-        for (i, j) in cl.bonds(1):
+        self.J2 = J2
+        for (i, j), (coupling, _) in cl.heisenberg(J, J2).bonds.items():
             si, ci = divmod(i, cl.Nc); sj, cj = divmod(j, cl.Nc)
             assert si != sj, 'a bond inside one sublattice'
             if si > sj:
                 si, sj, ci, cj = sj, si, cj, ci
             c = self.coef.setdefault((si, sj), np.zeros(P.nk, complex))
-            c += J * P.w[:, ci] * np.conj(P.w[:, cj])
+            c += coupling * P.w[:, ci] * np.conj(P.w[:, cj])
         self._blocks()
         self.dtype = float if real else complex
 

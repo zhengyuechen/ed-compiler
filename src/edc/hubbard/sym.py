@@ -1459,7 +1459,7 @@ def _replay_columns(eng, coef, v, u, axpy, dot, scale2, host, overlap, stats):
             worker.close()
 
 
-def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _coef=None, v0=None, keep=False, rtol=None, etol=None, _host=False, _overlap=True, _stats=None):
+def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _coef=None, v0=None, keep=False, rtol=None, etol=None, _host=False, _overlap=True, _stats=None, residual_atol=None, iteration_times=None):
     """Lanczos with two vectors (Paige form, matvec accumulates into u):  u <- u + H v;  alpha = <v|u>;
     u <- u - alpha v;  beta = |u|;  (v, u) <- (u / beta, -beta v).  The lowest level (nev = 1) or the lowest nev
     distinct levels; stops when they change by less than tol for `stable` consecutive steps.  Sectors up to `small`
@@ -1474,10 +1474,15 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
     eigenvector of the tridiagonal matrix), below rtol max(1, |E|).  The energy criterion alone stops too early when
     the next level of the sector is close: the energy then moves by less than tol per step long before the vector
     is converged (seen once: residual 5e-6 with a gap of 1e-3).
+    residual_atol (nev = 1): additional absolute projected residual threshold in energy units.
+    Check the true residual independently after reconstruction. iteration_times is an optional list
+    receiving wall seconds per Krylov update through the stopping test (excludes reconstruction).
     etol (nev = 1): also require the energy-error estimate 2 r^2 / (theta_1 - theta_0) of that pair below
     etol max(1, |E|) (r the residual above, theta the two lowest Ritz values): the same condition as rtol, but only as
     strict as the gap of the sector demands."""
     from scipy.linalg import eigvalsh_tridiagonal
+    if residual_atol is not None and (nev != 1 or not math.isfinite(residual_atol) or residual_atol <= 0):
+        raise ValueError('residual_atol requires nev=1 and a finite positive threshold')
     xp, n = eng.xp, eng.dim
     fp32 = getattr(eng, 'fp32', False)
     dt = (np.float32 if eng.real else np.complex64) if fp32 else (np.float64 if eng.real else np.complex128)
@@ -1532,6 +1537,8 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
     kept = [] if keep else None
     kmax = None if keep is True else int(keep or 0)
     for it in range(1, maxit+1):
+        if iteration_times is not None:
+            tick = time.perf_counter()
         if kept is not None and kmax is not None and len(kept) >= kmax:
             kept = None                                       # too long to keep: the vector comes from a replay
         if kept is not None:
@@ -1554,17 +1561,22 @@ def lanczos(eng, tol=1e-12, maxit=1000, seed=42, nev=1, stable=3, small=400, _co
             if nev == 1:
                 e = eigvalsh_tridiagonal(np.array(A), np.array(B[:-1]), select='i', select_range=(0, 0))[0] if it > 1 else al
                 ok = e_old is not None and abs(e-e_old) < tol*max(1.0, abs(e))
-                if ok and (rtol is not None or etol is not None) and it > 2:
+                if residual_atol is not None and it <= 2:
+                    ok = False
+                if ok and (rtol is not None or etol is not None or residual_atol is not None) and it > 2:
                     from scipy.linalg import eigh_tridiagonal
                     th, U = eigh_tridiagonal(np.array(A), np.array(B[:it-1]), select='i', select_range=(0, 1))
                     r = be*abs(U[-1, 0]); sc = max(1.0, abs(e))
-                    ok = ((rtol is None or r < rtol*sc) and
+                    ok = ((residual_atol is None or r <= residual_atol) and
+                          (rtol is None or r < rtol*sc) and
                           (etol is None or 2*r*r/max(th[1]-th[0], 1e-6*sc) < etol*sc))
             else:
                 ev = eigvalsh_tridiagonal(np.array(A), np.array(B[:-1]), select='i', select_range=(0, min(it-1, 3*nev+2))) if it > 1 else np.array([al])
                 e = _distinct(ev, nev, 3e-6 if fp32 else 1e-9)   # single precision: copies of a level differ by 1e-7
                 ok = (e_old is not None and len(e) == nev and len(e_old) == nev and
                       all(abs(a-b) < tol*max(1.0, abs(a)) for a, b in zip(e, e_old)))
+            if iteration_times is not None:
+                iteration_times.append(time.perf_counter() - tick)
             hits = hits+1 if ok else 0
             if hits >= stable or be < 1e-12:
                 if kept is not None:

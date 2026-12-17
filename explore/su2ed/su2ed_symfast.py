@@ -397,15 +397,18 @@ class SymBlocks:
 class SU2SymFast:
     """H on one point-group sector in redundant coordinates; product by the planned CPU engine with representative inputs."""
 
-    def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print, backend='cpu', q0=None, orient=None):
+    def __init__(self, A1, A2, K, Stot, irrep, part=None, AB=None, eng=None, ops=None, log=print, backend='cpu', q0=None, orient=None, J2=0.0, profile=True):
         t0 = time.time()
         self.backend = backend
+        self.profile = profile
+        if eng is not None and getattr(eng.host, 'J2', 0.) != J2:
+            raise ValueError('a change in J2 requires a new Hamiltonian plan')
         self.q0 = os.environ.get('SU2ED_Q0', '1') != '0' if q0 is None else q0   # q = 0 as a per-orbit diagonal (default on; SU2ED_Q0=0 off)
         self.orient = os.environ.get('SU2ED_ORIENT', '0') != '0' if orient is None else orient   # cost-chosen factor order (off: slower on CPU and H100)
         E0 = S.KagomeSU2(A1, A2, Stot=Stot, part=part)
         P = E0.part
         self.AB = AB = AB if AB is not None else AD.AdaptedBasis(E0, log=log)
-        host = eng.host if eng is not None else S.KagomeSU2(A1, A2, K=K, Stot=Stot, part=P, Apart=AB.reduced())
+        host = eng.host if eng is not None else S.KagomeSU2(A1, A2, K=K, Stot=Stot, part=P, Apart=AB.reduced(), J2=J2)
         PG = PGm.PointGroup(host, log=lambda *x: None)
         if ops is not None:
             assert ops[0] == 'E' and set(ops) <= set(PG.little), ops
@@ -427,21 +430,31 @@ class SU2SymFast:
             self.eng = eng if eng is not None else G.SU2GPU(A1, A2, host=host, owned=owned, Stot=Stot, log=log, q0_diag=self.q0, orient=self.orient)
             self.xp = cp
             self.B.to_device()
-        self.n = self.B.n
+        self.dim = self.n = self.B.n
+        self.real = True
         self._w = self.xp.zeros(host.dim); self._z = None      # w: projection and unfused product only; z: unfused only
         self.timing = dict(E=0.0, H=0.0, F=0.0, n=0)
         self.setup_s = time.time() - t0
 
     fused = True               # expand straight into the pair layouts and fold straight from them (no w, z, relayouts)
 
-    def matvec(self, v, out=None):
+    def project(self, v):
+        v[:] = self.symmetric(v)
+
+    def matvec(self, v, out=None, accumulate=False):
+        """Apply the operator. Accumulation adds H v to an existing output."""
+        if accumulate and out is None:
+            raise ValueError('accumulation requires an output')
         if self.backend != 'cpu':
-            return self._matvec_gpu(v, out)
+            return self._matvec_gpu(v, out, accumulate)
+        if accumulate and not self.fused:
+            out += self.matvec(v)
+            return out
         t = self.timing
         v = np.ascontiguousarray(v, dtype=np.float64)
         out = np.empty(self.n) if out is None else out
         if self.fused:
-            first = [True]
+            first = [not accumulate]
             lay = lambda pair: (pair[0], 3 - pair[0] - pair[1], pair[1])
             def fill(pair, xl):
                 s = time.time(); self.B.expand(v, xl, lay(pair)); t['E'] += time.time() - s
@@ -463,13 +476,24 @@ class SU2SymFast:
         t['E'] += s1 - s0; t['H'] += s2 - s1; t['F'] += time.time() - s2; t['n'] += 1
         return out
 
-    def _matvec_gpu(self, v, out=None):
+    def _matvec_gpu(self, v, out=None, accumulate=False):
         import cupy as cp
         t = self.timing
         v = cp.ascontiguousarray(cp.asarray(v, dtype=cp.float64))
         out = cp.empty(self.n) if out is None else out
-        first = [True]
+        first = [not accumulate]
         lay = lambda pair: (pair[0], 3 - pair[0] - pair[1], pair[1])
+        if not self.profile:
+            # Work on one stream. Synchronizing each layout transfer is useful only for profiling.
+            def expand(pair, xl):
+                self.B.expand_gpu(v, xl, lay(pair))
+            def fold(pair, yl):
+                self.B.fold_gpu(yl, out, accumulate=not first[0], layout=lay(pair))
+                first[0] = False
+            self.eng.matvec(None, hooks=(expand, fold))
+            if self.q0:
+                self.B.diag_gpu(v, out)
+            return out
         sync = cp.cuda.runtime.deviceSynchronize
         def fill(pair, xl):
             sync(); s = time.time(); self.B.expand_gpu(v, xl, lay(pair)); sync(); t['E'] += time.time() - s

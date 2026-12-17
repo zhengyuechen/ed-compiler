@@ -207,9 +207,11 @@ def run(row, met):
     else:
         kw = dict(seed=cfg['seed'], v0=v if cfg['start'] == 'matched' else None, tol=1e-12, maxit=cfg['maxit'],
                   rtol=None if cfg['stop_rule'] == 'energy' else 1e-12)
+        if cfg['stop_rule'] == 'target':
+            kw.update(rtol=None, residual_atol=0.1*cfg['target']*abs(c['J'][0]), stable=1)
         del v
         with met.phase('solve'):
-            if cfg['stop_rule'] == 'force-krylov' or cfg['start'] == 'matched':
+            if cfg['stop_rule'] in ('force-krylov', 'target') or cfg['start'] == 'matched':
                 E, steps, _ = lanczos(eng, small=0, **kw)
             else:
                 E, steps, _ = eng.ground_energy(**kw)
@@ -273,7 +275,7 @@ def main():
     ap.add_argument('backend', choices=['sub', 'layout', 'scipy', 'cupy', 'quspin', 'dense', 'su2'])
     ap.add_argument('--device', choices=['cpu', 'gpu'], required=True)
     ap.add_argument('--storage', choices=['fly', 'full', 'partial'], default='fly')
-    ap.add_argument('--stop-rule', choices=['energy', 'projected', 'force-krylov'], default='projected')
+    ap.add_argument('--stop-rule', choices=['energy', 'projected', 'force-krylov', 'target'], default='projected')
     ap.add_argument('--start', choices=['native', 'matched'], default='native')
     ap.add_argument('--task', choices=['energy', 'eigenpair'], default='eigenpair')
     ap.add_argument('--table-bytes', type=int)

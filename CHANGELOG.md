@@ -4,6 +4,10 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- Add an optional absolute projected residual tolerance and iteration timing to Lanczos.
+  Compare GPU and CPU kagome singlets at nonzero second-neighbor exchange with
+  [independent spin-basis checks](bench/ed/check_singlet.py).
+
 - Count the last row offset and compact value table in single-device SubEngine storage budgets, including partial prefixes. See tests/test_stored_payload.py.
 - Add matched physical orbit starts, separate energy and eigenpair tasks, transfer cases and device checks to the [ED benchmark](bench/ed/VERIFIED.md). Archive records now use schema version 2.
 
