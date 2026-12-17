@@ -284,3 +284,34 @@ included in the second-round report.
 For the independent DMRG experiment, add `vector_ops=streamed` to a DMRG solve or pass it to
 `edc.dmrg.layer.ground_state(...)`. The default is `vector_ops=numpy`. The tested D384 result is a small exploratory
 gain with variable timings, so it is retained as an opt-in implementation rather than a general speed claim.
+
+### Connectivity preflight
+
+For a trivial spatial character, a weighted Burnside count gives the number of
+exchange entries before building a basis. With positive or absent spin inversion
+every orbit survives, so one antiparallel active bond emits exactly one entry,
+including duplicate destination columns. Count fixed configurations weighted by
+that number and divide by group order. The native routine uses permutation
+cycles and integer polynomial coefficients. A complemented fixed configuration
+alternates around each cycle. Nontrivial characters can remove destinations and
+are rejected.
+
+```python
+from edc.ed.storage import full_storage
+from edc.lattice.clusters import LatticeCluster
+
+cl = LatticeCluster('kagome', (2, 2), (-2, 2))
+args = cl.heisenberg(1., .05), 12, cl, (0., 0.), 'X0', 1
+size = full_storage(*args)
+assert (size.rows, size.entries, size.payload_bytes) == (43276, 2166708, 11612740)
+lo, hi = size.prefix_bounds(6 << 20)
+assert 0 < lo <= 23167 <= hi < size.rows
+```
+
+A payload of None rules out this stored format. A smaller budget rules out
+full storage. For partial storage, pass the same table budget to an unstored
+SubEngine with `engine.build_stored(budget_bytes=6 << 20, partial=True)`.
+Bounds include the 5% cutoff. They assume a successful allocation. Budget for
+the basis, count workspace, live vectors, verification, allocator and context
+separately. Run `python tests/test_full_storage.py` to compare sizes at every
+row boundary on small blocks.

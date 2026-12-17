@@ -4,6 +4,11 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- Add an opt-in, basis-free [storage preflight](docs/GUIDE.md#connectivity-preflight)
+  for trivial-character single-device spin blocks. It counts emitted entries,
+  accounts for compact tables and bounds partial prefix length. Existing solver
+  choices are unchanged. See tests/test_full_storage.py.
+
 - Add optional momentum-block construction of SU(2) point actions, compared against dense actions by bench/ed/check_point_blocks.py.
 - Add an optional absolute projected residual tolerance and iteration timing to Lanczos.
   Compare GPU and CPU kagome singlets at nonzero second-neighbor exchange with
