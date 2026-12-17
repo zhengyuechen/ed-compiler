@@ -46,6 +46,13 @@ def check(j2, device, capture=False):
     cols += cols[::-1].copy()
     cols /= np.linalg.norm(cols, axis=0)
     np.testing.assert_allclose(cols.T @ cols, np.eye(u.dim), atol=1e-12)
+    apply_spin = u.spin_squared_operator()
+    for col in np.eye(u.dim):
+        src = xp.asarray(col)
+        dst = src.copy()
+        apply_spin(src, dst, accumulate=True)
+        np.testing.assert_allclose(cols @ host(dst-src), spin2 @ (cols @ col),
+                                   rtol=0., atol=1e-12)
     w, V = np.linalg.eigh(cols.T @ spin2 @ cols)
     Q = cols @ V[:, abs(w) < 1e-10]
     assert Q.shape[1] == 6

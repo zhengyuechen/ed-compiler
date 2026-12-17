@@ -157,3 +157,14 @@ remains the default. Compare both with `python bench/ed/check_point_blocks.py`.
 Use the same BLAS thread count for both routes. Timings of this check cover
 point actions and the adapted basis, excluding the initial part construction,
 Hamiltonian plan and iterative solve.
+
+### Charging for total spin
+
+For a single-device FP64 SubEngine, `apply = engine.spin_squared_operator()`
+provides a separate action `apply(x, y)`. In a fixed magnetization sector
+$M=N_\uparrow-L/2$, the diagonal of $S^2$ is $M^2+L/2$ and each unlike
+pair contributes one exchanged configuration. The implementation reuses
+the same orbit phases and normalization as the Hamiltonian. It includes
+the on-site term. Use $\|y-S(S+1)x\|/\|x\|$ to check the returned vector.
+Record first-use compilation, the action and the norm when the task asks
+for this check. A small spin residual does not certify energy ordering.

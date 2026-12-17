@@ -186,7 +186,7 @@ def structure_key(model):
 
 
 def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=False, batch=0, incremental=False, stored=0,
-           batch_fp32=False, batch_lanes=False, batch_fp16=False, pull_flip=False):
+           batch_fp32=False, batch_lanes=False, batch_fp16=False, pull_flip=False, spin_squared=False):
     """Generated code.  cosets: list of site permutations c (relabelled); tables bound at run time.  Representatives are
     indexed by (K-orbit minimum q of the top w bits, Lin rank of the other L - w bits among strings with the remaining
     popcount).  STOREF (run time): use the list of representative states, otherwise a row decodes its state from its index.
@@ -349,6 +349,25 @@ def source(L, w, model, nup, cosets, nK, nbytes, real, flip, target, rank64=Fals
         for i in range(L):
             add(f'd += CPL[{HO + i}] * (double)((s >> {i}) & 1);')
     head = f'st_t s = STOREF ? ST[i] : state_of_row(i); double d = CPL[{DC}]; vt acc = 0.0;'
+    if spin_squared:
+        # S² = M² + L/2 on the diagonal. Each unlike pair has unit exchange.
+        # Enumerate exactly nup*(L-nup) terms per row, with one representative
+        # search in the compiled loop body irrespective of the number of sites.
+        assert not (nf or batch or stored or incremental or pull_flip or np.any(h))
+        rows = [f'd = {float((nup - L/2)**2 + L/2)!r};', """
+        for (st_t up = s; up; up &= up - 1) {
+            st_t t = s ^ (up & -up);
+            for (st_t down = FULL ^ s; down; down &= down - 1) {
+                int sj;
+                vt ph;
+                st_t r = rep_of(t ^ (down & -down), &sj, &ph);
+                u64 f = (u64)index_of(r);
+                u64 wd = BITS[f >> 6];
+                if (!((wd >> (f & 63)) & 1ull)) continue;
+                i64 j = (i64)RANK[f >> 6] + POPC64(wd & ((1ull << (f & 63)) - 1));
+                acc += SQVAL(sj) * ph * XVAL(j);
+            }
+        }"""]
     own_call = ('rep_inc(' + ', '.join(f'U{ci}' for ci in range(nc)) + ', &st, &ph)') if incremental else 'rep_of(s, &st, &ph)'
     if target == 'c':
         tail = f'  int st; if (STAB) st = (int)STAB[i]; else {{ vt ph; {own_call}; }} return d * XVAL(i) + acc * ISQVAL(st); }}'
@@ -1375,8 +1394,26 @@ class SubEngine:
                 assert abs(img[0]-v[0]) < 1e-10 and abs(img[1]-v[1]) < 1e-10, 'operator not invariant under the group'
             assert np.allclose(m2.h[np.array(p)], m2.h), 'field not invariant under the group'
         assert not (self.flip and np.any(m2.h)), 'a field breaks the spin-flip symmetry'
-        src = self._source(m2)
-        cpl = cpl_array(m2)
+        return self._compiled_operator(self._source(m2), cpl_array(m2))
+
+    def spin_squared_operator(self):
+        """Return apply(x, y, accumulate=False) for total S² in this fixed-M basis.
+
+        Use distinct contiguous FP64 or complex128 vectors matching the basis.
+        The returned action includes the on-site contribution 3L/4. No exchange
+        table is allocated. To test spin S use norm(y - S*(S+1)*x)/norm(x).
+        """
+        if self.devices and len(self.devices) > 1:
+            raise ValueError('spin_squared_operator requires a single device')
+        if self.fp32 or self.fp16:
+            raise ValueError('spin_squared_operator requires double precision')
+        L, w, nup, cosets, nK, nbytes, real, flip, target, rank64 = self._src_args
+        blank = edc.SpinHalfModel(L)
+        src = source(L, w, blank, nup, cosets, nK, nbytes, real, flip, target, rank64,
+                     spin_squared=True)
+        return self._compiled_operator(src, cpl_array(blank))
+
+    def _compiled_operator(self, src, cpl):
         if self.device == 'gpu':
             import cupy as cp
             mod = cp.RawModule(code=src, options=('-std=c++17',))
