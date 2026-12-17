@@ -53,7 +53,7 @@ def overhead():
                     allocations=row['memory']['allocation_events'], samples=len(row['memory']['samples']))
     trial(False)
     trial(True)
-    # The outer timer includes hook installation and teardown. Keep phase barriers on both arms.
+    # Both arms synchronize at the outer boundaries. Only the meter adds per-phase barriers.
     rows = [trial(on) for i in range(12) for on in ((False, True) if i % 2 == 0 else (True, False))]
     assert len({r['steps'] for r in rows}) == 1
     raw, met = (np.array([r['elapsed'] for r in rows if r['meter'] == on]) for on in (False, True))
@@ -130,4 +130,3 @@ if __name__ == '__main__':
     report.update(job=os.environ.get('SLURM_JOB_ID'), host_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                   cupy=cp.__version__, case='K24')
     print(json.dumps(report, allow_nan=False))
-

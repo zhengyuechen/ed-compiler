@@ -32,7 +32,7 @@ PYTHONPATH=src python bench/ed/check_meter.py overhead
 PYTHONPATH=src python bench/ed/check_meter.py two
 ```
 
-SciPy and CuPy share the SubEngine operator and measure eigensolver behavior. QuSpin builds its own basis and Hamiltonian. The overhead control alternates warm solves with and without the allocator hook and sampler. It retains the phase synchronizations. The two-device control checks a stored distributed product against one device with the same physical input. It samples device usage at boundaries and observes pool events on the calling thread. This kernel check supplies no distributed eigensolver timing.
+SciPy and CuPy share the SubEngine operator and measure eigensolver behavior. QuSpin builds its own basis and Hamiltonian. The overhead control alternates warm solves with and without the allocator hook, sampler and phase synchronizations. Both arms synchronize before and after the work. The outer timer includes installation and teardown of the meter. This measures their combined cost on this one case. The two-device control checks a stored distributed product against one device with the same physical input. It samples device usage at boundaries and observes pool events on the calling thread. This kernel check supplies no distributed eigensolver timing.
 
 ## Reading an attempt
 
