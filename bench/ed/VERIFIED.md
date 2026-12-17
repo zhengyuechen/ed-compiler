@@ -147,3 +147,13 @@ Contract the two brackets over $\alpha,\beta$ and use the dot-product
 eigenvalue above. This gives $3(3n+2)(n-2)/(64n^2)$. The two zero-sum
 contractions supply $n^2/(n-1)^2$ and summing over pairs gives the stated
 variance. This checks one input vector, with no inference of convergence.
+
+Set `SU2ED_BLOCK_ACTION=1` before constructing a kagome SU(2) engine to
+compute point actions one allowed momentum block at a time. For each site
+permutation, check its conjugation of every translation on all sites of
+each part. Match the resulting characters and apply the adapted-basis
+transforms only between the corresponding subspaces. The dense route
+remains the default. Compare both with `python bench/ed/check_point_blocks.py`.
+Use the same BLAS thread count for both routes. Timings of this check cover
+point actions and the adapted basis, excluding the initial part construction,
+Hamiltonian plan and iterative solve.

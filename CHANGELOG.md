@@ -4,6 +4,7 @@ Selected changes, newest first. Dates are commit dates. Add new entries above th
 
 ## 0.2.0 (unreleased)
 
+- Add optional momentum-block construction of SU(2) point actions, compared against dense actions by bench/ed/check_point_blocks.py.
 - Add an optional absolute projected residual tolerance and iteration timing to Lanczos.
   Compare GPU and CPU kagome singlets at nonzero second-neighbor exchange with
   [independent spin-basis checks](bench/ed/check_singlet.py). The experimental SU(2) GPU path also supports optional CUDA graph replay. See tests/test_absolute_stop.py.

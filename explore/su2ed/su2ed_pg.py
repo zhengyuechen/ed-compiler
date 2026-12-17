@@ -12,13 +12,13 @@ Symmetric vectors of a 1D irrep chi of the little group of K:  rho_g X = chi(g) 
 orbit of block labels (scaled by sqrt(orbit size)); blocks with a stabiliser are kept projected.  This reference lifts the
 stored vector to the whole momentum sector, applies the momentum engine and reads the representatives back: it checks
 the construction and gives (S, K, irrep) spectra up to ~36 sites; it does not save product memory."""
-import itertools, time
+import itertools, os, time
 import numpy as np
 import su2ed_proto as S
 
 
 class PointGroup:
-    def __init__(self, E, ops=None, log=print):
+    def __init__(self, E, ops=None, log=print, blocked=None):
         """E: su2ed_proto.KagomeSU2 (momentum sector K, total spin)."""
         t0 = time.time()
         self.E, P, cl = E, E.part, E.cl
@@ -36,17 +36,37 @@ class PointGroup:
                 pis.append(img - sig[a] * self.Nc)
             self.maps[g] = (sig, pis)
             self.ops.append(g)
+        self.blocked = (os.environ.get('SU2ED_BLOCK_ACTION', '0') == '1' if blocked is None else blocked)
         self._U = {}
         self.kimg = {}                         # (g, a, k) -> image momentum of part a
         for g in self.ops:
             for a in range(3):
-                for k in range(P.nk):
-                    self.kimg[g, a, k] = self._kimage(g, a, k)
+                if self.blocked:
+                    for k, target in enumerate(self._momentum_map(self.maps[g][1][a])):
+                        self.kimg[g, a, k] = target
+                else:
+                    for k in range(P.nk):
+                        self.kimg[g, a, k] = self._kimage(g, a, k)
         Kimg = {g: self._total_k_image(g) for g in self.ops}
         self.little = [g for g in self.ops if Kimg[g] == E.K]
         log(f'point group: {len(self.ops)} operations, little group of K: {self.little} ({time.time() - t0:.1f} s)')
 
     # ------------------------------------------------------------------ part level
+    def _momentum_map(self, pi):
+        """Conjugate translations by the site permutation, then pull back characters."""
+        P = self.P
+        # pi T_c = T_d pi. Test the whole permutation to exclude non-affine maps.
+        shifts = []
+        for trans in P.perm:
+            same = np.all(P.perm[:, pi] == pi[trans], axis=1)
+            shifts.append(np.flatnonzero(same).item())
+        # The target character evaluated on d must equal the source character on c.
+        images = [np.flatnonzero(np.max(np.abs(P.w[:, shifts]-w), axis=1) < 1e-9).item()
+                  for w in P.w]
+        if sorted(images) != list(range(P.nk)):
+            raise ValueError('invalid momentum permutation')
+        return images
+
     def _perm_configs(self, conf, pi):
         out = np.zeros_like(conf)
         for x in range(self.P.n):
@@ -62,8 +82,18 @@ class PointGroup:
             conf, idx = P.sectors[u]
             img = np.array([idx[int(c)] for c in self._perm_configs(conf, self.maps[g][1][a])])
             V = P.V[tS]
-            PV = np.zeros_like(V); PV[img, :] = V
-            self._U[key] = V.conj().T @ PV
+            if self.blocked:
+                # V^H Pi V vanishes between inequivalent translation characters.
+                mat = np.zeros((V.shape[1], V.shape[1]), dtype=V.dtype)
+                for k in range(P.nk):
+                    src = P.kslice[tS][k]
+                    dst = P.kslice[tS][self.kimg[g, a, k]]
+                    if src.stop > src.start:
+                        mat[dst, src] = V[img, dst].conj().T @ V[:, src]
+                self._U[key] = mat
+            else:
+                PV = np.zeros_like(V); PV[img, :] = V
+                self._U[key] = V.conj().T @ PV
         return self._U[key]
 
     def _kimage(self, g, a, k):

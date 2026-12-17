@@ -128,13 +128,33 @@ class AdaptedBasis:
     def monomial(self, g, a, t, tol=1e-9):
         """W[sigma a]^T U_{g,a} W[a] as (perm, sign): column j goes to row perm[j] with sign[j] (checked monomial +-1)."""
         sig = self.PG.maps[g][0]
+        if self.PG.blocked:
+            P = self.P
+            U = self.PG.U(g, a, t)
+            perm = np.empty(P.m[t], int)
+            sign = np.empty(P.m[t])
+            for k in range(P.nk):
+                src = P.kslice[t][k]
+                if src.stop == src.start:
+                    continue
+                kk = self.PG.kimg[g, a, k]
+                dst = P.kslice[t][kk]
+                phase = np.exp(1j * (self.E.phi[a][k] - self.E.phi[sig[a]][kk]))
+                block = self.W[sig[a]][t][dst, dst].T @ (phase * U[dst, src]) @ self.W[a][t][src, src]
+                p, s = self._signed(_real(block, tol, 'adapted block'), tol)
+                perm[src], sign[src] = p + dst.start, s
+            return perm, sign
         M = _real(self.W[sig[a]][t].T @ phase_U(self.PG, g, a, t) @ self.W[a][t], tol, f'adapted U {g} a={a} t={t}')
+        return self._signed(M, tol)
+
+    @staticmethod
+    def _signed(M, tol):
         m = M.shape[0]
         perm = np.argmax(np.abs(M), axis=0)
         sign = M[perm, np.arange(m)]
         R = np.zeros_like(M); R[perm, np.arange(m)] = sign
         err = float(np.abs(M - R).max()) if m else 0.0
-        assert err < tol and np.all(np.abs(np.abs(sign) - 1) < tol), f'not monomial: {g} a={a} t={t} err {err:.2e}'
+        assert err < tol and np.all(np.abs(np.abs(sign) - 1) < tol), f'not monomial: error {err:.2e}'
         return perm, np.sign(sign)
 
     def reduced(self):
